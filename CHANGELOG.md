@@ -4,6 +4,8 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
 ### Added
 - **Realtime:** `defineChannel` (pattern channels, permission rules, per-subscriber filters), `publish()` from any process, Server-Sent Events and WebSocket transports, `broadcastModel()` after commit (`atomic()` / `onCommit()`), Postgres LISTEN/NOTIFY backend, `useRealtime()` / `useRealtimeModel()`. Blog comments update live.
 - **Rendering modes:** opt out of SSR per layer (`knit: { spa: true }`), per path (`routeRules`) or per page (`defineRouteRules({ ssr: false })`); `example-dashboard` SPA layer.
@@ -55,5 +57,6 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/3ig/knit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/3ig/knit/releases/tag/v0.1.0
