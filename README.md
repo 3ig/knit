@@ -23,6 +23,12 @@ That's all. On first run, Knit creates the database and applies migrations, and 
 | `makemigrations` / `migrate` | `pnpm manage makemigrations` / `pnpm manage migrate` |
 | `admin.py` + `admin.site.register` | `admin.ts` + `registerAdminModel(table, { ... })` |
 | `createsuperuser` | `pnpm manage createsuperuser` |
+| `Model.objects`, `save()`, `full_clean()` | `useModel(table)`: validated `create` / `update`, `find`, `paginate`… |
+| `class Meta`, `validators=`, `clean()` | `defineModelMeta(table, { ordering, validators, clean })` |
+| `pre_save` / `post_save` / `pre_delete` / `post_delete` | `signals.preSave.connect(table, handler)` … |
+| `dumpdata` / `loaddata` / `flush` | `pnpm manage dumpdata` / `loaddata` / `flush` |
+| `<app>/management/commands/*.py` | `<layer>/commands/*.ts` with `defineManageCommand()` |
+| `DATABASES` (sqlite3 → postgresql) | PGlite by default; `DATABASE_URL=postgres://…` for a Postgres server |
 | `request.user`, `@staff_member_required` | `requireAuth(event)`, `requireAdmin(event)` |
 
 What you get:
@@ -145,6 +151,64 @@ export default defineEventHandler(async () => {
 
 `useDB()` and `tables` are auto-imported, and both are typed with every layer's schema.
 
+### 5. Validate and save through the model service
+
+`useModel(table)` is Knit's `Model.objects` plus `save()` / `delete()` / `full_clean()`. Every write is validated
+(drizzle-zod from the table, then your field validators and `clean()`), fires signals, and runs in a transaction.
+
+```ts
+// layers/shop/server/database/schema.ts (below the tables; the server and `manage` both load this file)
+import { defineModelMeta, signals, ValidationError } from '@framework/core/models'
+
+defineModelMeta(product, {
+  verboseName: 'product',            // default: table name without the app prefix
+  verboseNamePlural: 'products',
+  ordering: ['-createdAt'],          // default order for find() / paginate()
+  validators: {
+    slug: [v => (v !== undefined && !/^[a-z0-9-]+$/.test(v) ? 'Lowercase letters, digits and hyphens.' : undefined)],
+  },
+  clean(row) {                       // whole-row rules; on update `row` is the stored row + changes
+    if (row.inStock && Number(row.price) <= 0) throw new ValidationError({ price: 'Must be positive.' })
+    // return { field: value } to normalise values before saving
+  },
+})
+
+signals.postSave.connect(product, async ({ instance, created, db }) => {
+  // runs inside the write's transaction: use `db`, and throw to roll the write back
+})
+```
+
+```ts
+// any server route: useModel, signals and ValidationError are auto-imported
+const products = useModel(tables.product)
+
+await products.create({ name: 'Mug', slug: 'mug', price: '9.50' })   // → row, or throws ValidationError
+await products.createFromInput(await readBody(event))                 // untrusted JSON: strings coerced
+await products.update(id, { inStock: false })
+await products.get(id)                       // or get({ slug: 'mug' }); throws DoesNotExistError (404)
+await products.first({ where: { inStock: true } })
+await products.find({ where: { inStock: true }, orderBy: ['-price', 'name'], limit: 10 })
+await products.filter({ where: t => ilike(t.name, '%mug%') })   // SQL or a callback (ilike from drizzle-orm)
+await products.count({ inStock: true }); await products.exists({ slug: 'mug' })
+await products.paginate({ where: { inStock: true } }, { page: 2, perPage: 20 })
+// → { items, total, page, perPage, pages }
+await products.delete(id); await products.bulkDelete([1, 2, 3]); await products.bulkDelete({ inStock: false })
+```
+
+| API | Notes |
+| --- | --- |
+| `where` | `{ field: value }` (AND; `null` → `IS NULL`, array → `IN`), a Drizzle `SQL`, or `(columns) => SQL` |
+| `orderBy` | `'field'`, `'-field'` (descending) or `SQL`, single or array. Default: the `ordering` meta |
+| `ValidationError` | `issues: { path, message }[]` (`path` is the field key, `''` for row-level). Unique, foreign-key and not-null violations become field issues too. Thrown from a route it becomes a **422** with `data.issues`, the same shape as the admin API |
+| `DoesNotExistError` / `MultipleObjectsReturnedError` | 404 / 409 when thrown from a route |
+| `{ fields: [...] }` | Write option: only these keys may be written (others are dropped), like the admin's readonly handling |
+| `useModel(table, { db: tx })` | Run inside your own transaction |
+| Signals | `preSave` (`instance` = values about to be written, mutable), `postSave` (the stored row), `preDelete`, `postDelete`. Each gets `{ table, instance, created, db }`; `connect()` returns a disconnect function |
+
+On update, field validators run for the fields being changed and `clean()` sees the whole merged row. Outside Nitro
+(seeds, custom commands, `manage shell`), import from `@framework/core/models`. `manage` binds its database, so
+`useModel(table)` works there too; inside a command or seed you can also pass `{ db }` explicitly.
+
 ## The admin
 
 The admin lives at `/admin`. It reads each registered table with `getTableConfig` and builds the UI from it.
@@ -249,6 +313,16 @@ await fetchSession()
 | `pnpm manage createsuperuser [--email] [--name] [--noinput]` | Create an admin user. With `--noinput`, the password comes from `FRAMEWORK_SUPERUSER_PASSWORD` |
 | `pnpm manage shell` | A REPL with `db`, every table and the Drizzle operators preloaded. Top-level `await` works |
 | `pnpm manage test [--unit\|--e2e\|--watch] [vitest args]` (or `pnpm test`) | Run the test suite with Vitest |
+| `pnpm manage sqlmigrate <name>` | Print a migration's SQL (`0000_initial` or just `0000`) |
+| `pnpm manage changepassword <email> [--noinput]` | Change a user's password through BetterAuth. With `--noinput`, the password comes from `FRAMEWORK_NEW_PASSWORD` |
+| `pnpm manage shell` | A REPL with `db`, every table, the Drizzle operators and `useModel` / `signals` / `ValidationError` preloaded. Top-level `await` works |
+| `pnpm manage dbshell [-c <sql>]` | SQL shell for the project database (PGlite or Postgres): `\dt`, `\d <table>`, `\q` |
+| `pnpm manage dumpdata [table…] [-o file] [--indent n]` | Dump rows as a Django-style fixture `[{ model, pk, fields }]`. Select by layer (`example-blog`), SQL name (`blog_post`) or export name (`post`); default: everything |
+| `pnpm manage loaddata <file…>` | Load fixtures: upsert by primary key, tables in foreign-key order, one transaction, sequences reset. Signals and validation are skipped (like Django's raw save) |
+| `pnpm manage flush [--noinput]` | Delete all rows from every table (`TRUNCATE … RESTART IDENTITY CASCADE`). Keeps the schema and migration history |
+| `pnpm manage seed [layer…]` | Run each layer's `server/database/seed.ts`, in layer order |
+| `pnpm manage inspectdb <layer> [--out dir]` | Introspect the database into Drizzle code (drizzle-kit pull), written to `<layer>/.inspectdb/` for you to review and move into `schema.ts` |
+| `pnpm manage <custom>` | Commands from every layer's `commands/*.ts` (see below). They show up in `pnpm manage --help` |
 | `pnpm manage check` (or `pnpm check`) | Health check: Node version, layers, admin files, `app.vue`, secret, pending migrations, admin user |
 
 Errors print as one readable line. Set `DEBUG=1` to see the stack trace. The CLI loads `apps/web/.env` just like `pnpm dev` does.
@@ -258,6 +332,50 @@ $ pnpm manage shell
 knit> await db.query.post.findMany({ with: { category: true }, limit: 3 })
 knit> await db.select().from(user).where(eq(user.role, 'admin'))
 ```
+
+When piping output (e.g. `dumpdata`), use `pnpm -s manage …` or `--output`, so pnpm's own banner stays out of the file.
+
+### Seeds
+
+A layer can ship demo or reference data in `server/database/seed.ts`. Make it idempotent:
+
+```ts
+import { defineSeed } from '@framework/core/commands'
+import { useModel } from '@framework/core/models'
+import { category } from './schema'
+
+export default defineSeed(async ({ db, project, layer }) => {
+  const categories = useModel(category, { db })
+  if (!(await categories.exists({ slug: 'news' }))) await categories.create({ name: 'News', slug: 'news' })
+})
+```
+
+### Custom management commands
+
+Every `<layer>/commands/<name>.ts` becomes `pnpm manage <name>` (Django: `management/commands`). `startapp`
+scaffolds one, and `layers/example-blog/commands/publishpost.ts` is a working example.
+
+```ts
+// layers/shop/commands/restock.ts → pnpm manage restock mug
+import { defineManageCommand } from '@framework/core/commands'
+import { useModel } from '@framework/core/models'
+import { product } from '../server/database/schema'
+
+export default defineManageCommand({
+  meta: { description: 'Put a product back in stock' },
+  args: {                                         // citty argument definitions
+    slug: { type: 'positional', required: true },
+  },
+  async run({ args, db, schema, project }) {      // the database is opened and closed for you
+    const products = useModel(product, { db })
+    const item = await products.get({ slug: args.slug })
+    await products.update(item.id, { inStock: true })
+  },
+})
+```
+
+The command name is the file name. Built-in names can't be overridden. When two layers define the same name, the first
+layer in INSTALLED_APPS order (core, feature layers, the app) wins. Files starting with `_` are ignored.
 
 Migrations for the whole project live in one folder, `apps/web/server/database/migrations`, because tables in one layer reference tables in another. Commit them.
 
@@ -302,12 +420,28 @@ For end-to-end tests over HTTP, set `NUXT_FRAMEWORK_DATA_DIR=memory://`, `NUXT_F
 | --- | --- | --- |
 | `NUXT_BETTER_AUTH_SECRET` | insecure dev secret | **Required in production.** At least 32 random characters. |
 | `NUXT_BETTER_AUTH_URL` | from the request | Public base URL, e.g. `https://example.com` |
+| `DATABASE_URL` | — | `postgres://user:pass@host:5432/db` switches from PGlite to a Postgres server (node-postgres), for the app and `manage` |
 | `NUXT_FRAMEWORK_DATA_DIR` | `apps/web/.data/pglite` | PGlite data directory (relative paths resolve from the app) |
 | `NUXT_FRAMEWORK_AUTO_MIGRATE` | `dev` | Apply pending migrations at startup: `dev` · `always` · `never` |
 | `NUXT_FRAMEWORK_ALLOW_SETUP` | `dev` | First-admin wizard at `/admin/setup`: `dev` · `always` · `never` |
 | `FRAMEWORK_SUPERUSER_PASSWORD` | — | Password for `createsuperuser --noinput` |
+| `FRAMEWORK_NEW_PASSWORD` | — | New password for `changepassword --noinput` |
 
 Every variable is optional in development. `apps/web/.env.example` documents them all: `cp apps/web/.env.example apps/web/.env`.
+
+### Databases
+
+PGlite (embedded Postgres, one process at a time) is the default and needs no setup. For production, or to run
+several processes at once, point Knit at a Postgres server:
+
+```bash
+DATABASE_URL=postgres://knit:secret@localhost:5432/knit pnpm manage migrate
+DATABASE_URL=postgres://knit:secret@localhost:5432/knit pnpm dev
+```
+
+The same migrations, model service and commands work on both. The lock file applies only to PGlite. The URL is read at
+runtime (put it in `apps/web/.env` or the server's environment). The generated drizzle-kit config also reads it from the
+environment, so the password is never written to disk.
 
 The project app is configured in the root `package.json`:
 
@@ -319,7 +453,8 @@ The project app is configured in the root `package.json`:
 
 1. **Schema discovery.** A Nuxt module in `@framework/core` scans every layer for `server/database/schema.ts` and generates `.nuxt/framework/schema.ts`, which merges them. It is importable as `#framework/schema`. Global types (`Framework.Schema`, `Framework.Database`) make `useDB()` fully typed.
 2. **Admin discovery.** The same module finds every layer's `admin.ts` and imports them when the server starts (like Django's `admin.autodiscover()`).
-3. **The CLI** loads your app's `nuxt.config` with Nuxt's own loader. It therefore sees exactly the layers the app sees, and passes their schemas to drizzle-kit.
+3. **The model layer** (`@framework/core/models`) keeps model meta and signal receivers in one registry, shared by Nitro and the CLI. Metas registered in a layer's `schema.ts` are therefore active wherever that schema is loaded.
+4. **The CLI** loads your app's `nuxt.config` with Nuxt's own loader. It therefore sees exactly the layers the app sees, passes their schemas to drizzle-kit, and finds each layer's `commands/` and `seed.ts`.
 
 ## Working with AI agents
 
@@ -362,4 +497,4 @@ pnpm manage …     # management commands
 
 ## Stack
 
-Nuxt 4 · Nitro · Vue 3 · Nuxt UI 4 · Tailwind CSS 4 · Drizzle ORM · drizzle-zod · Zod 4 · BetterAuth · PGlite · citty · @clack/prompts · TypeScript 6 (vue-tsc doesn't support TypeScript 7 yet)
+Nuxt 4 · Nitro · Vue 3 · Nuxt UI 4 · Tailwind CSS 4 · Drizzle ORM · drizzle-zod · Zod 4 · BetterAuth · PGlite · node-postgres · citty · @clack/prompts · TypeScript 6 (vue-tsc doesn't support TypeScript 7 yet)

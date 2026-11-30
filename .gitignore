@@ -7,3 +7,6 @@ dist
 .env
 .framework
 .claude/worktrees
+
+# `manage inspectdb` output (review, then move into schema.ts)
+.inspectdb

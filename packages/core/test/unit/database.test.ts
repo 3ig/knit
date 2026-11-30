@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { eq } from 'drizzle-orm'
 import { join } from 'pathe'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createDatabase, DatabaseLockedError } from '../../server/lib/db'
+import { closeDatabase, createDatabase, DatabaseLockedError } from '../../server/lib/db'
 import { applyMigrations, migrationStatus } from '../../server/lib/migrations'
 import { computeSetupState, hasAdminUser } from '../../server/lib/setup'
 import { createTestDatabase, defineFactory, type TestDatabase } from '../../testing'
@@ -33,7 +33,7 @@ describe('migrations', () => {
     const empty = createDatabase({ dataDir: 'memory://', schema })
     const status = await migrationStatus(empty, join(import.meta.dirname, '../../../../apps/web/server/database/migrations'))
     expect(status.some(m => !m.applied)).toBe(true)
-    await empty.$client.close()
+    await closeDatabase(empty)
   })
 })
 
@@ -59,7 +59,7 @@ describe('first-run setup state', () => {
   it('needs-migrations on a blank database', async () => {
     const blank = createDatabase({ dataDir: 'memory://', schema })
     expect(await computeSetupState(blank, true)).toBe('needs-migrations')
-    await blank.$client.close()
+    await closeDatabase(blank)
   })
 
   it('needs-admin / disabled until an admin exists, then ready', async () => {
@@ -85,6 +85,6 @@ describe('PGlite process lock', () => {
     const dir = join(mkdtempSync(join(tmpdir(), 'knit-lock-')), 'pglite')
     writeFileSync(`${dir}.lock`, '2147483646')
     const db = createDatabase({ dataDir: dir, schema })
-    await db.$client.close()
+    await closeDatabase(db)
   })
 })

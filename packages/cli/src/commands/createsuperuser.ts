@@ -1,20 +1,15 @@
 import * as p from '@clack/prompts'
-import { createAuth } from '@framework/core/auth'
-import { createDatabase } from '@framework/core/db'
+import { closeDatabase, createDatabase } from '@framework/core/db'
 import * as coreSchema from '@framework/core/schema'
 import { defineCommand } from 'citty'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
+import { assertAuthTables, createCliAuth, EMAIL_RE, MIN_PASSWORD, promptNewPassword, unwrapPrompt } from '../auth'
 import { loadProject } from '../project'
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const MIN_PASSWORD = 8
+const CANCELLED = 'Superuser creation cancelled.'
 
 function unwrap(value: string | symbol): string {
-  if (p.isCancel(value) || typeof value === 'symbol') {
-    p.cancel('Superuser creation cancelled.')
-    process.exit(1)
-  }
-  return value
+  return unwrapPrompt(value, CANCELLED)
 }
 
 interface SuperuserInput {
@@ -49,14 +44,7 @@ async function collectInput(
       name = unwrap(await p.text({ message: 'Name', placeholder: email.split('@')[0], defaultValue: '' })).trim()
     }
     if (!password) {
-      password = unwrap(
-        await p.password({
-          message: 'Password',
-          validate: v => ((v ?? '').length >= MIN_PASSWORD ? undefined : `At least ${MIN_PASSWORD} characters.`),
-        }),
-      )
-      const again = unwrap(await p.password({ message: 'Password (again)' }))
-      if (again !== password) throw new Error('Passwords didn\'t match.')
+      password = await promptNewPassword(CANCELLED)
     }
   }
 
@@ -86,28 +74,21 @@ export default defineCommand({
 
     const { email, name, password } = await collectInput(args, interactive)
 
-    const db = createDatabase({ dataDir: project.dataDir, schema: coreSchema })
+    const db = createDatabase({ dataDir: project.dataDir, url: project.databaseUrl, schema: coreSchema })
     try {
-      const { rows } = await db.execute<{ exists: string | null }>(sql`select to_regclass('public.auth_user') as exists`)
-      if (!rows[0]?.exists) {
-        throw new Error('The auth tables do not exist yet. Run `pnpm manage makemigrations && pnpm manage migrate`.')
-      }
+      await assertAuthTables(db)
 
       const existing = await db.query.user.findFirst({ where: eq(coreSchema.user.email, email) })
       if (existing) throw new Error(`A user with email "${email}" already exists.`)
 
-      const auth = createAuth({
-        db,
-        // Only used for signing tokens; this process issues none.
-        secret: process.env.NUXT_BETTER_AUTH_SECRET || 'manage-cli-ephemeral-secret-not-used-for-sessions',
-      })
+      const auth = createCliAuth(db)
       const { user } = await auth.api.createUser({ body: { email, password, name, role: 'admin' } })
 
       if (interactive) p.outro(`Superuser created: ${user.email} (${user.id})`)
       else console.log(`Superuser created: ${user.email} (${user.id})`)
     }
     finally {
-      await db.$client.close()
+      await closeDatabase(db)
     }
   },
 })

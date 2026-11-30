@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3'
+import type { PgliteDatabase } from 'drizzle-orm/pglite'
 import { ADMIN_ROLE, createAuth, hasRole, type AuthSession } from '../lib/auth'
 
 type ServerAuth = ReturnType<typeof createAuth<Framework.Schema>>
@@ -19,7 +20,10 @@ export function useServerAuth(): ServerAuth {
       console.warn('[framework] NUXT_BETTER_AUTH_SECRET is not set; using an insecure development secret.')
       secret = DEV_SECRET
     }
-    _auth = createAuth({ db: useDB(), secret, baseURL: config.betterAuth.url })
+    // `createAuth` is typed for PGlite, but BetterAuth's drizzle adapter only uses the pg-core
+    // query API that both backends share (see FrameworkDatabase in lib/db.ts).
+    const db = useDB() as unknown as PgliteDatabase<Framework.Schema>
+    _auth = createAuth({ db, secret, baseURL: config.betterAuth.url })
   }
   return _auth
 }

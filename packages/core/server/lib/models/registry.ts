@@ -1,0 +1,58 @@
+/**
+ * Model metadata, signal receivers and the default database, kept on `globalThis` so that
+ * every copy of this module (Nitro bundle, CLI, a layer importing `@framework/core/models`)
+ * shares one registry.
+ */
+import type { PgTable } from 'drizzle-orm/pg-core'
+import { modelNameOf } from './table'
+import type { ModelDatabase, ModelMeta, ResolvedModelMeta, SignalHandler, SignalName } from './types'
+
+interface ModelRegistry {
+  metas: WeakMap<PgTable, ModelMeta<PgTable>>
+  receivers: Record<SignalName, WeakMap<PgTable, Set<SignalHandler<PgTable, SignalName>>>>
+  defaultDb?: ModelDatabase | (() => ModelDatabase)
+}
+
+const KEY = Symbol.for('knit.models.registry')
+
+export function modelRegistry(): ModelRegistry {
+  const store = globalThis as typeof globalThis & { [KEY]?: ModelRegistry }
+  store[KEY] ??= {
+    metas: new WeakMap(),
+    receivers: { preSave: new WeakMap(), postSave: new WeakMap(), preDelete: new WeakMap(), postDelete: new WeakMap() },
+  }
+  return store[KEY]
+}
+
+/**
+ * Declares model options (Django: `class Meta` + `clean()` + field `validators`). Call it once
+ * per table, next to the table (e.g. at the bottom of the layer's `server/database/schema.ts`,
+ * which both the server and the CLI load). Returns the meta for convenience.
+ */
+export function defineModelMeta<T extends PgTable>(table: T, meta: ModelMeta<T>): ModelMeta<T> {
+  modelRegistry().metas.set(table, meta as unknown as ModelMeta<PgTable>)
+  return meta
+}
+
+/** The table's meta with defaults filled in. */
+export function getModelMeta<T extends PgTable>(table: T): ResolvedModelMeta<T> {
+  const meta = (modelRegistry().metas.get(table) ?? {}) as ModelMeta<T>
+  const verboseName = meta.verboseName ?? modelNameOf(table)
+  return { ...meta, verboseName, verboseNamePlural: meta.verboseNamePlural ?? `${verboseName}s` }
+}
+
+/**
+ * Sets the database `useModel(table)` uses when no `{ db }` is passed. The Nitro auto-import
+ * always uses `useDB()`; the CLI binds the database it opened. Pass a function to resolve lazily.
+ */
+export function setModelDatabase(db: ModelDatabase | (() => ModelDatabase) | undefined): void {
+  modelRegistry().defaultDb = db
+}
+
+export function resolveModelDatabase(): ModelDatabase {
+  const db = modelRegistry().defaultDb
+  if (!db) {
+    throw new Error('useModel(): no database. Pass `{ db }`, or call setModelDatabase(db) first (the server and `manage` do this for you).')
+  }
+  return typeof db === 'function' ? db() : db
+}

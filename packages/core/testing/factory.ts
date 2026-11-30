@@ -5,17 +5,19 @@
  * const postFactory = defineFactory(post, n => ({ title: `Post ${n}`, slug: `post-${n}` }))
  * const p = await postFactory.create(db, { published: true })
  */
-import type { PgTable } from 'drizzle-orm/pg-core'
-import type { PgliteDatabase } from 'drizzle-orm/pglite'
+import type { PgDatabase, PgQueryResultHKT, PgTable } from 'drizzle-orm/pg-core'
+
+/** Any pg-core Drizzle database (PGlite or node-postgres). */
+type AnyPgDatabase<S extends Record<string, unknown>> = PgDatabase<PgQueryResultHKT, S>
 
 export interface Factory<T extends PgTable> {
   /** Builds an insert payload without touching the database. */
   build(overrides?: Partial<T['$inferInsert']>): T['$inferInsert']
   /** Inserts one row and returns it. */
-  create<S extends Record<string, unknown>>(db: PgliteDatabase<S>, overrides?: Partial<T['$inferInsert']>): Promise<T['$inferSelect']>
+  create<S extends Record<string, unknown>>(db: AnyPgDatabase<S>, overrides?: Partial<T['$inferInsert']>): Promise<T['$inferSelect']>
   /** Inserts `count` rows and returns them. */
   createMany<S extends Record<string, unknown>>(
-    db: PgliteDatabase<S>,
+    db: AnyPgDatabase<S>,
     count: number,
     overrides?: Partial<T['$inferInsert']>,
   ): Promise<T['$inferSelect'][]>

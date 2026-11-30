@@ -9,9 +9,12 @@ import {
   discoverLayerSchemas,
   type DiscoveredAdmin,
   type DiscoveredSchema,
+  type LayerLike,
 } from '@framework/core/kernel'
 import { appPaths, resolveSettings, type FrameworkSettings } from '@framework/core/kernel/settings'
-import { join, resolve } from 'pathe'
+import type { ManageLayer, ManageProject } from '@framework/core/commands'
+import { resolveDatabaseUrl } from '@framework/core/db'
+import { basename, join, resolve } from 'pathe'
 
 export type { FrameworkSettings }
 
@@ -23,11 +26,15 @@ export interface Project {
   migrationsDir: string
   /** PGlite data directory; mirrors `runtimeConfig.framework.dataDir` in the app. */
   dataDir: string
+  /** `DATABASE_URL` (postgres://…) when set; the project then runs on Postgres instead of PGlite. */
+  databaseUrl?: string
 }
 
-export interface LoadedProject extends Project {
+export interface LoadedProject extends Project, ManageProject {
   schemas: DiscoveredSchema[]
   admins: DiscoveredAdmin[]
+  /** Every layer in INSTALLED_APPS order: core first, feature layers, the app last. */
+  layers: ManageLayer[]
 }
 
 /** Loads `<app>/.env` like `nuxt dev` does, without overriding variables already set. */
@@ -52,6 +59,7 @@ export function resolveProject(cwd: string = process.cwd()): Project {
     appDir,
     layersDir: resolve(root, settings.layersDir),
     ...appPaths(appDir, settings),
+    databaseUrl: resolveDatabaseUrl(),
   }
 }
 
@@ -63,5 +71,15 @@ export async function loadProject(cwd?: string): Promise<LoadedProject> {
   if (schemas.length === 0) {
     throw new Error('No layer schemas found. Is `@framework/core` in the app\'s `extends`?')
   }
-  return { ...project, schemas, admins: discoverLayerAdmins(options._layers) }
+  // Same ordering as schema discovery: Nuxt lists the app first; move it last.
+  const nuxtLayers: readonly LayerLike[] = options._layers.length > 1 ? [...options._layers.slice(1), options._layers[0]!] : options._layers
+  const seen = new Set<string>()
+  const layers: ManageLayer[] = []
+  for (const layer of nuxtLayers) {
+    const rootDir = resolve(layer.config.rootDir ?? layer.cwd)
+    if (seen.has(rootDir)) continue
+    seen.add(rootDir)
+    layers.push({ name: layer.config.name ?? basename(rootDir), rootDir })
+  }
+  return { ...project, schemas, admins: discoverLayerAdmins(options._layers), layers }
 }

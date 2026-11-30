@@ -5,7 +5,10 @@ import { DatabaseLockedError } from '@framework/core/db'
  * drizzle-kit opens PGlite in its own process, bypassing `createDatabase()`'s lock,
  * so check the lock file ourselves before handing over.
  */
-export function assertDatabaseFree(dataDir: string): void {
+export function assertDatabaseFree(project: { dataDir: string, databaseUrl?: string }): void {
+  // A Postgres server handles concurrent clients; only PGlite needs the lock.
+  if (project.databaseUrl) return
+  const { dataDir } = project
   let pid: number
   try {
     pid = Number.parseInt(readFileSync(`${dataDir}.lock`, 'utf8'), 10)

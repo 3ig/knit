@@ -5,7 +5,7 @@
 import { getTableName, is, sql } from 'drizzle-orm'
 import { PgTable } from 'drizzle-orm/pg-core'
 import { appPaths, resolveSettings } from '../kernel/settings'
-import { createDatabase, type FrameworkDatabase } from '../server/lib/db'
+import { closeDatabase, createDatabase, type FrameworkDatabase } from '../server/lib/db'
 import { applyMigrations } from '../server/lib/migrations'
 import { resolve } from 'pathe'
 
@@ -47,7 +47,7 @@ export async function createTestDatabase<TSchema extends Record<string, unknown>
       if (tableNames.length) await db.execute(sql.raw(`truncate ${tableNames.join(', ')} restart identity cascade`))
     },
     async close() {
-      await db.$client.close()
+      await closeDatabase(db)
     },
   }
 }

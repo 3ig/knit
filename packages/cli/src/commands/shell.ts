@@ -2,7 +2,8 @@ import repl from 'node:repl'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import * as orm from 'drizzle-orm'
-import { openProjectDatabase } from '../database'
+import * as models from '@framework/core/models'
+import { closeProjectDatabase, openProjectDatabase } from '../database'
 import { loadProject } from '../project'
 
 const OPERATORS = [
@@ -26,20 +27,25 @@ export default defineCommand({
       `db        Drizzle database (${project.schemas.map(s => s.layer).join(', ')})`,
       `tables    ${tableNames.join(', ')}`,
       `operators ${OPERATORS.slice(0, 12).join(', ')}, …`,
+      'models    useModel, signals, defineModelMeta, ValidationError, DoesNotExistError',
       '',
       'Examples:',
       '  await db.select().from(post).limit(5)',
       '  await db.query.post.findMany({ with: { category: true } })',
       "  await db.execute(sql.raw('select now()'))",
+      "  await useModel(post).paginate({ where: { published: true } }, { page: 1, perPage: 10 })",
     ].join('\n'))
 
     const server = repl.start({ prompt: 'knit> ', useGlobal: false })
     const ops = Object.fromEntries(OPERATORS.map(name => [name, orm[name]]))
-    Object.assign(server.context, { db, schema, ...schema, ...ops })
+    const { useModel, signals, defineModelMeta, getModelMeta, ValidationError, DoesNotExistError } = models
+    Object.assign(server.context, {
+      db, schema, ...schema, ...ops, useModel, signals, defineModelMeta, getModelMeta, ValidationError, DoesNotExistError,
+    })
 
     await new Promise<void>((resolve) => {
       server.on('exit', resolve)
     })
-    await db.$client.close()
+    await closeProjectDatabase(db)
   },
 })

@@ -1,23 +1,24 @@
 import { frameworkSchema } from '#framework/schema'
-import { createDatabase } from '../lib/db'
+import { closeDatabase, createDatabase, resolveDatabaseUrl } from '../lib/db'
 
 let _db: Framework.Database | undefined
 
 /**
  * The project-wide Drizzle instance, typed with every layer's merged schema.
- * Backed by PGlite (zero-config embedded Postgres) at `runtimeConfig.framework.dataDir`.
+ * Backed by PGlite (zero-config embedded Postgres) at `runtimeConfig.framework.dataDir`,
+ * or by Postgres (node-postgres) when `DATABASE_URL=postgres://…` is set.
  */
 export function useDB(): Framework.Database {
   if (!_db) {
     const { framework } = useRuntimeConfig()
-    _db = createDatabase({ dataDir: framework.dataDir, schema: frameworkSchema })
+    _db = createDatabase({ dataDir: framework.dataDir, url: resolveDatabaseUrl(), schema: frameworkSchema })
   }
   return _db
 }
 
-/** Flushes and closes PGlite. Called on Nitro shutdown so the data directory stays consistent. */
+/** Flushes and closes the database. Called on Nitro shutdown so PGlite's data directory stays consistent. */
 export async function closeDB(): Promise<void> {
   const db = _db
   _db = undefined
-  if (db && !db.$client.closed) await db.$client.close()
+  if (db) await closeDatabase(db)
 }
