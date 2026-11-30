@@ -18,30 +18,39 @@ That's all. On first run, Knit creates the database and applies migrations, and 
 | You know this from Django | In Knit |
 | --- | --- |
 | `startapp blog` → `blog/` | `pnpm manage startapp blog` creates a **Nuxt layer** in `layers/blog` |
-| `models.py` | `server/database/schema.ts`, plain Drizzle tables |
 | `INSTALLED_APPS` | `extends: [...]` in `apps/web/nuxt.config.ts` |
-| `makemigrations` / `migrate` | `pnpm manage makemigrations` / `pnpm manage migrate` |
-| `admin.py` + `admin.site.register` | `admin.ts` + `registerAdminModel(table, { ... })` |
-| `createsuperuser` | `pnpm manage createsuperuser` |
-| `Model.objects`, `save()`, `full_clean()` | `useModel(table)`: validated `create` / `update`, `find`, `paginate`… |
+| `models.py`, `FileField` | `server/database/schema.ts` (plain Drizzle tables), `fileColumn()` |
+| `makemigrations` / `migrate` / `showmigrations` / `sqlmigrate` | `pnpm manage makemigrations` / `migrate` / `showmigrations` / `sqlmigrate` |
+| `Model.objects`, `save()`, `full_clean()` | `useModel(table)`: validated `create` / `update`, `get`, `find`, `paginate`… |
 | `class Meta`, `validators=`, `clean()` | `defineModelMeta(table, { ordering, validators, clean })` |
 | `pre_save` / `post_save` / `pre_delete` / `post_delete` | `signals.preSave.connect(table, handler)` … |
-| `dumpdata` / `loaddata` / `flush` | `pnpm manage dumpdata` / `loaddata` / `flush` |
-| `<app>/management/commands/*.py` | `<layer>/commands/*.ts` with `defineManageCommand()` |
 | `DATABASES` (sqlite3 → postgresql) | PGlite by default; `DATABASE_URL=postgres://…` for a Postgres server |
-| `request.user`, `@staff_member_required` | `requireAuth(event)`, `requireAdmin(event)` |
+| `dumpdata` / `loaddata` / `flush`, data seeding | `pnpm manage dumpdata` / `loaddata` / `flush` / `seed` |
+| `shell` / `dbshell` / `inspectdb` / `check [--deploy]` | `pnpm manage shell` / `dbshell` / `inspectdb` / `check [--deploy]` |
+| `<app>/management/commands/*.py` | `<layer>/commands/*.ts` with `defineManageCommand()` |
+| `admin.py` + `admin.site.register` | `admin.ts` + `registerAdminModel(table, { ... })` |
+| `list_display`, `list_filter`, `date_hierarchy`, `actions`, `fieldsets`, `inlines`, `list_editable`, `raw_id_fields`, `filter_horizontal`, `view_on_site` | Same options in camelCase (`listFilter`, `dateHierarchy`, …) |
+| Admin `LogEntry` / object history | `admin_log_entry`, "Recent actions" and per-object History pages |
+| `createsuperuser` / `changepassword` | `pnpm manage createsuperuser` / `changepassword` (or the `/admin/setup` wizard) |
 | `request.user`, `@login_required` | `requireAuth(event)`, `definePageMeta({ middleware: 'auth' })` |
-| `@staff_member_required`, `is_superuser` | `requireStaff(event)`, `requireSuperuser(event)` |
-| `Group`, `Permission`, `user.has_perm()` | `auth_group`, `auth_permission`, `hasPerm(user, 'blog.change_post')` |
-| `@permission_required`, `{% if perms.blog.change_post %}` | `requirePermission(event, perm)`, `useAuth().can(perm)` |
-| `django.contrib.auth.urls` (login, password reset…) | `/accounts/*` pages |
+| `is_staff` / `is_superuser`, `@staff_member_required` | Roles `staff` / `admin`, `requireStaff(event)`, `requireSuperuser(event)` |
+| `Group`, `Permission`, `user.has_perm()`, `@permission_required` | `hasPerm(user, 'blog.change_post')`, `requirePermission(event, perm)`, `useAuth().can(perm)` |
+| `django.contrib.auth.urls` (login, signup, password reset…) | `/accounts/*` pages |
 | `send_mail`, `MAILERS`, `sendtestemail` | `sendMail()`, `NUXT_MAIL_*`, `pnpm manage sendtestemail` |
+| Tasks framework (6.0), cron | `defineTask()`, `enqueue()`, `pnpm manage worker` / `runtask`, `schedule: '0 * * * *'` |
+| Cache framework | `cached(key, fn, { ttl })`, `useCache()`, `pnpm manage clearcache` |
+| Messages framework | `flash(event, { type, title })` → toast on the next page |
+| `SecurityMiddleware`, CSRF, clickjacking, CSP (6.0) | Built in: Origin/`Sec-Fetch-Site` CSRF guard, security headers, per-request CSP nonces |
+| Sitemaps, syndication feeds, `humanize` | `defineSitemap()`, `defineFeed()`, `naturaltime()` / `intcomma()` / … |
+| `TestCase`, test client, `manage.py test` | `createTestDatabase()`, `createTestClient()`, `defineFactory()`, `pnpm test` |
+| URLs, views, templates, middleware, static files | Nuxt: file-based pages and API routes, Vue components, route/server middleware, `public/` |
 
 What you get:
 - **One typed database for the whole project.** Every layer's schema is merged into a single `useDB()`, so relational queries across apps are fully typed.
 - **A real admin.** It reads your Drizzle tables and builds list views, forms, validation (drizzle-zod), foreign-key pickers and REST endpoints from them. Superusers see everything; staff see what their groups and permissions allow.
 - **Auth that's already wired.** BetterAuth with email/password, email verification, password reset, rate limiting, sessions and the admin plugin (roles, bans, impersonation), plus Django-style groups and permissions and ready-made `/accounts/*` pages.
 - **Email.** `sendMail()` with console (dev), SMTP and in-memory mailers.
+- **The rest of the batteries.** Background tasks with a worker and cron, cache, flash messages, file uploads (local disk or S3), sitemaps and feeds, security headers with CSRF and CSP, and a test framework with factories.
 - **Built for agents.** The repo includes `AGENTS.md` and MCP servers for Nuxt, Nuxt UI and BetterAuth. Strict types throughout mean mistakes fail at compile time.
 
 ## Requirements
@@ -530,8 +539,8 @@ The message is stored in a cookie and appears as a Nuxt UI toast on the next pag
 ## File storage
 
 ```ts
-// schema: a FileField
-import { fileColumn } from '@framework/core/storage'
+// schema: a FileField (the admin shows an upload widget for it automatically)
+import { fileColumn } from '@framework/core/fields'
 export const doc = pgTable('docs_doc', { id: serial('id').primaryKey(), attachment: fileColumn('attachment') })
 // stores { key, name, size, type } as jsonb
 ```

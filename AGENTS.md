@@ -4,7 +4,7 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 
 ## Golden rules
 
-1. **Verify before you claim.** Run `pnpm -r typecheck` after every change. For UI changes, run the app (`pnpm dev`) and look at it.
+1. **Verify before you claim.** Run `pnpm typecheck` and `pnpm test` after every change. For UI changes, run the app (`pnpm dev`) and look at it.
 2. **Never edit generated files.** That means `.nuxt/**`, `apps/web/.framework/**` and `apps/web/server/database/migrations/**`. Change the source and regenerate (`pnpm manage makemigrations`).
 3. **PGlite is single-process.** Stop the dev server before any `pnpm manage …` command. A `DatabaseLockedError` means it is still running.
 4. **Use the MCP servers** for library APIs instead of guessing:
@@ -18,56 +18,43 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 
 | Path | What it is |
 | --- | --- |
-| `packages/core/nuxt.config.ts` | Core layer config: modules, runtimeConfig, aliases |
-| `packages/core/kernel/schema-module.ts` | Nuxt module: discovers layer schemas and `admin.ts`, generates `#framework/schema` and `#framework/admin`, and declares the global `Framework.*` types |
-| `packages/core/kernel/discover.ts` | Pure discovery and barrel rendering, shared with the CLI |
-| `packages/core/server/database/schema.ts` | BetterAuth tables (`auth_*`), including the admin-plugin fields |
-| `packages/core/server/lib/db.ts` | `createDatabase()` (PGlite, or node-postgres when `DATABASE_URL` is set), `FrameworkDatabase` (common pg-core type with `$backend` / `$client`), `closeDatabase()`, the PGlite-only cross-process lock |
-| `packages/core/server/lib/models/` | `@framework/core/models`: `useModel(table)` service (`service.ts`), `defineModelMeta` + default-db registry on `globalThis` (`registry.ts`), `signals` (`signals.ts`), drizzle-zod write validation (`validation.ts`), `ValidationError` / `DoesNotExistError` (`errors.ts`), table helpers (`table.ts`) |
-| `packages/core/server/lib/commands.ts` | `@framework/core/commands`: `defineManageCommand`, `defineSeed` and their context types |
-| `packages/core/server/utils/models.ts` | Nitro auto-imports: `useModel` (bound to `useDB()`), `defineModelMeta`, `signals`, `ValidationError`, `DoesNotExistError` |
-| `packages/core/server/lib/auth.ts` | `createAuth()` (BetterAuth + drizzle adapter + `admin()` plugin) and `hasRole` |
-| `packages/core/server/database/schema.ts` | BetterAuth tables (`auth_*`), including the admin-plugin fields, plus `auth_group`, `auth_permission`, `auth_user_groups`, `auth_group_permissions`, `auth_user_permissions` |
-| `packages/core/server/lib/db.ts` | `createDatabase()` (PGlite + Drizzle) and the cross-process lock |
-| `packages/core/server/lib/auth.ts` | `createAuth()` (BetterAuth + drizzle adapter + `admin()` + `customSession` exposing `access`; reset/verification emails; rate limiting) and `hasRole` |
-| `packages/core/server/lib/permissions/` | Groups & permissions: `syncPermissions`, `resolveAccess`, `userHasPerm(s)`, `set*`; pure rules in `shared/auth.ts` (`#framework/auth-types`) |
-| `packages/core/server/lib/mail/` | `sendMail`, `configureMail`, `defineMailTemplate`, mailers `console` / `smtp` / `memory` / `custom`; `templates.ts` holds the auth emails |
-| `packages/core/server/plugins/auth.ts` | Boot: configures mail from `runtimeConfig.mail`, syncs permissions, narrows admin index/`_meta` permissions to the current user (`beforeResponse`) |
-| `packages/core/server/utils/permissions.ts` | `usePermissionsSynced`, `effectiveAdminPermissions`, `adminActionForRequest`, anti-escalation `assertCanGrantPermissions` |
-| `packages/core/server/api/_framework/auth/` | Group/user permission endpoints behind `/admin/auth/**` |
-| `packages/core/server/lib/admin/` | `registry.ts` (registerAdminModel), `introspect.ts` (table → field metadata), `validation.ts` (drizzle-zod) |
-| `packages/core/server/lib/migrations.ts` | `migrationStatus` / `applyMigrations` / `readMigrationSql` (same bookkeeping table as drizzle-kit), on both backends, shared with the CLI |
-| `packages/core/server/database/schema.ts` | BetterAuth tables (`auth_*`), including the admin-plugin fields, and `admin_log_entry` (admin history) |
-| `packages/core/server/lib/db.ts` | `createDatabase()` (PGlite + Drizzle) and the cross-process lock |
-| `packages/core/server/lib/auth.ts` | `createAuth()` (BetterAuth + drizzle adapter + `admin()` plugin) and `hasRole` |
-| `packages/core/server/lib/admin/` | `registry.ts` (registerAdminModel + option types, `tabularInline`, `manyToMany`, `AdminActionError`), `introspect.ts` (table → field/filter/fieldset/inline metadata), `filters.ts` (search, `f.*` filters, date hierarchy, ordering), `related.ts` (inline + M2M saves), `log.ts` (admin history), `validation.ts` (drizzle-zod) |
-| `packages/core/server/lib/migrations.ts` | `migrationStatus` / `applyMigrations` (same bookkeeping table as drizzle-kit), shared with the CLI |
-| `packages/core/server/lib/setup.ts` + `server/api/_framework/setup.*` | First-run state (`ready` / `needs-admin` / `needs-migrations` / `disabled`) and first-admin creation |
-| `packages/core/server/utils/ready.ts` + `server/middleware/00.framework-ready.ts` | Startup work (dev auto-migrate) that every request waits for; `frameworkToggle('dev'|'always'|'never')` |
-| `packages/core/kernel/settings.ts` | Reads `framework` settings from package.json; one source of paths for the module and the CLI |
-| `packages/core/server/utils/` | Auto-imported server helpers: `useDB`, `closeDB`, `useServerAuth`, `getAuthSession`, `requireAuth`, `requireAdmin`/`requireSuperuser`, `requireStaff`, `requireAdminAccess`, `requirePermission`, `hasPerm(s)`, `resolveAdminModel`, … |
-| `packages/core/server/api/_admin/` | Generic admin REST endpoints |
-| `packages/core/server/middleware/admin-guard.ts` | `/api/_admin/*`: admin access (superuser, or staff with any permission) plus the model permission for the HTTP method |
+| **Kernel** | |
+| `packages/core/nuxt.config.ts` | Core layer config: modules, `runtimeConfig` (`framework`, `betterAuth`, `mail`, `knit.*`), aliases |
+| `packages/core/kernel/schema-module.ts` | Discovers layer schemas and `admin.ts`, generates `#framework/schema` / `#framework/admin`, declares the global `Framework.*` types |
+| `packages/core/kernel/platform.ts` + `platform-module.ts` | Discovers `server/tasks/*.ts` and `server/sitemaps/*.ts`, generates `#framework/tasks` / `#framework/sitemaps`, registers the `knit:scheduler` Nitro task |
+| `packages/core/kernel/discover.ts`, `kernel/settings.ts` | Pure discovery + barrel rendering, and `framework` settings from package.json (both shared with the CLI) |
+| **Data** | |
+| `packages/core/server/database/schema.ts` | Core tables: `auth_*` (BetterAuth + admin plugin), groups/permissions, `admin_log_entry`; re-exports `knit_task` |
+| `packages/core/server/lib/db.ts` | `createDatabase()` (PGlite, or node-postgres with `DATABASE_URL`), `FrameworkDatabase`, `closeDatabase()`, the PGlite-only process lock |
+| `packages/core/server/lib/models/` | `@framework/core/models`: `useModel`, `defineModelMeta`, `signals`, write validation, `ValidationError` / `DoesNotExistError` |
+| `packages/core/server/lib/storage/column.ts` | `@framework/core/fields`: `fileColumn()` (marked so the admin infers the file widget) |
+| `packages/core/server/lib/migrations.ts` | `migrationStatus` / `applyMigrations` / `readMigrationSql` on both backends |
+| `packages/core/server/lib/setup.ts`, `server/utils/ready.ts`, `server/middleware/00.framework-ready.ts` | First-run state, and startup work (dev auto-migrate) every request waits for |
+| **Auth** | |
+| `packages/core/server/lib/auth.ts` | `createAuth()`: BetterAuth + drizzle adapter + `admin()` + `customSession` (`access`), reset/verification emails, rate limiting |
+| `packages/core/server/lib/permissions/`, `shared/auth.ts` | Groups & permissions (`syncPermissions`, `resolveAccess`, `userHasPerm(s)`, `set*`); pure rules (`#framework/auth-types`) |
+| `packages/core/server/utils/{auth,permissions}.ts` | `requireAuth` / `requireStaff` / `requireSuperuser` / `requirePermission`, `hasPerm(s)`, `effectiveAdminPermissions`, `getAdminModelAccess` |
+| `packages/core/server/plugins/auth.ts` | Boot: configures mail, syncs permissions for registered models |
+| `packages/core/server/api/_framework/auth/`, `app/pages/admin/auth/**` | Group/user permission assignment |
+| `packages/core/server/lib/mail/` | `sendMail`, `defineMailTemplate`, mailers `console` / `smtp` / `memory` / `custom`; auth email templates |
+| **Admin** | |
+| `packages/core/server/lib/admin/` | `registry.ts` (options, `tabularInline`, `manyToMany`, actions), `introspect.ts` (table → metadata), `filters.ts`, `related.ts` (inline/M2M saves), `log.ts` (history), `validation.ts` |
+| `packages/core/server/api/_admin/` | Admin REST endpoints. Writes go through `useModel` and log via `adminLog()`; `index`/`_meta` return per-user `access` |
+| `packages/core/server/middleware/admin-guard.ts` | `/api/_admin/*`: admin access plus the model permission for the HTTP method |
 | `packages/core/shared/admin.ts` | Metadata types shared by server and UI (`#framework/admin-types`) |
-| `packages/core/app/` | Admin UI: `layouts/admin.vue`, `pages/admin/**` (incl. `setup.vue` wizard), `components/admin/*`, `composables/useAuth.ts`, `composables/useAdmin.ts`, `middleware/admin-setup.global.ts` (runs first) + `admin.global.ts` |
-| `packages/core/admin.ts` | Core's own admin registrations (users) |
+| `packages/core/admin.ts` | Core registrations: users (set password, ban, sign out everywhere, impersonate), groups, log entries, tasks |
+| `packages/core/app/` | `layouts/admin.vue`, `pages/admin/**` (incl. `setup.vue`, `[model]/[id]/{index,history}.vue`), `components/admin/*`, `pages/accounts/**`, `composables/{useAuth,useAdmin,useFlash}.ts`, `middleware/admin-setup.global.ts` (runs first) + `admin.global.ts` + named `auth`/`guest` |
+| **Platform** | |
+| `packages/core/server/lib/security/`, `server/middleware/00.security.ts`, `server/plugins/knit-security.ts`, `app/plugins/knit-csp.server.ts` | Security headers, CSRF guard for `/api/**`, nonce CSP |
+| `packages/core/server/lib/tasks/` | `defineTask`, `enqueue`, `knit_task` queue, worker, cron; wired by `server/plugins/00.knit-tasks.ts` |
+| `packages/core/server/lib/{cache,storage,sitemap,feeds}/` | Cache, file storage (fs/S3), sitemap/feed rendering; Nitro wrappers in `server/utils/*` |
+| `packages/core/shared/{files,flash}.ts`, `shared/utils/humanize.ts`, `app/components/KnitFileInput.vue` | File/flash contracts, humanize filters (auto-imported both sides), file input |
+| **Testing** | |
 | `packages/core/testing/` | `@framework/core/testing`: `createTestDatabase`, `defineFactory`, `createTestClient` |
-| `vitest.config.ts`, `tsconfig.test.json` | Test projects (`unit`, `e2e`) and the typecheck config for test code (Nuxt's tsconfigs don't cover `test/`) |
-| `packages/core/admin.ts` | Core's own admin registrations: users (with BetterAuth object actions: set password, ban/unban, sign out everywhere, impersonate) and the read-only log entries |
-| `packages/cli/src/` | `manage` CLI (citty): `project.ts` (loads Nuxt config, layers and `<app>/.env`), `drizzle.ts` (generated drizzle-kit config), `database.ts` (opens the DB with the merged schema), `commands/*` (startapp, makemigrations, migrate, showmigrations, createsuperuser, shell, check) |
-| `packages/core/app/` | Admin UI: `layouts/admin.vue`, `pages/admin/**` (incl. `setup.vue` wizard), `components/admin/*`, `composables/useAuth.ts` (incl. `can()`), `composables/useAdmin.ts`, `middleware/admin-setup.global.ts` (runs first) + `admin.global.ts`, named `auth`/`guest` middleware, `pages/accounts/**` (site auth views), `pages/admin/auth/**` (permission assignment) |
-| `packages/core/admin.ts` | Core's own admin registrations (users, groups) |
-| `packages/cli/src/` | `manage` CLI (citty): `project.ts` (loads Nuxt config, layers and `<app>/.env`), `drizzle.ts` (generated drizzle-kit config), `database.ts` (opens the DB with the merged schema), `commands/*` (startapp, makemigrations, migrate, showmigrations, createsuperuser, changepassword, sendtestemail, shell, check) |
-| `layers/example-blog/` | Reference app: schema, `admin.ts`, an API route |
-| `packages/cli/src/` | `manage` CLI (citty): `project.ts` (loads Nuxt config, layers and `<app>/.env`), `drizzle.ts` (generated drizzle-kit config), `database.ts` (opens the DB with the merged schema and binds it for `useModel`), `fixtures.ts` (dumpdata/loaddata format), `auth.ts` (CLI BetterAuth helpers), `custom-commands.ts` (discovers `<layer>/commands/*.ts`), `commands/*` (startapp, makemigrations, migrate, showmigrations, sqlmigrate, createsuperuser, changepassword, shell, dbshell, dumpdata, loaddata, flush, seed, inspectdb, check) |
-| `layers/example-blog/` | Reference app: schema (with `defineModelMeta` + a signal), `admin.ts`, an API route, `server/database/seed.ts`, `commands/publishpost.ts` |
-| `packages/core/kernel/platform.ts` + `platform-module.ts` | Discovers each layer's `server/tasks/*.ts` and `server/sitemaps/*.ts`, generates `#framework/tasks` / `#framework/sitemaps`, registers the `knit:scheduler` Nitro task (every minute via `scheduledTasks`), and types `ctx.db` in tasks |
-| `packages/core/server/lib/security/` + `server/middleware/00.security.ts` + `server/plugins/knit-security.ts` + `app/plugins/knit-csp.server.ts` | Security headers, the origin-based CSRF guard for `/api/**`, and the nonce CSP (stamps rendered HTML and unhead tags) |
-| `packages/core/server/lib/tasks/` | Tasks framework: `defineTask`, `enqueue`, the `knit_task` table (`schema.ts`, re-exported from core's schema), queue ops, worker and cron scheduler. `server/plugins/00.knit-tasks.ts` wires it into Nitro |
-| `packages/core/server/lib/{cache,storage,sitemap,feeds}/` | Cache over unstorage, file storage + `fileColumn`, sitemap/feed rendering. Nitro wrappers are in `server/utils/{cache,storage,sitemap,feeds,flash,tasks,security}.ts` |
-| `packages/core/shared/{files,flash}.ts`, `shared/utils/humanize.ts` | `StoredFile`, `FILE_WIDGET`, the flash cookie contract, and humanize filters (auto-imported on both sides) |
-| `packages/core/app/components/KnitFileInput.vue`, `app/plugins/knit-flash.ts`, `app/composables/useFlash.ts` | File field input (`UFileUpload`) and flash toasts |
-| `layers/example-blog/` | Reference app: schema, `admin.ts`, API routes, tasks (`server/tasks/blog.ts`), sitemap, RSS/Atom feeds, `/blog` pages |
+| `vitest.config.ts`, `tsconfig.test.json`, `packages/*/test/` | Test projects (`unit`, `e2e`) and the typecheck config for test code |
+| **CLI & apps** | |
+| `packages/cli/src/` | `project.ts` (Nuxt config, layers, `.env`), `database.ts`, `drizzle.ts`, `fixtures.ts`, `auth.ts`, `custom-commands.ts`, `platform.ts`, `deploy-checks.ts`, `commands/*` |
+| `layers/example-blog/` | Reference app: schema with meta/signals/`fileColumn`, `admin.ts` showing every option, seed, custom command, tasks, sitemap, feeds, `/blog` pages, a test |
 | `apps/web/` | The consuming project; extends core and the layers |
 
 ## Commands
@@ -128,16 +115,16 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 - **Signal receivers and `clean()` must use the `db` they are given.** Model writes run in a transaction; on PGlite, querying the outer `useDB()` from inside it waits for the transaction to finish, which deadlocks.
 - **Model errors are h3 errors by duck typing.** `ValidationError` / `DoesNotExistError` set a static `__h3_error__` flag so Nitro returns their status and `data.issues` in production. A plain `Error` subclass would be masked as a 500 "Server Error".
 - **One drizzle-orm instance.** `pg` and `@types/pg` are root devDependencies so every workspace package resolves drizzle-orm with the same peer set. Without them, pnpm creates a second drizzle-orm copy and tables from one layer stop type-checking against another.
-- **`createAuth()` is typed for PGlite.** Callers pass `FrameworkDatabase` through a cast (`server/utils/auth.ts`, `packages/cli/src/auth.ts`); BetterAuth's adapter only uses the shared pg-core API.
+- **Database types:** library code takes `PgDatabase<PgQueryResultHKT, S>` (or `FrameworkDatabase<S>`), never `PgliteDatabase`, so it works on both backends. Close with `closeDatabase(db)`, not `db.$client.close()`.
 - **`manage` discovers custom commands only for unknown names and `--help`** (it has to evaluate the Nuxt config). Built-in commands start without that cost.
 - **`inspectdb` writes to `<layer>/.inspectdb/`**, a dot-folder that TypeScript globs and Nuxt skip, because drizzle-kit sometimes emits code that doesn't compile.
 - **`assertAdminPermission` relies on the session the admin guard put in `event.context`** and on `useEvent()` (Nitro `experimental.asyncContext`, enabled in core). Pass the event explicitly outside `/api/_admin`.
 - **Localhost cookies ignore the port.** Two Knit dev servers on `localhost:3000` and `localhost:3001` overwrite each other's session cookie in the same browser. Use `http://<name>.localhost:<port>` (or `127.0.0.1`) to keep them apart.
 - **Drizzle renders columns unqualified inside `` sql`…` `` templates.** In correlated subqueries, write the table-qualified names literally.
 - **Admin pages for one record live in `pages/admin/[model]/[id]/`** (`index.vue` is the change form, `history.vue` the history). A `[id].vue` next to an `[id]/` folder would turn the change form into a parent route.
+- **Vue's global `useModel` shadows the server one** in typechecking (Vue's `v-model` helper). Server files that use the model service import it explicitly: `import { useModel } from '<core>/server/utils/models'`.
 - **Admin writes must log.** New write endpoints call `adminLog(event, [...])` (server/utils/admin.ts) so history stays complete.
 - **List filters are whitelisted.** `buildAdminWhere` only honours `f.<field>` params for `listFilter` fields and the `dateHierarchy` field. Export, the list and the date bar share it, so they always agree.
-- **Testing in the shared browser:** auth cookies are per host, not per port, so two dev servers on `localhost` log each other out. Use a distinct host such as `http://<name>.localhost:<port>`.
 - **Task files run outside Nitro too.** `manage worker` / `runtask` import `server/tasks/*.ts` with tsx, where there are no auto-imports. Inside them, import `defineTask` from `@framework/core/tasks` (Nitro auto-imports its own `defineTask`, which is a different thing), use `ctx.db` instead of `useDB()`, and import tables from the schema file.
 - **CSRF guard:** cookie-carrying cross-site `POST`/`PUT`/`PATCH`/`DELETE` to `/api/**` get 403. When testing with curl, either send no `Origin` header or send the server's own origin. Webhooks need `NUXT_KNIT_SECURITY_CSRF_EXEMPT`.
 - **CSP:** inline scripts need the per-request nonce. Anything Nuxt/unhead renders is stamped automatically. For hand-written inline `<script>` in server output, use `useCspNonce(event)`. Third-party origins go in `NUXT_KNIT_SECURITY_CSP_EXTRA`.
@@ -153,7 +140,6 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
    Prove a regression test can fail (break the code, watch it go red) before trusting it.
 2. Schema change: run `pnpm manage makemigrations` (it should print "No schema changes" afterwards) and `pnpm manage migrate`.
 3. Admin or API change: `pnpm dev`, sign in at `/admin/login` with a superuser, and exercise list, create (including a validation error), edit and delete, in both light and dark mode. The admin sidebar hides below the `lg` breakpoint (1024px).
-4. Security-sensitive change: confirm that `/api/_admin` returns 401 when signed out and 403 for a non-admin, and that a staff user in a group only sees (and can only write) what the group grants.
-5. Auth emails: with the console mailer the verification/reset links print in the `pnpm dev` terminal.
-4. Security-sensitive change: confirm that `/api/_admin` returns 401 when signed out and 403 for a non-admin.
-5. Rendering change: check that the page has no CSP violations in the browser console, in both dev and `node apps/web/.output/server/index.mjs`.
+4. Security-sensitive change: `/api/_admin` returns 401 when signed out and 403 for a non-admin; a staff user in a group only sees (and can only write) what the group grants. The e2e suite covers these.
+5. Auth emails: with the console mailer, verification/reset links print in the `pnpm dev` terminal.
+6. Rendering change: no CSP violations in the browser console, in both dev and `node apps/web/.output/server/index.mjs`.
