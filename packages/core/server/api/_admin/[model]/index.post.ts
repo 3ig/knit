@@ -1,24 +1,18 @@
 import type { AdminRow } from '../../../../shared/admin'
-import { adminSchemas, toIssues } from '../../../lib/admin/validation'
+// Explicit: Vue also exports a global `useModel` (v-model helper) that shadows the auto-import.
+import { useModel } from '../../../utils/models'
 
+/**
+ * Create. Goes through `useModel`, so the model's validators, `clean()` and save signals run
+ * exactly as they do for application code; `fields` keeps the admin's read-only rules.
+ */
 export default defineEventHandler(async (event): Promise<AdminRow> => {
   const { model, info } = resolveAdminModel(event)
   assertAdminPermission(info, 'create')
 
-  const parsed = adminSchemas(model.table, info).insert.safeParse(await readBody(event))
-  if (!parsed.success) throw adminValidationError(toIssues(parsed.error))
-
-  let row: AdminRow | undefined
-  try {
-    ;[row] = (await useDB()
-      .insert(model.table)
-      .values(parsed.data as typeof model.table.$inferInsert)
-      .returning(info.columns)) as AdminRow[]
-  }
-  catch (error) {
-    translateDbError(error, info)
-  }
-  if (!row) throw createError({ statusCode: 500, statusMessage: 'Insert returned no row' })
+  const body = await readBody(event)
+  const created = await useModel(model.table).createFromInput(body, { fields: info.writableKeys })
+  const row = adminRowView(info, created)
 
   const id = row[info.meta.primaryKey]
   await adminLog(event, [{
@@ -26,7 +20,7 @@ export default defineEventHandler(async (event): Promise<AdminRow> => {
     objectId: String(id),
     objectRepr: adminRowRepr(info, row, id),
     actionFlag: 'add',
-    changeMessage: { fields: Object.keys(parsed.data) },
+    changeMessage: { fields: Object.keys(body ?? {}).filter(k => info.writableKeys.includes(k)) },
   }])
   setResponseStatus(event, 201)
   return row

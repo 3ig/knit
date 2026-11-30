@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm'
-import type { AdminRow } from '../../../../shared/admin'
-
+// Explicit: Vue also exports a global `useModel` (v-model helper) that shadows the auto-import.
+import { useModel } from '../../../utils/models'
+/** Delete one row through `useModel` (delete signals run in the same transaction). */
 export default defineEventHandler(async (event) => {
   const { model, info } = resolveAdminModel(event)
   assertAdminPermission(info, 'delete')
@@ -13,22 +13,11 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  let deleted: AdminRow[] = []
-  try {
-    deleted = (await useDB()
-      .delete(model.table)
-      .where(eq(info.primaryColumn, id))
-      .returning(info.columns)) as AdminRow[]
-  }
-  catch (error) {
-    translateDbError(error, info)
-  }
-  if (!deleted.length) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
-
+  const deleted = adminRowView(info, await useModel(model.table).delete(id))
   await adminLog(event, [{
     model: info.meta.slug,
     objectId: id,
-    objectRepr: adminRowRepr(info, deleted[0], id),
+    objectRepr: adminRowRepr(info, deleted, id),
     actionFlag: 'delete',
   }])
   return { deleted: true }

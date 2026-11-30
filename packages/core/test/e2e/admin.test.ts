@@ -91,6 +91,37 @@ describe('first run → admin API', () => {
     expect((await admin.get(`/api/_admin/blog_post/${post.data.id}`)).status).toBe(404)
   })
 
+  it('runs model validators, clean() and signals for admin writes (useModel)', async () => {
+    const badSlug = await admin.post<{ data: { issues: { path: string }[] } }>('/api/_admin/blog_category', { name: 'Bad', slug: 'Not A Slug' })
+    expect(badSlug.status).toBe(422)
+    expect(badSlug.data.data.issues[0]?.path).toBe('slug')
+
+    const noBody = await admin.post<{ data: { issues: { path: string, message: string }[] } }>('/api/_admin/blog_post', { title: 'Draft one', slug: 'draft-one', published: true })
+    expect(noBody.status).toBe(422)
+    expect(noBody.data.data.issues).toEqual([{ path: 'body', message: 'A published post needs a body.' }])
+
+    const ok = await admin.post<{ id: number, title: string, publishedAt: string | null }>('/api/_admin/blog_post', {
+      title: '   Trimmed by a signal   ',
+      slug: 'signals',
+      body: 'Hello',
+      published: true,
+    })
+    expect(ok.status).toBe(201)
+    expect(ok.data.title).toBe('Trimmed by a signal') // preSave signal
+    expect(ok.data.publishedAt).not.toBeNull() // clean() stamps the publication date
+
+    const short = await admin.patch<{ data: { issues: { path: string }[] } }>(`/api/_admin/blog_post/${ok.data.id}`, { title: 'x' })
+    expect(short.status).toBe(422)
+    expect(short.data.data.issues[0]?.path).toBe('title')
+  })
+
+  it('records admin history for every write', async () => {
+    const log = await admin.get<{ items: { actionFlag: string, objectRepr: string }[] }>('/api/_admin/log-entries?perPage=100')
+    expect(log.status).toBe(200)
+    const flags = new Set(log.data.items.map(i => i.actionFlag))
+    expect([...flags]).toEqual(expect.arrayContaining(['add', 'change', 'delete']))
+  })
+
   it('respects per-model permissions', async () => {
     expect((await admin.post('/api/_admin/users', { email: 'x@example.com' })).status).toBe(403)
   })

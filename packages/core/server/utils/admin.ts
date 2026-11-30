@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import type { PgColumn } from 'drizzle-orm/pg-core'
-import type { AdminValidationIssue } from '../../shared/admin'
+import type { AdminRow, AdminValidationIssue } from '../../shared/admin'
 import {
   getAdminModel,
   logAdminEntries,
@@ -114,6 +114,15 @@ export async function adminActor(event: H3Event): Promise<AdminActionUser> {
 }
 
 /** How a row is labelled in history and messages (Django: `str(obj)`). */
+/**
+ * Trims a full row (e.g. from `useModel`) to the columns the admin shows, so `exclude`d
+ * fields never leave the server.
+ */
+export function adminRowView(info: IntrospectedModel, row: object): AdminRow {
+  const source = row as Record<string, unknown>
+  return Object.fromEntries(Object.keys(info.columns).map(key => [key, source[key]])) as AdminRow
+}
+
 export function adminRowRepr(info: IntrospectedModel, row: Record<string, unknown> | undefined, fallbackId: unknown): string {
   const value = row?.[info.meta.displayField]
   return value === null || value === undefined || value === '' ? `${info.meta.label} ${String(fallbackId)}` : String(value)
