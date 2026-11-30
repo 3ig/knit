@@ -3,6 +3,7 @@
  */
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core'
+import { isFileColumn } from '../../../shared/files'
 import type {
   AdminFieldMeta,
   AdminFieldsetMeta,
@@ -57,6 +58,7 @@ function humanize(value: string): string {
 
 function inferWidget(key: string, column: PgColumn, isRelation: boolean): AdminWidget {
   if (isRelation) return 'relation'
+  if (isFileColumn(column)) return 'file'
   const type = column.columnType
   if (column.enumValues?.length) return 'select'
   if (type === 'PgBoolean') return 'boolean'

@@ -13,6 +13,7 @@ export type AdminWidget =
   | 'relation'
   | 'rawId'
   | 'json'
+  | 'file'
 
 /** Semantic Nuxt UI colors usable for admin buttons. */
 export type AdminColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'

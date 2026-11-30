@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AdminChoice, AdminFieldMeta } from '#framework/admin-types'
+import { isStoredFile, type StoredFile } from '#framework/files-types'
 
 const props = defineProps<{
   field: AdminFieldMeta
@@ -7,6 +8,11 @@ const props = defineProps<{
 }>()
 
 const model = defineModel<unknown>()
+
+const file = computed<StoredFile | null>({
+  get: () => (isStoredFile(model.value) ? model.value : null),
+  set: (v) => { model.value = v },
+})
 
 const text = computed<string>({
   get: () => (model.value === null || model.value === undefined ? '' : String(model.value)),
@@ -104,6 +110,8 @@ function pickRaw(choice: AdminChoice): void {
 
 <template>
   <USwitch v-if="field.widget === 'boolean'" v-model="bool" :disabled="disabled" />
+
+  <KnitFileInput v-else-if="field.widget === 'file'" v-model="file" :disabled="disabled" class="w-full" />
 
   <UInputNumber
     v-else-if="field.widget === 'number' || (field.widget === 'relation' && !target)"

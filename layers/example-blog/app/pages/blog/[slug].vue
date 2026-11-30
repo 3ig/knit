@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { fileUrl } from '#framework/files-types'
+
 const route = useRoute()
 const slug = computed(() => String(route.params.slug))
 const { data: post, error } = await useFetch(() => `/api/blog/posts/${slug.value}`)
@@ -11,6 +13,12 @@ useHead({ title: () => post.value?.title ?? 'Post' })
   <UContainer v-if="post" class="space-y-6 py-12">
     <UButton to="/blog" icon="i-lucide-arrow-left" color="neutral" variant="link" label="All posts" class="px-0" />
     <article class="space-y-4">
+      <img
+        v-if="post.cover"
+        :src="fileUrl(post.cover)"
+        :alt="post.title"
+        class="aspect-[2/1] w-full rounded-lg object-cover"
+      >
       <h1 class="text-3xl font-bold text-highlighted">
         {{ post.title }}
       </h1>

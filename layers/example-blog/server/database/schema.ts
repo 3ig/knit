@@ -1,5 +1,6 @@
 import { relations } from 'drizzle-orm'
 import { boolean, index, integer, pgTable, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core'
+import { fileColumn } from '@framework/core/fields'
 import { defineModelMeta, signals, ValidationError } from '@framework/core/models'
 import { user } from '@framework/core/schema'
 
@@ -18,6 +19,8 @@ export const post = pgTable(
     title: varchar('title', { length: 200 }).notNull(),
     slug: varchar('slug', { length: 220 }).notNull().unique(),
     body: text('body').notNull().default(''),
+    /** Optional cover image (Django: `ImageField`); the admin shows an upload widget. */
+    cover: fileColumn('cover'),
     published: boolean('published').notNull().default(false),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     categoryId: integer('category_id').references(() => category.id, { onDelete: 'set null' }),

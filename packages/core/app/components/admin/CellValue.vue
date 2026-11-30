@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AdminFieldMeta } from '#framework/admin-types'
+import { fileUrl, isStoredFile } from '#framework/files-types'
 
 const props = defineProps<{
   field: AdminFieldMeta
@@ -32,6 +33,15 @@ const text = computed(() => {
     time-style="short"
   />
   <NuxtTime v-else-if="field.widget === 'date'" :datetime="String(value)" date-style="medium" />
+  <ULink
+    v-else-if="field.widget === 'file' && isStoredFile(value)"
+    :to="fileUrl(value)"
+    target="_blank"
+    class="inline-flex max-w-xs items-center gap-1 text-primary hover:underline"
+  >
+    <UIcon name="i-lucide-paperclip" class="size-3.5 shrink-0" />
+    <span class="truncate">{{ value.name }}</span>
+  </ULink>
   <ULink
     v-else-if="(field.widget === 'relation' || field.widget === 'rawId') && field.relation?.model"
     :to="`/admin/${field.relation.model}/${encodeURIComponent(String(value))}`"

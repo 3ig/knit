@@ -2,7 +2,6 @@
  * File storage (Django `default_storage` + `FileField`) over unstorage: local filesystem by
  * default, any S3-compatible bucket via env. Framework-agnostic.
  */
-import { jsonb } from 'drizzle-orm/pg-core'
 import { createStorage, type Storage } from 'unstorage'
 import fsDriver from 'unstorage/drivers/fs'
 import s3Driver from 'unstorage/drivers/s3'
@@ -23,10 +22,6 @@ export interface StorageSettings {
   }
 }
 
-/** Drizzle column holding a stored file's metadata (jsonb): `avatar: fileColumn('avatar')`. */
-export function fileColumn(name: string) {
-  return jsonb(name).$type<StoredFile>()
-}
 
 export function createFileStorage(settings: StorageSettings): Storage {
   if (settings.driver === 's3') {
@@ -109,3 +104,5 @@ export async function deleteFile(storage: Storage, key: string): Promise<void> {
   await storage.removeItem(key)
   await storage.removeItem(`${META_PREFIX}/${key}.json`)
 }
+
+export { fileColumn } from './column'

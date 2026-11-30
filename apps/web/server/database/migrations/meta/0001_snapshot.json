@@ -1,5 +1,5 @@
 {
-  "id": "939fbb5c-9928-4e8a-8a16-f731dc531076",
+  "id": "d8fe52d8-8af6-4808-b7ba-5ac451332e40",
   "prevId": "6e302c50-5e4a-4d04-92aa-bd940451c59b",
   "version": "7",
   "dialect": "postgresql",
@@ -1066,6 +1066,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "cover": {
+          "name": "cover",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "published": {
           "name": "published",

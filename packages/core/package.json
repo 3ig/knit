@@ -31,7 +31,8 @@
     "./sitemap": "./server/lib/sitemap/index.ts",
     "./feeds": "./server/lib/feeds/index.ts",
     "./files-types": "./shared/files.ts",
-    "./kernel/platform": "./kernel/platform.ts"
+    "./kernel/platform": "./kernel/platform.ts",
+    "./fields": "./server/lib/storage/column.ts"
   },
   "scripts": {
     "postinstall": "nuxt prepare",

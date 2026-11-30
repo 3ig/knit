@@ -12,8 +12,6 @@ export type Report = (level: Level, message: string, hint?: string) => void
 const MIN_SECRET_LENGTH = 32
 const MIN_SECRET_UNIQUE = 5
 
-/** Mail backend settings: the first of these runtimeConfig paths that is set wins. */
-const MAIL_BACKEND_PATHS = ['knit.mail.backend', 'knit.email.backend', 'knit.mailer.backend', 'knit.mail.driver', 'knit.email.driver'] as const
 
 export function runDeployChecks(config: ProjectConfig['runtimeConfig'], report: Report): void {
   const secret = process.env.NUXT_BETTER_AUTH_SECRET ?? configString(config, 'betterAuth.secret')
@@ -70,11 +68,16 @@ export function runDeployChecks(config: ProjectConfig['runtimeConfig'], report: 
   if (migrate === 'always') report('warn', 'Migrations are applied at server start (NUXT_FRAMEWORK_AUTO_MIGRATE=always)', 'Fine for a single instance; otherwise run `pnpm manage migrate` during deploy.')
   else report('ok', `Auto-migrate: ${migrate} (run \`pnpm manage migrate\` during deploy)`)
 
-  const mailPath = MAIL_BACKEND_PATHS.find(p => configValue(config, p) !== undefined && configValue(config, p) !== '')
-  const mail = mailPath ? configString(config, mailPath) : ''
-  if (!mail) report('warn', 'No mail backend configured; emails go to the console', 'Configure an SMTP/API mail backend for password resets and notifications.')
-  else if (mail === 'console' || mail === 'memory') report('error', `The mail backend is "${mail}" (${mailPath})`, 'Emails would never reach users. Configure an SMTP/API backend.')
-  else report('ok', `Mail backend: ${mail}`)
+  // Same resolution as `mailSettingsFrom` (core server/lib/mail): an explicit mailer wins,
+  // otherwise SMTP when a URL is configured, otherwise the console.
+  const mailer = process.env.NUXT_MAIL_MAILER || configString(config, 'mail.mailer')
+  const mailUrl = process.env.NUXT_MAIL_URL || configString(config, 'mail.url')
+  const mail = mailer || (mailUrl ? 'smtp' : 'console')
+  if (mail === 'console' || mail === 'memory') {
+    report('error', `Email uses the "${mail}" mailer`, 'Emails would never reach users. Set NUXT_MAIL_URL=smtp://… (or NUXT_MAIL_MAILER).')
+  }
+  else if (mail === 'smtp' && !mailUrl) report('error', 'NUXT_MAIL_MAILER=smtp but NUXT_MAIL_URL is not set')
+  else report('ok', `Email: ${mail}`)
 
   const tasks = configString(config, 'knit.tasks.backend', 'immediate')
   if (tasks === 'immediate') report('warn', 'Tasks use the immediate backend (run inline in the request)', 'Set NUXT_KNIT_TASKS_BACKEND=database for retries and background work.')

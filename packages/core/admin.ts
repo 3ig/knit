@@ -1,6 +1,6 @@
 import { inArray } from 'drizzle-orm'
 import { AdminActionError, registerAdminModel } from './server/lib/admin'
-import { adminLogEntry, authGroup, session, user } from './server/database/schema'
+import { adminLogEntry, authGroup, knitTask, session, user } from './server/database/schema'
 
 const isBanned = (row: { banned: boolean | null, banExpires: Date | null }): boolean =>
   Boolean(row.banned) && (!row.banExpires || new Date(row.banExpires).getTime() > Date.now())
@@ -148,3 +148,37 @@ registerAdminModel(authGroup, {
   readonlyFields: ['createdAt', 'updatedAt'],
   help: { name: 'Assign this group\'s permissions and members at /admin/auth/groups.' },
 })
+
+// Task queue monitor (Django 6.0 Tasks, database backend): inspect, retry or clean up jobs.
+registerAdminModel(knitTask, {
+  slug: 'tasks',
+  icon: 'i-lucide-list-checks',
+  group: 'Administration',
+  label: 'Task',
+  listDisplay: ['name', 'status', 'attempts', 'runAt', 'finishedAt', 'error'],
+  searchFields: ['name', 'id', 'error'],
+  ordering: ['-createdAt'],
+  displayField: 'name',
+  listFilter: ['status', 'name', 'runAt'],
+  dateHierarchy: 'createdAt',
+  readonlyFields: ['id', 'name', 'status', 'attempts', 'result', 'error', 'startedAt', 'finishedAt', 'lockedBy', 'createdAt', 'updatedAt'],
+  help: { payload: 'JSON passed to the task. Editable while the task is pending.' },
+  permissions: { create: false },
+  actions: [
+    {
+      name: 'retry',
+      label: 'Retry selected',
+      icon: 'i-lucide-rotate-ccw',
+      confirm: 'Queue the selected tasks to run again now?',
+      async handler({ ids, db }) {
+        const rows = await db
+          .update(knitTask)
+          .set({ status: 'pending', attempts: 0, error: null, lockedBy: null, runAt: new Date() })
+          .where(inArray(knitTask.id, ids.map(String)))
+          .returning({ id: knitTask.id })
+        return { message: `${rows.length} task(s) queued to run again.` }
+      },
+    },
+  ],
+})
+

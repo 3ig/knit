@@ -3,6 +3,10 @@ import type { CommandPaletteGroup, CommandPaletteItem, NavigationMenuItem } from
 
 const { data: index, models } = await useAdminIndex()
 const config = useAdminConfig()
+const { isSuperuser, can } = useAuth()
+// Group & permission management (Django admin's Groups + user permissions screens).
+const canManagePermissions = computed(() => isSuperuser.value || can('auth.view_group'))
+const permissionsLink = { label: 'Permissions', icon: 'i-lucide-key-round', to: '/admin/auth' }
 
 useHead({ titleTemplate: t => (t ? `${t} · ${config.value.title}` : config.value.title) })
 
@@ -16,6 +20,7 @@ const navGroups = computed<NavigationMenuItem[][]>(() => [
       to: `/admin/${m.slug}`,
       badge: { label: String(m.count), color: 'neutral' as const, variant: 'subtle' as const },
     })),
+    ...(group.name === 'Authentication' && canManagePermissions.value ? [permissionsLink] : []),
   ]),
 ])
 
@@ -30,6 +35,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     items: [
       { label: 'Dashboard', icon: 'i-lucide-layout-dashboard', to: '/admin' },
       ...models.value.map(m => ({ label: m.labelPlural, suffix: m.group, icon: m.icon, to: `/admin/${m.slug}` })),
+      ...(canManagePermissions.value ? [{ ...permissionsLink, suffix: 'Authentication' }] : []),
     ],
   },
   {

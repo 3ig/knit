@@ -77,6 +77,7 @@ CREATE TABLE "blog_tag" (
 	CONSTRAINT "blog_tag_name_unique" UNIQUE("name")
 );
 --> statement-breakpoint
+ALTER TABLE "blog_post" ADD COLUMN "cover" jsonb;--> statement-breakpoint
 ALTER TABLE "admin_log_entry" ADD CONSTRAINT "admin_log_entry_user_id_auth_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."auth_user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "auth_group_permissions" ADD CONSTRAINT "auth_group_permissions_group_id_auth_group_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."auth_group"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "auth_group_permissions" ADD CONSTRAINT "auth_group_permissions_permission_id_auth_permission_id_fk" FOREIGN KEY ("permission_id") REFERENCES "public"."auth_permission"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

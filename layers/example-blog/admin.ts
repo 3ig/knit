@@ -36,12 +36,13 @@ registerAdminModel(post, {
   prepopulatedFields: { slug: 'title' },
   rawIdFields: ['authorId'],
   fieldsets: [
-    { title: 'Content', fields: ['title', 'slug', 'body'] },
+    { title: 'Content', fields: ['title', 'slug', 'body', 'cover'] },
     { title: 'Publishing', description: 'Controls when and where the post appears.', fields: ['published', 'publishedAt', 'categoryId'] },
     { title: 'Advanced', fields: ['authorId'], collapsible: true, collapsed: true },
   ],
   help: {
     slug: 'Used in the post URL. Filled in from the title while creating.',
+    cover: 'PNG, JPEG, WebP or AVIF; shown at the top of the post.',
     published: 'Only published posts appear on the site.',
     publishedAt: 'Shown as the post date. Leave empty to hide it.',
     authorId: 'User id of the author. Use the search button to look one up.',

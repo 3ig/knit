@@ -15,7 +15,7 @@ export interface StoredFile {
   type: string
 }
 
-/** Admin widget type for file columns; reserved for the admin form integration. */
+/** Admin widget type for file columns (inferred automatically for `fileColumn()`). */
 export const FILE_WIDGET = 'file' as const
 export type FileWidget = typeof FILE_WIDGET
 
@@ -36,4 +36,16 @@ export function isStoredFile(value: unknown): value is StoredFile {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
   return typeof v.key === 'string' && typeof v.name === 'string' && typeof v.size === 'number' && typeof v.type === 'string'
+}
+
+/**
+ * Marks a column built by `fileColumn()` so the admin can infer the file widget.
+ * Stored on the column's config object (which drizzle shares between builder and column);
+ * `Symbol.for` keeps it working across duplicated module instances.
+ */
+export const FILE_COLUMN_MARK: unique symbol = Symbol.for('knit.fileColumn') as never
+
+export function isFileColumn(column: unknown): boolean {
+  const config = (column as { config?: Record<symbol, unknown> } | null)?.config
+  return Boolean(config && config[FILE_COLUMN_MARK])
 }

@@ -3,6 +3,9 @@
  * and exercises first-run setup, auth and the admin REST API over HTTP.
  */
 import { randomBytes } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setup, url } from '@nuxt/test-utils/e2e'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -13,6 +16,8 @@ Object.assign(process.env, {
   NUXT_FRAMEWORK_AUTO_MIGRATE: 'always',
   NUXT_FRAMEWORK_ALLOW_SETUP: 'always',
   NUXT_BETTER_AUTH_SECRET: randomBytes(32).toString('base64'),
+  // Keep uploads out of the app's real .data/uploads.
+  NUXT_KNIT_STORAGE_DIR: mkdtempSync(join(tmpdir(), 'knit-e2e-uploads-')),
 })
 
 await setup({
@@ -120,6 +125,27 @@ describe('first run → admin API', () => {
     expect(log.status).toBe(200)
     const flags = new Set(log.data.items.map(i => i.actionFlag))
     expect([...flags]).toEqual(expect.arrayContaining(['add', 'change', 'delete']))
+  })
+
+  it('uploads a file and stores it on a fileColumn through the admin', async () => {
+    const form = new FormData()
+    form.append('file', new Blob(['%PNG-fake'], { type: 'image/png' }), 'cover.png')
+    const upload = await fetch(url('/api/_framework/files'), {
+      method: 'POST',
+      headers: { cookie: admin.cookies, origin: new URL(url('/')).origin },
+      body: form,
+    })
+    expect(upload.status).toBe(201)
+    const { files } = await upload.json() as { files: { key: string, name: string, type: string }[] }
+    expect(files[0]).toMatchObject({ name: 'cover.png', type: 'image/png' })
+
+    const post = await admin.post<{ id: number, cover: { key: string } | null }>('/api/_admin/blog_post', { title: 'With cover', slug: 'with-cover', cover: files[0] })
+    expect(post.status).toBe(201)
+    expect(post.data.cover?.key).toBe(files[0]!.key)
+
+    const served = await fetch(url(`/api/_framework/files/${files[0]!.key}`))
+    expect(served.status).toBe(200)
+    expect(await served.text()).toBe('%PNG-fake')
   })
 
   it('respects per-model permissions', async () => {
