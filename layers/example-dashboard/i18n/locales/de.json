@@ -2,7 +2,7 @@
   "dashboard": {
     "title": "Dashboard",
     "badge": "Im Browser gerendert",
-    "intro": "Diese Seite ist eine SPA: Die Ebene setzt knit: { spa: true }, deshalb rendert sie in Ihrem Browser.",
+    "intro": "Diese Seite ist eine SPA: Ihre Ebene setzt knit.spa, deshalb rendert sie in Ihrem Browser.",
     "published": "Veröffentlichte Beiträge",
     "latest": "Neuester Beitrag",
     "browser": "Ihr Browser",

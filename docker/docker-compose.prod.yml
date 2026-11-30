@@ -1,0 +1,44 @@
+# Single-server production example: Knit + Postgres.
+#
+#   cp docker/.env.production.example docker/.env.production   # then fill in the secrets
+#   docker compose -f docker/docker-compose.prod.yml --env-file docker/.env.production up -d --build
+#
+# See docs/deployment.md. Put a TLS-terminating proxy (Caddy, nginx, Traefik…) in front.
+
+name: knit-prod
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      DATABASE_URL: postgres://knit:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/knit
+    ports:
+      - "${KNIT_APP_PORT:-3000}:3000"
+    volumes:
+      - app-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: knit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: knit
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U knit -d knit"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  app-data:
+  postgres-data:

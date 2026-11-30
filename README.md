@@ -64,6 +64,41 @@ What you get:
 - **Tested and typed.** Strict TypeScript everywhere, a test framework with factories and an HTTP client, and CI out of the box.
 - **Built for agents.** `AGENTS.md`, and MCP servers for Nuxt, Nuxt UI and BetterAuth, are configured for Claude Code, Cursor and VS Code.
 
+## Apps are Nuxt layers
+
+Django's best idea is the **app**: a self-contained folder with its models, admin, views, templates, management commands and tests, which you plug into a project by adding it to `INSTALLED_APPS`. Knit gets the same thing from [Nuxt layers](https://nuxt.com/docs/getting-started/layers), a Nuxt feature that lets one project *extend* other directories that each look like a small Nuxt app.
+
+```text
+apps/web/nuxt.config.ts        extends: ['@framework/core', '../../layers/blog', '../../layers/shop']
+                                         └──────┬───────┘   └──────┬──────────┘   └──────┬──────────┘
+                                          django.contrib        your app             your app
+```
+
+Nuxt already merges every layer's **pages, components, composables, API routes, server middleware, plugins, translations and config**. Knit adds Django's conventions on top. Its kernel scans each layer for these files and wires them up, so dropping a file into an app is all it takes:
+
+| Put this in a layer | Django equivalent | Knit turns it into |
+| --- | --- | --- |
+| `server/database/schema.ts` | `models.py` | Tables merged into one typed `useDB()`, migrations, `useModel` |
+| `admin.ts` | `admin.py` | Admin screens, auto-discovered at startup |
+| `server/resources/*.ts` | DRF viewsets | Public REST APIs + OpenAPI |
+| `server/tasks/*.ts` | tasks | Background and cron jobs |
+| `commands/*.ts` | `management/commands/` | `pnpm manage <name>` |
+| `server/database/seed.ts` | fixtures / data migrations | `pnpm manage seed` |
+| `app/pages/**`, `app/components/**` | `templates/`, views | Routes and components (plain Nuxt) |
+| `i18n/locales/*.json` | `locale/` | Translations, including model names |
+| `test/*.test.ts` | `tests.py` | Picked up by `pnpm test` |
+| `knit: { spa: true }` in `nuxt.config.ts` | — | The app's pages render client-side |
+
+What that buys you:
+
+- **One project, many apps, one type system.** Each app's tables merge into a single schema, so a query in one app joins another app's tables with full types (`useDB().query.post.findMany({ with: { author: true } })` spans `blog` and core's `auth`).
+- **Override like Django templates.** Your project (`apps/web`) always wins: define a page, component or translation with the same name and it replaces the one from an app or from core. Between layers, the one listed earlier in `extends` wins (list an app before `@framework/core` to replace a core component); for translations, every app beats core.
+- **Apps are packages.** A layer is a folder with a `package.json`, so a "reusable app" is just a package. Share it across projects or publish it to npm, and install it with one line in `extends`.
+- **The framework is an app too.** `@framework/core` is itself a layer, which is why the admin, auth and accounts pages work exactly like your own code, and can be overridden the same way.
+- **New apps in one command.** `pnpm manage startapp shop` creates `layers/shop/` with a model, an admin registration and a command, and adds it to `extends` (your `INSTALLED_APPS`).
+
+[How Knit works](docs/architecture.md) shows what happens at build time, and [`layers/example-blog`](layers/example-blog) is a complete app to copy from.
+
 ## A tour
 
 | | |
@@ -77,10 +112,10 @@ What you get:
 
 | | |
 | --- | --- |
-| **Start** | [Getting started](docs/getting-started.md) · [Django → Knit](docs/django.md) · [How Knit works](docs/architecture.md) |
+| **Start** | [Getting started](docs/getting-started.md) · [Development environment](docs/development.md) · [Django → Knit](docs/django.md) · [How Knit works](docs/architecture.md) |
 | **Build** | [Models & data](docs/models.md) · [Admin](docs/admin.md) · [Resources & forms](docs/resources.md) · [Auth & permissions](docs/auth.md) · [Email](docs/email.md) · [Files](docs/files.md) |
 | **Batteries** | [Internationalization](docs/i18n.md) · [Background tasks](docs/tasks.md) · [Cache, messages & humanize](docs/utilities.md) · [Sitemaps & feeds](docs/sitemaps-and-feeds.md) · [Security](docs/security.md) |
-| **Operate** | [Logging](docs/logging.md) · [Testing](docs/testing.md) · [`manage` CLI](docs/cli.md) · [Configuration](docs/configuration.md) · [Deployment](docs/deployment.md) · [Troubleshooting](docs/troubleshooting.md) |
+| **Operate** | [Rendering modes](docs/rendering.md) · [Logging](docs/logging.md) · [Testing](docs/testing.md) · [`manage` CLI](docs/cli.md) · [Configuration](docs/configuration.md) · [Deployment](docs/deployment.md) · [Troubleshooting](docs/troubleshooting.md) |
 | **Agents** | [Working with AI agents](docs/ai-agents.md) · [AGENTS.md](AGENTS.md) |
 
 ## Everyday commands
@@ -92,6 +127,7 @@ pnpm manage makemigrations --name add_x    # after changing a schema
 pnpm manage shell                          # REPL with db, every table and useModel
 pnpm test                                  # unit + e2e tests
 pnpm check                                 # project health check (add --deploy for production)
+pnpm services                              # Postgres + Mailpit in Docker (see docs/development.md)
 ```
 
 ## Requirements

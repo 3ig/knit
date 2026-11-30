@@ -66,6 +66,7 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `packages/cli/src/` | `project.ts` (Nuxt config, layers, `.env`), `database.ts`, `drizzle.ts`, `fixtures.ts`, `auth.ts`, `custom-commands.ts`, `platform.ts`, `deploy-checks.ts`, `commands/*` |
 | `layers/example-blog/` | Reference app: schema with meta/signals/`fileColumn`, `admin.ts` showing every option, seed, custom command, tasks, sitemap, feeds, `server/resources/{posts,comments}.ts`, `/blog` pages with comments (`KnitModelForm`), a test |
 | `apps/web/` | The consuming project; extends core and the layers |
+| `docker-compose.yml`, `docker/` | Dev services (Postgres, Mailpit, optional app container); production `Dockerfile` (runtime + `tools` targets), `docker-compose.prod.yml`, `.env.production.example`. Each Dockerfile has its own `<name>.dockerignore` |
 
 ## Commands
 
@@ -148,6 +149,7 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 - **Resource row-level rules run after the lookup.** A rule containing a function is evaluated with `ctx.row`, so out-of-scope rows give 404 before the rule runs; static rules give 401/403 first. The handler is one catch-all route, so typed `$fetch` can't infer its responses: pass the type (`$fetch<ResourcePage<T>>`).
 - **Don't edit `KnitFieldInput`/`KnitModelForm` strings in place.** Their UI strings are the `KNIT_*_LABELS` defaults in `shared/resources.ts`, overridable with the `labels` props (for i18n).
 - **Relative times in SSR pages hydrate differently.** Use `<NuxtTime relative>` instead of `naturaltime()` in templates rendered on the server.
+- **vue-i18n parses `{…}` in messages as placeholders.** A literal brace in any locale string breaks that whole language at runtime; the i18n unit test compiles every core and layer locale file to catch it.
 - **Route middleware redirect loops hang SSR** instead of erroring, because Nuxt follows middleware redirects internally on the server. Any public `/admin/*` page must be exempted in *both* `admin-setup.global.ts` and `admin.global.ts`.
 
 - **vue-i18n message syntax:** `@`, `|`, `{`, `}` are special in locale JSON. A literal `@` is `{'@'}` (e.g. email placeholders); a stray `|` silently turns a message into plural forms.

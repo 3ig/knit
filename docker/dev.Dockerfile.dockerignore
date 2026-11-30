@@ -1,0 +1,2 @@
+# The dev image copies nothing (the repository is bind-mounted), so send no build context.
+*

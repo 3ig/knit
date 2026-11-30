@@ -10,3 +10,4 @@ dist
 
 # `manage inspectdb` output (review, then move into schema.ts)
 .inspectdb
+.env.production

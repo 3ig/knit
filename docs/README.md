@@ -6,6 +6,7 @@ New to Knit? Read **[Getting started](getting-started.md)**. Coming from Django?
 
 | Guide | What's in it |
 | --- | --- |
+| [Development environment](development.md) | Native Node, or Docker Compose with Postgres and Mailpit |
 | [Getting started](getting-started.md) | Install, project layout, your first app end to end |
 | [Django → Knit](django.md) | Every Django feature and its Knit equivalent |
 | [Models & data](models.md) | Tables, migrations, `useModel`, validators, `clean()`, signals, Postgres |

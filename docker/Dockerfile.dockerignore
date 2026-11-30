@@ -1,0 +1,16 @@
+# Keep the build context small and host-specific files out of the image.
+**/node_modules
+**/.nuxt
+**/.output
+**/.data
+**/.framework
+**/.inspectdb
+.git
+.github
+.claude
+.cursor
+.vscode
+.env
+**/.env
+docs/screenshots
+*.log

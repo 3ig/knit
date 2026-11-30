@@ -1,6 +1,6 @@
 # Deployment
 
-From `pnpm build` to a production server. Run `pnpm manage check --deploy` against your production environment before going live: it fails on every setting below that is unsafe or missing.
+From `pnpm build` (or a Docker image) to a production server. Run `pnpm manage check --deploy` against your production environment before going live: it fails on every setting below that is unsafe or missing.
 
 ## Checklist
 
@@ -24,6 +24,49 @@ node apps/web/.output/server/index.mjs     # listens on PORT (default 3000)
 ```
 
 `apps/web/.output` is self-contained. You can copy it to the server, but `pnpm manage` commands need the repository (the CLI reads your schemas and migrations).
+
+## Docker
+
+Everything Docker lives in [`docker/`](../docker). The production image ([`docker/Dockerfile`](../docker/Dockerfile)) is a multi-stage build: it installs with pnpm, builds the server, and ships only the self-contained `.output` (about 400 MB, on `node:24-slim`). It:
+
+- runs as the non-root `node` user on port 3000, with a `HEALTHCHECK` on `/api/_framework/health`;
+- applies pending migrations on start (`NUXT_FRAMEWORK_AUTO_MIGRATE=always`);
+- keeps the embedded database, uploads and file cache in the `/data` volume;
+- logs JSON to stdout.
+
+### Single container (embedded PGlite)
+
+```bash
+docker build -f docker/Dockerfile -t knit .
+docker run -d --name knit -p 3000:3000 -v knit-data:/data \
+  -e NUXT_BETTER_AUTH_SECRET="$(openssl rand -base64 32)" \
+  -e NUXT_BETTER_AUTH_URL=https://example.com \
+  knit
+```
+
+For the first admin, start it once with `-e NUXT_FRAMEWORK_ALLOW_SETUP=always`, create the account at `/admin/setup`, then restart without it (the wizard also turns itself off once an admin exists). PGlite means one container; for more, use Postgres.
+
+### Knit + Postgres with Docker Compose
+
+```bash
+cp docker/.env.production.example docker/.env.production   # fill in the secrets
+docker compose -f docker/docker-compose.prod.yml --env-file docker/.env.production up -d --build
+```
+
+[`docker/docker-compose.prod.yml`](../docker/docker-compose.prod.yml) runs the app and Postgres 17 with persistent volumes and restarts. Put your TLS-terminating proxy (Caddy, nginx, Traefik…) in front of port 3000 and keep the `*_TRUST_PROXY` settings on.
+
+### `manage` commands in production
+
+The `tools` target is the full workspace with the CLI. Run it on the same network as the database:
+
+```bash
+docker build -f docker/Dockerfile -t knit-tools --target tools .
+docker run --rm -it --network knit-prod_default \
+  -e DATABASE_URL=postgres://knit:<password>@postgres:5432/knit \
+  knit-tools pnpm manage createsuperuser
+```
+
+Use it the same way for `migrate` (if you set `NUXT_FRAMEWORK_AUTO_MIGRATE=never` and migrate as a release step), `dumpdata`, `changepassword` or `check --deploy`.
 
 ## See also
 

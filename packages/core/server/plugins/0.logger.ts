@@ -3,7 +3,7 @@ import type { H3Event } from 'h3'
 import { configureLogger, loggerSettingsFrom } from '../lib/logger'
 
 /** Paths that would only add noise to request logs. */
-const QUIET = /^\/(?:_nuxt|__nuxt|_ipx|favicon|api\/_nuxt_icon|_i18n)/
+const QUIET = /^\/(?:_nuxt|__nuxt|_ipx|favicon|api\/_nuxt_icon|_i18n|api\/_framework\/health)/
 
 /**
  * Logging bootstrap (runs first): configures LogLayer from `runtimeConfig.knit.log`, gives every

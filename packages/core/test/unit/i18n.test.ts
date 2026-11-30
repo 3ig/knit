@@ -72,3 +72,27 @@ describe('core locale files', () => {
     expect(bad).toEqual([])
   })
 })
+
+describe('every locale file compiles with vue-i18n', async () => {
+  // Core and every layer: one broken message (e.g. a literal `{ … }`, which vue-i18n reads as a
+  // placeholder) breaks the whole language at runtime.
+  const { baseCompile } = await import('@intlify/message-compiler')
+  const root = fileURLToPath(new URL('../../../..', import.meta.url))
+  const dirs = [
+    LOCALES_DIR,
+    ...readdirSync(join(root, 'layers')).map(layer => join(root, 'layers', layer, 'i18n/locales')),
+  ].filter(dir => { try { return readdirSync(dir).length > 0 } catch { return false } })
+
+  for (const dir of dirs) {
+    for (const file of readdirSync(dir).filter(f => f.endsWith('.json'))) {
+      it(`${dir.slice(root.length)}/${file}`, () => {
+        const messages = flatten(JSON.parse(readFileSync(join(dir, file), 'utf8')) as Messages)
+        const broken: string[] = []
+        for (const [key, message] of messages) {
+          baseCompile(message, { onError: error => broken.push(`${key}: ${error.message}`) })
+        }
+        expect(broken).toEqual([])
+      })
+    }
+  }
+})
