@@ -1,0 +1,36 @@
+import { buildCsp, effectiveFrameOptions, injectNonce } from '../lib/security'
+
+/**
+ * Content-Security-Policy with a per-request nonce (Django 6.0 CSP middleware).
+ * Every `<script>`, `<style>` and script/style `<link>` in the rendered document gets the nonce:
+ * Nuxt's entry and payload, the Nuxt UI color-mode script, island/teleport output, the dev badge.
+ * The app plugin `knit-csp.server.ts` also stamps unhead tags, so streamed responses (where
+ * Nuxt reuses the head's nonce for later chunks) are covered too.
+ */
+export default defineNitroPlugin((nitroApp) => {
+  nitroApp.hooks.hook('render:html', (html, { event }) => {
+    const settings = useSecuritySettings()
+    if (!settings.csp) return
+    const nonce = useCspNonce(event)
+    const stamp = (parts: string[]): string[] => parts.map(part => injectNonce(part, nonce))
+    html.head = stamp(html.head)
+    html.bodyPrepend = stamp(html.bodyPrepend)
+    html.body = stamp(html.body)
+    html.bodyAppend = stamp(html.bodyAppend)
+
+    const policy = buildCsp({
+      nonce,
+      dev: import.meta.dev,
+      https: isHttpsRequest(event),
+      frameOptions: effectiveFrameOptions(settings, import.meta.dev) || 'DENY',
+      extra: settings.cspExtra,
+    })
+    setResponseHeader(event, settings.cspReportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', policy)
+  })
+
+  nitroApp.hooks.hook('render:html:close', (close, { event }) => {
+    if (!event.context.knitCspNonce) return
+    const nonce = event.context.knitCspNonce
+    close.bodyAppend = close.bodyAppend.map(part => injectNonce(part, nonce))
+  })
+})

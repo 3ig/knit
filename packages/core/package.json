@@ -16,7 +16,15 @@
     "./admin/types": "./shared/admin.ts",
     "./kernel/settings": "./kernel/settings.ts",
     "./migrations": "./server/lib/migrations.ts",
-    "./setup": "./server/lib/setup.ts"
+    "./setup": "./server/lib/setup.ts",
+    "./tasks": "./server/lib/tasks/index.ts",
+    "./cache": "./server/lib/cache/index.ts",
+    "./storage": "./server/lib/storage/index.ts",
+    "./security": "./server/lib/security/index.ts",
+    "./sitemap": "./server/lib/sitemap/index.ts",
+    "./feeds": "./server/lib/feeds/index.ts",
+    "./files-types": "./shared/files.ts",
+    "./kernel/platform": "./kernel/platform.ts"
   },
   "scripts": {
     "postinstall": "nuxt prepare",
@@ -28,12 +36,16 @@
     "@iconify-json/lucide": "^1.2.161",
     "@nuxt/kit": "^4.7.0",
     "@nuxt/ui": "^4.13.1",
+    "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.29",
+    "croner": "^11.0.1",
     "drizzle-orm": "^0.45.4",
     "drizzle-zod": "^0.8.3",
+    "ioredis": "^5.11.1",
     "nuxt": "^4.7.0",
     "pathe": "^2.0.3",
     "tailwindcss": "^4.3.5",
+    "unstorage": "^1.17.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

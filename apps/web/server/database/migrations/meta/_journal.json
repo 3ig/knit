@@ -8,6 +8,13 @@
       "when": 1796044694493,
       "tag": "0000_initial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796052120696,
+      "tag": "0001_track_d_tasks",
+      "breakpoints": true
     }
   ]
 }

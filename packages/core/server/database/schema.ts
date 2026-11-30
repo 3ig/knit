@@ -77,5 +77,8 @@ export const verification = pgTable(
   t => [index('auth_verification_identifier_idx').on(t.identifier)],
 )
 
+// Platform tables (the task queue): defined next to their framework code, merged into the schema here.
+export { knitTask } from '../lib/tasks/schema'
+
 export type User = typeof user.$inferSelect
 export type Session = typeof session.$inferSelect

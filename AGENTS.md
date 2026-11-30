@@ -36,7 +36,13 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `packages/core/app/` | Admin UI: `layouts/admin.vue`, `pages/admin/**` (incl. `setup.vue` wizard), `components/admin/*`, `composables/useAuth.ts`, `composables/useAdmin.ts`, `middleware/admin-setup.global.ts` (runs first) + `admin.global.ts` |
 | `packages/core/admin.ts` | Core's own admin registrations (users) |
 | `packages/cli/src/` | `manage` CLI (citty): `project.ts` (loads Nuxt config, layers and `<app>/.env`), `drizzle.ts` (generated drizzle-kit config), `database.ts` (opens the DB with the merged schema), `commands/*` (startapp, makemigrations, migrate, showmigrations, createsuperuser, shell, check) |
-| `layers/example-blog/` | Reference app: schema, `admin.ts`, an API route |
+| `packages/core/kernel/platform.ts` + `platform-module.ts` | Discovers each layer's `server/tasks/*.ts` and `server/sitemaps/*.ts`, generates `#framework/tasks` / `#framework/sitemaps`, registers the `knit:scheduler` Nitro task (every minute via `scheduledTasks`), and types `ctx.db` in tasks |
+| `packages/core/server/lib/security/` + `server/middleware/00.security.ts` + `server/plugins/knit-security.ts` + `app/plugins/knit-csp.server.ts` | Security headers, the origin-based CSRF guard for `/api/**`, and the nonce CSP (stamps rendered HTML and unhead tags) |
+| `packages/core/server/lib/tasks/` | Tasks framework: `defineTask`, `enqueue`, the `knit_task` table (`schema.ts`, re-exported from core's schema), queue ops, worker and cron scheduler. `server/plugins/00.knit-tasks.ts` wires it into Nitro |
+| `packages/core/server/lib/{cache,storage,sitemap,feeds}/` | Cache over unstorage, file storage + `fileColumn`, sitemap/feed rendering. Nitro wrappers are in `server/utils/{cache,storage,sitemap,feeds,flash,tasks,security}.ts` |
+| `packages/core/shared/{files,flash}.ts`, `shared/utils/humanize.ts` | `StoredFile`, `FILE_WIDGET`, the flash cookie contract, and humanize filters (auto-imported on both sides) |
+| `packages/core/app/components/KnitFileInput.vue`, `app/plugins/knit-flash.ts`, `app/composables/useFlash.ts` | File field input (`UFileUpload`) and flash toasts |
+| `layers/example-blog/` | Reference app: schema, `admin.ts`, API routes, tasks (`server/tasks/blog.ts`), sitemap, RSS/Atom feeds, `/blog` pages |
 | `apps/web/` | The consuming project; extends core and the layers |
 
 ## Commands
@@ -52,6 +58,10 @@ pnpm manage startapp <name>
 pnpm manage showmigrations
 pnpm manage shell                         # REPL: db, tables, operators; top-level await
 pnpm check                                # health check; start here when something is off
+pnpm manage check --deploy                # production settings checks
+pnpm manage runtask [name] [--payload '{…}'] [--enqueue]
+pnpm manage worker [--burst]              # database task queue + cron (server must be stopped: PGlite)
+pnpm manage clearcache
 FRAMEWORK_SUPERUSER_PASSWORD=… pnpm manage createsuperuser --noinput --email a@b.c
 ```
 
@@ -77,6 +87,10 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 - **New layer files** (a schema or `admin.ts`) are picked up on restart. Restart `pnpm dev` after adding one.
 - **Every layer runs `postinstall: nuxt prepare`.** A layer's `tsconfig.json` references its own `.nuxt/`, and Vite fails to transform the layer's files if that's missing. `startapp` adds the script and a `nuxt` devDependency.
 - **Generated barrels must be valid JavaScript** (no `as const` and no type syntax). In `nuxt build` the build dir moves to `node_modules/.cache/nuxt/.nuxt`, which Nitro neither transpiles nor treats as having side effects. Whatever imports a generated barrel must also *use* its export at runtime, or production drops it (see `server/plugins/admin-registry.ts`).
+- **Task files run outside Nitro too.** `manage worker` / `runtask` import `server/tasks/*.ts` with tsx, where there are no auto-imports. Inside them, import `defineTask` from `@framework/core/tasks` (Nitro auto-imports its own `defineTask`, which is a different thing), use `ctx.db` instead of `useDB()`, and import tables from the schema file.
+- **CSRF guard:** cookie-carrying cross-site `POST`/`PUT`/`PATCH`/`DELETE` to `/api/**` get 403. When testing with curl, either send no `Origin` header or send the server's own origin. Webhooks need `NUXT_KNIT_SECURITY_CSRF_EXEMPT`.
+- **CSP:** inline scripts need the per-request nonce. Anything Nuxt/unhead renders is stamped automatically. For hand-written inline `<script>` in server output, use `useCspNonce(event)`. Third-party origins go in `NUXT_KNIT_SECURITY_CSP_EXTRA`.
+- **Platform server plugins:** `00.knit-tasks.ts` is named so that its `close` hook (which stops the in-server worker) runs before `database.ts` closes PGlite.
 - **Route middleware redirect loops hang SSR** instead of erroring, because Nuxt follows middleware redirects internally on the server. Any public `/admin/*` page must be exempted in *both* `admin-setup.global.ts` and `admin.global.ts`.
 
 ## Verifying a change
@@ -85,3 +99,4 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 2. Schema change: run `pnpm manage makemigrations` (it should print "No schema changes" afterwards) and `pnpm manage migrate`.
 3. Admin or API change: `pnpm dev`, sign in at `/admin/login` with a superuser, and exercise list, create (including a validation error), edit and delete, in both light and dark mode. The admin sidebar hides below the `lg` breakpoint (1024px).
 4. Security-sensitive change: confirm that `/api/_admin` returns 401 when signed out and 403 for a non-admin.
+5. Rendering change: check that the page has no CSP violations in the browser console, in both dev and `node apps/web/.output/server/index.mjs`.

@@ -9,13 +9,15 @@ export default defineNuxtConfig({
 
   compatibilityDate: '2026-11-01',
 
-  modules: ['@nuxt/ui', resolveLocal('./kernel/schema-module.ts')],
+  modules: ['@nuxt/ui', resolveLocal('./kernel/schema-module.ts'), resolveLocal('./kernel/platform-module.ts')],
 
   css: [resolveLocal('./app/assets/css/main.css')],
 
   alias: {
     '#framework/admin-types': resolveLocal('./shared/admin.ts'),
     '#framework/setup-types': resolveLocal('./shared/setup.ts'),
+    '#framework/files-types': resolveLocal('./shared/files.ts'),
+    '#framework/flash-types': resolveLocal('./shared/flash.ts'),
   },
 
   icon: {
@@ -32,6 +34,83 @@ export default defineNuxtConfig({
       autoMigrate: 'dev',
       /** Allow the first-admin setup wizard at /admin/setup: 'dev' | 'always' | 'never'. NUXT_FRAMEWORK_ALLOW_SETUP. */
       allowSetup: 'dev',
+    },
+    /** Platform services (security, tasks, cache, storage, sitemaps). Every key maps to NUXT_KNIT_<PATH>. */
+    knit: {
+      /** Public base URL for sitemaps and feeds. Falls back to NUXT_BETTER_AUTH_URL, then the request. NUXT_KNIT_SITE_URL. */
+      siteUrl: '',
+      security: {
+        /** Reject cross-site, cookie-authenticated POST/PUT/PATCH/DELETE to /api/**. NUXT_KNIT_SECURITY_CSRF. */
+        csrf: true,
+        /** Extra trusted origins for CSRF, comma-separated (e.g. `https://app.example.com`). NUXT_KNIT_SECURITY_TRUSTED_ORIGINS. */
+        trustedOrigins: '',
+        /** Path prefixes exempt from the CSRF guard, comma-separated (e.g. `/api/webhooks/`). NUXT_KNIT_SECURITY_CSRF_EXEMPT. */
+        csrfExempt: '',
+        /** Content-Security-Policy with per-request nonces. NUXT_KNIT_SECURITY_CSP. */
+        csp: true,
+        /** Send `Content-Security-Policy-Report-Only` instead of enforcing. NUXT_KNIT_SECURITY_CSP_REPORT_ONLY. */
+        cspReportOnly: false,
+        /** Extra CSP sources merged into the defaults, e.g. `img-src https://cdn.example.com; connect-src https://api.example.com`. NUXT_KNIT_SECURITY_CSP_EXTRA. */
+        cspExtra: '',
+        /** `DENY` | `SAMEORIGIN` | `''` (off). Dev uses SAMEORIGIN so Nuxt DevTools can frame the app. NUXT_KNIT_SECURITY_FRAME_OPTIONS. */
+        frameOptions: 'DENY',
+        /** NUXT_KNIT_SECURITY_REFERRER_POLICY. */
+        referrerPolicy: 'same-origin',
+        /** NUXT_KNIT_SECURITY_CROSS_ORIGIN_OPENER_POLICY. */
+        crossOriginOpenerPolicy: 'same-origin',
+        /** HSTS max-age for HTTPS requests in production; 0 disables. NUXT_KNIT_SECURITY_HSTS_SECONDS. */
+        hstsSeconds: 31536000,
+        /** NUXT_KNIT_SECURITY_HSTS_INCLUDE_SUBDOMAINS. */
+        hstsIncludeSubdomains: true,
+        /** NUXT_KNIT_SECURITY_HSTS_PRELOAD. */
+        hstsPreload: false,
+        /** Trust X-Forwarded-Proto/Host from a reverse proxy. NUXT_KNIT_SECURITY_TRUST_PROXY. */
+        trustProxy: false,
+      },
+      tasks: {
+        /** `immediate` (run in-process on enqueue) or `database` (knit_task queue). NUXT_KNIT_TASKS_BACKEND. */
+        backend: 'immediate',
+        /** Let the Nitro server process the database queue itself: dev | always | never. NUXT_KNIT_TASKS_SERVER_WORKER. */
+        serverWorker: 'always',
+        /** Queue poll interval in ms. NUXT_KNIT_TASKS_POLL_INTERVAL. */
+        pollInterval: 1000,
+        /** Default attempts per task (1 = no retries). NUXT_KNIT_TASKS_MAX_ATTEMPTS. */
+        maxAttempts: 3,
+        /** Base retry delay in seconds (doubles per attempt). NUXT_KNIT_TASKS_RETRY_DELAY. */
+        retryDelay: 10,
+      },
+      cache: {
+        /** `memory` | `fs` | `redis`. NUXT_KNIT_CACHE_DRIVER. */
+        driver: 'memory',
+        /** fs driver directory (default `<app>/.data/cache`). NUXT_KNIT_CACHE_BASE. */
+        base: '',
+        /** redis driver URL, e.g. `redis://localhost:6379/0`. NUXT_KNIT_CACHE_URL. */
+        url: '',
+        /** Default TTL in seconds for `cached()` / `useCache().set()`. NUXT_KNIT_CACHE_TTL. */
+        ttl: 300,
+      },
+      storage: {
+        /** `fs` | `s3`. NUXT_KNIT_STORAGE_DRIVER. */
+        driver: 'fs',
+        /** fs driver directory (default `<app>/.data/uploads`). NUXT_KNIT_STORAGE_DIR. */
+        dir: '',
+        /** Upload size limit in bytes. NUXT_KNIT_STORAGE_MAX_SIZE. */
+        maxSize: 10 * 1024 * 1024,
+        /** Allowed MIME types, comma-separated; `type/*` wildcards work. NUXT_KNIT_STORAGE_ALLOWED_TYPES. */
+        allowedTypes: 'image/png,image/jpeg,image/gif,image/webp,image/avif,application/pdf,text/plain,text/csv,application/zip',
+        s3: {
+          /** NUXT_KNIT_STORAGE_S3_ENDPOINT, e.g. https://s3.eu-central-1.amazonaws.com */
+          endpoint: '',
+          /** NUXT_KNIT_STORAGE_S3_REGION (`auto` for R2). */
+          region: '',
+          /** NUXT_KNIT_STORAGE_S3_BUCKET */
+          bucket: '',
+          /** NUXT_KNIT_STORAGE_S3_ACCESS_KEY_ID */
+          accessKeyId: '',
+          /** NUXT_KNIT_STORAGE_S3_SECRET_ACCESS_KEY */
+          secretAccessKey: '',
+        },
+      },
     },
     betterAuth: {
       /** Override with NUXT_BETTER_AUTH_SECRET (required in production). */
