@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "The batteries-included, Django-inspired meta-framework for TypeScript, built on Nuxt.",
+  "license": "MIT",
   "keywords": [
     "nuxt",
     "django",

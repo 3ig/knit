@@ -2,7 +2,7 @@
 
 All notable changes to Knit are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-11-30
 
 The first public release: Django's batteries for TypeScript, on Nuxt 4.
 
@@ -43,4 +43,4 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[0.1.0]: https://github.com/3ig/knit/commits/main
+[0.1.0]: https://github.com/3ig/knit/releases/tag/v0.1.0

@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/3ig/knit/actions/workflows/ci.yml"><img src="https://github.com/3ig/knit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-c74b29" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/node-%E2%89%A522-c74b29" alt="Node 22+">
   <img src="https://img.shields.io/badge/TypeScript-strict-c74b29" alt="Strict TypeScript">
   <a href="docs/README.md"><img src="https://img.shields.io/badge/docs-guides-c74b29" alt="Docs"></a>
@@ -100,6 +101,10 @@ Node.js 22+ and pnpm 10+ (developed on Node 26 and pnpm 12).
 ## Contributing
 
 Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)
 
 ## Stack
 
