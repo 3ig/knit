@@ -97,6 +97,13 @@
           }
         }
       }
+    },
+    "resources": {
+      "comments": {
+        "fields": {
+          "body": "Kommentar"
+        }
+      }
     }
   },
   "blog": {

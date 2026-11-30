@@ -4,7 +4,7 @@ import { resourceParseError } from '#framework/resources-types'
 import type { comment } from '../../../server/database/schema'
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const slug = computed(() => String(route.params.slug))
 const { data: post, error } = await useFetch(() => `/api/blog/posts/${slug.value}`)
 if (error.value) throw createError({ statusCode: 404, statusMessage: t('blog.notFound'), fatal: true })
@@ -91,7 +91,7 @@ const loginUrl = computed(() => `/accounts/login?redirect=${encodeURIComponent(r
           <div class="flex flex-wrap items-center gap-2 text-sm">
             <UAvatar :alt="c.author.name" size="xs" />
             <span class="font-medium text-highlighted">{{ c.author.name }}</span>
-            <span class="text-muted">· <NuxtTime :datetime="c.createdAt" relative /></span>
+            <span class="text-muted">· <NuxtTime :datetime="c.createdAt" :locale="locale" relative /></span>
             <UBadge v-if="!c.approved" color="warning" variant="subtle" size="sm" :label="t('blog.pending')" />
             <div v-if="user && c.authorId === user.id && editing !== c.id" class="ms-auto flex gap-1">
               <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="t('blog.edit')" @click="editing = c.id" />

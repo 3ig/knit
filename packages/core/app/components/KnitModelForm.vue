@@ -107,8 +107,20 @@ const { data: row, error: rowError } = useFetch<FormRow>(() => resourceUrl(prefi
   immediate: isEdit.value,
 })
 
+// Optional per-resource translations: knit.resources.<slug>.fields.<field> / .help.<field>.
+function localizeField(field: ResourceFieldMeta): ResourceFieldMeta {
+  const base = `knit.resources.${props.resource}`
+  const labelKey = `${base}.fields.${field.key}`
+  const helpKey = `${base}.help.${field.key}`
+  return {
+    ...field,
+    label: formI18n.te(labelKey) ? formI18n.t(labelKey) : field.label,
+    help: formI18n.te(helpKey) ? formI18n.t(helpKey) : field.help,
+  }
+}
+
 const shown = computed<ResourceFieldMeta[]>(() => {
-  const all = (schema.value?.fields ?? []).filter(f => !f.primary)
+  const all = (schema.value?.fields ?? []).filter(f => !f.primary).map(localizeField)
   if (props.fields) {
     return props.fields
       .map(key => all.find(f => f.key === key))
