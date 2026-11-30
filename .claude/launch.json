@@ -14,16 +14,13 @@
       "port": 3000
     },
     {
-      "name": "fresh-copy",
-      "runtimeExecutable": "pnpm",
+      "name": "fresh-prod",
+      "runtimeExecutable": "sh",
       "runtimeArgs": [
-        "--dir",
-        "/private/tmp/claude-501/-Users-georgishteryanov--claude-spares-spare-xuczo3/5fd4573f-fea1-4117-835b-8df18542f493/scratchpad/fresh-knit",
-        "dev",
-        "--port",
-        "3100"
+        "-c",
+        "NUXT_BETTER_AUTH_SECRET=$(openssl rand -base64 32) NUXT_FRAMEWORK_AUTO_MIGRATE=always NUXT_FRAMEWORK_ALLOW_SETUP=always PORT=3200 node /private/tmp/claude-501/-Users-georgishteryanov--claude-spares-spare-xuczo3/5fd4573f-fea1-4117-835b-8df18542f493/scratchpad/fresh-knit/apps/web/.output/server/index.mjs"
       ],
-      "port": 3100
+      "port": 3200
     }
   ]
 }
