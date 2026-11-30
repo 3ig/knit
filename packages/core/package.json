@@ -44,6 +44,7 @@
     "@iconify-json/lucide": "^1.2.161",
     "@nuxt/kit": "^4.7.0",
     "@nuxt/ui": "^4.13.1",
+    "@nuxtjs/i18n": "^10.7.0",
     "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.29",
     "citty": "^0.2.2",
@@ -60,8 +61,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/pg": "^8.23.1",
     "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.14"
   }

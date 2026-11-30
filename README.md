@@ -588,6 +588,22 @@ Relative URLs resolve against `NUXT_KNIT_SITE_URL`, then `NUXT_BETTER_AUTH_URL`,
 | `truncatewords(text, 3)` | "Knit is a …" |
 | `ordinal(22)` | "22nd" |
 
+## Internationalization
+
+The admin, setup wizard, login, account and permission pages ship in **English, German and
+Spanish** (Django: `gettext` + `LocaleMiddleware` + `set_language`). The language comes from the
+`knit_locale` cookie, then the browser's `Accept-Language`, then English; there are no URL
+prefixes. Visitors switch with the **Language** entry in the admin user menu or the
+`<KnitLocaleSelect />` on the login and account pages, without a reload. Nuxt UI's own strings,
+dates and numbers follow along.
+
+- **Add a language:** drop `i18n/locales/<code>.json` into any layer (keys you skip fall back to English).
+- **Translate your models:** `knit.models.<slug>.label`, `.labelPlural`, `.fields.<field>`, `.help.<field>`, …
+- **Override a core string:** define the same `knit.*` key in your layer's locale file.
+
+Server-generated messages (validation errors, action results) stay English for now. See
+[docs/i18n.md](docs/i18n.md) for the full guide.
+
 ## `manage` CLI
 
 | Command | Description |

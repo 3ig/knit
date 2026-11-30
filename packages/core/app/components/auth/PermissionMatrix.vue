@@ -13,6 +13,7 @@ const props = withDefaults(defineProps<{
 }>(), { inherited: () => [], disabled: false })
 
 const selected = defineModel<number[]>({ required: true })
+const { t } = useI18n()
 const filter = ref('')
 
 interface Row {
@@ -73,14 +74,14 @@ function toggleRow(row: Row, on: boolean | 'indeterminate'): void {
 
 <template>
   <div class="space-y-3">
-    <UInput v-model="filter" icon="i-lucide-search" placeholder="Filter by app or model…" class="w-full sm:w-72" />
+    <UInput v-model="filter" icon="i-lucide-search" :placeholder="t('knit.auth.matrix.filter')" class="w-full sm:w-72" />
     <div class="overflow-x-auto rounded-lg border border-default">
       <table class="w-full text-sm">
         <thead class="bg-elevated/50 text-left text-xs uppercase tracking-wide text-muted">
           <tr>
-            <th class="px-3 py-2 font-medium">Model</th>
-            <th v-for="action in MODEL_ACTIONS" :key="action" class="px-3 py-2 text-center font-medium">{{ action }}</th>
-            <th class="px-3 py-2 font-medium">Other</th>
+            <th class="px-3 py-2 font-medium">{{ t('knit.auth.matrix.model') }}</th>
+            <th v-for="action in MODEL_ACTIONS" :key="action" class="px-3 py-2 text-center font-medium">{{ t(`knit.auth.matrix.actions.${action}`) }}</th>
+            <th class="px-3 py-2 font-medium">{{ t('knit.auth.matrix.other') }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-default">
@@ -90,7 +91,7 @@ function toggleRow(row: Row, on: boolean | 'indeterminate'): void {
                 <UCheckbox
                   :model-value="rowState(row)"
                   :disabled="disabled"
-                  :aria-label="`All permissions on ${row.key}`"
+                  :aria-label="t('knit.auth.matrix.allOn', { name: row.key })"
                   @update:model-value="v => toggleRow(row, v)"
                 />
                 <span class="font-mono text-default">{{ row.app }}<span class="text-muted">.</span>{{ row.model ?? '*' }}</span>
@@ -111,7 +112,7 @@ function toggleRow(row: Row, on: boolean | 'indeterminate'): void {
                       v-if="inheritedSet.has(row.actions[action]!.perm) && !isOn(row.actions[action]!)"
                       name="i-lucide-users-round"
                       class="size-3.5 text-info"
-                      aria-label="Granted via a group"
+                      :aria-label="t('knit.auth.matrix.viaGroup')"
                     />
                   </span>
                 </UTooltip>
@@ -134,13 +135,13 @@ function toggleRow(row: Row, on: boolean | 'indeterminate'): void {
             </td>
           </tr>
           <tr v-if="!rows.length">
-            <td colspan="6" class="px-3 py-6 text-center text-muted">No permissions match.</td>
+            <td colspan="6" class="px-3 py-6 text-center text-muted">{{ t('knit.auth.matrix.empty') }}</td>
           </tr>
         </tbody>
       </table>
     </div>
     <p v-if="inherited.length" class="flex items-center gap-1.5 text-xs text-muted">
-      <UIcon name="i-lucide-users-round" class="size-3.5 text-info" /> Granted via a group
+      <UIcon name="i-lucide-users-round" class="size-3.5 text-info" /> {{ t('knit.auth.matrix.viaGroup') }}
     </p>
   </div>
 </template>

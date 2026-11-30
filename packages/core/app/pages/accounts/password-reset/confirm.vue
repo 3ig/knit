@@ -3,7 +3,9 @@ import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 import { z } from 'zod'
 
 definePageMeta({ layout: false })
-useHead({ title: 'Choose a new password' })
+
+const { t } = useI18n()
+useHead({ title: () => t('knit.accounts.resetConfirm.title') })
 
 const route = useRoute()
 const { resetPassword } = useAuth()
@@ -11,14 +13,15 @@ const { resetPassword } = useAuth()
 const token = computed(() => (typeof route.query.token === 'string' ? route.query.token : ''))
 const invalidLink = computed(() => !token.value || route.query.error === 'INVALID_TOKEN')
 
-const fields: AuthFormField[] = [
-  { name: 'password', type: 'password', label: 'New password', autocomplete: 'new-password', required: true, description: 'At least 8 characters.' },
-  { name: 'confirm', type: 'password', label: 'Confirm new password', autocomplete: 'new-password', required: true },
-]
-const schema = z
-  .object({ password: z.string().min(8, 'At least 8 characters.').max(128), confirm: z.string() })
-  .refine(v => v.password === v.confirm, { path: ['confirm'], message: 'Passwords don’t match.' })
-type Schema = z.output<typeof schema>
+const fields = computed<AuthFormField[]>(() => [
+  { name: 'password', type: 'password', label: t('knit.accounts.password.new'), autocomplete: 'new-password', required: true, description: t('knit.common.minPassword', { count: 8 }) },
+  { name: 'confirm', type: 'password', label: t('knit.accounts.password.confirm'), autocomplete: 'new-password', required: true },
+])
+const createSchema = () => z
+  .object({ password: z.string().min(8, t('knit.common.minPassword', { count: 8 })).max(128), confirm: z.string() })
+  .refine(v => v.password === v.confirm, { path: ['confirm'], message: t('knit.common.passwordsDontMatch') })
+const schema = computed(createSchema)
+type Schema = z.output<ReturnType<typeof createSchema>>
 
 const done = ref(false)
 const errorMessage = ref('')
@@ -31,8 +34,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
     const { error } = await resetPassword(token.value, event.data.password)
     if (error) {
       errorMessage.value = error.code === 'INVALID_TOKEN'
-        ? 'This link is invalid or has expired. Request a new one.'
-        : (error.message ?? 'Could not reset the password.')
+        ? t('knit.accounts.resetConfirm.invalidToken')
+        : (error.message ?? t('knit.accounts.resetConfirm.failed'))
       return
     }
     done.value = true
@@ -47,15 +50,15 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
   <AccountsShell>
     <div v-if="done" class="flex flex-col items-center gap-3 text-center">
       <UIcon name="i-lucide-circle-check" class="size-10 text-success" />
-      <h1 class="text-xl font-semibold text-highlighted">Password changed</h1>
-      <p class="text-sm text-muted">Your password has been set. Other sessions were signed out.</p>
-      <UButton to="/accounts/login" label="Sign in" />
+      <h1 class="text-xl font-semibold text-highlighted">{{ t('knit.accounts.resetConfirm.changed') }}</h1>
+      <p class="text-sm text-muted">{{ t('knit.accounts.resetConfirm.changedDescription') }}</p>
+      <UButton to="/accounts/login" :label="t('knit.accounts.resetConfirm.signIn')" />
     </div>
     <div v-else-if="invalidLink" class="flex flex-col items-center gap-3 text-center">
       <UIcon name="i-lucide-link-2-off" class="size-10 text-error" />
-      <h1 class="text-xl font-semibold text-highlighted">Invalid reset link</h1>
-      <p class="text-sm text-muted">The link is invalid or has expired. Request a new one.</p>
-      <UButton to="/accounts/password-reset" label="Request a new link" />
+      <h1 class="text-xl font-semibold text-highlighted">{{ t('knit.accounts.resetConfirm.invalidLink') }}</h1>
+      <p class="text-sm text-muted">{{ t('knit.accounts.resetConfirm.invalidLinkDescription') }}</p>
+      <UButton to="/accounts/password-reset" :label="t('knit.accounts.resetConfirm.requestNew')" />
     </div>
     <UAuthForm
       v-else
@@ -63,8 +66,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
       :fields="fields"
       :loading="loading"
       icon="i-lucide-lock-keyhole"
-      title="Choose a new password"
-      :submit="{ label: 'Set password', block: true }"
+      :title="t('knit.accounts.resetConfirm.title')"
+      :submit="{ label: t('knit.accounts.resetConfirm.submit'), block: true }"
       @submit="onSubmit"
     >
       <template #validation>

@@ -13,6 +13,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo({ path: '/admin/login', query: { redirect: to.fullPath } })
   }
   if (!canAccessAdmin.value) {
-    return abortNavigation(createError({ statusCode: 403, statusMessage: 'Admin access required' }))
+    return abortNavigation(createError({ statusCode: 403, statusMessage: useNuxtApp().$i18n.t('knit.admin.errors.accessRequired') }))
   }
 })

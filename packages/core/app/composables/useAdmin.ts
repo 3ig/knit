@@ -10,13 +10,20 @@ export function useAdminConfig() {
   }))
 }
 
-/** Registered models grouped by app, shared by the sidebar, dashboard and command palette. */
+/**
+ * Registered models grouped by app, shared by the sidebar, dashboard and command palette.
+ * `groups` and `models` carry translated labels; a model's `group` is the translated group
+ * label and `groupName` the configured one.
+ */
 export async function useAdminIndex() {
+  // Before the `await`: composables lose the Nuxt context after it on the server.
+  const { localizeIndex } = useAdminI18n()
   const result = await useFetch<AdminIndexResponse>('/api/_admin', { key: 'framework-admin-index', dedupe: 'defer' })
-  const models = computed<(AdminIndexModel & { group: string })[]>(() =>
-    (result.data.value?.groups ?? []).flatMap(g => g.models.map(m => ({ ...m, group: g.name }))),
+  const groups = computed(() => localizeIndex(result.data.value))
+  const models = computed<(AdminIndexModel & { group: string, groupName: string })[]>(() =>
+    groups.value.flatMap(g => g.models.map(m => ({ ...m, group: g.label, groupName: g.name }))),
   )
-  return { ...result, models }
+  return { ...result, groups, models }
 }
 
 /** Re-fetch sidebar counts after a write. */
@@ -34,10 +41,11 @@ export function adminSlugify(value: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-/** Human error for a failed admin API call, by HTTP status. */
+/** Human error for a failed admin API call, by HTTP status, in the active language. */
 export function adminErrorMessage(statusCode: number | undefined, notFound: string): string {
-  if (statusCode === 401) return 'Your session has expired. Sign in again.'
-  if (statusCode === 403) return 'You do not have permission to view this page.'
+  const { t } = useNuxtApp().$i18n
+  if (statusCode === 401) return t('knit.admin.errors.sessionExpired')
+  if (statusCode === 403) return t('knit.admin.errors.forbidden')
   if (statusCode === 404) return notFound
-  return 'Something went wrong loading this page.'
+  return t('knit.admin.errors.loadFailed')
 }

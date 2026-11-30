@@ -1,0 +1,560 @@
+{
+  "knit": {
+    "common": {
+      "yes": "Yes",
+      "no": "No",
+      "cancel": "Cancel",
+      "save": "Save",
+      "delete": "Delete",
+      "edit": "Edit",
+      "view": "View",
+      "run": "Run",
+      "retry": "Retry",
+      "continue": "Continue",
+      "search": "Search…",
+      "noMatches": "No matches",
+      "all": "All",
+      "empty": "Empty",
+      "name": "Name",
+      "email": "Email",
+      "password": "Password",
+      "emailPlaceholder": "you{'@'}example.com",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "toggleColorMode": "Toggle light / dark",
+      "genericError": "Something went wrong.",
+      "unknownUser": "Unknown user",
+      "language": "Language",
+      "appearance": "Appearance",
+      "colorModes": {
+        "light": "Light",
+        "dark": "Dark",
+        "system": "System"
+      },
+      "minPassword": "At least {count} characters.",
+      "passwordsDontMatch": "Passwords don’t match.",
+      "invalidEmail": "Enter a valid email address.",
+      "superuser": "Superuser",
+      "staff": "Staff",
+      "member": "Member",
+      "banned": "Banned"
+    },
+    "admin": {
+      "breadcrumb": "Admin",
+      "count": "{count} {modelLower} | {count} {modelsLower}",
+      "confirmSelected": "Run “{action}” on the selected {modelsLower}?",
+      "confirmObject": "Run “{action}” on this {modelLower}?",
+      "errors": {
+        "sessionExpired": "Your session has expired. Sign in again.",
+        "forbidden": "You do not have permission to view this page.",
+        "loadFailed": "Something went wrong loading this page.",
+        "unknownModel": "Unknown admin model",
+        "notFound": "Not found",
+        "recordNotFound": "{model} not found",
+        "addDisabled": "Adding {modelsLower} is disabled",
+        "accessRequired": "Admin access required"
+      },
+      "nav": {
+        "dashboard": "Dashboard",
+        "permissions": "Permissions",
+        "viewSite": "View site",
+        "goTo": "Go to",
+        "create": "Create",
+        "add": "Add {modelLower}",
+        "searchPlaceholder": "Search models, actions, theme…"
+      },
+      "userMenu": {
+        "signOut": "Sign out"
+      },
+      "dashboard": {
+        "title": "Dashboard",
+        "welcome": "Welcome back",
+        "welcomeName": "Welcome back, {name}",
+        "models": "{count} model | {count} models",
+        "apps": "{count} app | {count} apps",
+        "records": "{count} record | {count} records",
+        "summary": "{models} across {apps} · {records}",
+        "noModels": "No models registered",
+        "noModelsDescription": "Call registerAdminModel() in a layer’s admin.ts, then restart the dev server.",
+        "recentActions": "Recent actions",
+        "viewAll": "View all",
+        "historyOf": "History of {name}",
+        "noActions": "No actions yet",
+        "noActionsDescription": "Adds, changes, deletions and actions made in the admin show up here.",
+        "shortcuts": "Keyboard shortcuts",
+        "tips": {
+          "search": "Search models and actions",
+          "add": "Add a record from any list",
+          "focusSearch": "Focus the list search",
+          "save": "Save the current form"
+        }
+      },
+      "flags": {
+        "add": "Added",
+        "change": "Changed",
+        "delete": "Deleted",
+        "action": "Action"
+      },
+      "log": {
+        "deleted": "Deleted.",
+        "added": "Added.",
+        "ranAction": "Ran “{action}”.",
+        "ranAnAction": "Ran an action.",
+        "changed": "Changed {fields}.",
+        "inlineAdded": "{count} added",
+        "inlineChanged": "{count} changed",
+        "inlineDeleted": "{count} deleted",
+        "inline": "{label}: {changes}.",
+        "updated": "Updated {relations}.",
+        "noChanges": "No fields changed."
+      },
+      "list": {
+        "perPage": "{count} / page",
+        "rowsPerPage": "Rows per page",
+        "search": "Search {modelsLower}…",
+        "clearSearch": "Clear search",
+        "exportLabel": "Export",
+        "exportCsv": "Export CSV",
+        "exportJson": "Export JSON",
+        "actionsCount": "Actions ({count})",
+        "deleteSelected": "Delete selected",
+        "deleteCount": "Delete {count} selected",
+        "history": "History",
+        "viewOnSite": "View on site",
+        "sortBy": "Sort by {field}",
+        "selectAll": "Select all on this page",
+        "selectRow": "Select {name}",
+        "rowActions": "Actions",
+        "actionsFor": "Actions for {name}",
+        "clearFilters": "Clear search and filters",
+        "addFirst": "Add first {modelLower}",
+        "loadFailed": "Couldn’t load {modelsLower}",
+        "noMatchesTitle": "No matches",
+        "noneYet": "No {modelsLower} yet",
+        "nothingMatches": "Nothing matches “{query}”.",
+        "noFilterMatches": "No rows match the active filters.",
+        "createFirst": "Create the first {modelLower} to get started.",
+        "selected": "{count} selected",
+        "showing": "Showing {start}–{end} of {total}",
+        "actionConfirmTitle": "{action}?",
+        "actionSelected": "{count} selected.",
+        "deleted": "Deleted {count}",
+        "deleteFailed": "Delete failed",
+        "actionFailed": "{action} failed",
+        "deleteOneTitle": "Delete {modelLower}?",
+        "deleteManyTitle": "Delete {count}?",
+        "deleteOneDescription": "“{name}” will be permanently deleted.",
+        "deleteManyDescription": "{count} will be permanently deleted.",
+        "cantUndo": "This can’t be undone.",
+        "cascadeWarning": "Related records may also be removed or unlinked, depending on their foreign-key rules."
+      },
+      "dates": {
+        "nav": "Date drill-down",
+        "allDates": "All dates",
+        "noDates": "No dates"
+      },
+      "filters": {
+        "filterBy": "Filter by {field}",
+        "anyDate": "Any date",
+        "today": "Today",
+        "past7Days": "Past 7 days",
+        "thisMonth": "This month",
+        "thisYear": "This year",
+        "customRange": "Custom range…",
+        "noDate": "No date",
+        "from": "from {date}",
+        "until": "until {date}",
+        "rangeFrom": "{field} from",
+        "rangeTo": "{field} to",
+        "to": "to",
+        "chip": "{field}: {value}",
+        "remove": "Remove filter {name}",
+        "clearAll": "Clear all"
+      },
+      "form": {
+        "add": "Add {modelLower}",
+        "fallbackTitle": "{model} {id}",
+        "unsaved": "Unsaved",
+        "unsavedChanges": "Unsaved changes",
+        "history": "History",
+        "viewOnSite": "View on site",
+        "save": "Save",
+        "saveContinue": "Save and continue editing",
+        "saveAnother": "Save and add another",
+        "delete": "Delete {modelLower}",
+        "readOnly": "{models} are read-only",
+        "readOnlyDescription": "Editing is disabled for this model in its admin.ts.",
+        "prepopulatedFrom": "From {field}",
+        "noEditableFields": "This model has no editable fields.",
+        "relations": "Relations",
+        "actions": "Actions",
+        "tools": "Tools",
+        "details": "Details",
+        "correctErrors": "Please correct the errors below.",
+        "createdRelatedFailed": "{model} created, but related rows were not saved",
+        "created": "{model} created",
+        "saved": "{model} saved",
+        "deleted": "{model} deleted",
+        "deleteFailed": "Delete failed",
+        "leaveConfirm": "You have unsaved changes. Leave without saving?",
+        "invalidDateTime": "Invalid date/time.",
+        "invalidJson": "Invalid JSON."
+      },
+      "fields": {
+        "select": "Select {field}…",
+        "rawId": "{field} id",
+        "lookup": "Look up {field}",
+        "notFound": "Not found",
+        "updated": "{field} updated",
+        "updateFailed": "Couldn’t update {field}",
+        "forRow": "{field} for {name}"
+      },
+      "inlines": {
+        "saved": "{count} saved · changes are saved with the form",
+        "addRow": "Add row",
+        "rowActions": "Row actions",
+        "open": "Open",
+        "openRow": "Open row",
+        "undoDelete": "Undo delete",
+        "remove": "Remove",
+        "deleteOnSave": "Delete on save",
+        "deleteRow": "Delete row",
+        "none": "No {label} yet."
+      },
+      "manyToMany": {
+        "add": "Add {label}…",
+        "addMore": "{count} selected — add more…",
+        "remove": "Remove {name}"
+      },
+      "objectActions": {
+        "failed": "{action} failed"
+      },
+      "files": {
+        "drop": "Drop a file here or click to browse",
+        "uploading": "Uploading…",
+        "uploadFailed": "Upload failed",
+        "remove": "Remove file"
+      },
+      "history": {
+        "title": "History",
+        "pageTitle": "History · {name}",
+        "heading": "Change history",
+        "back": "Back to {modelLower}",
+        "intro": "Every change made to “{name}” through the admin, newest first.",
+        "gone": "This {modelLower} no longer exists.",
+        "empty": "No history yet",
+        "emptyDescription": "Changes made through the admin will appear here."
+      },
+      "impersonation": {
+        "banner": "You are impersonating {name}. Actions you take are performed as this user.",
+        "stop": "Stop impersonating",
+        "stopFailed": "Could not stop impersonating"
+      },
+      "login": {
+        "title": "Log in",
+        "subtitle": "Sign in with an admin account to continue.",
+        "submit": "Sign in",
+        "invalid": "Invalid email or password.",
+        "noAccess": "This account does not have admin access.",
+        "noAdmin": "No admin yet? Run {command}"
+      }
+    },
+    "setup": {
+      "title": "Set up",
+      "welcome": "Welcome to {title}",
+      "createFirst": "Create the first admin account to get started.",
+      "oneMoreStep": "One more step before you can sign in.",
+      "namePlaceholder": "Ada Lovelace",
+      "nameRequired": "Name is required.",
+      "confirmPassword": "Confirm password",
+      "showPasswords": "Show passwords",
+      "hidePasswords": "Hide passwords",
+      "submit": "Create admin account",
+      "needsMigrations": "The database isn’t set up yet",
+      "needsMigrationsDescription": "Stop the dev server, run {command}, then start it again.",
+      "disabled": "Create an admin from the command line",
+      "disabledDescription": "Browser setup is disabled in this environment. Run {command}.",
+      "footer": "This page only works until the first admin exists. Prefer the terminal? Run {command}"
+    },
+    "auth": {
+      "title": "Groups & permissions",
+      "groups": "Groups",
+      "users": "Users",
+      "groupsDescription": "Bundle permissions into roles like “Editors”, then add users to them.",
+      "usersDescription": "Give users staff or superuser status, groups and individual permissions.",
+      "noAccess": "No access",
+      "noAccessDescription": "You need auth.view_group or auth.view_user to manage permissions.",
+      "group": {
+        "fallbackTitle": "Group",
+        "saved": "Group saved",
+        "saveFailed": "Could not save the group.",
+        "notFound": "Group not found",
+        "permissions": "Permissions",
+        "selected": "{count} selected. Members get every permission of the group.",
+        "members": "Members ({count})",
+        "noMembers": "No members. Add users to this group from their user page."
+      },
+      "groupList": {
+        "newPlaceholder": "New group name, e.g. Editors",
+        "newLabel": "New group name",
+        "add": "Add group",
+        "createFailed": "Could not create the group.",
+        "members": "Members",
+        "permissions": "Permissions",
+        "empty": "No groups yet."
+      },
+      "user": {
+        "fallbackTitle": "User",
+        "saved": "User saved",
+        "saveFailed": "Could not save the user.",
+        "notFound": "User not found",
+        "emailVerified": "Email verified",
+        "emailNotVerified": "Email not verified",
+        "staff": "Staff status",
+        "staffDescription": "May sign in to this admin, limited to the permissions below.",
+        "superuser": "Superuser status",
+        "superuserDescription": "Holds every permission without assigning them explicitly.",
+        "groupPermissions": "{count} permission | {count} permissions",
+        "noGroups": "No groups yet.",
+        "createOne": "Create one",
+        "userPermissions": "User permissions",
+        "userPermissionsDescription": "Granted to this user directly, in addition to their groups.",
+        "effective": "Effective permissions",
+        "effectiveSuperuser": "Superuser: every permission.",
+        "none": "None.",
+        "notStaff": "Not staff: these permissions apply on the site, but this user cannot enter the admin."
+      },
+      "userList": {
+        "title": "User permissions",
+        "search": "Search by email or name…",
+        "user": "User",
+        "status": "Status",
+        "empty": "No users found."
+      },
+      "matrix": {
+        "filter": "Filter by app or model…",
+        "model": "Model",
+        "other": "Other",
+        "actions": {
+          "view": "view",
+          "add": "add",
+          "change": "change",
+          "delete": "delete"
+        },
+        "allOn": "All permissions on {name}",
+        "viaGroup": "Granted via a group",
+        "empty": "No permissions match."
+      }
+    },
+    "accounts": {
+      "home": "Home",
+      "pageNotFound": "Page not found",
+      "login": {
+        "title": "Sign in",
+        "remember": "Keep me signed in",
+        "passwordRequired": "Enter your password.",
+        "invalid": "Invalid email or password.",
+        "noAccount": "No account yet? {link}.",
+        "createOne": "Create one",
+        "forgot": "Forgot password?",
+        "resent": "A new verification link is on its way.",
+        "resend": "Resend verification email",
+        "sendFailed": "Could not send the email."
+      },
+      "logout": {
+        "title": "Signed out",
+        "done": "You are signed out",
+        "signingOut": "Signing out…",
+        "description": "Your session has ended on this device.",
+        "signInAgain": "Sign in again"
+      },
+      "password": {
+        "title": "Change password",
+        "current": "Current password",
+        "new": "New password",
+        "confirm": "Confirm new password",
+        "revoke": "Sign out my other sessions",
+        "currentRequired": "Enter your current password.",
+        "failed": "Could not change the password.",
+        "changed": "Password changed",
+        "changedDescription": "Use your new password the next time you sign in.",
+        "backToProfile": "Back to profile"
+      },
+      "profile": {
+        "title": "Your account",
+        "welcome": "Welcome! Check your inbox to verify your email address.",
+        "verified": "Verified",
+        "notVerified": "Not verified",
+        "linkSent": "Link sent.",
+        "resendLink": "Resend link",
+        "saveFailed": "Could not save.",
+        "saved": "Profile saved",
+        "permissions": "Permissions",
+        "superuserPermissions": "Superusers hold every permission.",
+        "noPermissions": "No permissions assigned.",
+        "admin": "Admin",
+        "signOut": "Sign out"
+      },
+      "signup": {
+        "title": "Create an account",
+        "disabled": "Sign-up is disabled",
+        "nameRequired": "Enter your name.",
+        "failed": "Could not create the account.",
+        "checkEmail": "Check your email",
+        "sentTo": "We sent a verification link to {email}. Open it to activate your account.",
+        "backToSignIn": "Back to sign in",
+        "submit": "Create account",
+        "alreadyRegistered": "Already registered? {link}.",
+        "signIn": "Sign in"
+      },
+      "verify": {
+        "title": "Verify your email",
+        "verified": "Email verified",
+        "verifiedDescription": "Thanks, your email address is confirmed.",
+        "signIn": "Sign in",
+        "verifying": "Verifying…",
+        "invalid": "Invalid verification link",
+        "invalidDescription": "The link is invalid or has expired.",
+        "pendingDescription": "We sent a verification link to your email address. Open it to confirm your account.",
+        "resent": "A new link is on its way to {email}.",
+        "sendNew": "Send a new link",
+        "signInForLink": "Sign in to get a new link"
+      },
+      "reset": {
+        "title": "Reset your password",
+        "heading": "Forgot your password?",
+        "description": "Enter your email and we’ll send you a link to choose a new one.",
+        "submit": "Send reset link",
+        "failed": "Could not send the email. Try again later.",
+        "checkEmail": "Check your email",
+        "sentTo": "If an account exists for {email}, we sent a link to choose a new password. It expires in one hour.",
+        "backToSignIn": "Back to sign in"
+      },
+      "resetConfirm": {
+        "title": "Choose a new password",
+        "invalidToken": "This link is invalid or has expired. Request a new one.",
+        "failed": "Could not reset the password.",
+        "changed": "Password changed",
+        "changedDescription": "Your password has been set. Other sessions were signed out.",
+        "signIn": "Sign in",
+        "invalidLink": "Invalid reset link",
+        "invalidLinkDescription": "The link is invalid or has expired. Request a new one.",
+        "requestNew": "Request a new link",
+        "submit": "Set password"
+      }
+    },
+    "groups": {
+      "authentication": "Authentication",
+      "administration": "Administration"
+    },
+    "models": {
+      "users": {
+        "label": "User",
+        "labelPlural": "Users",
+        "fields": {
+          "id": "ID",
+          "name": "Name",
+          "email": "Email",
+          "emailVerified": "Email verified",
+          "image": "Image",
+          "role": "Role",
+          "banned": "Banned",
+          "banReason": "Ban reason",
+          "banExpires": "Ban expires",
+          "createdAt": "Created at",
+          "updatedAt": "Updated at"
+        },
+        "help": {
+          "role": "Comma-separated roles. `admin` = superuser (everything); `staff` = may enter this admin, limited by permissions. Assign groups and permissions at /admin/auth/users.",
+          "banned": "Banned users cannot sign in."
+        },
+        "fieldsets": {
+          "account": { "title": "Account" },
+          "permissions": { "title": "Permissions", "description": "Roles decide what the user can do." },
+          "ban": { "title": "Ban", "description": "Prefer the Ban / Unban buttons, which also end active sessions." }
+        },
+        "actions": {
+          "revoke-sessions": {
+            "label": "Sign out everywhere",
+            "confirm": "End every active session of the selected users? They will have to sign in again."
+          }
+        },
+        "objectActions": {
+          "set-password": {
+            "label": "Set password",
+            "inputs": { "newPassword": { "label": "New password" } }
+          },
+          "ban": {
+            "label": "Ban",
+            "inputs": {
+              "reason": { "label": "Reason", "placeholder": "Shown to the user when they try to sign in" },
+              "expires": { "label": "Ban until", "help": "Leave empty for a permanent ban." }
+            }
+          },
+          "unban": { "label": "Unban" },
+          "revoke-sessions": { "label": "Sign out everywhere", "confirm": "End all of this user’s active sessions?" },
+          "impersonate": {
+            "label": "Impersonate",
+            "confirm": "Sign in as this user? You will leave the admin until you stop impersonating (from the banner on the site)."
+          }
+        }
+      },
+      "groups": {
+        "label": "Group",
+        "labelPlural": "Groups",
+        "fields": {
+          "id": "ID",
+          "name": "Name",
+          "createdAt": "Created at",
+          "updatedAt": "Updated at"
+        },
+        "help": {
+          "name": "Assign this group’s permissions and members at /admin/auth/groups."
+        }
+      },
+      "log-entries": {
+        "label": "Log entry",
+        "labelPlural": "Log entries",
+        "fields": {
+          "id": "ID",
+          "actionTime": "Action time",
+          "userId": "User",
+          "model": "Model",
+          "objectId": "Object ID",
+          "objectRepr": "Object",
+          "actionFlag": "Action",
+          "changeMessage": "Change message"
+        }
+      },
+      "tasks": {
+        "label": "Task",
+        "labelPlural": "Tasks",
+        "fields": {
+          "id": "ID",
+          "name": "Name",
+          "payload": "Payload",
+          "status": "Status",
+          "attempts": "Attempts",
+          "maxAttempts": "Max attempts",
+          "runAt": "Run at",
+          "startedAt": "Started at",
+          "finishedAt": "Finished at",
+          "result": "Result",
+          "error": "Error",
+          "lockedBy": "Locked by",
+          "createdAt": "Created at",
+          "updatedAt": "Updated at"
+        },
+        "help": {
+          "payload": "JSON passed to the task. Editable while the task is pending."
+        },
+        "actions": {
+          "retry": {
+            "label": "Retry selected",
+            "confirm": "Queue the selected tasks to run again now?"
+          }
+        }
+      }
+    }
+  }
+}

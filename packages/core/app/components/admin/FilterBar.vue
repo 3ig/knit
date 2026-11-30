@@ -7,6 +7,7 @@ import type { AdminChoice, AdminFilterMeta, AdminModelMeta } from '#framework/ad
  */
 const props = defineProps<{ meta: AdminModelMeta }>()
 const filters = defineModel<Record<string, string>>({ required: true })
+const { t, locale } = useI18n()
 
 const ALL = '__all'
 const NULL = '__null'
@@ -36,9 +37,9 @@ const exactModels = Object.fromEntries(props.meta.listFilter.map(f => [f.field, 
 
 function selectItems(filter: AdminFilterMeta, options: AdminChoice[]) {
   return [
-    { label: 'All', value: ALL },
+    { label: t('knit.common.all'), value: ALL },
     ...options.map(o => ({ label: o.label, value: String(o.value) })),
-    ...(filter.nullable ? [{ label: 'Empty', value: NULL }] : []),
+    ...(filter.nullable ? [{ label: t('knit.common.empty'), value: NULL }] : []),
   ]
 }
 
@@ -76,14 +77,14 @@ function presetRange(preset: string): { gte?: string, lte?: string } {
       return {}
   }
 }
-const DATE_PRESETS = [
-  { label: 'Any date', value: ALL },
-  { label: 'Today', value: 'today' },
-  { label: 'Past 7 days', value: '7d' },
-  { label: 'This month', value: 'month' },
-  { label: 'This year', value: 'year' },
-  { label: 'Custom range…', value: CUSTOM },
-]
+const DATE_PRESETS = computed(() => [
+  { label: t('knit.admin.filters.anyDate'), value: ALL },
+  { label: t('knit.admin.filters.today'), value: 'today' },
+  { label: t('knit.admin.filters.past7Days'), value: '7d' },
+  { label: t('knit.admin.filters.thisMonth'), value: 'month' },
+  { label: t('knit.admin.filters.thisYear'), value: 'year' },
+  { label: t('knit.admin.filters.customRange'), value: CUSTOM },
+])
 
 const customDate = reactive<Record<string, boolean>>({})
 
@@ -94,7 +95,7 @@ function datePreset(filter: AdminFilterMeta) {
       const lte = filters.value[`f.${filter.field}__lte`]
       if (filters.value[`f.${filter.field}`] === NULL) return NULL
       if (!gte && !lte) return customDate[filter.field] ? CUSTOM : ALL
-      const match = DATE_PRESETS.find(p => p.value !== ALL && p.value !== CUSTOM
+      const match = DATE_PRESETS.value.find(p => p.value !== ALL && p.value !== CUSTOM
         && presetRange(p.value).gte === gte && presetRange(p.value).lte === lte)
       return match && !customDate[filter.field] ? match.value : CUSTOM
     },
@@ -117,7 +118,7 @@ function datePreset(filter: AdminFilterMeta) {
 const datePresets = Object.fromEntries(props.meta.listFilter.filter(f => f.type === 'date').map(f => [f.field, datePreset(f)]))
 
 function dateItems(filter: AdminFilterMeta) {
-  return filter.nullable ? [...DATE_PRESETS, { label: 'No date', value: NULL }] : DATE_PRESETS
+  return filter.nullable ? [...DATE_PRESETS.value, { label: t('knit.admin.filters.noDate'), value: NULL }] : DATE_PRESETS.value
 }
 
 function rangeModel(field: string, bound: 'gte' | 'lte') {
@@ -133,7 +134,7 @@ const rangeModels = Object.fromEntries(props.meta.listFilter.filter(f => f.type 
 
 // ── Active-filter chips ─────────────────────────────────────────────────────────────────
 const filterByField = computed(() => new Map(props.meta.listFilter.map(f => [f.field, f])))
-const formatDay = (value: string): string => new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' })
+const formatDay = (value: string): string => new Date(`${value}T00:00:00`).toLocaleDateString(locale.value, { dateStyle: 'medium' })
 
 interface Chip { key: string, label: string, keys: string[] }
 const chips = computed<Chip[]>(() => {
@@ -148,16 +149,16 @@ const chips = computed<Chip[]>(() => {
       seenDate.add(field)
       const gte = filters.value[`f.${field}__gte`]
       const lte = filters.value[`f.${field}__lte`]
-      const preset = DATE_PRESETS.find(p => presetRange(p.value).gte === gte && presetRange(p.value).lte === lte && p.value !== ALL)
+      const preset = DATE_PRESETS.value.find(p => presetRange(p.value).gte === gte && presetRange(p.value).lte === lte && p.value !== ALL)
       const text = preset && !customDate[field]
         ? preset.label
-        : gte && lte ? `${formatDay(gte)} – ${formatDay(lte)}` : gte ? `from ${formatDay(gte)}` : `until ${formatDay(lte!)}`
-      result.push({ key: `${field}-range`, label: `${filter.label}: ${text}`, keys: [`f.${field}__gte`, `f.${field}__lte`] })
+        : gte && lte ? `${formatDay(gte)} – ${formatDay(lte)}` : gte ? t('knit.admin.filters.from', { date: formatDay(gte) }) : t('knit.admin.filters.until', { date: formatDay(lte!) })
+      result.push({ key: `${field}-range`, label: t('knit.admin.filters.chip', { field: filter.label, value: text }), keys: [`f.${field}__gte`, `f.${field}__lte`] })
       continue
     }
     if (lookup) continue // date-hierarchy parts have their own bar
-    const text = value === NULL ? 'Empty' : optionLabels[field]?.[value] ?? value
-    result.push({ key, label: `${filter.label}: ${text}`, keys: [key] })
+    const text = value === NULL ? t('knit.common.empty') : filter.type === 'boolean' ? filter.options?.find(o => String(o.value) === value)?.label ?? value : optionLabels[field]?.[value] ?? value
+    result.push({ key, label: t('knit.admin.filters.chip', { field: filter.label, value: text }), keys: [key] })
   }
   return result
 })
@@ -196,7 +197,7 @@ function clearAll(): void {
           value-key="value"
           size="sm"
           class="w-40"
-          :aria-label="`Filter by ${filter.label}`"
+          :aria-label="t('knit.admin.filters.filterBy', { field: filter.label })"
         />
 
         <USelect
@@ -206,7 +207,7 @@ function clearAll(): void {
           value-key="value"
           size="sm"
           class="w-40"
-          :aria-label="`Filter by ${filter.label}`"
+          :aria-label="t('knit.admin.filters.filterBy', { field: filter.label })"
         />
 
         <AdminRelationFilter
@@ -223,12 +224,12 @@ function clearAll(): void {
             value-key="value"
             size="sm"
             class="w-40"
-            :aria-label="`Filter by ${filter.label}`"
+            :aria-label="t('knit.admin.filters.filterBy', { field: filter.label })"
           />
           <template v-if="datePresets[filter.field]!.value === 'custom'">
-            <UInput v-model="rangeModels[filter.field]!.gte.value" type="date" size="sm" :aria-label="`${filter.label} from`" />
-            <span class="text-xs text-muted">to</span>
-            <UInput v-model="rangeModels[filter.field]!.lte.value" type="date" size="sm" :aria-label="`${filter.label} to`" />
+            <UInput v-model="rangeModels[filter.field]!.gte.value" type="date" size="sm" :aria-label="t('knit.admin.filters.rangeFrom', { field: filter.label })" />
+            <span class="text-xs text-muted">{{ t('knit.admin.filters.to') }}</span>
+            <UInput v-model="rangeModels[filter.field]!.lte.value" type="date" size="sm" :aria-label="t('knit.admin.filters.rangeTo', { field: filter.label })" />
           </template>
         </div>
       </div>
@@ -244,10 +245,10 @@ function clearAll(): void {
         variant="soft"
         size="xs"
         class="rounded-full"
-        :aria-label="`Remove filter ${chip.label}`"
+        :aria-label="t('knit.admin.filters.remove', { name: chip.label })"
         @click="removeChip(chip)"
       />
-      <UButton label="Clear all" color="neutral" variant="link" size="xs" @click="clearAll" />
+      <UButton :label="t('knit.admin.filters.clearAll')" color="neutral" variant="link" size="xs" @click="clearAll" />
     </div>
   </div>
 </template>

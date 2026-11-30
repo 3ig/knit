@@ -5,15 +5,19 @@ import type { AdminLogResponse, AdminModelMeta, AdminRow } from '#framework/admi
 definePageMeta({ layout: 'admin' })
 
 const route = useRoute()
+const { t, locale } = useI18n()
+const { localizeMeta, modelParams } = useAdminI18n()
 const slug = computed(() => String(route.params.model))
 const id = computed(() => String(route.params.id))
 const base = computed(() => `/api/_admin/${slug.value}/${encodeURIComponent(id.value)}`)
 
-const { data: meta, error: metaError } = await useFetch<AdminModelMeta>(() => `/api/_admin/${slug.value}/_meta`)
-if (metaError.value || !meta.value) {
+const { data: rawMeta, error: metaError } = await useFetch<AdminModelMeta>(() => `/api/_admin/${slug.value}/_meta`)
+if (metaError.value || !rawMeta.value) {
   const statusCode = metaError.value?.statusCode ?? 404
-  throw createError({ statusCode, statusMessage: adminErrorMessage(statusCode, 'Unknown admin model'), fatal: true })
+  throw createError({ statusCode, statusMessage: adminErrorMessage(statusCode, t('knit.admin.errors.unknownModel')), fatal: true })
 }
+const meta = computed(() => (rawMeta.value ? localizeMeta(rawMeta.value) : null))
+const params = computed(() => modelParams(meta.value))
 
 // The object may have been deleted; history is still available.
 const { data: record } = await useFetch<AdminRow>(base)
@@ -22,15 +26,15 @@ const { data: history, status } = await useFetch<AdminLogResponse>(() => `${base
 const title = computed(() => {
   const fromRecord = record.value?.[meta.value?.displayField ?? '']
   const fromLog = history.value?.entries[0]?.objectRepr
-  return String(fromRecord ?? fromLog ?? `${meta.value?.label} ${id.value}`)
+  return String(fromRecord ?? fromLog ?? t('knit.admin.form.fallbackTitle', { ...params.value, id: id.value }))
 })
-useHead({ title: () => `History · ${title.value}` })
+useHead({ title: () => t('knit.admin.history.pageTitle', { name: title.value }) })
 
 const breadcrumbs = computed<BreadcrumbItem[]>(() => [
-  { label: 'Admin', to: '/admin' },
+  { label: t('knit.admin.breadcrumb'), to: '/admin' },
   { label: meta.value?.labelPlural ?? '', to: `/admin/${slug.value}` },
   { label: title.value, to: record.value ? `/admin/${slug.value}/${encodeURIComponent(id.value)}` : undefined },
-  { label: 'History' },
+  { label: t('knit.admin.history.title') },
 ])
 </script>
 
@@ -43,7 +47,7 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => [
             v-if="record"
             :to="`/admin/${slug}/${encodeURIComponent(id)}`"
             icon="i-lucide-arrow-left"
-            :label="`Back to ${meta?.label.toLowerCase()}`"
+            :label="t('knit.admin.history.back', params)"
             color="neutral"
             variant="ghost"
           />
@@ -54,10 +58,10 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => [
     <template #body>
       <div class="mx-auto w-full max-w-4xl space-y-4">
         <div>
-          <h1 class="text-xl font-semibold text-highlighted">Change history</h1>
+          <h1 class="text-xl font-semibold text-highlighted">{{ t('knit.admin.history.heading') }}</h1>
           <p class="mt-1 text-sm text-muted">
-            Every change made to “{{ title }}” through the admin, newest first.
-            <template v-if="!record">This {{ meta?.label.toLowerCase() }} no longer exists.</template>
+            {{ t('knit.admin.history.intro', { name: title }) }}
+            <template v-if="!record">{{ t('knit.admin.history.gone', params) }}</template>
           </p>
         </div>
 
@@ -68,8 +72,8 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => [
               <div class="min-w-0 flex-1">
                 <p class="text-sm text-highlighted"><AdminLogMessage :entry="entry" /></p>
                 <p class="text-xs text-muted">
-                  {{ entry.userLabel ?? 'Unknown user' }} ·
-                  <NuxtTime :datetime="entry.actionTime" date-style="medium" time-style="short" />
+                  {{ entry.userLabel ?? t('knit.common.unknownUser') }} ·
+                  <NuxtTime :datetime="entry.actionTime" :locale="locale" date-style="medium" time-style="short" />
                 </p>
               </div>
             </li>
@@ -77,8 +81,8 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => [
           <UEmpty
             v-else-if="status !== 'pending'"
             icon="i-lucide-history"
-            title="No history yet"
-            description="Changes made through the admin will appear here."
+            :title="t('knit.admin.history.empty')"
+            :description="t('knit.admin.history.emptyDescription')"
             variant="naked"
             class="py-12"
           />

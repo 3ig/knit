@@ -5,7 +5,8 @@ import { SETUP_MIN_PASSWORD } from '#framework/setup-types'
 definePageMeta({ layout: false })
 
 const config = useAdminConfig()
-useHead({ title: () => `Set up · ${config.value.title}` })
+const { t } = useI18n()
+useHead({ title: () => `${t('knit.setup.title')} · ${config.value.title}` })
 const { signIn } = useAuth()
 const setupState = useState<SetupStatusResponse['state'] | null>('framework:setup-state')
 
@@ -17,10 +18,10 @@ const showPassword = ref(false)
 
 function validate(s: typeof state) {
   const errors: { name: string, message: string }[] = []
-  if (!s.name.trim()) errors.push({ name: 'name', message: 'Name is required.' })
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email.trim())) errors.push({ name: 'email', message: 'Enter a valid email address.' })
-  if (s.password.length < SETUP_MIN_PASSWORD) errors.push({ name: 'password', message: `At least ${SETUP_MIN_PASSWORD} characters.` })
-  if (s.confirm !== s.password) errors.push({ name: 'confirm', message: 'Passwords don’t match.' })
+  if (!s.name.trim()) errors.push({ name: 'name', message: t('knit.setup.nameRequired') })
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email.trim())) errors.push({ name: 'email', message: t('knit.common.invalidEmail') })
+  if (s.password.length < SETUP_MIN_PASSWORD) errors.push({ name: 'password', message: t('knit.common.minPassword', { count: SETUP_MIN_PASSWORD }) })
+  if (s.confirm !== s.password) errors.push({ name: 'confirm', message: t('knit.common.passwordsDontMatch') })
   return errors
 }
 
@@ -57,8 +58,9 @@ async function onSubmit(): Promise<void> {
       aria-hidden="true"
       class="pointer-events-none absolute inset-x-0 top-0 h-96 bg-linear-to-b from-primary/10 to-transparent"
     />
-    <div class="absolute end-4 top-4">
-      <UTooltip text="Toggle light / dark">
+    <div class="absolute end-4 top-4 flex items-center gap-1">
+      <KnitLocaleSelect />
+      <UTooltip :text="t('knit.common.toggleColorMode')">
         <UColorModeButton />
       </UTooltip>
     </div>
@@ -69,9 +71,9 @@ async function onSubmit(): Promise<void> {
           <UIcon :name="config.icon" class="size-6" />
         </span>
         <div>
-          <h1 class="text-xl font-semibold text-highlighted">Welcome to {{ config.title }}</h1>
+          <h1 class="text-xl font-semibold text-highlighted">{{ t('knit.setup.welcome', { title: config.title }) }}</h1>
           <p class="mt-1 text-sm text-muted">
-            {{ setupState === 'needs-admin' ? 'Create the first admin account to get started.' : 'One more step before you can sign in.' }}
+            {{ setupState === 'needs-admin' ? t('knit.setup.createFirst') : t('knit.setup.oneMoreStep') }}
           </p>
         </div>
       </div>
@@ -85,29 +87,29 @@ async function onSubmit(): Promise<void> {
           class="space-y-5"
           @submit="onSubmit"
         >
-          <UFormField label="Name" name="name" required>
+          <UFormField :label="t('knit.common.name')" name="name" required>
             <UInput
               v-model="state.name"
               autocomplete="name"
               icon="i-lucide-user"
-              placeholder="Ada Lovelace"
+              :placeholder="t('knit.setup.namePlaceholder')"
               size="lg"
               class="w-full"
               autofocus
             />
           </UFormField>
-          <UFormField label="Email" name="email" required>
+          <UFormField :label="t('knit.common.email')" name="email" required>
             <UInput
               v-model="state.email"
               type="email"
               autocomplete="username"
               icon="i-lucide-mail"
-              placeholder="you@example.com"
+              :placeholder="t('knit.common.emailPlaceholder')"
               size="lg"
               class="w-full"
             />
           </UFormField>
-          <UFormField label="Password" name="password" required :help="`At least ${SETUP_MIN_PASSWORD} characters.`">
+          <UFormField :label="t('knit.common.password')" name="password" required :help="t('knit.common.minPassword', { count: SETUP_MIN_PASSWORD })">
             <UInput
               v-model="state.password"
               :type="showPassword ? 'text' : 'password'"
@@ -123,14 +125,14 @@ async function onSubmit(): Promise<void> {
                   variant="link"
                   size="sm"
                   :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                  :aria-label="showPassword ? 'Hide passwords' : 'Show passwords'"
+                  :aria-label="showPassword ? t('knit.setup.hidePasswords') : t('knit.setup.showPasswords')"
                   :aria-pressed="showPassword"
                   @click="showPassword = !showPassword"
                 />
               </template>
             </UInput>
           </UFormField>
-          <UFormField label="Confirm password" name="confirm" required>
+          <UFormField :label="t('knit.setup.confirmPassword')" name="confirm" required>
             <UInput
               v-model="state.confirm"
               :type="showPassword ? 'text' : 'password'"
@@ -147,7 +149,7 @@ async function onSubmit(): Promise<void> {
             icon="i-lucide-circle-alert"
             :title="errorMessage"
           />
-          <UButton type="submit" label="Create admin account" icon="i-lucide-shield-check" size="lg" block :loading="loading" />
+          <UButton type="submit" :label="t('knit.setup.submit')" icon="i-lucide-shield-check" size="lg" block :loading="loading" />
         </UForm>
 
         <UAlert
@@ -155,12 +157,14 @@ async function onSubmit(): Promise<void> {
           color="warning"
           variant="subtle"
           icon="i-lucide-database"
-          title="The database isn’t set up yet"
+          :title="t('knit.setup.needsMigrations')"
         >
           <template #description>
-            Stop the dev server, run
-            <code class="rounded bg-elevated px-1.5 py-0.5 font-mono text-toned">pnpm manage migrate</code>,
-            then start it again.
+            <i18n-t keypath="knit.setup.needsMigrationsDescription" scope="global">
+              <template #command>
+                <code class="rounded bg-elevated px-1.5 py-0.5 font-mono text-toned">pnpm manage migrate</code>
+              </template>
+            </i18n-t>
           </template>
         </UAlert>
 
@@ -169,18 +173,24 @@ async function onSubmit(): Promise<void> {
           color="neutral"
           variant="subtle"
           icon="i-lucide-terminal"
-          title="Create an admin from the command line"
+          :title="t('knit.setup.disabled')"
         >
           <template #description>
-            Browser setup is disabled in this environment. Run
-            <code class="rounded bg-elevated px-1.5 py-0.5 font-mono text-toned">pnpm manage createsuperuser</code>.
+            <i18n-t keypath="knit.setup.disabledDescription" scope="global">
+              <template #command>
+                <code class="rounded bg-elevated px-1.5 py-0.5 font-mono text-toned">pnpm manage createsuperuser</code>
+              </template>
+            </i18n-t>
           </template>
         </UAlert>
       </UCard>
 
       <p v-if="setupState === 'needs-admin'" class="text-center text-xs text-dimmed">
-        This page only works until the first admin exists. Prefer the terminal? Run
-        <code class="rounded bg-elevated px-1.5 py-0.5 font-mono text-toned">pnpm manage createsuperuser</code>
+        <i18n-t keypath="knit.setup.footer" scope="global">
+          <template #command>
+            <code class="rounded bg-elevated px-1.5 py-0.5 font-mono text-toned">pnpm manage createsuperuser</code>
+          </template>
+        </i18n-t>
       </p>
     </div>
   </div>

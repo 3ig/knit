@@ -13,6 +13,7 @@ definePageMeta({ layout: 'admin' })
 
 const route = useRoute()
 const toast = useToast()
+const { t, n } = useI18n()
 const { can, isSuperuser, user: me, fetchSession } = useAuth()
 const id = computed(() => String(route.params.id))
 
@@ -21,7 +22,7 @@ const [{ data: detail, error, refresh }, { data: permissions }, { data: groups }
   useFetch<PermissionInfo[]>('/api/_framework/auth/permissions'),
   useFetch<GroupSummary[]>('/api/_framework/auth/groups'),
 ])
-useHead({ title: () => detail.value?.user.email ?? 'User' })
+useHead({ title: () => detail.value?.user.email ?? t('knit.auth.user.fallbackTitle') })
 
 const staff = ref(false)
 const superuser = ref(false)
@@ -66,12 +67,12 @@ async function save(): Promise<void> {
   saving.value = true
   try {
     await $fetch(`/api/_framework/auth/users/${encodeURIComponent(id.value)}` as string, { method: 'PUT', body })
-    toast.add({ title: 'User saved', color: 'success', icon: 'i-lucide-check' })
+    toast.add({ title: t('knit.auth.user.saved'), color: 'success', icon: 'i-lucide-check' })
     await refresh()
     if (isSelf.value) await fetchSession()
   }
   catch (e) {
-    const message = (e as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'Could not save the user.'
+    const message = (e as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('knit.auth.user.saveFailed')
     toast.add({ title: message, color: 'error', icon: 'i-lucide-circle-alert' })
   }
   finally {
@@ -92,19 +93,19 @@ function toggleGroup(groupId: number, on: boolean | 'indeterminate'): void {
     <template #header>
       <AdminNavbar
         :breadcrumbs="[
-          { label: 'Groups & permissions', to: '/admin/auth' },
-          { label: 'Users', to: '/admin/auth/users' },
+          { label: t('knit.auth.title'), to: '/admin/auth' },
+          { label: t('knit.auth.users'), to: '/admin/auth/users' },
           { label: detail?.user.email ?? '…' },
         ]"
       >
         <template #right>
-          <UButton v-if="canChange" label="Save" icon="i-lucide-save" :loading="saving" @click="save" />
+          <UButton v-if="canChange" :label="t('knit.common.save')" icon="i-lucide-save" :loading="saving" @click="save" />
         </template>
       </AdminNavbar>
     </template>
     <template #body>
       <div class="mx-auto w-full max-w-5xl space-y-8">
-        <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="adminErrorMessage(error.statusCode, 'User not found')" />
+        <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="adminErrorMessage(error.statusCode, t('knit.auth.user.notFound'))" />
         <template v-else-if="detail">
           <div class="flex flex-wrap items-center gap-3">
             <UAvatar :alt="detail.user.name" icon="i-lucide-user" size="lg" />
@@ -112,9 +113,9 @@ function toggleGroup(groupId: number, on: boolean | 'indeterminate'): void {
               <p class="font-medium text-highlighted">{{ detail.user.name }}</p>
               <p class="text-sm text-muted">{{ detail.user.email }}</p>
             </div>
-            <UBadge v-if="detail.user.banned" label="Banned" color="error" variant="subtle" />
+            <UBadge v-if="detail.user.banned" :label="t('knit.common.banned')" color="error" variant="subtle" />
             <UBadge
-              :label="detail.user.emailVerified ? 'Email verified' : 'Email not verified'"
+              :label="detail.user.emailVerified ? t('knit.auth.user.emailVerified') : t('knit.auth.user.emailNotVerified')"
               :color="detail.user.emailVerified ? 'success' : 'warning'"
               variant="subtle"
             />
@@ -125,22 +126,22 @@ function toggleGroup(groupId: number, on: boolean | 'indeterminate'): void {
               <USwitch
                 v-model="staff"
                 :disabled="!canChange || (isSelf && staff)"
-                label="Staff status"
-                description="May sign in to this admin, limited to the permissions below."
+                :label="t('knit.auth.user.staff')"
+                :description="t('knit.auth.user.staffDescription')"
               />
             </UCard>
             <UCard :ui="{ body: 'sm:p-4' }">
               <USwitch
                 v-model="superuser"
                 :disabled="!canChange || !isSuperuser || (isSelf && superuser)"
-                label="Superuser status"
-                description="Holds every permission without assigning them explicitly."
+                :label="t('knit.auth.user.superuser')"
+                :description="t('knit.auth.user.superuserDescription')"
               />
             </UCard>
           </section>
 
           <section class="space-y-3">
-            <h2 class="text-sm font-semibold text-highlighted">Groups</h2>
+            <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.auth.groups') }}</h2>
             <div v-if="groups?.length" class="flex flex-wrap gap-x-6 gap-y-2">
               <UCheckbox
                 v-for="group in groups"
@@ -148,32 +149,32 @@ function toggleGroup(groupId: number, on: boolean | 'indeterminate'): void {
                 :model-value="groupIds.includes(group.id)"
                 :disabled="!canChange"
                 :label="group.name"
-                :description="`${group.permissions} permissions`"
+                :description="t('knit.auth.user.groupPermissions', { count: n(group.permissions) }, group.permissions)"
                 @update:model-value="v => toggleGroup(group.id, v)"
               />
             </div>
             <p v-else class="text-sm text-muted">
-              No groups yet. <ULink to="/admin/auth/groups" class="text-primary">Create one</ULink>.
+              {{ t('knit.auth.user.noGroups') }} <ULink to="/admin/auth/groups" class="text-primary">{{ t('knit.auth.user.createOne') }}</ULink>
             </p>
           </section>
 
           <section class="space-y-3">
             <div>
-              <h2 class="text-sm font-semibold text-highlighted">User permissions</h2>
-              <p class="text-sm text-muted">Granted to this user directly, in addition to their groups.</p>
+              <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.auth.user.userPermissions') }}</h2>
+              <p class="text-sm text-muted">{{ t('knit.auth.user.userPermissionsDescription') }}</p>
             </div>
             <AuthPermissionMatrix v-model="permissionIds" :permissions="permissions ?? []" :inherited="inherited" :disabled="!canChange" />
           </section>
 
           <section class="space-y-2">
-            <h2 class="text-sm font-semibold text-highlighted">Effective permissions</h2>
-            <p v-if="detail.access.isSuperuser" class="text-sm text-muted">Superuser: every permission.</p>
+            <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.auth.user.effective') }}</h2>
+            <p v-if="detail.access.isSuperuser" class="text-sm text-muted">{{ t('knit.auth.user.effectiveSuperuser') }}</p>
             <div v-else-if="detail.access.permissions.length" class="flex flex-wrap gap-1.5">
               <UBadge v-for="perm in detail.access.permissions" :key="perm" :label="perm" color="neutral" variant="outline" class="font-mono" />
             </div>
-            <p v-else class="text-sm text-muted">None.</p>
+            <p v-else class="text-sm text-muted">{{ t('knit.auth.user.none') }}</p>
             <p v-if="!detail.access.isStaff && detail.access.permissions.length" class="text-xs text-warning">
-              Not staff: these permissions apply on the site, but this user cannot enter the admin.
+              {{ t('knit.auth.user.notStaff') }}
             </p>
           </section>
         </template>

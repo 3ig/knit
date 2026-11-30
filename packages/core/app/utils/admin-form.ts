@@ -41,6 +41,7 @@ export function adminBuildPayload(
 ): { payload: Record<string, unknown>, issues: AdminValidationIssue[] } {
   const payload: Record<string, unknown> = {}
   const issues: AdminValidationIssue[] = []
+  const { t } = useNuxtApp().$i18n
 
   for (const field of meta.fields) {
     if (field.readonly) continue
@@ -58,7 +59,7 @@ export function adminBuildPayload(
     switch (field.widget) {
       case 'datetime': {
         const d = new Date(String(value))
-        if (Number.isNaN(d.getTime())) issues.push({ path: field.key, message: 'Invalid date/time.' })
+        if (Number.isNaN(d.getTime())) issues.push({ path: field.key, message: t('knit.admin.form.invalidDateTime') })
         else payload[field.key] = d.toISOString()
         break
       }
@@ -67,7 +68,7 @@ export function adminBuildPayload(
           payload[field.key] = JSON.parse(String(value))
         }
         catch {
-          issues.push({ path: field.key, message: 'Invalid JSON.' })
+          issues.push({ path: field.key, message: t('knit.admin.form.invalidJson') })
         }
         break
       case 'number':
@@ -86,11 +87,14 @@ interface FetchErrorLike {
   data?: { statusMessage?: string, message?: string, data?: { issues?: AdminValidationIssue[] } }
 }
 
-/** Extracts validation issues and a human message from an `$fetch` error. */
+/**
+ * Extracts validation issues and a human message from an `$fetch` error. Messages written by
+ * the server stay as sent (English for framework errors); only the generic fallback is translated.
+ */
 export function adminParseError(error: unknown): { issues: AdminValidationIssue[], message: string } {
   const e = error as FetchErrorLike
   return {
     issues: e.data?.data?.issues ?? [],
-    message: e.data?.statusMessage ?? e.data?.message ?? e.statusMessage ?? 'Something went wrong.',
+    message: e.data?.statusMessage ?? e.data?.message ?? e.statusMessage ?? useNuxtApp().$i18n.t('knit.common.genericError'),
   }
 }

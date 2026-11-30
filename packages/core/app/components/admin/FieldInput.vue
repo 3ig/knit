@@ -8,6 +8,7 @@ const props = defineProps<{
 }>()
 
 const model = defineModel<unknown>()
+const { t } = useI18n()
 
 const file = computed<StoredFile | null>({
   get: () => (isStoredFile(model.value) ? model.value : null),
@@ -74,6 +75,7 @@ const rawText = computed<string>({
   },
 })
 const rawLabel = ref<string | null>(null)
+const rawFound = ref(true)
 const lookupOpen = ref(false)
 
 async function loadRawLabel(): Promise<void> {
@@ -84,7 +86,8 @@ async function loadRawLabel(): Promise<void> {
   }
   try {
     const [match] = await $fetch<AdminChoice[]>(`/api/_admin/${target.value}/_choices`, { query: { ids: current, limit: 1 } })
-    rawLabel.value = match && String(match.value) === current ? match.label : 'Not found'
+    rawFound.value = Boolean(match && String(match.value) === current)
+    rawLabel.value = match && rawFound.value ? match.label : t('knit.admin.fields.notFound')
   }
   catch {
     rawLabel.value = null
@@ -131,18 +134,18 @@ function pickRaw(choice: AdminChoice): void {
     :loading="loadingChoices"
     :disabled="disabled"
     :clear="field.nullable"
-    :placeholder="`Select ${field.label.toLowerCase()}…`"
+    :placeholder="t('knit.admin.fields.select', { field: field.label })"
     class="w-full"
   />
 
   <div v-else-if="field.widget === 'rawId'" class="space-y-1">
     <div class="flex gap-2">
-      <UInput v-model="rawText" :disabled="disabled" :placeholder="`${field.label} id`" class="w-full font-mono" />
+      <UInput v-model="rawText" :disabled="disabled" :placeholder="t('knit.admin.fields.rawId', { field: field.label })" class="w-full font-mono" />
       <UPopover v-if="target" v-model:open="lookupOpen" :content="{ align: 'end' }">
-        <UButton type="button" icon="i-lucide-search" color="neutral" variant="outline" :disabled="disabled" :aria-label="`Look up ${field.label.toLowerCase()}`" />
+        <UButton type="button" icon="i-lucide-search" color="neutral" variant="outline" :disabled="disabled" :aria-label="t('knit.admin.fields.lookup', { field: field.label })" />
         <template #content>
           <div class="w-72 space-y-2 p-2">
-            <UInput v-model="searchTerm" icon="i-lucide-search" size="sm" placeholder="Search…" autofocus class="w-full" :loading="loadingChoices" />
+            <UInput v-model="searchTerm" icon="i-lucide-search" size="sm" :placeholder="t('knit.common.search')" autofocus class="w-full" :loading="loadingChoices" />
             <div class="max-h-64 overflow-y-auto">
               <UButton
                 v-for="choice in choices"
@@ -158,14 +161,14 @@ function pickRaw(choice: AdminChoice): void {
                 <span class="min-w-0 flex-1 truncate text-left">{{ choice.label }}</span>
                 <span class="max-w-20 shrink-0 truncate font-mono text-xs text-dimmed">{{ choice.value }}</span>
               </UButton>
-              <p v-if="!choices.length && !loadingChoices" class="px-2 py-3 text-center text-xs text-muted">No matches</p>
+              <p v-if="!choices.length && !loadingChoices" class="px-2 py-3 text-center text-xs text-muted">{{ t('knit.common.noMatches') }}</p>
             </div>
           </div>
         </template>
       </UPopover>
     </div>
-    <p v-if="rawLabel" class="text-xs" :class="rawLabel === 'Not found' ? 'text-error' : 'text-muted'">
-      <UIcon :name="rawLabel === 'Not found' ? 'i-lucide-circle-alert' : 'i-lucide-link'" class="size-3 align-middle" />
+    <p v-if="rawLabel" class="text-xs" :class="rawFound ? 'text-muted' : 'text-error'">
+      <UIcon :name="rawFound ? 'i-lucide-link' : 'i-lucide-circle-alert'" class="size-3 align-middle" />
       {{ rawLabel }}
     </p>
   </div>

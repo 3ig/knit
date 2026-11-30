@@ -49,6 +49,7 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `packages/core/server/lib/tasks/` | `defineTask`, `enqueue`, `knit_task` queue, worker, cron; wired by `server/plugins/00.knit-tasks.ts` |
 | `packages/core/server/lib/{cache,storage,sitemap,feeds}/` | Cache, file storage (fs/S3), sitemap/feed rendering; Nitro wrappers in `server/utils/*` |
 | `packages/core/shared/{files,flash}.ts`, `shared/utils/humanize.ts`, `app/components/KnitFileInput.vue` | File/flash contracts, humanize filters (auto-imported both sides), file input |
+| `packages/core/i18n/` (`locales/{en,de,es}.json`, `layer-locales.ts`, `i18n.config.ts`), `app/plugins/knit-i18n.ts`, `app/composables/{useAdminI18n,useKnitLocale}.ts`, `app/components/KnitLocaleSelect.vue` | UI translations (`@nuxtjs/i18n`, `no_prefix`, `knit_locale` cookie); per-layer locale discovery; Nuxt UI locale + `<html lang>`; model-label lookups; language switcher. Guide: `docs/i18n.md` |
 | **Testing** | |
 | `packages/core/testing/` | `@framework/core/testing`: `createTestDatabase`, `defineFactory`, `createTestClient` |
 | `vitest.config.ts`, `tsconfig.test.json`, `packages/*/test/` | Test projects (`unit`, `e2e`) and the typecheck config for test code |
@@ -100,6 +101,7 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 - **Admin UI** uses Nuxt UI components only (check them via the `nuxt-ui` MCP) and semantic color tokens (`text-muted`, `bg-elevated`, `border-default`…). Never hardcode colors, so light and dark both work.
 - **Permissions** are `<app>.<action>_<model>` (app = table prefix). Superuser = role `admin`, staff = role `staff`. Check on the server with `requirePermission(event, perm)` / `hasPerm(session, perm)`, and in the UI with `useAuth().can(perm)` (display only). Extra per-model permissions go in `registerAdminModel(table, { customPermissions })`; they are created at startup, no migration needed.
 - **Email** goes through `sendMail()` / `defineMailTemplate()` from `@framework/core/mail`; never instantiate nodemailer directly.
+- **All UI strings go through `t()` / `$t()`** (`useI18n()`), under `knit.*` in `packages/core/i18n/locales/*.json`. Add every new key to **all** core locales (`en`, `de`, `es`) with a real translation; `test/unit/i18n.test.ts` fails on missing/extra keys. Pass sentence parts as placeholders instead of concatenating or calling `toLowerCase()`; model messages get `{model}`/`{modelLower}`/`{models}`/`{modelsLower}` from `useAdminI18n().modelParams()`. Plurals: `t(key, { count: n(count) }, count)` with `"one | other"` messages. Model metadata from the API is English: run it through `useAdminI18n().localizeMeta()` / `useAdminIndex()` (which already does) before display.
 - **Admin client helpers** are prefixed `admin*` (in `app/utils/admin-form.ts`) or live in `useAdmin*` composables, to avoid auto-import collisions with user apps.
 
 ## Gotchas (each one has bitten us)
@@ -130,6 +132,12 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 - **CSP:** inline scripts need the per-request nonce. Anything Nuxt/unhead renders is stamped automatically. For hand-written inline `<script>` in server output, use `useCspNonce(event)`. Third-party origins go in `NUXT_KNIT_SECURITY_CSP_EXTRA`.
 - **Platform server plugins:** `00.knit-tasks.ts` is named so that its `close` hook (which stops the in-server worker) runs before `database.ts` closes PGlite.
 - **Route middleware redirect loops hang SSR** instead of erroring, because Nuxt follows middleware redirects internally on the server. Any public `/admin/*` page must be exempted in *both* `admin-setup.global.ts` and `admin.global.ts`.
+
+- **vue-i18n message syntax:** `@`, `|`, `{`, `}` are special in locale JSON. A literal `@` is `{'@'}` (e.g. email placeholders); a stray `|` silently turns a message into plural forms.
+- **`@nuxtjs/i18n` rewrites `defineI18n…(…)` calls in `i18n/i18n.config.ts` with a greedy regex**, comments included. Mentioning the helper in a comment there breaks the build ("Expected `)`"). Core's config is a plain function for that reason (and because the Node tsconfig has no auto-imports).
+- **A layer's `i18n/locales/*.json` is merged only through core's `i18n/layer-locales.ts`**, which must stay before `@nuxtjs/i18n` in core's `modules`. A layer that sets its own `i18n` key in `nuxt.config.ts` must list its locale files itself. New locale files need a dev-server restart.
+- **Composables lose the Nuxt context after an `await` on the server** (only `<script setup>` restores it). Call `useAdminI18n()` / `useNuxtApp()` before the first `await` in a composable, as `useAdminIndex()` does; otherwise SSR fails with NUXT_E1001.
+- **Nuxt UI's locale is provided app-wide by `app/plugins/knit-i18n.ts`** (`Symbol.for('nuxt-ui.locale-context')`, the key `UApp` injects). Don't pass `:locale` to `UApp` in apps; it would freeze Nuxt UI's strings in one language.
 
 ## Verifying a change
 

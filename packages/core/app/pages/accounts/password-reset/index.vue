@@ -3,23 +3,26 @@ import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 import { z } from 'zod'
 
 definePageMeta({ layout: false })
-useHead({ title: 'Reset your password' })
+
+const { t } = useI18n()
+useHead({ title: () => t('knit.accounts.reset.title') })
 
 const { requestPasswordReset, user } = useAuth()
 
-const fields: AuthFormField[] = [
+const fields = computed<AuthFormField[]>(() => [
   {
     name: 'email',
     type: 'email',
-    label: 'Email',
-    placeholder: 'you@example.com',
+    label: t('knit.common.email'),
+    placeholder: t('knit.common.emailPlaceholder'),
     autocomplete: 'email',
     required: true,
     defaultValue: user.value?.email,
   },
-]
-const schema = z.object({ email: z.email('Enter a valid email address.') })
-type Schema = z.output<typeof schema>
+])
+const createSchema = () => z.object({ email: z.email(t('knit.common.invalidEmail')) })
+const schema = computed(createSchema)
+type Schema = z.output<ReturnType<typeof createSchema>>
 
 const sentTo = ref('')
 const errorMessage = ref('')
@@ -31,7 +34,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
   try {
     const { error } = await requestPasswordReset(event.data.email)
     if (error) {
-      errorMessage.value = error.message ?? 'Could not send the email. Try again later.'
+      errorMessage.value = error.message ?? t('knit.accounts.reset.failed')
       return
     }
     sentTo.value = event.data.email
@@ -46,12 +49,13 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
   <AccountsShell>
     <div v-if="sentTo" class="flex flex-col items-center gap-3 text-center">
       <UIcon name="i-lucide-mail-check" class="size-10 text-primary" />
-      <h1 class="text-xl font-semibold text-highlighted">Check your email</h1>
-      <p class="text-sm text-muted">
-        If an account exists for <span class="font-medium text-default">{{ sentTo }}</span>, we sent a link to
-        choose a new password. It expires in one hour.
-      </p>
-      <UButton to="/accounts/login" label="Back to sign in" variant="subtle" />
+      <h1 class="text-xl font-semibold text-highlighted">{{ t('knit.accounts.reset.checkEmail') }}</h1>
+      <i18n-t keypath="knit.accounts.reset.sentTo" tag="p" scope="global" class="text-sm text-muted">
+        <template #email>
+          <span class="font-medium text-default">{{ sentTo }}</span>
+        </template>
+      </i18n-t>
+      <UButton to="/accounts/login" :label="t('knit.accounts.reset.backToSignIn')" variant="subtle" />
     </div>
     <UAuthForm
       v-else
@@ -59,9 +63,9 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
       :fields="fields"
       :loading="loading"
       icon="i-lucide-key-round"
-      title="Forgot your password?"
-      description="Enter your email and we’ll send you a link to choose a new one."
-      :submit="{ label: 'Send reset link', block: true }"
+      :title="t('knit.accounts.reset.heading')"
+      :description="t('knit.accounts.reset.description')"
+      :submit="{ label: t('knit.accounts.reset.submit'), block: true }"
       @submit="onSubmit"
     >
       <template #validation>
@@ -69,7 +73,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
       </template>
     </UAuthForm>
     <template v-if="!sentTo" #footer>
-      <ULink to="/accounts/login" class="font-medium text-primary">Back to sign in</ULink>
+      <ULink to="/accounts/login" class="font-medium text-primary">{{ t('knit.accounts.reset.backToSignIn') }}</ULink>
     </template>
   </AccountsShell>
 </template>

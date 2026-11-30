@@ -10,10 +10,13 @@ withDefaults(defineProps<{ wide?: boolean }>(), { wide: false })
       class="pointer-events-none absolute inset-x-0 top-0 h-96 bg-linear-to-b from-primary/10 to-transparent"
     />
     <div class="absolute inset-x-4 top-4 flex items-center justify-between">
-      <UButton to="/" icon="i-lucide-arrow-left" label="Home" color="neutral" variant="ghost" size="sm" />
-      <UTooltip text="Toggle light / dark">
-        <UColorModeButton />
-      </UTooltip>
+      <UButton to="/" icon="i-lucide-arrow-left" :label="$t('knit.accounts.home')" color="neutral" variant="ghost" size="sm" />
+      <div class="flex items-center gap-1">
+        <KnitLocaleSelect />
+        <UTooltip :text="$t('knit.common.toggleColorMode')">
+          <UColorModeButton />
+        </UTooltip>
+      </div>
     </div>
     <div class="relative w-full" :class="wide ? 'max-w-2xl' : 'max-w-sm'">
       <UCard :ui="{ body: 'sm:p-8' }">

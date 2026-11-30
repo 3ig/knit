@@ -19,13 +19,18 @@ definePageMeta({ layout: 'admin' })
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const { t, n } = useI18n()
+const { localizeMeta, modelParams, countOf } = useAdminI18n()
 const slug = computed(() => String(route.params.model))
 
-const { data: meta, error: metaError } = await useFetch<AdminModelMeta>(() => `/api/_admin/${slug.value}/_meta`)
-if (metaError.value || !meta.value) {
+const { data: rawMeta, error: metaError } = await useFetch<AdminModelMeta>(() => `/api/_admin/${slug.value}/_meta`)
+if (metaError.value || !rawMeta.value) {
   const statusCode = metaError.value?.statusCode ?? 404
-  throw createError({ statusCode, statusMessage: adminErrorMessage(statusCode, 'Unknown admin model'), fatal: true })
+  throw createError({ statusCode, statusMessage: adminErrorMessage(statusCode, t('knit.admin.errors.unknownModel')), fatal: true })
 }
+/** Model metadata with labels, help texts and action texts in the active language. */
+const meta = computed(() => (rawMeta.value ? localizeMeta(rawMeta.value) : null))
+const params = computed(() => modelParams(meta.value))
 useHead({ title: () => meta.value?.labelPlural ?? '' })
 
 // ── List state (mirrored to the URL so it survives reloads and can be shared) ──────────────
@@ -36,7 +41,7 @@ const queryNumber = (value: unknown): number | undefined => {
 }
 
 const page = ref(queryNumber(route.query.page) ?? 1)
-const perPage = ref(queryNumber(route.query.perPage) ?? meta.value.perPage)
+const perPage = ref(queryNumber(route.query.perPage) ?? rawMeta.value.perPage)
 const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const q = ref(search.value)
 const sort = ref<string | undefined>(typeof route.query.sort === 'string' ? route.query.sort : undefined)
@@ -52,7 +57,7 @@ const filters = ref<Record<string, string>>(readFilters())
 const activeFilterCount = computed(() => Object.keys(filters.value).length)
 
 const perPageItems = computed(() =>
-  [...new Set([...PER_PAGE_OPTIONS, meta.value?.perPage ?? 25])].sort((a, b) => a - b).map(n => ({ label: `${n} / page`, value: n })),
+  [...new Set([...PER_PAGE_OPTIONS, meta.value?.perPage ?? 25])].sort((a, b) => a - b).map(count => ({ label: t('knit.admin.list.perPage', { count }), value: count })),
 )
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -105,17 +110,18 @@ function exportUrl(format: 'csv' | 'json'): string {
   return `/api/_admin/${slug.value}/_export?${params.toString()}`
 }
 const exportItems = computed<DropdownMenuItem[]>(() => [
-  { label: 'Export CSV', icon: 'i-lucide-file-spreadsheet', to: exportUrl('csv'), external: true, target: '_blank' },
-  { label: 'Export JSON', icon: 'i-lucide-file-json', to: exportUrl('json'), external: true, target: '_blank' },
+  { label: t('knit.admin.list.exportCsv'), icon: 'i-lucide-file-spreadsheet', to: exportUrl('csv'), external: true, target: '_blank' },
+  { label: t('knit.admin.list.exportJson'), icon: 'i-lucide-file-json', to: exportUrl('json'), external: true, target: '_blank' },
 ])
 
 const total = computed(() => list.value?.total ?? 0)
 const rangeStart = computed(() => (total.value === 0 ? 0 : (page.value - 1) * perPage.value + 1))
 const rangeEnd = computed(() => Math.min(page.value * perPage.value, total.value))
-const plural = (n: number): string => (n === 1 ? meta.value?.label : meta.value?.labelPlural)?.toLowerCase() ?? ''
+/** "1 post" / "3 posts" in the active language. */
+const counted = (count: number): string => countOf(meta.value, count)
 
 const breadcrumbs = computed<BreadcrumbItem[]>(() => [
-  { label: 'Admin', to: '/admin' },
+  { label: t('knit.admin.breadcrumb'), to: '/admin' },
   { label: meta.value?.group ?? '' },
   { label: meta.value?.labelPlural ?? '' },
 ])
@@ -137,7 +143,7 @@ const rowId = (row: AdminRow): string | number => row[meta.value!.primaryKey] as
 const rowLabel = (row: AdminRow): string => String(row[meta.value!.displayField] ?? rowId(row))
 const editPath = (row: AdminRow): string => `/admin/${slug.value}/${encodeURIComponent(String(rowId(row)))}`
 
-const pendingDelete = ref<{ ids: (string | number)[], description: string } | null>(null)
+const pendingDelete = ref<{ ids: (string | number)[], label: string } | null>(null)
 const deleting = ref(false)
 const deleteOpen = computed({
   get: () => pendingDelete.value !== null,
@@ -148,13 +154,15 @@ const deleteOpen = computed({
 
 function askDelete(rows: AdminRow[]): void {
   if (!rows.length) return
-  pendingDelete.value = {
-    ids: rows.map(rowId),
-    description: rows.length === 1
-      ? `“${rowLabel(rows[0]!)}” will be permanently deleted.`
-      : `${rows.length} ${plural(rows.length)} will be permanently deleted.`,
-  }
+  pendingDelete.value = { ids: rows.map(rowId), label: rowLabel(rows[0]!) }
 }
+const deleteDescription = computed(() => {
+  const pending = pendingDelete.value
+  if (!pending) return undefined
+  return pending.ids.length === 1
+    ? t('knit.admin.list.deleteOneDescription', { name: pending.label })
+    : t('knit.admin.list.deleteManyDescription', { count: counted(pending.ids.length) })
+})
 
 async function confirmDelete(): Promise<void> {
   if (!pendingDelete.value) return
@@ -166,13 +174,13 @@ async function confirmDelete(): Promise<void> {
       method: 'DELETE',
       body: { ids: pendingDelete.value.ids },
     })
-    toast.add({ title: `Deleted ${deleted} ${plural(deleted)}`, color: 'success', icon: 'i-lucide-trash-2' })
+    toast.add({ title: t('knit.admin.list.deleted', { count: counted(deleted) }), color: 'success', icon: 'i-lucide-trash-2' })
     pendingDelete.value = null
     if (page.value > 1 && (list.value?.items.length ?? 0) <= deleted) page.value -= 1
     await Promise.all([refresh(), refreshAdminIndex()])
   }
   catch (error) {
-    toast.add({ title: 'Delete failed', description: adminParseError(error).message, color: 'error', icon: 'i-lucide-circle-alert' })
+    toast.add({ title: t('knit.admin.list.deleteFailed'), description: adminParseError(error).message, color: 'error', icon: 'i-lucide-circle-alert' })
   }
   finally {
     deleting.value = false
@@ -202,7 +210,7 @@ const actionItems = computed<DropdownMenuItem[][]>(() => {
     })))
   }
   if (m.permissions.delete) {
-    groups.push([{ label: 'Delete selected', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => askDelete(selectedRows.value) }])
+    groups.push([{ label: t('knit.admin.list.deleteSelected'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => askDelete(selectedRows.value) }])
   }
   return groups
 })
@@ -224,7 +232,7 @@ async function runAction(action: AdminActionMeta, ids: (string | number)[]): Pro
     await Promise.all([refresh(), refreshAdminIndex()])
   }
   catch (error) {
-    toast.add({ title: `${action.label} failed`, description: adminParseError(error).message, color: 'error', icon: 'i-lucide-circle-alert' })
+    toast.add({ title: t('knit.admin.list.actionFailed', { action: action.label }), description: adminParseError(error).message, color: 'error', icon: 'i-lucide-circle-alert' })
   }
   finally {
     runningAction.value = false
@@ -248,12 +256,12 @@ function rowActions(row: AdminRow): DropdownMenuItem[][] {
   const m = meta.value!
   const siteUrl = list.value?.siteUrls[String(rowId(row))]
   const items: DropdownMenuItem[][] = [[
-    { label: m.permissions.update ? 'Edit' : 'View', icon: m.permissions.update ? 'i-lucide-pencil' : 'i-lucide-eye', to: editPath(row) },
-    { label: 'History', icon: 'i-lucide-history', to: `${editPath(row)}/history` },
-    ...(siteUrl ? [{ label: 'View on site', icon: 'i-lucide-external-link', to: siteUrl, target: '_blank' }] : []),
+    { label: m.permissions.update ? t('knit.common.edit') : t('knit.common.view'), icon: m.permissions.update ? 'i-lucide-pencil' : 'i-lucide-eye', to: editPath(row) },
+    { label: t('knit.admin.list.history'), icon: 'i-lucide-history', to: `${editPath(row)}/history` },
+    ...(siteUrl ? [{ label: t('knit.admin.list.viewOnSite'), icon: 'i-lucide-external-link', to: siteUrl, target: '_blank' }] : []),
   ]]
   if (m.permissions.delete) {
-    items.push([{ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => askDelete([row]) }])
+    items.push([{ label: t('knit.common.delete'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => askDelete([row]) }])
   }
   return items
 }
@@ -276,7 +284,7 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
           label: field.label,
           trailingIcon: sortIcon(field.key),
           class: ['-mx-2.5 font-semibold', sort.value?.replace(/^-/, '') === field.key ? 'text-highlighted' : 'text-toned'],
-          'aria-label': `Sort by ${field.label}`,
+          'aria-label': t('knit.admin.list.sortBy', { field: field.label }),
           onClick: () => toggleSort(field.key),
         }),
       cell: ({ row }) => {
@@ -305,20 +313,20 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
       h(UCheckbox, {
         'modelValue': table.getIsSomePageRowsSelected() ? 'indeterminate' : table.getIsAllPageRowsSelected(),
         'onUpdate:modelValue': (value: boolean | 'indeterminate') => table.toggleAllPageRowsSelected(!!value),
-        'aria-label': 'Select all on this page',
+        'aria-label': t('knit.admin.list.selectAll'),
       }),
     cell: ({ row }) =>
       h(UCheckbox, {
         'modelValue': row.getIsSelected(),
         'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
-        'aria-label': `Select ${rowLabel(row.original)}`,
+        'aria-label': t('knit.admin.list.selectRow', { name: rowLabel(row.original) }),
       }),
     meta: { class: { th: 'w-10', td: 'w-10' } },
   }
 
   const actionsColumn: TableColumn<AdminRow> = {
     id: 'actions',
-    header: () => h('span', { class: 'sr-only' }, 'Actions'),
+    header: () => h('span', { class: 'sr-only' }, t('knit.admin.list.rowActions')),
     cell: ({ row }) =>
       h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
         h(UButton, {
@@ -326,7 +334,7 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
           color: 'neutral',
           variant: 'ghost',
           size: 'sm',
-          'aria-label': `Actions for ${rowLabel(row.original)}`,
+          'aria-label': t('knit.admin.list.actionsFor', { name: rowLabel(row.original) }),
         })),
     meta: { class: { th: 'w-12', td: 'w-12 text-right' } },
   }
@@ -339,7 +347,7 @@ const emptyActions = computed<ButtonProps[]>(() => {
   const m = meta.value
   if (q.value || activeFilterCount.value) {
     return [{
-      label: 'Clear search and filters',
+      label: t('knit.admin.list.clearFilters'),
       icon: 'i-lucide-x',
       color: 'neutral',
       variant: 'outline',
@@ -349,7 +357,7 @@ const emptyActions = computed<ButtonProps[]>(() => {
       },
     }]
   }
-  if (m?.permissions.create) return [{ label: `Add first ${m.label.toLowerCase()}`, icon: 'i-lucide-plus', to: `/admin/${slug.value}/new` }]
+  if (m?.permissions.create) return [{ label: t('knit.admin.list.addFirst', params.value), icon: 'i-lucide-plus', to: `/admin/${slug.value}/new` }]
   return []
 })
 
@@ -379,7 +387,7 @@ defineShortcuts({
             v-if="meta?.permissions.create"
             :to="`/admin/${slug}/new`"
             icon="i-lucide-plus"
-            :label="`Add ${meta.label.toLowerCase()}`"
+            :label="t('knit.admin.nav.add', params)"
           >
             <template #trailing>
               <UKbd value="n" class="hidden bg-inverted/15 text-inverted ring-0 sm:inline-flex" />
@@ -396,7 +404,7 @@ defineShortcuts({
             v-model="search"
             name="search"
             icon="i-lucide-search"
-            :placeholder="`Search ${meta.labelPlural.toLowerCase()}…`"
+            :placeholder="t('knit.admin.list.search', params)"
             :loading="status === 'pending' && !!q"
             class="w-full max-w-xs sm:w-72"
           >
@@ -408,7 +416,7 @@ defineShortcuts({
                 variant="link"
                 size="sm"
                 icon="i-lucide-x"
-                aria-label="Clear search"
+                :aria-label="t('knit.admin.list.clearSearch')"
                 @click="search = ''"
               />
             </template>
@@ -430,7 +438,7 @@ defineShortcuts({
                   variant="soft"
                   icon="i-lucide-zap"
                   trailing-icon="i-lucide-chevron-down"
-                  :label="`Actions (${selectedRows.length})`"
+                  :label="t('knit.admin.list.actionsCount', { count: n(selectedRows.length) })"
                   :loading="runningAction"
                 />
               </UDropdownMenu>
@@ -439,13 +447,13 @@ defineShortcuts({
                 color="error"
                 variant="soft"
                 icon="i-lucide-trash-2"
-                :label="meta?.actions.length ? 'Delete' : `Delete ${selectedRows.length} selected`"
+                :label="meta?.actions.length ? t('knit.common.delete') : t('knit.admin.list.deleteCount', { count: n(selectedRows.length) }, selectedRows.length)"
                 @click="askDelete(selectedRows)"
               />
             </div>
           </Transition>
           <UDropdownMenu :items="exportItems" :content="{ align: 'end' }">
-            <UButton color="neutral" variant="ghost" icon="i-lucide-download" label="Export" class="hidden sm:inline-flex" />
+            <UButton color="neutral" variant="ghost" icon="i-lucide-download" :label="t('knit.admin.list.exportLabel')" class="hidden sm:inline-flex" />
           </UDropdownMenu>
           <USelect
             v-model="perPage"
@@ -453,7 +461,7 @@ defineShortcuts({
             value-key="value"
             color="neutral"
             variant="ghost"
-            aria-label="Rows per page"
+            :aria-label="t('knit.admin.list.rowsPerPage')"
             class="w-32"
           />
         </template>
@@ -487,17 +495,17 @@ defineShortcuts({
           <UEmpty
             v-if="listError"
             icon="i-lucide-cloud-alert"
-            :title="`Couldn’t load ${meta?.labelPlural.toLowerCase()}`"
+            :title="t('knit.admin.list.loadFailed', params)"
             :description="adminParseError(listError).message"
-            :actions="[{ label: 'Retry', icon: 'i-lucide-refresh-cw', color: 'neutral', variant: 'outline', onClick: () => refresh() }]"
+            :actions="[{ label: t('knit.common.retry'), icon: 'i-lucide-refresh-cw', color: 'neutral', variant: 'outline', onClick: () => refresh() }]"
             variant="naked"
             class="py-12"
           />
           <UEmpty
             v-else
             :icon="q || activeFilterCount ? 'i-lucide-search-x' : meta?.icon"
-            :title="q || activeFilterCount ? 'No matches' : `No ${meta?.labelPlural.toLowerCase()} yet`"
-            :description="q ? `Nothing matches “${q}”.` : activeFilterCount ? 'No rows match the active filters.' : meta?.permissions.create ? `Create the first ${meta.label.toLowerCase()} to get started.` : undefined"
+            :title="q || activeFilterCount ? t('knit.admin.list.noMatchesTitle') : t('knit.admin.list.noneYet', params)"
+            :description="q ? t('knit.admin.list.nothingMatches', { query: q }) : activeFilterCount ? t('knit.admin.list.noFilterMatches') : meta?.permissions.create ? t('knit.admin.list.createFirst', params) : undefined"
             :actions="emptyActions"
             variant="naked"
             class="py-12"
@@ -507,8 +515,8 @@ defineShortcuts({
 
       <div v-if="total > 0" class="flex shrink-0 flex-wrap items-center justify-between gap-3 text-sm text-muted">
         <p class="tabular-nums">
-          <template v-if="selectedRows.length">{{ selectedRows.length }} selected · </template>
-          Showing {{ rangeStart.toLocaleString() }}–{{ rangeEnd.toLocaleString() }} of {{ total.toLocaleString() }} {{ plural(total) }}
+          <template v-if="selectedRows.length">{{ t('knit.admin.list.selected', { count: n(selectedRows.length) }, selectedRows.length) }} · </template>
+          {{ t('knit.admin.list.showing', { start: n(rangeStart), end: n(rangeEnd), total: counted(total) }) }}
         </p>
         <UPagination
           v-if="total > perPage"
@@ -522,19 +530,19 @@ defineShortcuts({
 
       <UModal
         v-model:open="actionOpen"
-        :title="pendingAction ? `${pendingAction.action.label}?` : ''"
-        :description="pendingAction ? `${pendingAction.ids.length} ${plural(pendingAction.ids.length)} selected.` : undefined"
+        :title="pendingAction ? t('knit.admin.list.actionConfirmTitle', { action: pendingAction.action.label }) : ''"
+        :description="pendingAction ? t('knit.admin.list.actionSelected', { count: counted(pendingAction.ids.length) }) : undefined"
         :ui="{ footer: 'justify-end' }"
       >
         <template #body>
-          <p class="text-sm text-default">{{ pendingAction?.action.confirm }}</p>
+          <p class="text-sm text-default">{{ pendingAction && meta?.actions.find(a => a.name === pendingAction?.action.name)?.confirm }}</p>
         </template>
         <template #footer="{ close }">
-          <UButton color="neutral" variant="ghost" label="Cancel" @click="close" />
+          <UButton color="neutral" variant="ghost" :label="t('knit.common.cancel')" @click="close" />
           <UButton
             :color="pendingAction?.action.color ?? 'primary'"
             :icon="pendingAction?.action.icon"
-            :label="pendingAction?.action.label ?? 'Run'"
+            :label="pendingAction?.action.label ?? t('knit.common.run')"
             :loading="runningAction"
             @click="pendingAction && runAction(pendingAction.action, pendingAction.ids)"
           />
@@ -543,8 +551,8 @@ defineShortcuts({
 
       <UModal
         v-model:open="deleteOpen"
-        :title="pendingDelete && pendingDelete.ids.length > 1 ? `Delete ${pendingDelete.ids.length} ${plural(pendingDelete.ids.length)}?` : `Delete ${meta?.label.toLowerCase()}?`"
-        :description="pendingDelete?.description"
+        :title="pendingDelete && pendingDelete.ids.length > 1 ? t('knit.admin.list.deleteManyTitle', { count: counted(pendingDelete.ids.length) }) : t('knit.admin.list.deleteOneTitle', params)"
+        :description="deleteDescription"
         :ui="{ footer: 'justify-end' }"
       >
         <template #body>
@@ -552,13 +560,13 @@ defineShortcuts({
             color="error"
             variant="subtle"
             icon="i-lucide-triangle-alert"
-            title="This can’t be undone."
-            description="Related records may also be removed or unlinked, depending on their foreign-key rules."
+            :title="t('knit.admin.list.cantUndo')"
+            :description="t('knit.admin.list.cascadeWarning')"
           />
         </template>
         <template #footer="{ close }">
-          <UButton color="neutral" variant="ghost" label="Cancel" @click="close" />
-          <UButton color="error" icon="i-lucide-trash-2" label="Delete" :loading="deleting" @click="confirmDelete" />
+          <UButton color="neutral" variant="ghost" :label="t('knit.common.cancel')" @click="close" />
+          <UButton color="error" icon="i-lucide-trash-2" :label="t('knit.common.delete')" :loading="deleting" @click="confirmDelete" />
         </template>
       </UModal>
     </template>
