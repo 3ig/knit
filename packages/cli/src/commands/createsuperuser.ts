@@ -101,7 +101,7 @@ export default defineCommand({
         // Only used for signing tokens; this process issues none.
         secret: process.env.NUXT_BETTER_AUTH_SECRET || 'manage-cli-ephemeral-secret-not-used-for-sessions',
       })
-      const { user } = await auth.api.createUser({ body: { email, password, name, role: 'admin' } })
+      const { user } = await auth.api.createUser({ body: { email, password, name, role: 'admin', data: { emailVerified: true } } })
 
       if (interactive) p.outro(`Superuser created: ${user.email} (${user.id})`)
       else console.log(`Superuser created: ${user.email} (${user.id})`)

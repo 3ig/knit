@@ -11,6 +11,9 @@ export type AdminField<T extends PgTable> = Extract<keyof T['$inferSelect'], str
 
 export type AdminOrdering<T extends PgTable> = AdminField<T> | `-${AdminField<T>}`
 
+/** Extra permission beyond view/add/change/delete, e.g. `'publish_post'` → `blog.publish_post`. */
+export type AdminCustomPermission = string | { codename: string, name?: string }
+
 export interface AdminModelConfig<T extends PgTable = PgTable> {
   /** URL segment, e.g. `/admin/<slug>`. Defaults to the SQL table name. */
   slug?: string
@@ -47,6 +50,12 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
   widgets?: Partial<Record<AdminField<T>, AdminWidget>>
   /** Disable create/update/delete for this model (Django: `has_*_permission`). All default to `true`. */
   permissions?: Partial<AdminPermissions>
+  /**
+   * Extra permissions created for this model at startup (Django: `Meta.permissions`), checked with
+   * `hasPerm(user, '<app>.<codename>')`.
+   * @example ['publish_post', { codename: 'feature_post', name: 'Can feature posts' }]
+   */
+  customPermissions?: AdminCustomPermission[]
 }
 
 export interface RegisteredAdminModel<T extends PgTable = PgTable> {

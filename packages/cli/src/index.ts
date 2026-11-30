@@ -39,6 +39,8 @@ const main = defineCommand({
     migrate: command(() => import('./commands/migrate')),
     showmigrations: command(() => import('./commands/showmigrations')),
     createsuperuser: command(() => import('./commands/createsuperuser')),
+    changepassword: command(() => import('./commands/changepassword')),
+    sendtestemail: command(() => import('./commands/sendtestemail')),
     shell: command(() => import('./commands/shell')),
     check: command(() => import('./commands/check')),
   },

@@ -23,12 +23,18 @@ That's all. On first run, Knit creates the database and applies migrations, and 
 | `makemigrations` / `migrate` | `pnpm manage makemigrations` / `pnpm manage migrate` |
 | `admin.py` + `admin.site.register` | `admin.ts` + `registerAdminModel(table, { ... })` |
 | `createsuperuser` | `pnpm manage createsuperuser` |
-| `request.user`, `@staff_member_required` | `requireAuth(event)`, `requireAdmin(event)` |
+| `request.user`, `@login_required` | `requireAuth(event)`, `definePageMeta({ middleware: 'auth' })` |
+| `@staff_member_required`, `is_superuser` | `requireStaff(event)`, `requireSuperuser(event)` |
+| `Group`, `Permission`, `user.has_perm()` | `auth_group`, `auth_permission`, `hasPerm(user, 'blog.change_post')` |
+| `@permission_required`, `{% if perms.blog.change_post %}` | `requirePermission(event, perm)`, `useAuth().can(perm)` |
+| `django.contrib.auth.urls` (login, password reset…) | `/accounts/*` pages |
+| `send_mail`, `MAILERS`, `sendtestemail` | `sendMail()`, `NUXT_MAIL_*`, `pnpm manage sendtestemail` |
 
 What you get:
 - **One typed database for the whole project.** Every layer's schema is merged into a single `useDB()`, so relational queries across apps are fully typed.
-- **A real admin.** It reads your Drizzle tables and builds list views, forms, validation (drizzle-zod), foreign-key pickers and REST endpoints from them. Only users with the `admin` role can reach it.
-- **Auth that's already wired.** BetterAuth with email/password, sessions and the admin plugin (roles, bans, impersonation).
+- **A real admin.** It reads your Drizzle tables and builds list views, forms, validation (drizzle-zod), foreign-key pickers and REST endpoints from them. Superusers see everything; staff see what their groups and permissions allow.
+- **Auth that's already wired.** BetterAuth with email/password, email verification, password reset, rate limiting, sessions and the admin plugin (roles, bans, impersonation), plus Django-style groups and permissions and ready-made `/accounts/*` pages.
+- **Email.** `sendMail()` with console (dev), SMTP and in-memory mailers.
 - **Built for agents.** The repo includes `AGENTS.md` and MCP servers for Nuxt, Nuxt UI and BetterAuth. Strict types throughout mean mistakes fail at compile time.
 
 ## Requirements
@@ -180,11 +186,12 @@ Field names are type-checked against the table, so an unknown field fails to com
 | `widgets` | `formfield_overrides` | Override the inferred widget per field. |
 | `help` | `help_text` | Help text under each form field. |
 | `prepopulatedFields` | `prepopulated_fields` | Slug autofill, e.g. `{ slug: 'title' }`. |
-| `permissions` | `has_*_permission` | `{ create, update, delete }`. All default to `true`. |
+| `permissions` | `has_*_permission` | `{ create, update, delete }`. All default to `true`. Turns an action off for everyone, superusers included. |
+| `customPermissions` | `Meta.permissions` | Extra permissions, e.g. `['publish_post', { codename: 'feature_post', name: 'Can feature posts' }]` → `blog.publish_post`. |
 
 ### REST API
 
-Every registered model gets these endpoints, all requiring the `admin` role:
+Every registered model gets these endpoints. They require admin access (a superuser, or staff with any permission) plus the model permission for the method: `GET` needs `view` (or `change`), `POST` needs `add`, `PATCH` needs `change`, `DELETE` needs `delete`. Staff without `view` get **403**, and models they can't view are left out of `GET /api/_admin`. In `GET /api/_admin` and `_meta`, `permissions` reflect the current user and `access` holds `{ view, add, change, delete }`.
 
 | Method & path | Purpose |
 | --- | --- |
@@ -213,15 +220,29 @@ export default defineAppConfig({
 
 ## Auth
 
-BetterAuth is mounted at `/api/auth/*` with email/password sign-in and the `admin()` plugin.
+BetterAuth is mounted at `/api/auth/*` with email/password sign-in, email verification, password reset, rate limiting and the `admin()` plugin.
+
+### Users, staff and superusers
+
+| Role (`auth_user.role`) | Django | Can do |
+| --- | --- | --- |
+| `admin` | `is_superuser` | Everything. Implicitly holds every permission. |
+| `staff` | `is_staff` | Enter `/admin`, limited to their permissions (needs at least one). |
+| anything else (`user`) | — | Use the site; permissions still apply to your own checks. |
+
+Banned users (Django: `is_active = False`) have no permissions at all. Set staff/superuser status, groups and per-user permissions at **`/admin/auth/users`**.
 
 **Server** (auto-imported in any layer's `server/`):
 
 ```ts
 export default defineEventHandler(async (event) => {
   const session = await requireAuth(event)      // 401 if signed out, 403 if banned
-  // await requireAdmin(event)                  // 403 unless role includes "admin"
+  // await requireSuperuser(event)              // 403 unless role "admin" (alias: requireAdmin)
+  // await requireStaff(event)                  // 403 unless staff or superuser
+  // await requireAdminAccess(event)            // superuser, or staff with any permission
+  // await requirePermission(event, 'blog.publish_post')   // 403 without the permission
   // await getAuthSession(event)                // session or null, cached per request
+  // session.access                             // { isSuperuser, isStaff, permissions: string[] }
   // useServerAuth().api.listUsers({ ... })     // full BetterAuth server API
   return { hello: session.user.name }
 })
@@ -231,12 +252,90 @@ export default defineEventHandler(async (event) => {
 
 ```vue
 <script setup lang="ts">
-const { user, loggedIn, isAdmin, signIn, signUp, signOut, fetchSession, client } = useAuth()
+const {
+  user, loggedIn, isSuperuser, isStaff, canAccessAdmin, permissions, can,
+  signIn, signUp, signOut, requestPasswordReset, resetPassword, changePassword,
+  sendVerificationEmail, verifyEmail, updateProfile, fetchSession, client,
+} = useAuth()
 await fetchSession()
 </script>
+
+<template>
+  <UButton v-if="can('blog.publish_post')" label="Publish" />
+</template>
 ```
 
-`client` is the full BetterAuth Vue client, including `client.admin.*`.
+`client` is the full BetterAuth Vue client, including `client.admin.*`. `isAdmin` means superuser. `can()` is for the UI only; the server always enforces.
+
+**Route middleware:** `definePageMeta({ middleware: 'auth' })` sends signed-out visitors to `/accounts/login?redirect=…` (Django: `@login_required`); `middleware: 'guest'` sends signed-in users away from pages such as login.
+
+### Groups & permissions
+
+Like `django.contrib.auth`, permissions are addressed as `<app>.<codename>`, where the app is the table-name prefix (`blog_post` → app `blog`, model `post`, so `blog.change_post`). At startup, Knit creates `view`, `add`, `change` and `delete` permissions for every registered admin model, plus each model's `customPermissions` (Django's post_migrate `create_permissions`). Permissions are granted to **groups** (`auth_group`, `auth_group_permissions`), groups to users (`auth_user_groups`), or directly to users (`auth_user_permissions`).
+
+Manage them at **`/admin/auth`**: a permission matrix per group (`/admin/auth/groups/:id`) and per user (`/admin/auth/users/:id`). Groups are also a regular admin model. Non-superusers can only grant permissions they hold themselves, and only superusers can change superusers.
+
+```ts
+// layers/blog/admin.ts
+registerAdminModel(post, { customPermissions: ['publish_post'] })
+
+// layers/blog/server/api/posts/[id]/publish.post.ts
+export default defineEventHandler(async (event) => {
+  await requirePermission(event, 'blog.publish_post')
+  // …
+})
+
+// anywhere on the server: with a session (no query) or any user row (queries the database)
+await hasPerm(session, 'blog.change_post')
+await hasPerms(user, ['blog.view_post', 'blog.change_post'])
+```
+
+Framework-agnostic helpers (for scripts and the CLI) live in `@framework/core/permissions`: `syncPermissions`, `resolveAccess`, `userHasPerm`, `userHasPerms`, `setGroupPermissions`, `setUserGroups`, `setUserPermissions`, `addUserToGroup`, `removeUserFromGroup`, `permissionIds`.
+
+### Account pages
+
+With `knit.accounts.enabled` (the default), Knit serves Django's auth views, built with `UAuthForm`:
+
+| Page | Purpose |
+| --- | --- |
+| `/accounts/login`, `/accounts/signup`, `/accounts/logout` | Sign in (offers "resend verification" when needed), sign up, sign out |
+| `/accounts/password-reset` → email → `/accounts/password-reset/confirm?token=…` | Forgotten password |
+| `/accounts/password` | Change password (optionally signing out other sessions) |
+| `/accounts/verify-email` | Landing page for the verification link; resend a link |
+| `/accounts/profile` | Name, verification status, permissions, links |
+
+```ts
+// app/app.config.ts
+export default defineAppConfig({
+  knit: { accounts: { enabled: true, loginRedirect: '/accounts/profile', logoutRedirect: '/', allowSignup: true } },
+})
+```
+
+Sign-up sends a verification email. Set `NUXT_BETTER_AUTH_REQUIRE_EMAIL_VERIFICATION=true` to block sign-in until the address is verified. `allowSignup: false` also disables BetterAuth's sign-up endpoint. Rate limiting is on: 100 requests a minute per IP, 3 per 10 s on sign-in, sign-up and change-password, and 3 a minute for password-reset and verification emails.
+
+## Email
+
+Like Django's `django.core.mail` with the 6.1 `MAILERS` setting:
+
+```ts
+import { defineMailTemplate, sendMail } from '@framework/core/mail'
+
+await sendMail({ to: 'ada@example.com', subject: 'Hi', text: 'Hello!', html: '<p>Hello!</p>' })
+
+const welcome = defineMailTemplate<{ name: string }>({
+  subject: p => `Welcome, ${p.name}`,
+  text: p => `Hi ${p.name}, thanks for signing up.`,
+})
+await welcome.send('ada@example.com', { name: 'Ada' })
+```
+
+| Mailer | When | What it does |
+| --- | --- | --- |
+| `console` | Default when `NUXT_MAIL_URL` is empty | Pretty-prints the message (headers, text, links) to the terminal |
+| `smtp` | Default when `NUXT_MAIL_URL` is set | Sends with nodemailer, e.g. `smtp://user:pass@smtp.example.com:587` |
+| `memory` | `NUXT_MAIL_MAILER=memory` | Appends to an in-process outbox: `getOutbox()`, `clearOutbox()` |
+
+For more named mailers, call `configureMail({ defaultFrom, mailers: { default: {...}, bulk: { backend: 'smtp', url } } })` from a Nitro plugin, then `sendMail(message, { using: 'bulk' })`. A `{ backend: 'custom', send }` mailer plugs in any provider API. Check the setup with `pnpm manage sendtestemail you@example.com`.
 
 ## `manage` CLI
 
@@ -247,6 +346,8 @@ await fetchSession()
 | `pnpm manage migrate` | Apply pending migrations (drizzle-kit migrate) |
 | `pnpm manage showmigrations` | List migrations: `[X]` applied, `[ ]` pending |
 | `pnpm manage createsuperuser [--email] [--name] [--noinput]` | Create an admin user. With `--noinput`, the password comes from `FRAMEWORK_SUPERUSER_PASSWORD` |
+| `pnpm manage changepassword <email> [--noinput]` | Set a user's password and sign them out everywhere. With `--noinput`, the password comes from `FRAMEWORK_PASSWORD` |
+| `pnpm manage sendtestemail <to>[,<to>…] [--mailer]` | Send a test email through the configured mailer |
 | `pnpm manage shell` | A REPL with `db`, every table and the Drizzle operators preloaded. Top-level `await` works |
 | `pnpm manage check` (or `pnpm check`) | Health check: Node version, layers, admin files, `app.vue`, secret, pending migrations, admin user |
 
@@ -269,7 +370,15 @@ Migrations for the whole project live in one folder, `apps/web/server/database/m
 | `NUXT_FRAMEWORK_DATA_DIR` | `apps/web/.data/pglite` | PGlite data directory (relative paths resolve from the app) |
 | `NUXT_FRAMEWORK_AUTO_MIGRATE` | `dev` | Apply pending migrations at startup: `dev` · `always` · `never` |
 | `NUXT_FRAMEWORK_ALLOW_SETUP` | `dev` | First-admin wizard at `/admin/setup`: `dev` · `always` · `never` |
+| `NUXT_BETTER_AUTH_APP_NAME` | `Knit` | Site name in auth emails |
+| `NUXT_BETTER_AUTH_REQUIRE_EMAIL_VERIFICATION` | `false` | Block sign-in until the email is verified |
+| `NUXT_BETTER_AUTH_RATE_LIMIT` | `true` | BetterAuth rate limiting (keyed on the client IP) |
+| `NUXT_BETTER_AUTH_TRUST_PROXY` | `false` | Take the client IP from `X-Forwarded-For`; enable only behind a reverse proxy |
+| `NUXT_MAIL_MAILER` | `console` (or `smtp` if a URL is set) | `console` · `smtp` · `memory` |
+| `NUXT_MAIL_URL` | — | SMTP connection URL |
+| `NUXT_MAIL_FROM` | `Knit <webmaster@localhost>` | Default sender |
 | `FRAMEWORK_SUPERUSER_PASSWORD` | — | Password for `createsuperuser --noinput` |
+| `FRAMEWORK_PASSWORD` | — | Password for `changepassword --noinput` |
 
 Every variable is optional in development. `apps/web/.env.example` documents them all: `cp apps/web/.env.example apps/web/.env`.
 
@@ -319,10 +428,10 @@ pnpm manage …     # management commands
 
 ## Deploying
 
-1. Set `NUXT_BETTER_AUTH_SECRET` (e.g. `openssl rand -base64 32`) and `NUXT_BETTER_AUTH_URL`.
+1. Set `NUXT_BETTER_AUTH_SECRET` (e.g. `openssl rand -base64 32`) and `NUXT_BETTER_AUTH_URL` (email links use it). Set `NUXT_MAIL_URL` so verification and reset emails are actually sent.
 2. Run `pnpm build`, then run `node apps/web/.output/server/index.mjs`. Production doesn't auto-migrate unless `NUXT_FRAMEWORK_AUTO_MIGRATE=always`.
 3. Create the first admin with `pnpm manage createsuperuser --noinput --email you@example.com` (password from `FRAMEWORK_SUPERUSER_PASSWORD`).
 
 ## Stack
 
-Nuxt 4 · Nitro · Vue 3 · Nuxt UI 4 · Tailwind CSS 4 · Drizzle ORM · drizzle-zod · Zod 4 · BetterAuth · PGlite · citty · @clack/prompts · TypeScript 6 (vue-tsc doesn't support TypeScript 7 yet)
+Nuxt 4 · Nitro · Vue 3 · Nuxt UI 4 · Tailwind CSS 4 · Drizzle ORM · drizzle-zod · Zod 4 · BetterAuth · PGlite · nodemailer · citty · @clack/prompts · TypeScript 6 (vue-tsc doesn't support TypeScript 7 yet)

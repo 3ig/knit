@@ -1,21 +1,38 @@
 /**
  * Framework-agnostic BetterAuth factory, shared by Nitro and the `manage` CLI.
  */
-import { betterAuth } from 'better-auth'
+import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { admin } from 'better-auth/plugins'
+import { admin, customSession } from 'better-auth/plugins'
 import type { PgliteDatabase } from 'drizzle-orm/pglite'
+import { ADMIN_ROLE, STAFF_ROLE, hasRole } from '../../shared/auth'
 import { account, session, user, verification } from '../database/schema'
+import { passwordResetEmail, verifyEmailEmail } from './mail/templates'
+import { resolveAccess } from './permissions'
+
+/** Request header the Nitro auth route sets to the client IP (used by rate limiting). */
+export const CLIENT_IP_HEADER = 'x-knit-client-ip'
 
 export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
   db: PgliteDatabase<TSchema>
   secret: string
   baseURL?: string
   trustedOrigins?: string[]
+  /** Site name used in emails. Default: `Knit`. */
+  siteName?: string
+  /** Block sign-in until the email address is verified (BetterAuth `requireEmailVerification`). */
+  requireEmailVerification?: boolean
+  /** Disable self-service sign-up (admins can still create users). */
+  disableSignUp?: boolean
+  /** BetterAuth rate limiting. Default: enabled (100 requests per minute, stricter on credential routes). */
+  rateLimit?: boolean
 }
 
 export function createAuth<TSchema extends Record<string, unknown>>(options: CreateAuthOptions<TSchema>) {
-  return betterAuth({
+  const siteName = options.siteName || 'Knit'
+
+  const baseOptions = {
+    appName: siteName,
     secret: options.secret,
     baseURL: options.baseURL || undefined,
     basePath: '/api/auth',
@@ -24,17 +41,51 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
       provider: 'pg',
       schema: { user, session, account, verification },
     }),
-    emailAndPassword: { enabled: true },
-    plugins: [admin({ defaultRole: 'user', adminRoles: ['admin'] })],
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: options.disableSignUp ?? false,
+      requireEmailVerification: options.requireEmailVerification ?? false,
+      revokeSessionsOnPasswordReset: true,
+      async sendResetPassword({ user, url }) {
+        await passwordResetEmail.send(user.email, { name: user.name, url, siteName })
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: options.requireEmailVerification ?? false,
+      autoSignInAfterVerification: true,
+      async sendVerificationEmail({ user, url }) {
+        await verifyEmailEmail.send(user.email, { name: user.name, url, siteName })
+      },
+    },
+    rateLimit: {
+      enabled: options.rateLimit ?? true,
+      window: 60,
+      max: 100,
+      customRules: {
+        '/request-password-reset': { window: 60, max: 3 },
+        '/send-verification-email': { window: 60, max: 3 },
+      },
+    },
+    advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
+    plugins: [admin({ defaultRole: 'user', adminRoles: [ADMIN_ROLE] })],
+  } satisfies BetterAuthOptions
+
+  return betterAuth({
+    ...baseOptions,
+    plugins: [
+      ...baseOptions.plugins,
+      // Exposes the effective permissions on every session as `access` (used by `can()`).
+      customSession(async ({ user, session }) => ({
+        user,
+        session,
+        access: await resolveAccess(options.db, user),
+      }), baseOptions),
+    ],
   })
 }
 
 export type FrameworkAuth = ReturnType<typeof createAuth<Record<string, unknown>>>
 export type AuthSession = FrameworkAuth['$Infer']['Session']
 
-export const ADMIN_ROLE = 'admin'
-
-/** BetterAuth stores multiple roles as a comma-separated string. */
-export function hasRole(role: string | null | undefined, wanted: string): boolean {
-  return (role ?? '').split(',').map(r => r.trim()).includes(wanted)
-}
+export { ADMIN_ROLE, STAFF_ROLE, hasRole }

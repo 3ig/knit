@@ -29,9 +29,35 @@ export function parseAdminId(event: H3Event, column: PgColumn): string | number 
   return raw
 }
 
-export function assertAdminPermission(info: IntrospectedModel, action: 'create' | 'update' | 'delete'): void {
-  if (!info.meta.permissions[action]) {
-    throw createError({ statusCode: 403, statusMessage: `${action} is disabled for ${info.meta.labelPlural}` })
+/**
+ * Throws 403 unless the current user may perform `action` on the model: the model's static
+ * `permissions` config must allow it, and the user needs the matching model permission
+ * (`<app>.<view|add|change|delete>_<model>`; superusers hold all). `create`/`update` are aliases
+ * of `add`/`change`. The event defaults to the current request (`useEvent()`).
+ */
+export function assertAdminPermission(
+  info: IntrospectedModel,
+  action: 'view' | 'add' | 'change' | 'delete' | 'create' | 'update',
+  event: H3Event = useEvent(),
+): void {
+  const modelAction = action === 'create' ? 'add' : action === 'update' ? 'change' : action
+  const configured = modelAction === 'add'
+    ? info.meta.permissions.create
+    : modelAction === 'change'
+      ? info.meta.permissions.update
+      : modelAction === 'delete' ? info.meta.permissions.delete : true
+  if (!configured) {
+    throw createError({ statusCode: 403, statusMessage: `${modelAction} is disabled for ${info.meta.labelPlural}` })
+  }
+  // The admin guard resolves the session (with its effective permissions) before any handler runs.
+  const session = event.context.authSession
+  if (!session) throw createError({ statusCode: 401, statusMessage: 'Authentication required' })
+  const model = getAdminModel(info.meta.slug)
+  if (!model || !effectiveAdminPermissions(session.access, model)[modelAction]) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: `You do not have permission to ${modelAction} ${info.meta.labelPlural.toLowerCase()}`,
+    })
   }
 }
 

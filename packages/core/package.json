@@ -16,7 +16,11 @@
     "./admin/types": "./shared/admin.ts",
     "./kernel/settings": "./kernel/settings.ts",
     "./migrations": "./server/lib/migrations.ts",
-    "./setup": "./server/lib/setup.ts"
+    "./setup": "./server/lib/setup.ts",
+    "./mail": "./server/lib/mail/index.ts",
+    "./mail/templates": "./server/lib/mail/templates.ts",
+    "./permissions": "./server/lib/permissions/index.ts",
+    "./auth/types": "./shared/auth.ts"
   },
   "scripts": {
     "postinstall": "nuxt prepare",
@@ -31,12 +35,14 @@
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
     "drizzle-zod": "^0.8.3",
+    "nodemailer": "^10.6.1",
     "nuxt": "^4.7.0",
     "pathe": "^2.0.3",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.14"
   }
