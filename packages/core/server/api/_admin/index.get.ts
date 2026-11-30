@@ -3,12 +3,18 @@ import type { AdminIndexResponse } from '../../../shared/admin'
 import { getAdminModels } from '../../lib/admin'
 import { introspectModel } from '../../lib/admin/introspect'
 
-/** Registered models grouped by app label, with row counts (Django admin index). */
-export default defineEventHandler(async (): Promise<AdminIndexResponse> => {
+/**
+ * Registered models grouped by app label, with row counts (Django admin index).
+ * Only models the user may view are listed, each with their effective permissions.
+ */
+export default defineEventHandler(async (event): Promise<AdminIndexResponse> => {
   const db = useDB()
+  const authAccess = await getAuthAccess(event)
   const groups = new Map<string, AdminIndexResponse['groups'][number]>()
 
   for (const model of getAdminModels()) {
+    const access = effectiveAdminPermissions(authAccess, model)
+    if (!access.view) continue
     const { meta } = introspectModel(model)
     const [row] = await db.select({ value: count() }).from(model.table)
     const group = groups.get(meta.group) ?? { name: meta.group, models: [] }
@@ -18,7 +24,8 @@ export default defineEventHandler(async (): Promise<AdminIndexResponse> => {
       label: meta.label,
       labelPlural: meta.labelPlural,
       count: row?.value ?? 0,
-      permissions: meta.permissions,
+      permissions: toAdminPermissions(access),
+      access,
     })
     groups.set(meta.group, group)
   }

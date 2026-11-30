@@ -133,6 +133,53 @@ describe('first run → admin API', () => {
     expect((await regular.get('/api/_admin')).status).toBe(403)
   })
 
+  it('limits staff to the permissions of their groups (Django: is_staff + Group)', async () => {
+    const staff = createTestClient(url('/'))
+    expect((await staff.post('/api/auth/sign-up/email', { name: 'Ed', email: 'editor@example.com', password: 'editor-password-1' })).status).toBe(200)
+
+    const [found] = (await admin.get<{ id: string }[]>('/api/_framework/auth/users?q=editor@example.com')).data
+    const perms = (await admin.get<{ id: number, perm: string }[]>('/api/_framework/auth/permissions')).data
+    const ids = perms.filter(p => ['blog.view_post', 'blog.change_post'].includes(p.perm)).map(p => p.id)
+    expect(ids).toHaveLength(2)
+
+    const group = await admin.post<{ id: number }>('/api/_framework/auth/groups', { name: 'Editors' })
+    expect((await admin.put(`/api/_framework/auth/groups/${group.data.id}`, { permissionIds: ids })).status).toBe(200)
+    expect((await admin.put(`/api/_framework/auth/users/${found!.id}`, { staff: true, groupIds: [group.data.id] })).status).toBe(200)
+
+    await staff.signIn('editor@example.com', 'editor-password-1')
+    const index = await staff.get<{ groups: { models: { slug: string, access: Record<string, boolean> }[] }[] }>('/api/_admin')
+    expect(index.status).toBe(200)
+    const models = index.data.groups.flatMap(g => g.models)
+    expect(models.map(m => m.slug)).toEqual(['blog_post'])
+    expect(models[0]!.access).toEqual({ view: true, add: false, change: true, delete: false })
+
+    const meta = await staff.get<{ permissions: Record<string, boolean> }>('/api/_admin/blog_post/_meta')
+    expect(meta.data.permissions).toEqual({ create: false, update: true, delete: false })
+    expect((await staff.get('/api/_admin/blog_post')).status).toBe(200)
+    expect((await staff.post('/api/_admin/blog_post', { title: 'Nope', slug: 'nope' })).status).toBe(403)
+    expect((await staff.get('/api/_admin/users')).status).toBe(403)
+    expect((await staff.get('/api/_admin/blog_category/_meta')).status).toBe(403)
+  })
+
+  it('rejects cross-site state-changing requests (CSRF guard)', async () => {
+    const res = await fetch(url('/api/_admin/blog_category'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'origin': 'https://evil.example', 'sec-fetch-site': 'cross-site', 'cookie': admin.cookies },
+      body: JSON.stringify({ name: 'Evil', slug: 'evil' }),
+    })
+    expect(res.status).toBe(403)
+  })
+
+  it('sends security headers and a CSP nonce', async () => {
+    const res = await fetch(url('/'))
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(res.headers.get('x-frame-options')).toBe('DENY')
+    const csp = res.headers.get('content-security-policy') ?? ''
+    const nonce = /'nonce-([^']+)'/.exec(csp)?.[1]
+    expect(nonce).toBeTruthy()
+    expect(await res.text()).toContain(`nonce="${nonce}"`)
+  })
+
   it('serves the admin UI behind the login redirect', async () => {
     const anonymous = createTestClient(url('/'))
     const res = await anonymous.get('/admin')

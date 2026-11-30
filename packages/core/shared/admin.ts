@@ -127,6 +127,9 @@ export interface AdminPermissions {
   delete: boolean
 }
 
+/** The current user's effective permissions on a model (Django: has_view/add/change/delete_permission). */
+export type { AdminModelAccess } from './auth'
+
 export interface AdminModelMeta {
   slug: string
   /** Iconify icon name, e.g. `i-lucide-file-text`. */
@@ -141,6 +144,8 @@ export interface AdminModelMeta {
   listDisplay: string[]
   searchFields: string[]
   permissions: AdminPermissions
+  /** Effective view/add/change/delete for the signed-in user (`permissions` is derived from it). */
+  access: import('./auth').AdminModelAccess
   /** Every non-excluded field, in `fields` order (then table order). */
   fields: AdminFieldMeta[]
   /** Change-form sections; one untitled section with every field when `fieldsets` isn't configured. */
@@ -193,6 +198,8 @@ export interface AdminIndexModel {
   labelPlural: string
   count: number
   permissions: AdminPermissions
+  /** Effective view/add/change/delete for the signed-in user (`permissions` is derived from it). */
+  access: import('./auth').AdminModelAccess
 }
 
 export interface AdminIndexResponse {

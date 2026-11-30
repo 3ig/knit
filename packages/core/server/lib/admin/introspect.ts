@@ -306,6 +306,13 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
       update: config.permissions?.update ?? true,
       delete: config.permissions?.delete ?? true,
     },
+    // The model's configured ceiling; `_meta` and the index narrow it to the signed-in user.
+    access: {
+      view: true,
+      add: config.permissions?.create ?? true,
+      change: config.permissions?.update ?? true,
+      delete: config.permissions?.delete ?? true,
+    },
     fields,
     fieldsets,
     listFilter,

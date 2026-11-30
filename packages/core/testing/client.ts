@@ -13,6 +13,7 @@ export interface TestClient {
   get<T = unknown>(path: string): Promise<TestResponse<T>>
   post<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>
   patch<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>
+  put<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>
   delete<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>
   /** Signs in through BetterAuth; subsequent requests carry the session cookie. */
   signIn(email: string, password: string): Promise<void>
@@ -63,6 +64,7 @@ export function createTestClient(baseURL: string): TestClient {
     get: path => request('GET', path),
     post: (path, body) => request('POST', path, body),
     patch: (path, body) => request('PATCH', path, body),
+    put: (path, body) => request('PUT', path, body),
     delete: (path, body) => request('DELETE', path, body),
     async signIn(email, password) {
       const res = await request<{ message?: string }>('POST', '/api/auth/sign-in/email', { email, password })
