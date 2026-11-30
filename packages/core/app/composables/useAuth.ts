@@ -33,6 +33,9 @@ export function useAuth() {
   const client: AuthClient = import.meta.server
     ? makeClient(url.origin, headers)
     : (_client ??= makeClient(url.origin))
+  // During SSR, read the session in-process (cookies forwarded) instead of an HTTP round trip
+  // to our own server through BetterAuth's client.
+  const requestFetch = import.meta.server ? useRequestFetch() : undefined
 
   const session = useState<SessionData['session'] | null>('framework:auth:session', () => null)
   const user = useState<SessionData['user'] | null>('framework:auth:user', () => null)
@@ -65,7 +68,9 @@ export function useAuth() {
   }
 
   async function fetchSession(): Promise<SessionData | null> {
-    const { data } = await client.getSession()
+    const data = requestFetch
+      ? await requestFetch<SessionData | null>('/api/auth/get-session').catch(() => null)
+      : (await client.getSession()).data
     session.value = data?.session ?? null
     user.value = data?.user ?? null
     access.value = data?.access ?? NO_ACCESS

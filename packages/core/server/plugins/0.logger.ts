@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { H3Event } from 'h3'
 import { configureLogger, loggerSettingsFrom } from '../lib/logger'
 
 /** Paths that would only add noise to request logs. */
@@ -19,29 +20,46 @@ export default defineNitroPlugin((nitroApp) => {
     event.context.requestId = requestId
     event.context.logger = log.child().withContext({ requestId, method: event.method, path: event.path.split('?')[0] })
     event.context.requestStart = performance.now()
+    // Server-side fetches made while rendering a page ($fetch/useFetch during SSR) run in-process
+    // on unenv's request object (marked `__unenv__`). They keep request context but don't get
+    // their own request line, so one page view logs one line.
+    event.context.internalRequest = '__unenv__' in event.node.req
   })
 
-  nitroApp.hooks.hook('afterResponse', (event) => {
-    if (!logRequests || QUIET.test(event.path)) return
-    const status = getResponseStatus(event)
-    const ms = Math.round(performance.now() - (event.context.requestStart ?? performance.now()))
+  /** One line per request: 2xx/3xx info, 4xx warn, 5xx error (with the stack when there is one). */
+  function logRequest(event: H3Event, status: number, error?: Error): void {
+    if (event.context.requestLogged) return
+    event.context.requestLogged = true
     const logger = event.context.logger ?? log
+    if (error && status >= 500) {
+      logger.withError(error).withMetadata({ status }).error(`${event.method} ${event.path} ${status}: ${error.message}`)
+      return
+    }
+    if (!logRequests || event.context.internalRequest || QUIET.test(event.path)) return
+    const ms = Math.round(performance.now() - (event.context.requestStart ?? performance.now()))
     const line = logger.withMetadata({ status, ms })
     const message = `${event.method} ${event.path} ${status} ${ms}ms`
     if (status >= 500) line.error(message)
     else if (status >= 400) line.warn(message)
     else line.info(message)
+  }
+
+  nitroApp.hooks.hook('afterResponse', (event) => {
+    logRequest(event, getResponseStatus(event))
   })
 
+  // h3 doesn't run `afterResponse` when a handler throws, so errors are logged from here.
   nitroApp.hooks.hook('error', (error, { event }) => {
     const status = (error as { statusCode?: number }).statusCode ?? 500
-    if (status < 500) return
-    ;(event?.context.logger ?? log).withError(error).error(`Unhandled error: ${error.message}`)
+    if (event) logRequest(event, status, error)
+    else if (status >= 500) log.withError(error).error(`Unhandled error: ${error.message}`)
   })
 })
 
 declare module 'h3' {
   interface H3EventContext {
     requestStart?: number
+    internalRequest?: boolean
+    requestLogged?: boolean
   }
 }

@@ -3,9 +3,10 @@
 Knit logs through [LogLayer](https://loglayer.dev): colourful, readable lines while you develop and structured JSON in production. Secrets are always redacted.
 
 ```text
-14:02:11 ▶ INFO [knit:db] Applied 1 migration(s): 0002_blog_comments
-14:02:14 ▶ INFO GET /admin/blog_post 200 38ms requestId=3f9c2a1b method=GET path=/admin/blog_post userId=7yqO…
-14:02:20 ▶ WARN POST /api/_admin/blog_post 422 12ms requestId=a81d…
+19:29:01 ▶ INFO [knit:tasks] 2 task(s) (immediate backend): blog.stats, blog.word-count
+19:29:01 ▶ INFO [knit:db] Applied 3 migration(s): 0000_initial, 0001_django_parity, 0002_blog_comments
+19:31:04 ▶ INFO GET /blog 200 226ms requestId=29483868 method=GET path=/blog status=200 ms=226
+19:30:24 ▶ WARN GET /api/_admin 401 17ms requestId=e79fbd07 method=GET path=/api/_admin status=401 ms=17
 ```
 
 ```json
@@ -48,7 +49,7 @@ The full LogLayer API is available: `withMetadata`, `withContext`, `withError`, 
 | --- | --- | --- |
 | `NUXT_KNIT_LOG_LEVEL` | `debug` in dev, `info` in production | Minimum level: `trace` · `debug` · `info` · `warn` · `error` · `fatal` |
 | `NUXT_KNIT_LOG_FORMAT` | `pretty` in dev, `json` in production | `pretty` (Simple Pretty Terminal) · `json` (one object per line on stdout) |
-| `NUXT_KNIT_LOG_REQUESTS` | `true` | One line per request; 4xx log as `warn`, 5xx as `error`. Asset and HMR requests are skipped |
+| `NUXT_KNIT_LOG_REQUESTS` | `true` | One line per page view or API call; 4xx log as `warn`, 5xx as `error` with the stack. Assets, HMR and the server's own in-process fetches during SSR are skipped |
 | `NUXT_KNIT_LOG_REDACT` | — | Extra keys to redact, comma-separated ([fast-redact](https://github.com/davidmarkclements/fast-redact) paths, e.g. `ssn,card.number`) |
 
 `password`, `newPassword`, `currentPassword`, `token`, `accessToken`, `refreshToken`, `secret`, `authorization`, `cookie` and `apiKey` are redacted at the top level and one level deep, whatever you configure.

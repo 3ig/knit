@@ -1,5 +1,3 @@
-import { createRequire } from 'node:module'
-import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const resolveLocal = (path: string): string => fileURLToPath(new URL(path, import.meta.url))
@@ -53,7 +51,6 @@ export default defineNuxtConfig({
     '#framework/files-types': resolveLocal('./shared/files.ts'),
     '#framework/flash-types': resolveLocal('./shared/flash.ts'),
     // Nuxt UI's per-language messages, globbed lazily by `app/plugins/knit-i18n.ts`.
-    '#knit/ui-locales': dirname(createRequire(import.meta.url).resolve('@nuxt/ui/runtime/locale/en.js')),
   },
 
   icon: {
