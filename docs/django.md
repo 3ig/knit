@@ -27,6 +27,8 @@ Every Django concept and where it lives in Knit. If you know Django, start here.
 | `send_mail`, `MAILERS`, `sendtestemail` | `sendMail()`, `NUXT_MAIL_*`, `pnpm manage sendtestemail` |
 | `gettext`, `LANGUAGES`, `LocaleMiddleware`, `set_language` | `t()` / `$t()`, `i18n/locales/<code>.json` in any layer, `knit_locale` cookie, `<KnitLocaleSelect>` |
 | Tasks framework (6.0), cron | `defineTask()`, `enqueue()`, `pnpm manage worker` / `runtask`, `schedule: '0 * * * *'` |
+| Django Channels: consumers, groups, `group_send`, channel layers | `defineChannel()` in `server/channels/*.ts`, `publish()`, `broadcastModel()`, `useRealtime()`; SSE or WebSocket, memory or Postgres LISTEN/NOTIFY ([Realtime](realtime.md)) |
+| `transaction.atomic`, `transaction.on_commit` | `atomic(db, fn)`, `onCommit(db, fn)` from `@framework/core/models` |
 | `logging` / `LOGGING`, `django.request` | `useLogger()`, `useRequestLogger(event)` (LogLayer), `NUXT_KNIT_LOG_*` |
 | Cache framework | `cached(key, fn, { ttl })`, `useCache()`, `pnpm manage clearcache` |
 | Messages framework | `flash(event, { type, title })` → toast on the next page |
@@ -41,7 +43,7 @@ What you get:
 - **A real admin.** It reads your Drizzle tables and builds list views, forms, validation (drizzle-zod), foreign-key pickers and REST endpoints from them. Superusers see everything; staff see what their groups and permissions allow.
 - **Auth that's already wired.** BetterAuth with email/password, email verification, password reset, rate limiting, sessions and the admin plugin (roles, bans, impersonation), plus Django-style groups and permissions and ready-made `/accounts/*` pages.
 - **Email.** `sendMail()` with console (dev), SMTP and in-memory mailers.
-- **The rest of the batteries.** Background tasks with a worker and cron, cache, flash messages, file uploads (local disk or S3), sitemaps and feeds, security headers with CSRF and CSP, and a test framework with factories.
+- **The rest of the batteries.** Background tasks with a worker and cron, realtime channels (SSE and WebSocket), cache, flash messages, file uploads (local disk or S3), sitemaps and feeds, security headers with CSRF and CSP, and a test framework with factories.
 - **Built for agents.** The repo includes `AGENTS.md` and MCP servers for Nuxt, Nuxt UI and BetterAuth. Strict types throughout mean mistakes fail at compile time.
 
 ## See also

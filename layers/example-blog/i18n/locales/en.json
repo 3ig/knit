@@ -27,6 +27,7 @@
       "summary": "{posts} posts · {words} words · about {minutes} min to read them all",
       "speed": "Your reading speed (words per minute)",
       "speedHelp": "Saved in this browser."
-    }
+    },
+    "live": "Live"
   }
 }

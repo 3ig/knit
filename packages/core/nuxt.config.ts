@@ -142,6 +142,19 @@ export default defineNuxtConfig({
         /** Default TTL in seconds for `cached()` / `useCache().set()`. NUXT_KNIT_CACHE_TTL. */
         ttl: 300,
       },
+      /** Realtime (SSE + WebSocket channels, docs/realtime.md). Every key maps to NUXT_KNIT_REALTIME_<KEY>. */
+      realtime: {
+        /** `memory` (one process) | `postgres` (LISTEN/NOTIFY on DATABASE_URL). NUXT_KNIT_REALTIME_BACKEND. */
+        backend: 'memory',
+        /** Seconds between heartbeats on open SSE/WebSocket connections. NUXT_KNIT_REALTIME_HEARTBEAT. */
+        heartbeat: 25,
+        /** Recent messages kept per process for SSE `Last-Event-ID` replay. NUXT_KNIT_REALTIME_HISTORY. */
+        history: 200,
+        /** Largest serialized message in bytes. NUXT_KNIT_REALTIME_MAX_PAYLOAD. */
+        maxPayload: 65536,
+        /** Channels one connection may subscribe to. NUXT_KNIT_REALTIME_MAX_CHANNELS. */
+        maxChannels: 20,
+      },
       storage: {
         /** `fs` | `s3`. NUXT_KNIT_STORAGE_DRIVER. */
         driver: 'fs',
@@ -191,7 +204,8 @@ export default defineNuxtConfig({
 
   nitro: {
     // `useEvent()` anywhere in a request (used by `assertAdminPermission`).
-    experimental: { asyncContext: true },
+    // `websocket`: crossws handlers for realtime (`server/api/_realtime/ws.ts`).
+    experimental: { asyncContext: true, websocket: true },
     // PGlite ships WASM + data bundles that must be loaded from node_modules, not inlined.
     externals: {
       external: ['@electric-sql/pglite'],

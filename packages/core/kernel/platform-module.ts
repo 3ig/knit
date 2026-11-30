@@ -1,6 +1,6 @@
 /**
- * Platform services module: discovers each layer's `server/tasks/*.ts` and `server/sitemaps/*.ts`,
- * generates their barrels, wires the task scheduler into Nitro's `scheduledTasks`, and fills in
+ * Platform services module: discovers each layer's `server/tasks/*.ts`, `server/sitemaps/*.ts` and
+ * `server/channels/*.ts` (realtime), generates their barrels, wires the task scheduler into Nitro's `scheduledTasks`, and fills in
  * path defaults for file storage and the fs cache.
  */
 import { addTemplate, addTypeTemplate, createResolver, defineNuxtModule, updateTemplates, useLogger } from '@nuxt/kit'
@@ -9,6 +9,7 @@ import { discoverLayerModules, PLATFORM_DIRS, renderModulesBarrel, type Discover
 
 const TASKS_BARREL = 'framework/tasks.ts'
 const SITEMAPS_BARREL = 'framework/sitemaps.ts'
+const CHANNELS_BARREL = 'framework/channels.ts'
 const TYPES_FILENAME = 'types/framework-platform.d.ts'
 /** Nitro task that enqueues due `defineTask({ schedule })` tasks; Nitro runs it every minute. */
 export const SCHEDULER_TASK = 'knit:scheduler'
@@ -20,13 +21,15 @@ export default defineNuxtModule({
     const { resolve: resolveCore } = createResolver(import.meta.url)
     let tasks: DiscoveredModule[] = []
     let sitemaps: DiscoveredModule[] = []
+    let channels: DiscoveredModule[] = []
     const refresh = (): void => {
       tasks = discoverLayerModules(nuxt.options._layers, 'tasks')
       sitemaps = discoverLayerModules(nuxt.options._layers, 'sitemaps')
+      channels = discoverLayerModules(nuxt.options._layers, 'channels')
     }
     refresh()
-    if (tasks.length || sitemaps.length) {
-      logger.info(`Discovered ${tasks.length} task module(s), ${sitemaps.length} sitemap module(s)`)
+    if (tasks.length || sitemaps.length || channels.length) {
+      logger.info(`Discovered ${tasks.length} task module(s), ${sitemaps.length} sitemap module(s), ${channels.length} channel module(s)`)
     }
 
     const tasksBarrel = addTemplate({
@@ -39,13 +42,21 @@ export default defineNuxtModule({
       write: true,
       getContents: () => renderModulesBarrel(sitemaps, 'sitemapModules'),
     })
+    // Realtime channels; used at runtime by `server/utils/realtime.ts` so production keeps them.
+    const channelsBarrel = addTemplate({
+      filename: CHANNELS_BARREL,
+      write: true,
+      getContents: () => renderModulesBarrel(channels, 'channelModules'),
+    })
     nuxt.options.alias['#framework/tasks'] = tasksBarrel.dst
     nuxt.options.alias['#framework/sitemaps'] = sitemapsBarrel.dst
+    nuxt.options.alias['#framework/channels'] = channelsBarrel.dst
 
     nuxt.hook('nitro:config', (nitroConfig) => {
       nitroConfig.alias ||= {}
       nitroConfig.alias['#framework/tasks'] = tasksBarrel.dst
       nitroConfig.alias['#framework/sitemaps'] = sitemapsBarrel.dst
+      nitroConfig.alias['#framework/channels'] = channelsBarrel.dst
       // Nitro's scheduler (`scheduledTasks`) runs our scheduler task every minute while the
       // server is up; `manage worker` runs the same schedule when the server is not.
       nitroConfig.experimental ||= {}
@@ -97,7 +108,7 @@ export default defineNuxtModule({
       if (!dirs.some(d => path.replace(/\\/g, '/').includes(d))) return
       refresh()
       logger.info(`Platform modules changed (${event}: ${path}); regenerating.`)
-      await updateTemplates({ filter: t => [TASKS_BARREL, SITEMAPS_BARREL].includes(t.filename) })
+      await updateTemplates({ filter: t => [TASKS_BARREL, SITEMAPS_BARREL, CHANNELS_BARREL].includes(t.filename) })
     })
   },
 })

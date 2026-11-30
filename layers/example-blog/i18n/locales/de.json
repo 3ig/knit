@@ -134,6 +134,7 @@
       "summary": "{posts} Beiträge · {words} Wörter · etwa {minutes} Min. Lesezeit für alle",
       "speed": "Ihre Lesegeschwindigkeit (Wörter pro Minute)",
       "speedHelp": "Wird in diesem Browser gespeichert."
-    }
+    },
+    "live": "Live"
   }
 }

@@ -17,6 +17,7 @@ New to Knit? Read **[Getting started](getting-started.md)**. Coming from Django?
 | [Internationalization](i18n.md) | Translations, locales per layer, translating models, the language switcher |
 | [Email](email.md) | `sendMail()`, mailers, templates, auth emails |
 | [Background tasks](tasks.md) | `defineTask`, `enqueue`, the worker, cron schedules |
+| [Realtime](realtime.md) | Channels over SSE and WebSocket, `publish`, `broadcastModel`, `useRealtime`, scaling with Postgres |
 | [Files & uploads](files.md) | `fileColumn`, uploads, disk/S3 storage |
 | [Cache, messages & humanize](utilities.md) | `cached()`, flash messages, formatting helpers |
 | [Sitemaps & feeds](sitemaps-and-feeds.md) | `/sitemap.xml`, RSS and Atom |

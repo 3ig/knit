@@ -134,6 +134,7 @@
       "summary": "{posts} publicaciones · {words} palabras · unos {minutes} min para leerlas todas",
       "speed": "Tu velocidad de lectura (palabras por minuto)",
       "speedHelp": "Se guarda en este navegador."
-    }
+    },
+    "live": "En vivo"
   }
 }

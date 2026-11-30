@@ -1,0 +1,234 @@
+/**
+ * Channel declarations and authorization (Django Channels: consumers + their `connect()` checks).
+ *
+ *   // <layer>/server/channels/comments.ts
+ *   export default defineChannel('comments:post:{id}', { authorize: 'public' })
+ *
+ * Every layer's `server/channels/*.ts` is discovered into `#framework/channels`; only exported
+ * definitions register. A subscription to a name that matches no declared channel is denied.
+ */
+import { accessHasPerm, NO_ACCESS, type AuthAccess } from '../../../shared/auth'
+import type { RealtimeEnvelope } from '../../../shared/realtime'
+import type { ResourceLevel } from '../../../shared/resources'
+import type { AuthSession } from '../auth'
+import { compileChannelPattern, type ChannelPattern } from './patterns'
+
+type MaybePromise<T> = T | Promise<T>
+
+/** A message as the broker passes it around (the same shape subscribers receive). */
+export type RealtimeMessage<T = unknown> = RealtimeEnvelope<T>
+
+/**
+ * The request behind a subscription. For SSE it is the h3 event; for WebSocket subscriptions it
+ * is the upgrade request (`path` and `headers` only).
+ */
+export interface ChannelEvent {
+  path: string
+  headers: Headers
+}
+
+/** What `authorize` rules and `filter` receive. */
+export interface ChannelContext {
+  /** The concrete channel name, e.g. `comments:post:3`. */
+  channel: string
+  /** Pattern parameters, e.g. `{ id: '3' }` for `comments:post:{id}`. */
+  params: Record<string, string>
+  /** `null` when signed out (banned users count as signed out). */
+  session: AuthSession | null
+  user: AuthSession['user'] | null
+  access: AuthAccess
+  /** Django `user.has_perm(perm)`; superusers hold every permission. */
+  can: (perm: string) => boolean
+  event: ChannelEvent
+}
+
+/**
+ * Who may subscribe; the same vocabulary as resource permissions:
+ * `'public' | 'authenticated' | 'staff' | 'superuser' | '<app>.<perm>' | (ctx) => boolean`,
+ * or an array (allowed if any entry allows).
+ */
+export type ChannelRule =
+  | ResourceLevel
+  | `${string}.${string}`
+  | ((ctx: ChannelContext) => MaybePromise<boolean>)
+  | readonly ChannelRule[]
+
+/**
+ * Per-subscriber delivery decision: `true` delivers the message, `false`/`null`/`undefined` drops
+ * it, and an object delivers a replacement (e.g. a redacted payload or a different event name).
+ */
+export type ChannelFilterResult = boolean | null | undefined | { event?: string, data?: unknown }
+
+export interface ChannelOptions {
+  /** Who may subscribe. Default `'authenticated'`. */
+  authorize?: ChannelRule
+  /** Runs for every message and subscriber; use it to hide data some subscribers may not see. */
+  filter?: (message: RealtimeMessage, ctx: ChannelContext) => MaybePromise<ChannelFilterResult>
+  /** Shown in logs and docs. */
+  description?: string
+}
+
+export interface ChannelDefinition {
+  readonly kind: 'knit-channel'
+  readonly name: string
+  readonly pattern: ChannelPattern
+  readonly options: ChannelOptions
+}
+
+/** Declares a channel (or a family of channels, with `*` / `{param}` segments). Export it. */
+export function defineChannel(name: string, options: ChannelOptions = {}): ChannelDefinition {
+  return { kind: 'knit-channel', name, pattern: compileChannelPattern(name), options }
+}
+
+export function isChannel(value: unknown): value is ChannelDefinition {
+  return typeof value === 'object' && value !== null && (value as { kind?: unknown }).kind === 'knit-channel'
+}
+
+const REGISTRY_KEY = Symbol.for('knit.realtime.channels')
+
+/** On globalThis so duplicated module instances (HMR, several bundles) share one registry. */
+function registry(): Map<string, ChannelDefinition> {
+  const g = globalThis as typeof globalThis & { [REGISTRY_KEY]?: Map<string, ChannelDefinition> }
+  return (g[REGISTRY_KEY] ??= new Map())
+}
+
+/** Registers one channel; a later definition with the same pattern replaces the earlier one. */
+export function registerChannel(definition: ChannelDefinition): void {
+  registry().set(definition.name, definition)
+}
+
+/** Registers every channel exported by the given modules (the `#framework/channels` barrel). */
+export function registerChannelModules(modules: Record<string, Record<string, unknown>>): number {
+  let count = 0
+  for (const mod of Object.values(modules)) {
+    const seen = new Set<unknown>()
+    for (const value of Object.values(mod)) {
+      if (!isChannel(value) || seen.has(value)) continue
+      seen.add(value)
+      registerChannel(value)
+      count++
+    }
+  }
+  return count
+}
+
+export function getChannels(): ChannelDefinition[] {
+  return [...registry().values()]
+}
+
+/** Empties the registry (tests). */
+export function clearChannels(): void {
+  registry().clear()
+}
+
+export interface ResolvedChannel {
+  definition: ChannelDefinition
+  params: Record<string, string>
+}
+
+/**
+ * The declared channel `name` belongs to: an exact declaration wins, then the pattern with the
+ * most literal segments, then the first registered. `null` when nothing matches.
+ */
+export function resolveChannel(name: string, channels: readonly ChannelDefinition[] = getChannels()): ResolvedChannel | null {
+  let best: ResolvedChannel | null = null
+  for (const definition of channels) {
+    const params = definition.pattern.match(name)
+    if (!params) continue
+    if (definition.pattern.exact) return { definition, params }
+    if (!best || definition.pattern.specificity > best.definition.pattern.specificity) best = { definition, params }
+  }
+  return best
+}
+
+/** Builds the context for a subscription. Banned users are treated as signed out. */
+export function createChannelContext(
+  channel: string,
+  params: Record<string, string>,
+  session: AuthSession | null,
+  event: ChannelEvent,
+): ChannelContext {
+  const active = session && !session.user.banned ? session : null
+  const access = active?.access ?? NO_ACCESS
+  return {
+    channel,
+    params,
+    session: active,
+    user: active?.user ?? null,
+    access,
+    can: perm => Boolean(active) && accessHasPerm(access, perm),
+    event,
+  }
+}
+
+/** Evaluates one rule. Arrays are "any of"; unknown strings without a dot deny. */
+export async function checkChannelRule(rule: ChannelRule, ctx: ChannelContext): Promise<boolean> {
+  if (typeof rule === 'function') return Boolean(await rule(ctx))
+  if (Array.isArray(rule)) {
+    for (const entry of rule as readonly ChannelRule[]) {
+      if (await checkChannelRule(entry, ctx)) return true
+    }
+    return false
+  }
+  const signedIn = Boolean(ctx.user)
+  switch (rule) {
+    case 'public':
+      return true
+    case 'authenticated':
+      return signedIn
+    case 'staff':
+      return signedIn && ctx.access.isStaff
+    case 'superuser':
+      return signedIn && ctx.access.isSuperuser
+    default:
+      return signedIn && typeof rule === 'string' && rule.includes('.') && accessHasPerm(ctx.access, rule)
+  }
+}
+
+export type ChannelVerdict =
+  | { ok: true, definition: ChannelDefinition, ctx: ChannelContext }
+  | { ok: false, status: 400 | 401 | 403, message: string }
+
+/**
+ * Decides whether `session` may subscribe to `name`. Unknown and invalid names are denied; a
+ * denied signed-out visitor gets 401 (sign in might help), a signed-in user 403.
+ */
+export async function authorizeChannel(
+  name: string,
+  session: AuthSession | null,
+  event: ChannelEvent,
+  channels?: readonly ChannelDefinition[],
+): Promise<ChannelVerdict> {
+  const resolved = resolveChannel(name, channels)
+  if (!resolved) return { ok: false, status: 403, message: `Unknown channel "${name.slice(0, 200)}"` }
+  const ctx = createChannelContext(name, resolved.params, session, event)
+  let allowed = false
+  try {
+    allowed = await checkChannelRule(resolved.definition.options.authorize ?? 'authenticated', ctx)
+  }
+  catch {
+    allowed = false
+  }
+  if (allowed) return { ok: true, definition: resolved.definition, ctx }
+  return ctx.user
+    ? { ok: false, status: 403, message: `Not allowed to subscribe to "${name}"` }
+    : { ok: false, status: 401, message: 'Authentication required' }
+}
+
+/** Applies the channel's `filter` for one subscriber: the message to send, or `null` to skip it. */
+export async function filterForSubscriber(
+  definition: ChannelDefinition,
+  message: RealtimeMessage,
+  ctx: ChannelContext,
+): Promise<RealtimeMessage | null> {
+  const filter = definition.options.filter
+  if (!filter) return message
+  const result = await filter(message, ctx)
+  if (result === true) return message
+  if (!result) return null
+  return {
+    ...message,
+    event: result.event ?? message.event,
+    data: 'data' in result ? result.data : message.data,
+  }
+}
