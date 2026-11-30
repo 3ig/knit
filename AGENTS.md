@@ -1,6 +1,6 @@
 # AGENTS.md: working on Knit
 
-Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django "apps", Drizzle tables are the models, the admin is generated, and `manage` is the CLI. This file is for coding agents. `README.md` is for humans.
+Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django "apps", Drizzle tables are the models, the admin is generated, and `manage` is the CLI. This file is for coding agents. Humans read `README.md` and the guides in `docs/` (index: `docs/README.md`). **When you change a feature, update its guide in `docs/` in the same change.**
 
 ## Golden rules
 

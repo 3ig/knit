@@ -1,0 +1,26 @@
+# Knit documentation
+
+New to Knit? Read **[Getting started](getting-started.md)**. Coming from Django? **[Django → Knit](django.md)** maps every concept.
+
+## Guides
+
+| Guide | What's in it |
+| --- | --- |
+| [Getting started](getting-started.md) | Install, project layout, your first app end to end |
+| [Django → Knit](django.md) | Every Django feature and its Knit equivalent |
+| [Models & data](models.md) | Tables, migrations, `useModel`, validators, `clean()`, signals, Postgres |
+| [Admin](admin.md) | `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API |
+| [Auth & permissions](auth.md) | Users, staff, superusers, groups, permissions, `/accounts/*` pages |
+| [Email](email.md) | `sendMail()`, mailers, templates, auth emails |
+| [Background tasks](tasks.md) | `defineTask`, `enqueue`, the worker, cron schedules |
+| [Files & uploads](files.md) | `fileColumn`, uploads, disk/S3 storage |
+| [Cache, messages & humanize](utilities.md) | `cached()`, flash messages, formatting helpers |
+| [Sitemaps & feeds](sitemaps-and-feeds.md) | `/sitemap.xml`, RSS and Atom |
+| [Security](security.md) | CSRF, security headers, CSP |
+| [Testing](testing.md) | Test databases, factories, the HTTP client, `pnpm test` |
+| [`manage` CLI](cli.md) | Every command, seeds, custom commands |
+| [Configuration](configuration.md) | Every environment variable and setting |
+| [Deployment](deployment.md) | Production checklist, build and run |
+| [How Knit works](architecture.md) | Discovery, generated modules, request lifecycle |
+| [Working with AI agents](ai-agents.md) | AGENTS.md, MCP servers, conventions |
+| [Troubleshooting](troubleshooting.md) | Common errors and fixes |
