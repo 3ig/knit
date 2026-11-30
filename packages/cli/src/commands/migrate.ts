@@ -1,7 +1,8 @@
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { existsSync } from 'node:fs'
-import { join, relative } from 'pathe'
+import { join } from 'pathe'
+import { describeProjectDatabase } from '../database'
 import { runDrizzleKit } from '../drizzle'
 import { assertDatabaseFree } from '../lock'
 import { loadProject } from '../project'
@@ -9,7 +10,7 @@ import { loadProject } from '../project'
 export default defineCommand({
   meta: {
     name: 'migrate',
-    description: 'Apply pending migrations to the PGlite database (drizzle-kit migrate).',
+    description: 'Apply pending migrations to the database (drizzle-kit migrate).',
   },
   async run() {
     const project = await loadProject()
@@ -17,8 +18,8 @@ export default defineCommand({
       consola.warn('No migrations found. Run `pnpm manage makemigrations` first.')
       return
     }
-    assertDatabaseFree(project.dataDir)
-    consola.info(`Database: ${relative(project.root, project.dataDir)}`)
+    assertDatabaseFree(project)
+    consola.info(`Database: ${describeProjectDatabase(project)}`)
 
     const code = await runDrizzleKit(project, ['migrate'])
     if (code !== 0) throw new Error(`drizzle-kit migrate exited with code ${code}`)

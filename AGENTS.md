@@ -22,10 +22,13 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `packages/core/kernel/schema-module.ts` | Nuxt module: discovers layer schemas and `admin.ts`, generates `#framework/schema` and `#framework/admin`, and declares the global `Framework.*` types |
 | `packages/core/kernel/discover.ts` | Pure discovery and barrel rendering, shared with the CLI |
 | `packages/core/server/database/schema.ts` | BetterAuth tables (`auth_*`), including the admin-plugin fields |
-| `packages/core/server/lib/db.ts` | `createDatabase()` (PGlite + Drizzle) and the cross-process lock |
+| `packages/core/server/lib/db.ts` | `createDatabase()` (PGlite, or node-postgres when `DATABASE_URL` is set), `FrameworkDatabase` (common pg-core type with `$backend` / `$client`), `closeDatabase()`, the PGlite-only cross-process lock |
+| `packages/core/server/lib/models/` | `@framework/core/models`: `useModel(table)` service (`service.ts`), `defineModelMeta` + default-db registry on `globalThis` (`registry.ts`), `signals` (`signals.ts`), drizzle-zod write validation (`validation.ts`), `ValidationError` / `DoesNotExistError` (`errors.ts`), table helpers (`table.ts`) |
+| `packages/core/server/lib/commands.ts` | `@framework/core/commands`: `defineManageCommand`, `defineSeed` and their context types |
+| `packages/core/server/utils/models.ts` | Nitro auto-imports: `useModel` (bound to `useDB()`), `defineModelMeta`, `signals`, `ValidationError`, `DoesNotExistError` |
 | `packages/core/server/lib/auth.ts` | `createAuth()` (BetterAuth + drizzle adapter + `admin()` plugin) and `hasRole` |
 | `packages/core/server/lib/admin/` | `registry.ts` (registerAdminModel), `introspect.ts` (table → field metadata), `validation.ts` (drizzle-zod) |
-| `packages/core/server/lib/migrations.ts` | `migrationStatus` / `applyMigrations` (same bookkeeping table as drizzle-kit), shared with the CLI |
+| `packages/core/server/lib/migrations.ts` | `migrationStatus` / `applyMigrations` / `readMigrationSql` (same bookkeeping table as drizzle-kit), on both backends, shared with the CLI |
 | `packages/core/server/lib/setup.ts` + `server/api/_framework/setup.*` | First-run state (`ready` / `needs-admin` / `needs-migrations` / `disabled`) and first-admin creation |
 | `packages/core/server/utils/ready.ts` + `server/middleware/00.framework-ready.ts` | Startup work (dev auto-migrate) that every request waits for; `frameworkToggle('dev'|'always'|'never')` |
 | `packages/core/kernel/settings.ts` | Reads `framework` settings from package.json; one source of paths for the module and the CLI |
@@ -35,8 +38,8 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `packages/core/shared/admin.ts` | Metadata types shared by server and UI (`#framework/admin-types`) |
 | `packages/core/app/` | Admin UI: `layouts/admin.vue`, `pages/admin/**` (incl. `setup.vue` wizard), `components/admin/*`, `composables/useAuth.ts`, `composables/useAdmin.ts`, `middleware/admin-setup.global.ts` (runs first) + `admin.global.ts` |
 | `packages/core/admin.ts` | Core's own admin registrations (users) |
-| `packages/cli/src/` | `manage` CLI (citty): `project.ts` (loads Nuxt config, layers and `<app>/.env`), `drizzle.ts` (generated drizzle-kit config), `database.ts` (opens the DB with the merged schema), `commands/*` (startapp, makemigrations, migrate, showmigrations, createsuperuser, shell, check) |
-| `layers/example-blog/` | Reference app: schema, `admin.ts`, an API route |
+| `packages/cli/src/` | `manage` CLI (citty): `project.ts` (loads Nuxt config, layers and `<app>/.env`), `drizzle.ts` (generated drizzle-kit config), `database.ts` (opens the DB with the merged schema and binds it for `useModel`), `fixtures.ts` (dumpdata/loaddata format), `auth.ts` (CLI BetterAuth helpers), `custom-commands.ts` (discovers `<layer>/commands/*.ts`), `commands/*` (startapp, makemigrations, migrate, showmigrations, sqlmigrate, createsuperuser, changepassword, shell, dbshell, dumpdata, loaddata, flush, seed, inspectdb, check) |
+| `layers/example-blog/` | Reference app: schema (with `defineModelMeta` + a signal), `admin.ts`, an API route, `server/database/seed.ts`, `commands/publishpost.ts` |
 | `apps/web/` | The consuming project; extends core and the layers |
 
 ## Commands
@@ -50,7 +53,12 @@ pnpm manage makemigrations --name <slug>  # after any schema change
 pnpm manage migrate
 pnpm manage startapp <name>
 pnpm manage showmigrations
-pnpm manage shell                         # REPL: db, tables, operators; top-level await
+pnpm manage shell                         # REPL: db, tables, operators, useModel, signals; top-level await
+pnpm manage dbshell -c 'select 1'         # SQL shell (or interactive)
+pnpm manage seed                          # each layer's server/database/seed.ts
+pnpm -s manage dumpdata example-blog > f.json && pnpm manage loaddata f.json
+pnpm manage flush --noinput
+DATABASE_URL=postgres://… pnpm manage migrate   # Postgres instead of PGlite
 pnpm check                                # health check; start here when something is off
 FRAMEWORK_SUPERUSER_PASSWORD=… pnpm manage createsuperuser --noinput --email a@b.c
 ```
@@ -63,6 +71,8 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 - **Tables** are named `<app>_<model>` with explicit snake_case column names. Each table needs exactly one single-column primary key for the admin to work.
 - **Cross-app references** import the table directly, e.g. `import { user } from '@framework/core/schema'`.
 - **Relations** are defined with `relations()` next to the tables, so that `useDB().query.x.findMany({ with })` works.
+- **Writes go through `useModel(table)`** (validation, `clean()`, signals, transaction). Raw `useDB()` is for reads and bulk/maintenance work. Declare `defineModelMeta(...)` and signal receivers at the bottom of the layer's `server/database/schema.ts`, which both Nitro and `manage` load.
+- **Custom management commands** go in `<layer>/commands/<name>.ts` with a default `defineManageCommand(...)`; seeds in `<layer>/server/database/seed.ts` with `defineSeed(...)`. Both import from `@framework/core/commands` / `@framework/core/models`, not from Nitro auto-imports.
 - **Server code** uses auto-imports (`useDB`, `tables`, `requireAdmin`, …). Framework-agnostic code goes in `server/lib/` (importable by the CLI). Nitro-only helpers go in `server/utils/`.
 - **Admin UI** uses Nuxt UI components only (check them via the `nuxt-ui` MCP) and semantic color tokens (`text-muted`, `bg-elevated`, `border-default`…). Never hardcode colors, so light and dark both work.
 - **Admin client helpers** are prefixed `admin*` (in `app/utils/admin-form.ts`) or live in `useAdmin*` composables, to avoid auto-import collisions with user apps.
@@ -77,6 +87,12 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 - **New layer files** (a schema or `admin.ts`) are picked up on restart. Restart `pnpm dev` after adding one.
 - **Every layer runs `postinstall: nuxt prepare`.** A layer's `tsconfig.json` references its own `.nuxt/`, and Vite fails to transform the layer's files if that's missing. `startapp` adds the script and a `nuxt` devDependency.
 - **Generated barrels must be valid JavaScript** (no `as const` and no type syntax). In `nuxt build` the build dir moves to `node_modules/.cache/nuxt/.nuxt`, which Nitro neither transpiles nor treats as having side effects. Whatever imports a generated barrel must also *use* its export at runtime, or production drops it (see `server/plugins/admin-registry.ts`).
+- **Signal receivers and `clean()` must use the `db` they are given.** Model writes run in a transaction; on PGlite, querying the outer `useDB()` from inside it waits for the transaction to finish, which deadlocks.
+- **Model errors are h3 errors by duck typing.** `ValidationError` / `DoesNotExistError` set a static `__h3_error__` flag so Nitro returns their status and `data.issues` in production. A plain `Error` subclass would be masked as a 500 "Server Error".
+- **One drizzle-orm instance.** `pg` and `@types/pg` are root devDependencies so every workspace package resolves drizzle-orm with the same peer set. Without them, pnpm creates a second drizzle-orm copy and tables from one layer stop type-checking against another.
+- **`createAuth()` is typed for PGlite.** Callers pass `FrameworkDatabase` through a cast (`server/utils/auth.ts`, `packages/cli/src/auth.ts`); BetterAuth's adapter only uses the shared pg-core API.
+- **`manage` discovers custom commands only for unknown names and `--help`** (it has to evaluate the Nuxt config). Built-in commands start without that cost.
+- **`inspectdb` writes to `<layer>/.inspectdb/`**, a dot-folder that TypeScript globs and Nuxt skip, because drizzle-kit sometimes emits code that doesn't compile.
 - **Route middleware redirect loops hang SSR** instead of erroring, because Nuxt follows middleware redirects internally on the server. Any public `/admin/*` page must be exempted in *both* `admin-setup.global.ts` and `admin.global.ts`.
 
 ## Verifying a change

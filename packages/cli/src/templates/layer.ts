@@ -101,6 +101,30 @@ export const ${n.camel}Item = pgTable('${n.snake}_item', {
 export type ${n.title.replace(/ /g, '')}Item = typeof ${n.camel}Item.$inferSelect
 `,
 
+    [`commands/${n.kebab}-stats.ts`]: `/**
+ * \`pnpm manage ${n.kebab}-stats\`: a custom management command (Django: management/commands).
+ * Every \`commands/*.ts\` in a layer becomes a \`pnpm manage <file name>\` command.
+ */
+import { defineManageCommand } from '@framework/core/commands'
+import { useModel } from '@framework/core/models'
+import { ${n.camel}Item } from '../server/database/schema'
+
+export default defineManageCommand({
+  meta: { description: 'Show ${n.title} item counts' },
+  args: {
+    recent: { type: 'string', description: 'Also list this many recent items', default: '0' },
+  },
+  async run({ args, db }) {
+    const items = useModel(${n.camel}Item, { db })
+    console.log(\`${n.title} items: \${await items.count()}\`)
+    const recent = Number.parseInt(args.recent, 10) || 0
+    if (recent > 0) {
+      for (const item of await items.find({ orderBy: '-createdAt', limit: recent })) console.log(\`  #\${item.id} \${item.name}\`)
+    }
+  },
+})
+`,
+
     'admin.ts': `import { registerAdminModel } from '@framework/core/admin'
 import { ${n.camel}Item } from './server/database/schema'
 

@@ -16,7 +16,9 @@
     "./admin/types": "./shared/admin.ts",
     "./kernel/settings": "./kernel/settings.ts",
     "./migrations": "./server/lib/migrations.ts",
-    "./setup": "./server/lib/setup.ts"
+    "./setup": "./server/lib/setup.ts",
+    "./models": "./server/lib/models/index.ts",
+    "./commands": "./server/lib/commands.ts"
   },
   "scripts": {
     "postinstall": "nuxt prepare",
@@ -29,14 +31,17 @@
     "@nuxt/kit": "^4.7.0",
     "@nuxt/ui": "^4.13.1",
     "better-auth": "^1.7.29",
+    "citty": "^0.2.2",
     "drizzle-orm": "^0.45.4",
     "drizzle-zod": "^0.8.3",
     "nuxt": "^4.7.0",
     "pathe": "^2.0.3",
+    "pg": "^8.23.1",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.14"
   }

@@ -1,0 +1,53 @@
+import { existsSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import type { SeedFunction } from '@framework/core/commands'
+import { defineCommand } from 'citty'
+import { consola } from 'consola'
+import { join, relative } from 'pathe'
+import { closeProjectDatabase, openProjectDatabase } from '../database'
+import { loadProject } from '../project'
+
+export const SEED_RELATIVE_PATH = 'server/database/seed.ts'
+
+export default defineCommand({
+  meta: {
+    name: 'seed',
+    description: 'Run each layer\'s server/database/seed.ts (default export `(ctx) => Promise<void>`), in layer order.',
+  },
+  args: {
+    layers: { type: 'positional', description: 'Only seed these layers (default: all)', required: false },
+  },
+  async run({ args }) {
+    const project = await loadProject()
+    const only = new Set(args._.map(String))
+    for (const name of only) {
+      if (!project.layers.some(l => l.name === name)) {
+        throw new Error(`Unknown layer "${name}". Layers: ${project.layers.map(l => l.name).join(', ')}.`)
+      }
+    }
+    const seeds = project.layers
+      .filter(l => !only.size || only.has(l.name))
+      .map(layer => ({ layer, path: join(layer.rootDir, SEED_RELATIVE_PATH) }))
+      .filter(s => existsSync(s.path))
+    if (!seeds.length) {
+      consola.info(`No seed files found (looked for <layer>/${SEED_RELATIVE_PATH}).`)
+      return
+    }
+
+    const { db, schema } = await openProjectDatabase(project)
+    try {
+      for (const { layer, path } of seeds) {
+        const module = await import(pathToFileURL(path).href) as { default?: unknown }
+        if (typeof module.default !== 'function') {
+          throw new Error(`${relative(project.root, path)} must default-export a function (use defineSeed from @framework/core/commands).`)
+        }
+        consola.start(`Seeding ${layer.name}…`)
+        await (module.default as SeedFunction)({ db, schema, project, layer })
+        consola.success(`Seeded ${layer.name}`)
+      }
+    }
+    finally {
+      await closeProjectDatabase(db)
+    }
+  },
+})

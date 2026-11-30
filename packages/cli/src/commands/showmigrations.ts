@@ -2,7 +2,7 @@ import { migrationStatus } from '@framework/core/migrations'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { relative } from 'pathe'
-import { openProjectDatabase } from '../database'
+import { closeProjectDatabase, openProjectDatabase } from '../database'
 import { loadProject } from '../project'
 
 export default defineCommand({
@@ -24,7 +24,7 @@ export default defineCommand({
       if (pending) consola.info(`${pending} pending. Run \`pnpm manage migrate\` (\`pnpm dev\` also applies them automatically).`)
     }
     finally {
-      await db.$client.close()
+      await closeProjectDatabase(db)
     }
   },
 })

@@ -3,7 +3,7 @@
  * `manage` — the framework's equivalent of Django's manage.py.
  * Usage: pnpm manage <command> [options]
  */
-import { defineCommand, runMain, type ArgsDef, type CommandDef } from 'citty'
+import { defineCommand, runMain, type ArgsDef, type CommandDef, type Resolvable, type SubCommandsDef } from 'citty'
 import { consola } from 'consola'
 
 /** Lazy-loads a command and turns thrown errors into one readable line (no stack trace). */
@@ -28,20 +28,56 @@ function command<T extends ArgsDef>(load: () => Promise<{ default: CommandDef<T>
   }
 }
 
+const builtins: SubCommandsDef = {
+  startapp: command(() => import('./commands/startapp')),
+  makemigrations: command(() => import('./commands/makemigrations')),
+  migrate: command(() => import('./commands/migrate')),
+  showmigrations: command(() => import('./commands/showmigrations')),
+  sqlmigrate: command(() => import('./commands/sqlmigrate')),
+  createsuperuser: command(() => import('./commands/createsuperuser')),
+  changepassword: command(() => import('./commands/changepassword')),
+  shell: command(() => import('./commands/shell')),
+  dbshell: command(() => import('./commands/dbshell')),
+  dumpdata: command(() => import('./commands/dumpdata')),
+  loaddata: command(() => import('./commands/loaddata')),
+  flush: command(() => import('./commands/flush')),
+  seed: command(() => import('./commands/seed')),
+  inspectdb: command(() => import('./commands/inspectdb')),
+  check: command(() => import('./commands/check')),
+}
+
+/**
+ * Adds each layer's `commands/*.ts`. Loading the project evaluates the Nuxt config, so it is
+ * skipped when a built-in command is being run; `--help` and unknown names trigger it.
+ */
+async function withCustomCommands(): Promise<SubCommandsDef> {
+  const first = process.argv.slice(2).find(arg => !arg.startsWith('-'))
+  if (first && first in builtins) return builtins
+  try {
+    const [{ loadProject }, { discoverCommands, loadCustomCommand }] = await Promise.all([
+      import('./project'),
+      import('./custom-commands'),
+    ])
+    const project = await loadProject()
+    const custom: Record<string, Resolvable<CommandDef<ArgsDef>>> = {}
+    for (const found of discoverCommands(project, new Set(Object.keys(builtins)))) {
+      custom[found.name] = command(async () => ({ default: await loadCustomCommand(project, found) }))
+    }
+    return { ...builtins, ...custom }
+  }
+  catch (error) {
+    // Outside a project (or with a broken config), the built-ins still work.
+    if (process.env.DEBUG) console.error(error)
+    return builtins
+  }
+}
+
 const main = defineCommand({
   meta: {
     name: 'manage',
     description: 'Knit management commands (Django manage.py equivalent).',
   },
-  subCommands: {
-    startapp: command(() => import('./commands/startapp')),
-    makemigrations: command(() => import('./commands/makemigrations')),
-    migrate: command(() => import('./commands/migrate')),
-    showmigrations: command(() => import('./commands/showmigrations')),
-    createsuperuser: command(() => import('./commands/createsuperuser')),
-    shell: command(() => import('./commands/shell')),
-    check: command(() => import('./commands/check')),
-  },
+  subCommands: await withCustomCommands(),
 })
 
 void runMain(main)

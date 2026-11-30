@@ -5,7 +5,7 @@ import { migrationStatus } from '@framework/core/migrations'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { join, relative } from 'pathe'
-import { openProjectDatabase } from '../database'
+import { closeProjectDatabase, describeProjectDatabase, openProjectDatabase } from '../database'
 import { loadProject } from '../project'
 
 type Level = 'ok' | 'warn' | 'error'
@@ -29,6 +29,7 @@ export default defineCommand({
 
     const project = await loadProject()
     report('ok', `App ${relative(project.root, project.appDir)} · layers: ${project.schemas.map(s => s.layer).join(', ')}`)
+    report('ok', `Database: ${describeProjectDatabase(project)}`)
     report(
       project.admins.length ? 'ok' : 'warn',
       `Admin registrations: ${project.admins.map(a => a.layer).join(', ') || 'none'}`,
@@ -65,7 +66,7 @@ export default defineCommand({
         }
       }
       finally {
-        await db.$client.close()
+        await closeProjectDatabase(db)
       }
     }
     catch (error) {

@@ -13,12 +13,14 @@
     "@nuxt/kit": "^4.7.0",
     "citty": "^0.2.2",
     "consola": "^3.4.2",
+    "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "pathe": "^2.0.3",
-    "drizzle-kit": "^0.31.11"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "typescript": "^6.0.3"
   },
   "scripts": {

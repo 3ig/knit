@@ -1,12 +1,17 @@
 /**
  * Migration status + application, shared by Nitro (auto-migrate in dev) and the CLI.
  * Uses the same bookkeeping table as `drizzle-kit migrate` (`drizzle.__drizzle_migrations`).
+ * Works on both backends (PGlite and node-postgres).
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
-import { migrate } from 'drizzle-orm/pglite/migrator'
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
+import { migrate as migrateNodePg } from 'drizzle-orm/node-postgres/migrator'
 import type { PgliteDatabase } from 'drizzle-orm/pglite'
+import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator'
+import type { MigrationConfig } from 'drizzle-orm/migrator'
+import type { FrameworkDatabase } from './db'
 
 export const MIGRATIONS_TABLE = '__drizzle_migrations'
 export const MIGRATIONS_SCHEMA = 'drizzle'
@@ -29,9 +34,24 @@ function readJournal(migrationsDir: string): Journal | undefined {
   return JSON.parse(readFileSync(file, 'utf8')) as Journal
 }
 
+/** Reads `<migrationsDir>/<tag>.sql` split into statements (Django: `sqlmigrate`). */
+export function readMigrationSql(migrationsDir: string, name: string): { name: string, statements: string[] } {
+  const journal = readJournal(migrationsDir)
+  const entries = journal?.entries ?? []
+  const entry = entries.find(e => e.tag === name)
+    ?? entries.find(e => e.tag.startsWith(`${name}_`) || e.tag.split('_')[0] === name)
+  if (!entry) {
+    const known = entries.map(e => e.tag).join(', ') || 'none'
+    throw new Error(`Unknown migration "${name}". Known migrations: ${known}.`)
+  }
+  const sqlText = readFileSync(join(migrationsDir, `${entry.tag}.sql`), 'utf8')
+  const statements = sqlText.split('--> statement-breakpoint').map(s => s.trim()).filter(Boolean)
+  return { name: entry.tag, statements }
+}
+
 /** Every migration on disk, marked applied/pending (Django: `showmigrations`). */
 export async function migrationStatus<T extends Record<string, unknown>>(
-  db: PgliteDatabase<T>,
+  db: FrameworkDatabase<T>,
   migrationsDir: string,
 ): Promise<MigrationEntry[]> {
   const journal = readJournal(migrationsDir)
@@ -54,15 +74,18 @@ export async function migrationStatus<T extends Record<string, unknown>>(
 
 /** Applies pending migrations; returns the names that were applied. */
 export async function applyMigrations<T extends Record<string, unknown>>(
-  db: PgliteDatabase<T>,
+  db: FrameworkDatabase<T>,
   migrationsDir: string,
 ): Promise<string[]> {
   const pending = (await migrationStatus(db, migrationsDir)).filter(m => !m.applied)
   if (!pending.length) return []
-  await migrate(db, {
+  const config: MigrationConfig = {
     migrationsFolder: migrationsDir,
     migrationsTable: MIGRATIONS_TABLE,
     migrationsSchema: MIGRATIONS_SCHEMA,
-  })
+  }
+  // Both migrators run `db.dialect.migrate()`; they differ only in the driver type they accept.
+  if (db.$backend === 'pglite') await migratePglite(db as unknown as PgliteDatabase<T>, config)
+  else await migrateNodePg(db as unknown as NodePgDatabase<T>, config)
   return pending.map(m => m.name)
 }
