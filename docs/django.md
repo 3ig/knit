@@ -27,6 +27,7 @@ Every Django concept and where it lives in Knit. If you know Django, start here.
 | `send_mail`, `MAILERS`, `sendtestemail` | `sendMail()`, `NUXT_MAIL_*`, `pnpm manage sendtestemail` |
 | `gettext`, `LANGUAGES`, `LocaleMiddleware`, `set_language` | `t()` / `$t()`, `i18n/locales/<code>.json` in any layer, `knit_locale` cookie, `<KnitLocaleSelect>` |
 | Tasks framework (6.0), cron | `defineTask()`, `enqueue()`, `pnpm manage worker` / `runtask`, `schedule: '0 * * * *'` |
+| `logging` / `LOGGING`, `django.request` | `useLogger()`, `useRequestLogger(event)` (LogLayer), `NUXT_KNIT_LOG_*` |
 | Cache framework | `cached(key, fn, { ttl })`, `useCache()`, `pnpm manage clearcache` |
 | Messages framework | `flash(event, { type, title })` → toast on the next page |
 | `SecurityMiddleware`, CSRF, clickjacking, CSP (6.0) | Built in: Origin/`Sec-Fetch-Site` CSRF guard, security headers, per-request CSP nonces |

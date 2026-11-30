@@ -9,6 +9,6 @@ import { getAdminModels } from '../lib/admin'
 export default defineNitroPlugin(() => {
   const count = getAdminModels().length
   if (import.meta.dev || (count === 0 && adminLayers.length > 0)) {
-    console.info(`[knit:admin] ${count} model(s) registered from: ${adminLayers.join(', ') || '(none)'}`)
+    useLogger('admin').info(`${count} model(s) registered from: ${adminLayers.join(', ') || '(none)'}`)
   }
 })

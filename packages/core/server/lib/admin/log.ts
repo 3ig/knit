@@ -5,6 +5,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { adminLogEntry, user } from '../../database/schema'
 import type { AdminActionFlag, AdminChangeMessage, AdminLogEntry } from '../../../shared/admin'
 import { getAdminModel, type AdminDatabase } from './registry'
+import { getLogger } from '../logger'
 
 export interface AdminLogInput {
   userId: string | null
@@ -63,6 +64,6 @@ export async function logAdminEntries(db: AdminDatabase, entries: AdminLogInput[
     })))
   }
   catch (error) {
-    console.error('[knit:admin] Could not write admin history:', error)
+    getLogger('admin').withError(error).error('Could not write admin history')
   }
 }

@@ -18,7 +18,7 @@ export function useServerAuth(): ServerAuth {
       if (!import.meta.dev) {
         throw new Error('[framework] NUXT_BETTER_AUTH_SECRET must be set in production.')
       }
-      console.warn('[framework] NUXT_BETTER_AUTH_SECRET is not set; using an insecure development secret.')
+      useLogger('auth').warn('NUXT_BETTER_AUTH_SECRET is not set; using an insecure development secret.')
       secret = DEV_SECRET
     }
     const accounts = useAppConfig().knit?.accounts
@@ -40,6 +40,8 @@ export async function getAuthSession(event: H3Event): Promise<AuthSession | null
   if (event.context.authSession !== undefined) return event.context.authSession
   const result = await useServerAuth().api.getSession({ headers: event.headers })
   event.context.authSession = result ?? null
+  // Every later log line of this request carries the user (see plugins/0.logger.ts).
+  if (result) event.context.logger?.withContext({ userId: result.user.id })
   return event.context.authSession
 }
 

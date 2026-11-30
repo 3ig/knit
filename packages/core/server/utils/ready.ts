@@ -20,7 +20,7 @@ export function useFrameworkReady(): Promise<void> {
     if (!frameworkToggle(framework.autoMigrate)) return
     const applied = await applyMigrations(useDB(), framework.migrationsDir)
     if (applied.length) {
-      console.info(`[knit] Applied ${applied.length} migration(s): ${applied.join(', ')}`)
+      useLogger('db').info(`Applied ${applied.length} migration(s): ${applied.join(', ')}`)
     }
   })().catch((error: unknown) => {
     _ready = undefined // retry on the next request

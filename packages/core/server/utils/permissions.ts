@@ -14,7 +14,7 @@ export function usePermissionsSynced(): Promise<void> {
   _synced ??= (async () => {
     await useFrameworkReady()
     const { created } = await syncPermissions(useDB(), getAdminModels())
-    if (created) console.info(`[knit:auth] Created ${created} permission(s).`)
+    if (created) useLogger('auth').info(`Created ${created} permission(s).`)
   })().catch((error: unknown) => {
     _synced = undefined // retry on the next call
     throw error

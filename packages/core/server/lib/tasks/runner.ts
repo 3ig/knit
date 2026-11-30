@@ -5,6 +5,10 @@
 import { getTask, setNitroTaskRunner, type AnyTask } from './registry'
 import { insertTask, rowToResult } from './queue'
 import type { EnqueueOptions, KnitTask, QueueDatabase, TaskBackend, TaskContext, TaskDatabase, TaskResultInfo } from './types'
+import { formatLogArgs, getLogger } from '../logger'
+
+const taskInfoLog = (...a: unknown[]): void => getLogger('tasks').info(formatLogArgs(a))
+const taskErrorLog = (...a: unknown[]): void => getLogger('tasks').error(formatLogArgs(a))
 
 export interface TaskRuntimeOptions {
   backend: TaskBackend
@@ -71,7 +75,7 @@ export async function executeTask(
       return rt.db() as unknown as TaskDatabase
     },
     enqueue: (next, nextPayload, options) => enqueue(next as string | AnyTask, nextPayload, options),
-    log: (...args) => (rt.log ?? console.info)(`[task ${name}]`, ...args),
+    log: (...args) => (rt.log ?? taskInfoLog)(`[task ${name}]`, ...args),
   }
   try {
     const result = await task.definition.run(jsonRoundTrip(payload), ctx)
@@ -108,7 +112,7 @@ export async function enqueue<P>(task: string | KnitTask<P>, payload?: P, option
   if (delay > 0) {
     const timer = setTimeout(() => {
       void executeTask(resolved, data, { id: null, attempt: 1 }).then((outcome) => {
-        if (!outcome.ok) (rt.log ?? console.error)(`[task ${name}] failed:`, outcome.error)
+        if (!outcome.ok) (rt.log ?? taskErrorLog)(`[task ${name}] failed:`, outcome.error)
       })
     }, delay)
     timer.unref?.()
@@ -116,7 +120,7 @@ export async function enqueue<P>(task: string | KnitTask<P>, payload?: P, option
   }
 
   const outcome = await executeTask(resolved, data, { id: null, attempt: 1 })
-  if (!outcome.ok) (rt.log ?? console.error)(`[task ${name}] failed:`, outcome.error)
+  if (!outcome.ok) (rt.log ?? taskErrorLog)(`[task ${name}] failed:`, outcome.error)
   return {
     id: null,
     name,

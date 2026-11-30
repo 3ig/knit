@@ -2,6 +2,8 @@
 
 Environment variables and project settings. Everything is optional in development.
 
+Put them in **`apps/web/.env`**: start from the template with `cp apps/web/.env.example apps/web/.env`. The file sits next to the app it configures (it's hidden in most file browsers because of the leading dot). `pnpm dev` and `pnpm manage` both read it; in production, set real environment variables instead.
+
 ### Core, database, auth & email
 
 | Env var | Default | Description |
@@ -26,6 +28,7 @@ Environment variables and project settings. Everything is optional in developmen
 
 | Env var | Default | Description |
 | --- | --- | --- |
+| `NUXT_KNIT_LOG_LEVEL` / `_FORMAT` / `_REQUESTS` / `_REDACT` | `debug`·`pretty` in dev, `info`·`json` in production / `true` / — | Logging; see [Logging](logging.md) |
 | `NUXT_KNIT_SITE_URL` | `NUXT_BETTER_AUTH_URL`, then the request | Absolute base URL for sitemaps and feeds |
 | `NUXT_KNIT_SECURITY_CSRF` | `true` | Origin-based CSRF guard on cookie-authenticated writes to `/api/**` |
 | `NUXT_KNIT_SECURITY_TRUSTED_ORIGINS` | — | Extra origins allowed to write, comma-separated |

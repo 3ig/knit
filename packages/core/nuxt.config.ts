@@ -73,6 +73,18 @@ export default defineNuxtConfig({
     },
     /** Platform services (security, tasks, cache, storage, sitemaps). Every key maps to NUXT_KNIT_<PATH>. */
     knit: {
+      /**
+       * Logging (LogLayer). NUXT_KNIT_LOG_LEVEL: trace | debug | info | warn | error | fatal
+       * (default debug in dev, info in production). NUXT_KNIT_LOG_FORMAT: pretty | json (default
+       * pretty in dev, json in production). NUXT_KNIT_LOG_REQUESTS: one line per request (default
+       * true). NUXT_KNIT_LOG_REDACT: extra comma-separated paths to redact.
+       */
+      log: {
+        level: '',
+        format: '',
+        requests: true,
+        redact: '',
+      },
       /** Public base URL for sitemaps and feeds. Falls back to NUXT_BETTER_AUTH_URL, then the request. NUXT_KNIT_SITE_URL. */
       siteUrl: '',
       security: {

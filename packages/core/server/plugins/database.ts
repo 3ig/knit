@@ -5,7 +5,7 @@
  */
 export default defineNitroPlugin((nitroApp) => {
   useFrameworkReady().catch((error: unknown) => {
-    console.error('[knit] Database startup failed:', error instanceof Error ? error.message : error)
+    useLogger('db').withError(error).error('Database startup failed')
   })
   nitroApp.hooks.hook('close', async () => {
     await closeDB()

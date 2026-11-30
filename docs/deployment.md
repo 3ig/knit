@@ -11,7 +11,8 @@ From `pnpm build` to a production server. Run `pnpm manage check --deploy` again
 5. **Email.** Set `NUXT_MAIL_URL=smtp://…` (and `NUXT_MAIL_FROM`). The console mailer would swallow password resets.
 6. **Tasks.** Use `NUXT_KNIT_TASKS_BACKEND=database` for retries and cron. With PGlite, the web server runs the queue itself. With Postgres you can run a separate `pnpm manage worker` process and set `NUXT_KNIT_TASKS_SERVER_WORKER=never` on the web servers.
 7. **Files and cache.** Local uploads live in `.data/uploads`; back them up, or use S3 (`NUXT_KNIT_STORAGE_DRIVER=s3`). For several instances, use a shared cache (`NUXT_KNIT_CACHE_DRIVER=redis`).
-8. **Reverse proxy.** Behind a TLS-terminating proxy, set `NUXT_KNIT_SECURITY_TRUST_PROXY=true` (HTTPS detection, HSTS) and `NUXT_BETTER_AUTH_TRUST_PROXY=true` (client IPs for rate limiting).
+8. **Logs.** Production writes one JSON object per line to stdout (`NUXT_KNIT_LOG_FORMAT=json`); point your log shipper at it. Proxies that set `X-Request-Id` get matching request ids.
+9. **Reverse proxy.** Behind a TLS-terminating proxy, set `NUXT_KNIT_SECURITY_TRUST_PROXY=true` (HTTPS detection, HSTS) and `NUXT_BETTER_AUTH_TRUST_PROXY=true` (client IPs for rate limiting).
 
 ## Build and run
 

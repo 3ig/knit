@@ -9,7 +9,7 @@ export default defineNitroPlugin(() => {
   configureMail(mailSettingsFrom(useRuntimeConfig().mail))
 
   usePermissionsSynced().catch((error: unknown) => {
-    console.warn('[knit:auth] Could not sync permissions yet:', error instanceof Error ? error.message : error)
+    useLogger('auth').withError(error).warn('Could not sync permissions yet')
   })
 
 })

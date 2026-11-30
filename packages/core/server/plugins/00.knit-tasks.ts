@@ -9,6 +9,10 @@ import {
   startProcessScheduler,
   type QueueDatabase,
 } from '../lib/tasks'
+import { formatLogArgs, getLogger } from '../lib/logger'
+
+// Resolved per call: plugins/0.logger.ts configures the logger first.
+const tasksLog = { info: (msg: string) => getLogger('tasks').info(msg), withError: (e: unknown) => getLogger('tasks').withError(e) }
 
 /**
  * Tasks runtime for the server: registers every layer's `server/tasks/*.ts`, configures the
@@ -29,12 +33,12 @@ export default defineNitroPlugin((nitroApp) => {
     db,
     maxAttempts: Number(config.maxAttempts) || 3,
     retryDelay: Number(config.retryDelay) || 10,
-    log: (...args) => console.info('[knit:tasks]', ...args),
+    log: (...args) => tasksLog.info(formatLogArgs(args)),
   })
   startProcessScheduler()
   if (import.meta.dev) {
     const tasks = listTasks()
-    if (tasks.length) console.info(`[knit:tasks] ${tasks.length} task(s) (${backend} backend): ${tasks.map(t => t.definition.name).join(', ')}`)
+    if (tasks.length) tasksLog.info(`${tasks.length} task(s) (${backend} backend): ${tasks.map(t => t.definition.name).join(', ')}`)
   }
 
   if (backend !== 'database' || !frameworkToggle(config.serverWorker)) return
@@ -42,17 +46,17 @@ export default defineNitroPlugin((nitroApp) => {
   const worker = useFrameworkReady()
     .then(async () => {
       const requeued = await requeueRunningTasks(db())
-      if (requeued) console.info(`[knit:tasks] Requeued ${requeued} interrupted task(s).`)
+      if (requeued) tasksLog.info(`Requeued ${requeued} interrupted task(s).`)
       return runWorker({
         db: db(),
         schedule: false, // Nitro's scheduledTasks drives the schedule while the server runs.
         pollInterval: Number(config.pollInterval) || 1000,
         signal: controller.signal,
-        log: (...args) => console.info('[knit:tasks]', ...args),
+        log: (...args) => tasksLog.info(formatLogArgs(args)),
       })
     })
     .catch((error: unknown) => {
-      console.error('[knit:tasks] In-server worker stopped:', error instanceof Error ? error.message : error)
+      tasksLog.withError(error).error('In-server worker stopped')
     })
   nitroApp.hooks.hook('close', async () => {
     controller.abort()

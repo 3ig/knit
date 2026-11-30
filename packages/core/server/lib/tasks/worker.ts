@@ -8,6 +8,10 @@ import { getTask, listTasks, type AnyTask } from './registry'
 import { claimNextTask, completeTask, failTask } from './queue'
 import { enqueue, executeTask, getTaskRuntime } from './runner'
 import type { QueueDatabase } from './types'
+import { formatLogArgs, getLogger } from '../logger'
+
+const taskInfoLog = (...a: unknown[]): void => getLogger('tasks').info(formatLogArgs(a))
+const taskErrorLog = (...a: unknown[]): void => getLogger('tasks').error(formatLogArgs(a))
 
 export interface Scheduler {
   /** Enqueues every scheduled task with a run due in (lastTick, now]; returns their names. */
@@ -41,7 +45,7 @@ export function createScheduler(start: Date = new Date()): Scheduler {
           await enqueue(task, task.definition.schedulePayload ?? {})
         }
         catch (error) {
-          (getTaskRuntime().log ?? console.error)(`[task ${task.definition.name}] could not be scheduled:`, error)
+          (getTaskRuntime().log ?? taskErrorLog)(`[task ${task.definition.name}] could not be scheduled:`, error)
         }
       }
       return due
@@ -101,7 +105,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 
 /** Processes the `knit_task` queue until `signal` aborts (or, in burst mode, until it is empty). */
 export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
-  const log = options.log ?? console.info
+  const log = options.log ?? taskInfoLog
   const workerId = options.workerId ?? `${hostname()}:${process.pid}`
   const pollInterval = Math.max(50, options.pollInterval ?? 1000)
   const stats: WorkerStats = { succeeded: 0, failed: 0, retried: 0 }
