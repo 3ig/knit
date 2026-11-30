@@ -25,6 +25,7 @@ Every Django concept and where it lives in Knit. If you know Django, start here.
 | `Group`, `Permission`, `user.has_perm()`, `@permission_required` | `hasPerm(user, 'blog.change_post')`, `requirePermission(event, perm)`, `useAuth().can(perm)` |
 | `django.contrib.auth.urls` (login, signup, password reset…) | `/accounts/*` pages |
 | `send_mail`, `MAILERS`, `sendtestemail` | `sendMail()`, `NUXT_MAIL_*`, `pnpm manage sendtestemail` |
+| `gettext`, `LANGUAGES`, `LocaleMiddleware`, `set_language` | `t()` / `$t()`, `i18n/locales/<code>.json` in any layer, `knit_locale` cookie, `<KnitLocaleSelect>` |
 | Tasks framework (6.0), cron | `defineTask()`, `enqueue()`, `pnpm manage worker` / `runtask`, `schedule: '0 * * * *'` |
 | Cache framework | `cached(key, fn, { ttl })`, `useCache()`, `pnpm manage clearcache` |
 | Messages framework | `flash(event, { type, title })` → toast on the next page |

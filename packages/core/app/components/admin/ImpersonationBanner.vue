@@ -7,6 +7,7 @@ const { session, user, ready, fetchSession, client } = useAuth()
 if (!ready.value) await fetchSession()
 
 const toast = useToast()
+const { t } = useI18n()
 const stopping = ref(false)
 const impersonating = computed(() => Boolean(session.value?.impersonatedBy))
 
@@ -15,11 +16,11 @@ async function stop(): Promise<void> {
   const impersonatedId = user.value?.id
   try {
     const { error } = await client.admin.stopImpersonating()
-    if (error) throw new Error(error.message ?? 'Could not stop impersonating')
+    if (error) throw new Error(error.message ?? t('knit.admin.impersonation.stopFailed'))
     await navigateTo(impersonatedId ? `/admin/users/${encodeURIComponent(impersonatedId)}` : '/admin', { external: true })
   }
   catch (error) {
-    toast.add({ title: 'Could not stop impersonating', description: error instanceof Error ? error.message : undefined, color: 'error' })
+    toast.add({ title: t('knit.admin.impersonation.stopFailed'), description: error instanceof Error ? error.message : undefined, color: 'error' })
   }
   finally {
     stopping.value = false
@@ -32,7 +33,7 @@ async function stop(): Promise<void> {
     v-if="impersonating"
     color="warning"
     icon="i-lucide-venetian-mask"
-    :title="`You are impersonating ${user?.name || user?.email}. Actions you take are performed as this user.`"
-    :actions="[{ label: 'Stop impersonating', icon: 'i-lucide-log-out', color: 'neutral', variant: 'solid', loading: stopping, onClick: stop }]"
+    :title="t('knit.admin.impersonation.banner', { name: user?.name || user?.email || '' })"
+    :actions="[{ label: t('knit.admin.impersonation.stop'), icon: 'i-lucide-log-out', color: 'neutral', variant: 'solid', loading: stopping, onClick: stop }]"
   />
 </template>

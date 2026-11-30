@@ -1,6 +1,8 @@
 <script setup lang="ts">
 definePageMeta({ layout: false, middleware: 'auth' })
-useHead({ title: 'Your account' })
+
+const { t } = useI18n()
+useHead({ title: () => t('knit.accounts.profile.title') })
 
 const route = useRoute()
 const toast = useToast()
@@ -10,15 +12,15 @@ const state = reactive({ name: user.value?.name ?? '' })
 const saving = ref(false)
 const resent = ref(false)
 
-const role = computed(() => (isSuperuser.value ? 'Superuser' : isStaff.value ? 'Staff' : 'Member'))
+const role = computed(() => t(isSuperuser.value ? 'knit.common.superuser' : isStaff.value ? 'knit.common.staff' : 'knit.common.member'))
 
 async function save(): Promise<void> {
   if (!state.name.trim()) return
   saving.value = true
   try {
     const { error } = await updateProfile({ name: state.name.trim() })
-    if (error) toast.add({ title: error.message ?? 'Could not save.', color: 'error', icon: 'i-lucide-circle-alert' })
-    else toast.add({ title: 'Profile saved', color: 'success', icon: 'i-lucide-check' })
+    if (error) toast.add({ title: error.message ?? t('knit.accounts.profile.saveFailed'), color: 'error', icon: 'i-lucide-circle-alert' })
+    else toast.add({ title: t('knit.accounts.profile.saved'), color: 'success', icon: 'i-lucide-check' })
   }
   finally {
     saving.value = false
@@ -28,7 +30,7 @@ async function save(): Promise<void> {
 async function resend(): Promise<void> {
   if (!user.value) return
   const { error } = await sendVerificationEmail(user.value.email)
-  if (error) toast.add({ title: error.message ?? 'Could not send the email.', color: 'error' })
+  if (error) toast.add({ title: error.message ?? t('knit.accounts.login.sendFailed'), color: 'error' })
   else resent.value = true
 }
 </script>
@@ -50,46 +52,46 @@ async function resend(): Promise<void> {
         color="info"
         variant="subtle"
         icon="i-lucide-mail"
-        title="Welcome! Check your inbox to verify your email address."
+        :title="t('knit.accounts.profile.welcome')"
       />
 
       <UForm :state="state" class="space-y-4" @submit="save">
-        <UFormField label="Name" name="name" required>
+        <UFormField :label="t('knit.common.name')" name="name" required>
           <UInput v-model="state.name" autocomplete="name" class="w-full" />
         </UFormField>
-        <UFormField label="Email" name="email">
+        <UFormField :label="t('knit.common.email')" name="email">
           <div class="flex flex-wrap items-center gap-2">
             <UInput :model-value="user.email" disabled class="min-w-0 flex-1" />
             <UBadge
-              :label="user.emailVerified ? 'Verified' : 'Not verified'"
+              :label="user.emailVerified ? t('knit.accounts.profile.verified') : t('knit.accounts.profile.notVerified')"
               :color="user.emailVerified ? 'success' : 'warning'"
               :icon="user.emailVerified ? 'i-lucide-badge-check' : 'i-lucide-circle-alert'"
               variant="subtle"
             />
             <template v-if="!user.emailVerified">
-              <span v-if="resent" class="text-sm text-success">Link sent.</span>
-              <UButton v-else label="Resend link" size="sm" variant="link" @click="resend" />
+              <span v-if="resent" class="text-sm text-success">{{ t('knit.accounts.profile.linkSent') }}</span>
+              <UButton v-else :label="t('knit.accounts.profile.resendLink')" size="sm" variant="link" @click="resend" />
             </template>
           </div>
         </UFormField>
-        <UButton type="submit" label="Save" :loading="saving" />
+        <UButton type="submit" :label="t('knit.common.save')" :loading="saving" />
       </UForm>
 
       <USeparator />
 
       <div class="space-y-2">
-        <h2 class="text-sm font-semibold text-highlighted">Permissions</h2>
-        <p v-if="isSuperuser" class="text-sm text-muted">Superusers hold every permission.</p>
+        <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.accounts.profile.permissions') }}</h2>
+        <p v-if="isSuperuser" class="text-sm text-muted">{{ t('knit.accounts.profile.superuserPermissions') }}</p>
         <div v-else-if="permissions.length" class="flex flex-wrap gap-1.5" data-testid="permissions">
           <UBadge v-for="perm in permissions" :key="perm" :label="perm" color="neutral" variant="outline" class="font-mono" />
         </div>
-        <p v-else class="text-sm text-muted">No permissions assigned.</p>
+        <p v-else class="text-sm text-muted">{{ t('knit.accounts.profile.noPermissions') }}</p>
       </div>
 
       <div class="flex flex-wrap gap-2">
-        <UButton to="/accounts/password" icon="i-lucide-lock-keyhole" label="Change password" color="neutral" variant="subtle" />
-        <UButton v-if="canAccessAdmin" to="/admin" icon="i-lucide-shield-check" label="Admin" color="neutral" variant="subtle" />
-        <UButton to="/accounts/logout" icon="i-lucide-log-out" label="Sign out" color="error" variant="ghost" />
+        <UButton to="/accounts/password" icon="i-lucide-lock-keyhole" :label="t('knit.accounts.password.title')" color="neutral" variant="subtle" />
+        <UButton v-if="canAccessAdmin" to="/admin" icon="i-lucide-shield-check" :label="t('knit.accounts.profile.admin')" color="neutral" variant="subtle" />
+        <UButton to="/accounts/logout" icon="i-lucide-log-out" :label="t('knit.accounts.profile.signOut')" color="error" variant="ghost" />
       </div>
     </div>
   </AccountsShell>

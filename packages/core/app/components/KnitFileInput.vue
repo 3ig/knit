@@ -11,13 +11,14 @@ const props = withDefaults(defineProps<{
   modelValue?: StoredFile | null
   /** MIME types / extensions, e.g. `image/*,application/pdf`. */
   accept?: string
+  /** Defaults to "Drop a file here or click to browse" in the active language. */
   label?: string
   description?: string
   disabled?: boolean
 }>(), {
   modelValue: null,
   accept: '*',
-  label: 'Drop a file here or click to browse',
+  label: undefined,
   description: undefined,
   disabled: false,
 })
@@ -27,13 +28,14 @@ const emit = defineEmits<{
   'error': [message: string]
 }>()
 
+const { t } = useI18n()
 const selected = ref<File | null>(null)
 const uploading = ref(false)
 const error = ref<string | null>(null)
 
 function errorMessage(e: unknown): string {
   const err = e as { data?: { statusMessage?: string, message?: string }, statusMessage?: string, message?: string }
-  return err.data?.statusMessage || err.data?.message || err.statusMessage || err.message || 'Upload failed'
+  return err.data?.statusMessage || err.data?.message || err.statusMessage || err.message || t('knit.admin.files.uploadFailed')
 }
 
 async function upload(file: File): Promise<void> {
@@ -80,7 +82,7 @@ const isImage = computed(() => !!props.modelValue?.type.startsWith('image/'))
         color="neutral"
         variant="ghost"
         size="sm"
-        aria-label="Remove file"
+        :aria-label="t('knit.admin.files.remove')"
         :disabled="disabled || uploading"
         @click="emit('update:modelValue', null)"
       />
@@ -88,7 +90,7 @@ const isImage = computed(() => !!props.modelValue?.type.startsWith('image/'))
     <UFileUpload
       v-model="selected"
       :accept="accept"
-      :label="uploading ? 'Uploading…' : label"
+      :label="uploading ? t('knit.admin.files.uploading') : label ?? t('knit.admin.files.drop')"
       :description="description"
       :disabled="disabled || uploading"
       :preview="false"

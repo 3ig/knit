@@ -206,6 +206,32 @@ describe('first run → admin API', () => {
     expect(await res.text()).toContain(`nonce="${nonce}"`)
   })
 
+  it('renders the admin in the language from Accept-Language, and the knit_locale cookie wins', async () => {
+    const page = async (path: string, headers: Record<string, string>): Promise<string> => {
+      const res = await fetch(url(path), { headers: { cookie: admin.cookies, ...headers } })
+      expect(res.status).toBe(200)
+      return res.text()
+    }
+
+    const german = await page('/admin', { 'accept-language': 'de-DE,de;q=0.9,en;q=0.5' })
+    expect(german).toMatch(/<html[^>]* lang="de"/)
+    expect(german).toContain('Willkommen zurück') // dashboard heading
+    expect(german).toContain('Authentifizierung') // core group label, translated
+    expect(german).toContain('Letzte Aktionen')
+    expect(german).not.toContain('Recent actions')
+
+    const list = await page('/admin/users', { 'accept-language': 'de' })
+    expect(list).toContain('Benutzer durchsuchen') // search placeholder built from the translated model label
+
+    const spanish = await page('/admin', { 'accept-language': 'de', 'cookie': `${admin.cookies}; knit_locale=es` })
+    expect(spanish).toMatch(/<html[^>]* lang="es"/)
+    expect(spanish).toContain('Acciones recientes')
+
+    const english = await page('/admin/login', { 'accept-language': 'fr' })
+    expect(english).toMatch(/<html[^>]* lang="en"/)
+    expect(english).toContain('Sign in with an admin account to continue.')
+  })
+
   it('serves the admin UI behind the login redirect', async () => {
     const anonymous = createTestClient(url('/'))
     const res = await anonymous.get('/admin')

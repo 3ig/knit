@@ -9,6 +9,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ done: [] }>()
 const toast = useToast()
+const { t } = useI18n()
 
 const active = ref<AdminObjectActionMeta | null>(null)
 const input = reactive<Record<string, unknown>>({})
@@ -58,7 +59,7 @@ async function run(action: AdminObjectActionMeta): Promise<void> {
     const fieldIssues = issues.filter(i => i.path)
     if (fieldIssues.length && active.value) form.value?.setErrors(fieldIssues.map(i => ({ name: i.path, message: i.message })))
     else if (active.value) modalError.value = message
-    else toast.add({ title: `${action.label} failed`, description: message, color: 'error', icon: 'i-lucide-circle-alert' })
+    else toast.add({ title: t('knit.admin.objectActions.failed', { action: action.label }), description: message, color: 'error', icon: 'i-lucide-circle-alert' })
   }
   finally {
     running.value = false
@@ -133,11 +134,11 @@ async function run(action: AdminObjectActionMeta): Promise<void> {
         </template>
       </template>
       <template #footer="{ close }">
-        <UButton color="neutral" variant="ghost" label="Cancel" @click="close" />
+        <UButton color="neutral" variant="ghost" :label="t('knit.common.cancel')" @click="close" />
         <UButton
           :color="active?.color === 'neutral' ? 'primary' : active?.color"
           :icon="active?.icon"
-          :label="active?.label ?? 'Run'"
+          :label="active?.label ?? t('knit.common.run')"
           :loading="running"
           @click="active?.inputs.length ? form?.submit() : active && run(active)"
         />

@@ -7,6 +7,7 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const model = defineModel<(string | number)[]>({ required: true })
+const { t, n } = useI18n()
 
 const searchTerm = ref('')
 const loading = ref(false)
@@ -69,12 +70,12 @@ function remove(id: string | number): void {
       ignore-filter
       :loading="loading"
       :disabled="disabled"
-      :placeholder="`Add ${relation.label.toLowerCase()}…`"
+      :placeholder="t('knit.admin.manyToMany.add', { label: relation.label })"
       class="w-full"
     >
       <template #default>
         <span class="truncate text-muted">
-          {{ model.length ? `${model.length} selected — add more…` : `Add ${relation.label.toLowerCase()}…` }}
+          {{ model.length ? t('knit.admin.manyToMany.addMore', { count: n(model.length) }, model.length) : t('knit.admin.manyToMany.add', { label: relation.label }) }}
         </span>
       </template>
     </USelectMenu>
@@ -95,7 +96,7 @@ function remove(id: string | number): void {
           variant="link"
           size="xs"
           class="p-0"
-          :aria-label="`Remove ${choice.label}`"
+          :aria-label="t('knit.admin.manyToMany.remove', { name: choice.label })"
           @click="remove(choice.value)"
         />
       </UBadge>

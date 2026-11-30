@@ -1,49 +1,51 @@
 <script setup lang="ts">
 import type { CommandPaletteGroup, CommandPaletteItem, NavigationMenuItem } from '@nuxt/ui'
 
-const { data: index, models } = await useAdminIndex()
+const { groups, models } = await useAdminIndex()
 const config = useAdminConfig()
 const { isSuperuser, can } = useAuth()
+const { t } = useI18n()
+const { groupLabel, modelParams } = useAdminI18n()
 // Group & permission management (Django admin's Groups + user permissions screens).
 const canManagePermissions = computed(() => isSuperuser.value || can('auth.view_group'))
-const permissionsLink = { label: 'Permissions', icon: 'i-lucide-key-round', to: '/admin/auth' }
+const permissionsLink = computed(() => ({ label: t('knit.admin.nav.permissions'), icon: 'i-lucide-key-round', to: '/admin/auth' }))
 
-useHead({ titleTemplate: t => (t ? `${t} · ${config.value.title}` : config.value.title) })
+useHead({ titleTemplate: title => (title ? `${title} · ${config.value.title}` : config.value.title) })
 
 const navGroups = computed<NavigationMenuItem[][]>(() => [
-  [{ label: 'Dashboard', icon: 'i-lucide-layout-dashboard', to: '/admin', exact: true }],
-  ...(index.value?.groups ?? []).map(group => [
-    { label: group.name, type: 'label' as const },
+  [{ label: t('knit.admin.nav.dashboard'), icon: 'i-lucide-layout-dashboard', to: '/admin', exact: true }],
+  ...groups.value.map(group => [
+    { label: group.label, type: 'label' as const },
     ...group.models.map(m => ({
       label: m.labelPlural,
       icon: m.icon,
       to: `/admin/${m.slug}`,
       badge: { label: String(m.count), color: 'neutral' as const, variant: 'subtle' as const },
     })),
-    ...(group.name === 'Authentication' && canManagePermissions.value ? [permissionsLink] : []),
+    ...(group.name === 'Authentication' && canManagePermissions.value ? [permissionsLink.value] : []),
   ]),
 ])
 
 const footerLinks = computed<NavigationMenuItem[]>(() => [
-  { label: 'View site', icon: 'i-lucide-external-link', to: config.value.siteUrl, target: '_blank' },
+  { label: t('knit.admin.nav.viewSite'), icon: 'i-lucide-external-link', to: config.value.siteUrl, target: '_blank' },
 ])
 
 const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
   {
     id: 'models',
-    label: 'Go to',
+    label: t('knit.admin.nav.goTo'),
     items: [
-      { label: 'Dashboard', icon: 'i-lucide-layout-dashboard', to: '/admin' },
+      { label: t('knit.admin.nav.dashboard'), icon: 'i-lucide-layout-dashboard', to: '/admin' },
       ...models.value.map(m => ({ label: m.labelPlural, suffix: m.group, icon: m.icon, to: `/admin/${m.slug}` })),
-      ...(canManagePermissions.value ? [{ ...permissionsLink, suffix: 'Authentication' }] : []),
+      ...(canManagePermissions.value ? [{ ...permissionsLink.value, suffix: groupLabel('Authentication') }] : []),
     ],
   },
   {
     id: 'create',
-    label: 'Create',
+    label: t('knit.admin.nav.create'),
     items: models.value
       .filter(m => m.permissions.create)
-      .map(m => ({ label: `Add ${m.label.toLowerCase()}`, suffix: m.group, icon: 'i-lucide-plus', to: `/admin/${m.slug}/new` })),
+      .map(m => ({ label: t('knit.admin.nav.add', modelParams(m)), suffix: m.group, icon: 'i-lucide-plus', to: `/admin/${m.slug}/new` })),
   },
 ])
 </script>
@@ -82,7 +84,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
       </template>
     </UDashboardSidebar>
 
-    <UDashboardSearch :groups="searchGroups" placeholder="Search models, actions, theme…" />
+    <UDashboardSearch :groups="searchGroups" :placeholder="t('knit.admin.nav.searchPlaceholder')" />
 
     <slot />
   </UDashboardGroup>

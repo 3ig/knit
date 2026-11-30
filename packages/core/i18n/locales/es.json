@@ -1,0 +1,560 @@
+{
+  "knit": {
+    "common": {
+      "yes": "Sí",
+      "no": "No",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "delete": "Eliminar",
+      "edit": "Editar",
+      "view": "Ver",
+      "run": "Ejecutar",
+      "retry": "Reintentar",
+      "continue": "Continuar",
+      "search": "Buscar…",
+      "noMatches": "Sin resultados",
+      "all": "Todos",
+      "empty": "Vacío",
+      "name": "Nombre",
+      "email": "Correo electrónico",
+      "password": "Contraseña",
+      "emailPlaceholder": "tu{'@'}ejemplo.com",
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña",
+      "toggleColorMode": "Cambiar entre claro y oscuro",
+      "genericError": "Algo salió mal.",
+      "unknownUser": "Usuario desconocido",
+      "language": "Idioma",
+      "appearance": "Apariencia",
+      "colorModes": {
+        "light": "Claro",
+        "dark": "Oscuro",
+        "system": "Sistema"
+      },
+      "minPassword": "Al menos {count} caracteres.",
+      "passwordsDontMatch": "Las contraseñas no coinciden.",
+      "invalidEmail": "Introduce una dirección de correo válida.",
+      "superuser": "Superusuario",
+      "staff": "Personal",
+      "member": "Miembro",
+      "banned": "Bloqueado"
+    },
+    "admin": {
+      "breadcrumb": "Admin",
+      "count": "{count} {modelLower} | {count} {modelsLower}",
+      "confirmSelected": "¿Ejecutar «{action}» en los elementos seleccionados ({modelsLower})?",
+      "confirmObject": "¿Ejecutar «{action}» en este elemento ({modelLower})?",
+      "errors": {
+        "sessionExpired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
+        "forbidden": "No tienes permiso para ver esta página.",
+        "loadFailed": "Algo salió mal al cargar esta página.",
+        "unknownModel": "Modelo de administración desconocido",
+        "notFound": "No encontrado",
+        "recordNotFound": "{model} no encontrado",
+        "addDisabled": "No se pueden añadir elementos ({modelsLower})",
+        "accessRequired": "Se requiere acceso de administrador"
+      },
+      "nav": {
+        "dashboard": "Panel",
+        "permissions": "Permisos",
+        "viewSite": "Ver sitio",
+        "goTo": "Ir a",
+        "create": "Crear",
+        "add": "Añadir {modelLower}",
+        "searchPlaceholder": "Buscar modelos, acciones, tema…"
+      },
+      "userMenu": {
+        "signOut": "Cerrar sesión"
+      },
+      "dashboard": {
+        "title": "Panel",
+        "welcome": "Hola de nuevo",
+        "welcomeName": "Hola de nuevo, {name}",
+        "models": "{count} modelo | {count} modelos",
+        "apps": "{count} app | {count} apps",
+        "records": "{count} registro | {count} registros",
+        "summary": "{models} en {apps} · {records}",
+        "noModels": "No hay modelos registrados",
+        "noModelsDescription": "Llama a registerAdminModel() en el admin.ts de una capa y reinicia el servidor de desarrollo.",
+        "recentActions": "Acciones recientes",
+        "viewAll": "Ver todo",
+        "historyOf": "Historial de {name}",
+        "noActions": "Aún no hay acciones",
+        "noActionsDescription": "Aquí aparecen las altas, cambios, eliminaciones y acciones realizadas en el admin.",
+        "shortcuts": "Atajos de teclado",
+        "tips": {
+          "search": "Buscar modelos y acciones",
+          "add": "Añadir un registro desde cualquier lista",
+          "focusSearch": "Ir a la búsqueda de la lista",
+          "save": "Guardar el formulario actual"
+        }
+      },
+      "flags": {
+        "add": "Añadido",
+        "change": "Modificado",
+        "delete": "Eliminado",
+        "action": "Acción"
+      },
+      "log": {
+        "deleted": "Eliminado.",
+        "added": "Añadido.",
+        "ranAction": "Se ejecutó «{action}».",
+        "ranAnAction": "Se ejecutó una acción.",
+        "changed": "Modificado: {fields}.",
+        "inlineAdded": "{count} añadido | {count} añadidos",
+        "inlineChanged": "{count} modificado | {count} modificados",
+        "inlineDeleted": "{count} eliminado | {count} eliminados",
+        "inline": "{label}: {changes}.",
+        "updated": "Actualizado: {relations}.",
+        "noChanges": "No se modificó ningún campo."
+      },
+      "list": {
+        "perPage": "{count} por página",
+        "rowsPerPage": "Filas por página",
+        "search": "Buscar {modelsLower}…",
+        "clearSearch": "Borrar búsqueda",
+        "exportLabel": "Exportar",
+        "exportCsv": "Exportar CSV",
+        "exportJson": "Exportar JSON",
+        "actionsCount": "Acciones ({count})",
+        "deleteSelected": "Eliminar selección",
+        "deleteCount": "Eliminar {count} seleccionado | Eliminar {count} seleccionados",
+        "history": "Historial",
+        "viewOnSite": "Ver en el sitio",
+        "sortBy": "Ordenar por {field}",
+        "selectAll": "Seleccionar todo en esta página",
+        "selectRow": "Seleccionar {name}",
+        "rowActions": "Acciones",
+        "actionsFor": "Acciones para {name}",
+        "clearFilters": "Borrar búsqueda y filtros",
+        "addFirst": "Añadir {modelLower}",
+        "loadFailed": "No se pudieron cargar los elementos ({modelsLower})",
+        "noMatchesTitle": "Sin resultados",
+        "noneYet": "Aún no hay {modelsLower}",
+        "nothingMatches": "Nada coincide con «{query}».",
+        "noFilterMatches": "Ninguna fila coincide con los filtros activos.",
+        "createFirst": "Crea el primer registro para empezar.",
+        "selected": "{count} seleccionado | {count} seleccionados",
+        "showing": "Mostrando {start}–{end} de {total}",
+        "actionConfirmTitle": "¿{action}?",
+        "actionSelected": "Selección: {count}.",
+        "deleted": "Eliminados: {count}",
+        "deleteFailed": "No se pudo eliminar",
+        "actionFailed": "Falló «{action}»",
+        "deleteOneTitle": "¿Eliminar {modelLower}?",
+        "deleteManyTitle": "¿Eliminar {count}?",
+        "deleteOneDescription": "«{name}» se eliminará de forma permanente.",
+        "deleteManyDescription": "Se eliminarán de forma permanente {count}.",
+        "cantUndo": "Esta acción no se puede deshacer.",
+        "cascadeWarning": "Según sus reglas de clave foránea, los registros relacionados también pueden eliminarse o desvincularse."
+      },
+      "dates": {
+        "nav": "Navegación por fechas",
+        "allDates": "Todas las fechas",
+        "noDates": "Sin fechas"
+      },
+      "filters": {
+        "filterBy": "Filtrar por {field}",
+        "anyDate": "Cualquier fecha",
+        "today": "Hoy",
+        "past7Days": "Últimos 7 días",
+        "thisMonth": "Este mes",
+        "thisYear": "Este año",
+        "customRange": "Rango personalizado…",
+        "noDate": "Sin fecha",
+        "from": "desde {date}",
+        "until": "hasta {date}",
+        "rangeFrom": "{field} desde",
+        "rangeTo": "{field} hasta",
+        "to": "a",
+        "chip": "{field}: {value}",
+        "remove": "Quitar filtro {name}",
+        "clearAll": "Borrar todo"
+      },
+      "form": {
+        "add": "Añadir {modelLower}",
+        "fallbackTitle": "{model} {id}",
+        "unsaved": "Sin guardar",
+        "unsavedChanges": "Cambios sin guardar",
+        "history": "Historial",
+        "viewOnSite": "Ver en el sitio",
+        "save": "Guardar",
+        "saveContinue": "Guardar y seguir editando",
+        "saveAnother": "Guardar y añadir otro",
+        "delete": "Eliminar {modelLower}",
+        "readOnly": "{models}: solo lectura",
+        "readOnlyDescription": "La edición está desactivada para este modelo en su admin.ts.",
+        "prepopulatedFrom": "A partir de {field}",
+        "noEditableFields": "Este modelo no tiene campos editables.",
+        "relations": "Relaciones",
+        "actions": "Acciones",
+        "tools": "Herramientas",
+        "details": "Detalles",
+        "correctErrors": "Corrige los errores indicados abajo.",
+        "createdRelatedFailed": "{model} creado, pero las filas relacionadas no se guardaron",
+        "created": "{model} creado",
+        "saved": "{model} guardado",
+        "deleted": "{model} eliminado",
+        "deleteFailed": "No se pudo eliminar",
+        "leaveConfirm": "Tienes cambios sin guardar. ¿Salir sin guardar?",
+        "invalidDateTime": "Fecha u hora no válida.",
+        "invalidJson": "JSON no válido."
+      },
+      "fields": {
+        "select": "Seleccionar {field}…",
+        "rawId": "ID de {field}",
+        "lookup": "Buscar {field}",
+        "notFound": "No encontrado",
+        "updated": "{field} actualizado",
+        "updateFailed": "No se pudo actualizar {field}",
+        "forRow": "{field} de {name}"
+      },
+      "inlines": {
+        "saved": "{count} guardado · los cambios se guardan con el formulario | {count} guardados · los cambios se guardan con el formulario",
+        "addRow": "Añadir fila",
+        "rowActions": "Acciones de fila",
+        "open": "Abrir",
+        "openRow": "Abrir fila",
+        "undoDelete": "Deshacer eliminación",
+        "remove": "Quitar",
+        "deleteOnSave": "Eliminar al guardar",
+        "deleteRow": "Eliminar fila",
+        "none": "Aún no hay elementos ({label})."
+      },
+      "manyToMany": {
+        "add": "Añadir {label}…",
+        "addMore": "{count} seleccionado: añadir más… | {count} seleccionados: añadir más…",
+        "remove": "Quitar {name}"
+      },
+      "objectActions": {
+        "failed": "Falló «{action}»"
+      },
+      "files": {
+        "drop": "Suelta un archivo aquí o haz clic para elegirlo",
+        "uploading": "Subiendo…",
+        "uploadFailed": "No se pudo subir el archivo",
+        "remove": "Quitar archivo"
+      },
+      "history": {
+        "title": "Historial",
+        "pageTitle": "Historial · {name}",
+        "heading": "Historial de cambios",
+        "back": "Volver a {modelLower}",
+        "intro": "Todos los cambios realizados en «{name}» desde el admin, del más reciente al más antiguo.",
+        "gone": "Este elemento ({modelLower}) ya no existe.",
+        "empty": "Aún no hay historial",
+        "emptyDescription": "Aquí aparecerán los cambios realizados desde el admin."
+      },
+      "impersonation": {
+        "banner": "Estás suplantando a {name}. Todas tus acciones se realizan como este usuario.",
+        "stop": "Dejar de suplantar",
+        "stopFailed": "No se pudo dejar de suplantar"
+      },
+      "login": {
+        "title": "Iniciar sesión",
+        "subtitle": "Inicia sesión con una cuenta de administrador para continuar.",
+        "submit": "Iniciar sesión",
+        "invalid": "Correo electrónico o contraseña incorrectos.",
+        "noAccess": "Esta cuenta no tiene acceso de administrador.",
+        "noAdmin": "¿Aún no hay administrador? Ejecuta {command}"
+      }
+    },
+    "setup": {
+      "title": "Configuración",
+      "welcome": "Te damos la bienvenida a {title}",
+      "createFirst": "Crea la primera cuenta de administrador para empezar.",
+      "oneMoreStep": "Un paso más antes de poder iniciar sesión.",
+      "namePlaceholder": "Ada Lovelace",
+      "nameRequired": "El nombre es obligatorio.",
+      "confirmPassword": "Confirmar contraseña",
+      "showPasswords": "Mostrar contraseñas",
+      "hidePasswords": "Ocultar contraseñas",
+      "submit": "Crear cuenta de administrador",
+      "needsMigrations": "La base de datos aún no está configurada",
+      "needsMigrationsDescription": "Detén el servidor de desarrollo, ejecuta {command} y vuelve a iniciarlo.",
+      "disabled": "Crea un administrador desde la línea de comandos",
+      "disabledDescription": "La configuración desde el navegador está desactivada en este entorno. Ejecuta {command}.",
+      "footer": "Esta página solo funciona hasta que exista el primer administrador. ¿Prefieres la terminal? Ejecuta {command}"
+    },
+    "auth": {
+      "title": "Grupos y permisos",
+      "groups": "Grupos",
+      "users": "Usuarios",
+      "groupsDescription": "Agrupa permisos en roles como «Editores» y añade usuarios a ellos.",
+      "usersDescription": "Asigna a los usuarios el estado de personal o superusuario, grupos y permisos individuales.",
+      "noAccess": "Sin acceso",
+      "noAccessDescription": "Necesitas auth.view_group o auth.view_user para gestionar permisos.",
+      "group": {
+        "fallbackTitle": "Grupo",
+        "saved": "Grupo guardado",
+        "saveFailed": "No se pudo guardar el grupo.",
+        "notFound": "Grupo no encontrado",
+        "permissions": "Permisos",
+        "selected": "{count} seleccionado. Los miembros obtienen todos los permisos del grupo. | {count} seleccionados. Los miembros obtienen todos los permisos del grupo.",
+        "members": "Miembros ({count})",
+        "noMembers": "Sin miembros. Añade usuarios a este grupo desde su página de usuario."
+      },
+      "groupList": {
+        "newPlaceholder": "Nombre del nuevo grupo, p. ej. Editores",
+        "newLabel": "Nombre del nuevo grupo",
+        "add": "Añadir grupo",
+        "createFailed": "No se pudo crear el grupo.",
+        "members": "Miembros",
+        "permissions": "Permisos",
+        "empty": "Aún no hay grupos."
+      },
+      "user": {
+        "fallbackTitle": "Usuario",
+        "saved": "Usuario guardado",
+        "saveFailed": "No se pudo guardar el usuario.",
+        "notFound": "Usuario no encontrado",
+        "emailVerified": "Correo verificado",
+        "emailNotVerified": "Correo sin verificar",
+        "staff": "Estado de personal",
+        "staffDescription": "Puede iniciar sesión en este admin, limitado a los permisos de abajo.",
+        "superuser": "Estado de superusuario",
+        "superuserDescription": "Tiene todos los permisos sin necesidad de asignarlos uno a uno.",
+        "groupPermissions": "{count} permiso | {count} permisos",
+        "noGroups": "Aún no hay grupos.",
+        "createOne": "Crear uno",
+        "userPermissions": "Permisos del usuario",
+        "userPermissionsDescription": "Concedidos directamente a este usuario, además de los de sus grupos.",
+        "effective": "Permisos efectivos",
+        "effectiveSuperuser": "Superusuario: todos los permisos.",
+        "none": "Ninguno.",
+        "notStaff": "No es personal: estos permisos se aplican en el sitio, pero este usuario no puede entrar en el admin."
+      },
+      "userList": {
+        "title": "Permisos de usuarios",
+        "search": "Buscar por correo o nombre…",
+        "user": "Usuario",
+        "status": "Estado",
+        "empty": "No se encontraron usuarios."
+      },
+      "matrix": {
+        "filter": "Filtrar por app o modelo…",
+        "model": "Modelo",
+        "other": "Otros",
+        "actions": {
+          "view": "ver",
+          "add": "añadir",
+          "change": "modificar",
+          "delete": "eliminar"
+        },
+        "allOn": "Todos los permisos sobre {name}",
+        "viaGroup": "Concedido mediante un grupo",
+        "empty": "Ningún permiso coincide."
+      }
+    },
+    "accounts": {
+      "home": "Inicio",
+      "pageNotFound": "Página no encontrada",
+      "login": {
+        "title": "Iniciar sesión",
+        "remember": "Mantener la sesión iniciada",
+        "passwordRequired": "Introduce tu contraseña.",
+        "invalid": "Correo electrónico o contraseña incorrectos.",
+        "noAccount": "¿Aún no tienes cuenta? {link}.",
+        "createOne": "Crea una",
+        "forgot": "¿Olvidaste tu contraseña?",
+        "resent": "Te hemos enviado un nuevo enlace de verificación.",
+        "resend": "Reenviar el correo de verificación",
+        "sendFailed": "No se pudo enviar el correo."
+      },
+      "logout": {
+        "title": "Sesión cerrada",
+        "done": "Has cerrado sesión",
+        "signingOut": "Cerrando sesión…",
+        "description": "Tu sesión ha finalizado en este dispositivo.",
+        "signInAgain": "Volver a iniciar sesión"
+      },
+      "password": {
+        "title": "Cambiar contraseña",
+        "current": "Contraseña actual",
+        "new": "Nueva contraseña",
+        "confirm": "Confirmar nueva contraseña",
+        "revoke": "Cerrar mis otras sesiones",
+        "currentRequired": "Introduce tu contraseña actual.",
+        "failed": "No se pudo cambiar la contraseña.",
+        "changed": "Contraseña cambiada",
+        "changedDescription": "Usa tu nueva contraseña la próxima vez que inicies sesión.",
+        "backToProfile": "Volver al perfil"
+      },
+      "profile": {
+        "title": "Tu cuenta",
+        "welcome": "¡Bienvenido! Revisa tu bandeja de entrada para verificar tu correo electrónico.",
+        "verified": "Verificado",
+        "notVerified": "Sin verificar",
+        "linkSent": "Enlace enviado.",
+        "resendLink": "Reenviar enlace",
+        "saveFailed": "No se pudo guardar.",
+        "saved": "Perfil guardado",
+        "permissions": "Permisos",
+        "superuserPermissions": "Los superusuarios tienen todos los permisos.",
+        "noPermissions": "No tienes permisos asignados.",
+        "admin": "Admin",
+        "signOut": "Cerrar sesión"
+      },
+      "signup": {
+        "title": "Crear una cuenta",
+        "disabled": "El registro está desactivado",
+        "nameRequired": "Introduce tu nombre.",
+        "failed": "No se pudo crear la cuenta.",
+        "checkEmail": "Revisa tu correo",
+        "sentTo": "Hemos enviado un enlace de verificación a {email}. Ábrelo para activar tu cuenta.",
+        "backToSignIn": "Volver a iniciar sesión",
+        "submit": "Crear cuenta",
+        "alreadyRegistered": "¿Ya tienes cuenta? {link}.",
+        "signIn": "Inicia sesión"
+      },
+      "verify": {
+        "title": "Verifica tu correo",
+        "verified": "Correo verificado",
+        "verifiedDescription": "Gracias, tu dirección de correo está confirmada.",
+        "signIn": "Iniciar sesión",
+        "verifying": "Verificando…",
+        "invalid": "Enlace de verificación no válido",
+        "invalidDescription": "El enlace no es válido o ha caducado.",
+        "pendingDescription": "Hemos enviado un enlace de verificación a tu correo. Ábrelo para confirmar tu cuenta.",
+        "resent": "Te hemos enviado un nuevo enlace a {email}.",
+        "sendNew": "Enviar un nuevo enlace",
+        "signInForLink": "Inicia sesión para recibir un nuevo enlace"
+      },
+      "reset": {
+        "title": "Restablecer la contraseña",
+        "heading": "¿Olvidaste tu contraseña?",
+        "description": "Introduce tu correo y te enviaremos un enlace para elegir una nueva.",
+        "submit": "Enviar enlace de restablecimiento",
+        "failed": "No se pudo enviar el correo. Inténtalo más tarde.",
+        "checkEmail": "Revisa tu correo",
+        "sentTo": "Si existe una cuenta para {email}, te hemos enviado un enlace para elegir una nueva contraseña. Caduca en una hora.",
+        "backToSignIn": "Volver a iniciar sesión"
+      },
+      "resetConfirm": {
+        "title": "Elige una nueva contraseña",
+        "invalidToken": "Este enlace no es válido o ha caducado. Solicita uno nuevo.",
+        "failed": "No se pudo restablecer la contraseña.",
+        "changed": "Contraseña cambiada",
+        "changedDescription": "Tu contraseña se ha establecido. Se cerraron las demás sesiones.",
+        "signIn": "Iniciar sesión",
+        "invalidLink": "Enlace de restablecimiento no válido",
+        "invalidLinkDescription": "El enlace no es válido o ha caducado. Solicita uno nuevo.",
+        "requestNew": "Solicitar un nuevo enlace",
+        "submit": "Establecer contraseña"
+      }
+    },
+    "groups": {
+      "authentication": "Autenticación",
+      "administration": "Administración"
+    },
+    "models": {
+      "users": {
+        "label": "Usuario",
+        "labelPlural": "Usuarios",
+        "fields": {
+          "id": "ID",
+          "name": "Nombre",
+          "email": "Correo electrónico",
+          "emailVerified": "Correo verificado",
+          "image": "Imagen",
+          "role": "Rol",
+          "banned": "Bloqueado",
+          "banReason": "Motivo del bloqueo",
+          "banExpires": "Bloqueado hasta",
+          "createdAt": "Creado el",
+          "updatedAt": "Actualizado el"
+        },
+        "help": {
+          "role": "Roles separados por comas. `admin` = superusuario (todo); `staff` = puede entrar en este admin, limitado por sus permisos. Asigna grupos y permisos en /admin/auth/users.",
+          "banned": "Los usuarios bloqueados no pueden iniciar sesión."
+        },
+        "fieldsets": {
+          "account": { "title": "Cuenta" },
+          "permissions": { "title": "Permisos", "description": "Los roles determinan lo que puede hacer el usuario." },
+          "ban": { "title": "Bloqueo", "description": "Mejor usa los botones Bloquear / Desbloquear, que además cierran las sesiones activas." }
+        },
+        "actions": {
+          "revoke-sessions": {
+            "label": "Cerrar sesión en todas partes",
+            "confirm": "¿Cerrar todas las sesiones activas de los usuarios seleccionados? Tendrán que volver a iniciar sesión."
+          }
+        },
+        "objectActions": {
+          "set-password": {
+            "label": "Establecer contraseña",
+            "inputs": { "newPassword": { "label": "Nueva contraseña" } }
+          },
+          "ban": {
+            "label": "Bloquear",
+            "inputs": {
+              "reason": { "label": "Motivo", "placeholder": "Se muestra al usuario cuando intenta iniciar sesión" },
+              "expires": { "label": "Bloquear hasta", "help": "Déjalo vacío para un bloqueo permanente." }
+            }
+          },
+          "unban": { "label": "Desbloquear" },
+          "revoke-sessions": { "label": "Cerrar sesión en todas partes", "confirm": "¿Cerrar todas las sesiones activas de este usuario?" },
+          "impersonate": {
+            "label": "Suplantar",
+            "confirm": "¿Iniciar sesión como este usuario? Saldrás del admin hasta que dejes de suplantarlo (desde el banner del sitio)."
+          }
+        }
+      },
+      "groups": {
+        "label": "Grupo",
+        "labelPlural": "Grupos",
+        "fields": {
+          "id": "ID",
+          "name": "Nombre",
+          "createdAt": "Creado el",
+          "updatedAt": "Actualizado el"
+        },
+        "help": {
+          "name": "Asigna los permisos y miembros de este grupo en /admin/auth/groups."
+        }
+      },
+      "log-entries": {
+        "label": "Entrada de registro",
+        "labelPlural": "Entradas de registro",
+        "fields": {
+          "id": "ID",
+          "actionTime": "Fecha de la acción",
+          "userId": "Usuario",
+          "model": "Modelo",
+          "objectId": "ID del objeto",
+          "objectRepr": "Objeto",
+          "actionFlag": "Acción",
+          "changeMessage": "Mensaje de cambio"
+        }
+      },
+      "tasks": {
+        "label": "Tarea",
+        "labelPlural": "Tareas",
+        "fields": {
+          "id": "ID",
+          "name": "Nombre",
+          "payload": "Datos",
+          "status": "Estado",
+          "attempts": "Intentos",
+          "maxAttempts": "Intentos máximos",
+          "runAt": "Ejecutar el",
+          "startedAt": "Iniciada el",
+          "finishedAt": "Finalizada el",
+          "result": "Resultado",
+          "error": "Error",
+          "lockedBy": "Bloqueada por",
+          "createdAt": "Creada el",
+          "updatedAt": "Actualizada el"
+        },
+        "help": {
+          "payload": "JSON que se pasa a la tarea. Se puede editar mientras la tarea está pendiente."
+        },
+        "actions": {
+          "retry": {
+            "label": "Reintentar selección",
+            "confirm": "¿Volver a poner en cola ahora las tareas seleccionadas?"
+          }
+        }
+      }
+    }
+  }
+}

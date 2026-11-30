@@ -2,7 +2,8 @@
 definePageMeta({ layout: false })
 
 const config = useAdminConfig()
-useHead({ title: () => `Log in · ${config.value.title}` })
+const { t } = useI18n()
+useHead({ title: () => `${t('knit.admin.login.title')} · ${config.value.title}` })
 
 const route = useRoute()
 const { signIn, canAccessAdmin } = useAuth()
@@ -23,11 +24,11 @@ async function onSubmit(): Promise<void> {
   try {
     const { error } = await signIn(state.email, state.password)
     if (error) {
-      errorMessage.value = error.message ?? 'Invalid email or password.'
+      errorMessage.value = error.message ?? t('knit.admin.login.invalid')
       return
     }
     if (!canAccessAdmin.value) {
-      errorMessage.value = 'This account does not have admin access.'
+      errorMessage.value = t('knit.admin.login.noAccess')
       return
     }
     await navigateTo(redirectTo.value)
@@ -47,8 +48,9 @@ async function onSubmit(): Promise<void> {
       aria-hidden="true"
       class="pointer-events-none absolute inset-x-0 top-0 h-96 bg-linear-to-b from-primary/10 to-transparent"
     />
-    <div class="absolute end-4 top-4">
-      <UTooltip text="Toggle light / dark">
+    <div class="absolute end-4 top-4 flex items-center gap-1">
+      <KnitLocaleSelect />
+      <UTooltip :text="t('knit.common.toggleColorMode')">
         <UColorModeButton />
       </UTooltip>
     </div>
@@ -60,25 +62,25 @@ async function onSubmit(): Promise<void> {
         </span>
         <div>
           <h1 class="text-xl font-semibold text-highlighted">{{ config.title }}</h1>
-          <p class="mt-1 text-sm text-muted">Sign in with an admin account to continue.</p>
+          <p class="mt-1 text-sm text-muted">{{ t('knit.admin.login.subtitle') }}</p>
         </div>
       </div>
 
       <UCard :ui="{ body: 'sm:p-6' }">
         <UForm :state="state" class="space-y-5" @submit="onSubmit">
-          <UFormField label="Email" name="email" required>
+          <UFormField :label="t('knit.common.email')" name="email" required>
             <UInput
               v-model="state.email"
               type="email"
               autocomplete="username"
               icon="i-lucide-mail"
-              placeholder="you@example.com"
+              :placeholder="t('knit.common.emailPlaceholder')"
               size="lg"
               class="w-full"
               autofocus
             />
           </UFormField>
-          <UFormField label="Password" name="password" required>
+          <UFormField :label="t('knit.common.password')" name="password" required>
             <UInput
               v-model="state.password"
               :type="showPassword ? 'text' : 'password'"
@@ -94,7 +96,7 @@ async function onSubmit(): Promise<void> {
                   variant="link"
                   size="sm"
                   :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                  :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                  :aria-label="showPassword ? t('knit.common.hidePassword') : t('knit.common.showPassword')"
                   :aria-pressed="showPassword"
                   @click="showPassword = !showPassword"
                 />
@@ -108,12 +110,16 @@ async function onSubmit(): Promise<void> {
             icon="i-lucide-circle-alert"
             :title="errorMessage"
           />
-          <UButton type="submit" label="Sign in" size="lg" block :loading="loading" />
+          <UButton type="submit" :label="t('knit.admin.login.submit')" size="lg" block :loading="loading" />
         </UForm>
       </UCard>
 
       <p class="text-center text-xs text-dimmed">
-        No admin yet? Run <code class="rounded bg-elevated px-1.5 py-0.5 font-mono text-toned">pnpm manage createsuperuser</code>
+        <i18n-t keypath="knit.admin.login.noAdmin" scope="global">
+          <template #command>
+            <code class="rounded bg-elevated px-1.5 py-0.5 font-mono text-toned">pnpm manage createsuperuser</code>
+          </template>
+        </i18n-t>
       </p>
     </div>
   </div>

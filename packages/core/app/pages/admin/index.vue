@@ -2,30 +2,38 @@
 import type { AdminLogResponse } from '#framework/admin-types'
 
 definePageMeta({ layout: 'admin' })
-useHead({ title: 'Dashboard' })
 
-const { data: index, models } = await useAdminIndex()
+const { t, n, locale } = useI18n()
+useHead({ title: () => t('knit.admin.dashboard.title') })
+
+const { groups, models } = await useAdminIndex()
 const { user } = useAuth()
 const config = useAdminConfig()
+const { modelLabel, modelParams, countOf } = useAdminI18n()
 
 // Django's "Recent actions" box.
 const { data: recent } = await useFetch<AdminLogResponse>('/api/_admin/_log', { query: { limit: 10 } })
 const objectPath = (model: string, objectId: string): string => `/admin/${model}/${encodeURIComponent(objectId)}`
 
 const totalRecords = computed(() => models.value.reduce((sum, m) => sum + m.count, 0))
+const summary = computed(() => t('knit.admin.dashboard.summary', {
+  models: t('knit.admin.dashboard.models', { count: n(models.value.length) }, models.value.length),
+  apps: t('knit.admin.dashboard.apps', { count: n(groups.value.length) }, groups.value.length),
+  records: t('knit.admin.dashboard.records', { count: n(totalRecords.value) }, totalRecords.value),
+}))
 
-const tips = [
-  { keys: ['meta', 'k'], label: 'Search models and actions' },
-  { keys: ['n'], label: 'Add a record from any list' },
-  { keys: ['/'], label: 'Focus the list search' },
-  { keys: ['meta', 's'], label: 'Save the current form' },
-]
+const tips = computed(() => [
+  { keys: ['meta', 'k'], label: t('knit.admin.dashboard.tips.search') },
+  { keys: ['n'], label: t('knit.admin.dashboard.tips.add') },
+  { keys: ['/'], label: t('knit.admin.dashboard.tips.focusSearch') },
+  { keys: ['meta', 's'], label: t('knit.admin.dashboard.tips.save') },
+])
 </script>
 
 <template>
   <UDashboardPanel id="admin-dashboard">
     <template #header>
-      <AdminNavbar title="Dashboard" />
+      <AdminNavbar :title="t('knit.admin.dashboard.title')" />
     </template>
 
     <template #body>
@@ -33,19 +41,15 @@ const tips = [
         <header class="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 class="text-2xl font-semibold text-highlighted">
-              Welcome back{{ user?.name ? `, ${user.name}` : '' }}
+              {{ user?.name ? t('knit.admin.dashboard.welcomeName', { name: user.name }) : t('knit.admin.dashboard.welcome') }}
             </h1>
-            <p class="mt-1 text-sm text-muted">
-              {{ models.length }} {{ models.length === 1 ? 'model' : 'models' }} across
-              {{ index?.groups.length ?? 0 }} {{ (index?.groups.length ?? 0) === 1 ? 'app' : 'apps' }} ·
-              {{ totalRecords.toLocaleString() }} records
-            </p>
+            <p class="mt-1 text-sm text-muted">{{ summary }}</p>
           </div>
-          <UButton :to="config.siteUrl" target="_blank" icon="i-lucide-external-link" color="neutral" variant="outline" label="View site" />
+          <UButton :to="config.siteUrl" target="_blank" icon="i-lucide-external-link" color="neutral" variant="outline" :label="t('knit.admin.nav.viewSite')" />
         </header>
 
-        <section v-for="group in index?.groups ?? []" :key="group.name" class="space-y-3">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">{{ group.name }}</h2>
+        <section v-for="group in groups" :key="group.name" class="space-y-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">{{ group.label }}</h2>
           <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <UCard
               v-for="m in group.models"
@@ -61,17 +65,17 @@ const tips = [
                   {{ m.labelPlural }}
                 </NuxtLink>
                 <p class="text-sm text-muted tabular-nums">
-                  {{ m.count.toLocaleString() }} {{ m.count === 1 ? m.label.toLowerCase() : m.labelPlural.toLowerCase() }}
+                  {{ countOf(m, m.count) }}
                 </p>
               </div>
-              <UTooltip v-if="m.permissions.create" :text="`Add ${m.label.toLowerCase()}`">
+              <UTooltip v-if="m.permissions.create" :text="t('knit.admin.nav.add', modelParams(m))">
                 <UButton
                   :to="`/admin/${m.slug}/new`"
                   icon="i-lucide-plus"
                   color="neutral"
                   variant="ghost"
                   class="relative z-10"
-                  :aria-label="`Add ${m.label.toLowerCase()}`"
+                  :aria-label="t('knit.admin.nav.add', modelParams(m))"
                 />
               </UTooltip>
             </UCard>
@@ -81,14 +85,14 @@ const tips = [
         <UEmpty
           v-if="!models.length"
           icon="i-lucide-inbox"
-          title="No models registered"
-          description="Call registerAdminModel() in a layer's admin.ts, then restart the dev server."
+          :title="t('knit.admin.dashboard.noModels')"
+          :description="t('knit.admin.dashboard.noModelsDescription')"
         />
 
         <section class="space-y-3">
           <div class="flex items-center justify-between">
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Recent actions</h2>
-            <ULink to="/admin/log-entries" class="text-xs text-muted hover:text-highlighted">View all</ULink>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">{{ t('knit.admin.dashboard.recentActions') }}</h2>
+            <ULink to="/admin/log-entries" class="text-xs text-muted hover:text-highlighted">{{ t('knit.admin.dashboard.viewAll') }}</ULink>
           </div>
           <UCard :ui="{ body: 'p-0 sm:p-0' }">
             <ul v-if="recent?.entries.length" class="divide-y divide-default">
@@ -100,21 +104,21 @@ const tips = [
                     <NuxtLink v-else :to="objectPath(entry.model, entry.objectId)" class="font-medium text-highlighted hover:text-primary">
                       {{ entry.objectRepr }}
                     </NuxtLink>
-                    <span class="text-muted"> · {{ entry.modelLabel }}</span>
+                    <span class="text-muted"> · {{ modelLabel(entry.model, entry.modelLabel) }}</span>
                   </p>
                   <p class="truncate text-xs text-muted">
-                    <AdminLogMessage :entry="entry" /> · {{ entry.userLabel ?? 'Unknown user' }} ·
-                    <NuxtTime :datetime="entry.actionTime" relative />
+                    <AdminLogMessage :entry="entry" /> · {{ entry.userLabel ?? t('knit.common.unknownUser') }} ·
+                    <NuxtTime :datetime="entry.actionTime" :locale="locale" relative />
                   </p>
                 </div>
-                <UTooltip text="History">
+                <UTooltip :text="t('knit.admin.list.history')">
                   <UButton
                     :to="`${objectPath(entry.model, entry.objectId)}/history`"
                     icon="i-lucide-history"
                     color="neutral"
                     variant="ghost"
                     size="sm"
-                    :aria-label="`History of ${entry.objectRepr}`"
+                    :aria-label="t('knit.admin.dashboard.historyOf', { name: entry.objectRepr })"
                   />
                 </UTooltip>
               </li>
@@ -122,8 +126,8 @@ const tips = [
             <UEmpty
               v-else
               icon="i-lucide-history"
-              title="No actions yet"
-              description="Adds, changes, deletions and actions made in the admin show up here."
+              :title="t('knit.admin.dashboard.noActions')"
+              :description="t('knit.admin.dashboard.noActionsDescription')"
               variant="naked"
               class="py-8"
             />
@@ -131,7 +135,7 @@ const tips = [
         </section>
 
         <section class="space-y-3">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Keyboard shortcuts</h2>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">{{ t('knit.admin.dashboard.shortcuts') }}</h2>
           <UCard :ui="{ body: 'grid gap-3 sm:grid-cols-2 sm:p-5' }">
             <div v-for="tip in tips" :key="tip.label" class="flex items-center justify-between gap-3 text-sm">
               <span class="text-muted">{{ tip.label }}</span>

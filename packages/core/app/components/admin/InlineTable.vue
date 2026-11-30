@@ -7,6 +7,7 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const rows = defineModel<AdminInlineFormRow[]>({ required: true })
+const { t, n } = useI18n()
 
 let counter = 0
 function blankRow(): AdminInlineFormRow {
@@ -37,7 +38,7 @@ const childPath = (row: AdminInlineFormRow): string | undefined =>
     <template #header>
       <div>
         <h2 class="text-sm font-semibold text-highlighted">{{ inline.label }}</h2>
-        <p class="text-xs text-muted">{{ activeCount }} saved · changes are saved with the form</p>
+        <p class="text-xs text-muted">{{ t('knit.admin.inlines.saved', { count: n(activeCount) }, activeCount) }}</p>
       </div>
       <UButton
         v-if="!disabled"
@@ -46,7 +47,7 @@ const childPath = (row: AdminInlineFormRow): string | undefined =>
         color="neutral"
         variant="outline"
         size="sm"
-        :label="`Add row`"
+        :label="t('knit.admin.inlines.addRow')"
         @click="addRow"
       />
     </template>
@@ -58,7 +59,7 @@ const childPath = (row: AdminInlineFormRow): string | undefined =>
             <th v-for="field in inline.fields" :key="field.key" class="px-3 py-2 font-semibold text-toned">
               {{ field.label }}<span v-if="field.required" class="text-error"> *</span>
             </th>
-            <th class="sticky right-0 w-20 bg-elevated px-3 py-2"><span class="sr-only">Row actions</span></th>
+            <th class="sticky right-0 w-20 bg-elevated px-3 py-2"><span class="sr-only">{{ t('knit.admin.inlines.rowActions') }}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -75,17 +76,17 @@ const childPath = (row: AdminInlineFormRow): string | undefined =>
             </td>
             <td class="sticky right-0 bg-default px-3 py-2">
               <div class="flex items-center justify-end gap-1">
-                <UTooltip v-if="childPath(row)" text="Open">
-                  <UButton :to="childPath(row)" icon="i-lucide-arrow-up-right" color="neutral" variant="ghost" size="sm" aria-label="Open row" />
+                <UTooltip v-if="childPath(row)" :text="t('knit.admin.inlines.open')">
+                  <UButton :to="childPath(row)" icon="i-lucide-arrow-up-right" color="neutral" variant="ghost" size="sm" :aria-label="t('knit.admin.inlines.openRow')" />
                 </UTooltip>
-                <UTooltip v-if="!disabled" :text="row.deleted ? 'Undo delete' : row.pk === undefined ? 'Remove' : 'Delete on save'">
+                <UTooltip v-if="!disabled" :text="row.deleted ? t('knit.admin.inlines.undoDelete') : row.pk === undefined ? t('knit.admin.inlines.remove') : t('knit.admin.inlines.deleteOnSave')">
                   <UButton
                     type="button"
                     :icon="row.deleted ? 'i-lucide-undo-2' : 'i-lucide-trash-2'"
                     :color="row.deleted ? 'neutral' : 'error'"
                     variant="ghost"
                     size="sm"
-                    :aria-label="row.deleted ? 'Undo delete' : 'Delete row'"
+                    :aria-label="row.deleted ? t('knit.admin.inlines.undoDelete') : t('knit.admin.inlines.deleteRow')"
                     @click="toggleRemove(row)"
                   />
                 </UTooltip>
@@ -94,7 +95,7 @@ const childPath = (row: AdminInlineFormRow): string | undefined =>
           </tr>
           <tr v-if="!rows.length">
             <td :colspan="inline.fields.length + 1" class="px-3 py-6 text-center text-sm text-muted">
-              No {{ inline.label.toLowerCase() }} yet.
+              {{ t('knit.admin.inlines.none', { label: inline.label }) }}
             </td>
           </tr>
         </tbody>

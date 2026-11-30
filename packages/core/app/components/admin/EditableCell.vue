@@ -11,6 +11,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ saved: [AdminRow] }>()
 const toast = useToast()
+const { t } = useI18n()
 
 const local = ref<unknown>(props.value)
 watch(() => props.value, (v) => { local.value = v })
@@ -23,12 +24,12 @@ async function save(value: unknown): Promise<void> {
     const url: string = `/api/_admin/${props.slug}/${encodeURIComponent(String(props.id))}`
     const row = await $fetch<AdminRow>(url, { method: 'PATCH', body: { [props.field.key]: value } })
     emit('saved', row)
-    toast.add({ title: `${props.field.label} updated`, description: props.rowLabel, color: 'success', icon: 'i-lucide-circle-check', duration: 2000 })
+    toast.add({ title: t('knit.admin.fields.updated', { field: props.field.label }), description: props.rowLabel, color: 'success', icon: 'i-lucide-circle-check', duration: 2000 })
   }
   catch (error) {
     local.value = props.value
     const { issues, message } = adminParseError(error)
-    toast.add({ title: `Couldn’t update ${props.field.label.toLowerCase()}`, description: issues[0]?.message ?? message, color: 'error', icon: 'i-lucide-circle-alert' })
+    toast.add({ title: t('knit.admin.fields.updateFailed', { field: props.field.label }), description: issues[0]?.message ?? message, color: 'error', icon: 'i-lucide-circle-alert' })
   }
   finally {
     saving.value = false
@@ -73,7 +74,7 @@ const select = computed<string>({
     v-model="bool"
     :loading="saving"
     size="sm"
-    :aria-label="`${field.label} for ${rowLabel}`"
+    :aria-label="t('knit.admin.fields.forRow', { field: field.label, name: rowLabel })"
   />
   <USelect
     v-else-if="field.widget === 'select'"
@@ -81,14 +82,14 @@ const select = computed<string>({
     :items="field.enumValues ?? []"
     size="sm"
     class="w-full min-w-28"
-    :aria-label="`${field.label} for ${rowLabel}`"
+    :aria-label="t('knit.admin.fields.forRow', { field: field.label, name: rowLabel })"
   />
   <UInputNumber
     v-else-if="field.widget === 'number'"
     v-model="num"
     size="sm"
     class="w-full min-w-24"
-    :aria-label="`${field.label} for ${rowLabel}`"
+    :aria-label="t('knit.admin.fields.forRow', { field: field.label, name: rowLabel })"
     @blur="commitText"
     @keydown.enter="commitText"
   />
@@ -99,7 +100,7 @@ const select = computed<string>({
     :maxlength="field.maxLength"
     :loading="saving"
     class="w-full min-w-28"
-    :aria-label="`${field.label} for ${rowLabel}`"
+    :aria-label="t('knit.admin.fields.forRow', { field: field.label, name: rowLabel })"
     @blur="commitText"
     @keydown.enter="commitText"
   />

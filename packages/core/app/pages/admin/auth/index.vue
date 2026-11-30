@@ -1,6 +1,8 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'admin' })
-useHead({ title: 'Groups & permissions' })
+
+const { t } = useI18n()
+useHead({ title: () => t('knit.auth.title') })
 
 const { can } = useAuth()
 
@@ -8,15 +10,15 @@ const sections = computed(() => [
   {
     to: '/admin/auth/groups',
     icon: 'i-lucide-users-round',
-    title: 'Groups',
-    description: 'Bundle permissions into roles like “Editors”, then add users to them.',
+    title: t('knit.auth.groups'),
+    description: t('knit.auth.groupsDescription'),
     allowed: can('auth.view_group'),
   },
   {
     to: '/admin/auth/users',
     icon: 'i-lucide-user-cog',
-    title: 'Users',
-    description: 'Give users staff or superuser status, groups and individual permissions.',
+    title: t('knit.auth.users'),
+    description: t('knit.auth.usersDescription'),
     allowed: can('auth.view_user'),
   },
 ])
@@ -25,7 +27,7 @@ const sections = computed(() => [
 <template>
   <UDashboardPanel id="admin-auth">
     <template #header>
-      <AdminNavbar title="Groups & permissions" />
+      <AdminNavbar :title="t('knit.auth.title')" />
     </template>
     <template #body>
       <div class="mx-auto grid w-full max-w-4xl gap-4 sm:grid-cols-2">
@@ -47,8 +49,8 @@ const sections = computed(() => [
           v-if="!sections.some(s => s.allowed)"
           class="sm:col-span-2"
           icon="i-lucide-lock"
-          title="No access"
-          description="You need auth.view_group or auth.view_user to manage permissions."
+          :title="t('knit.auth.noAccess')"
+          :description="t('knit.auth.noAccessDescription')"
         />
       </div>
     </template>

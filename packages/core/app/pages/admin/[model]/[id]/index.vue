@@ -16,18 +16,23 @@ definePageMeta({ layout: 'admin', key: route => route.fullPath })
 
 const route = useRoute()
 const toast = useToast()
+const { t } = useI18n()
+const { localizeMeta, modelParams } = useAdminI18n()
 const slug = computed(() => String(route.params.model))
 const id = computed(() => String(route.params.id))
 const isNew = computed(() => id.value === 'new')
 const recordUrl = computed(() => `/api/_admin/${slug.value}/${encodeURIComponent(id.value)}`)
 
-const { data: meta, error: metaError } = await useFetch<AdminModelMeta>(() => `/api/_admin/${slug.value}/_meta`)
-if (metaError.value || !meta.value) {
+const { data: rawMeta, error: metaError } = await useFetch<AdminModelMeta>(() => `/api/_admin/${slug.value}/_meta`)
+if (metaError.value || !rawMeta.value) {
   const statusCode = metaError.value?.statusCode ?? 404
-  throw createError({ statusCode, statusMessage: adminErrorMessage(statusCode, 'Unknown admin model'), fatal: true })
+  throw createError({ statusCode, statusMessage: adminErrorMessage(statusCode, t('knit.admin.errors.unknownModel')), fatal: true })
 }
-if (isNew.value && !meta.value.permissions.create) {
-  throw createError({ statusCode: 403, statusMessage: `Adding ${meta.value.labelPlural.toLowerCase()} is disabled`, fatal: true })
+/** Model metadata with labels, help texts and action texts in the active language. */
+const meta = computed(() => (rawMeta.value ? localizeMeta(rawMeta.value) : null))
+const params = computed(() => modelParams(meta.value))
+if (isNew.value && !rawMeta.value.permissions.create) {
+  throw createError({ statusCode: 403, statusMessage: t('knit.admin.errors.addDisabled', params.value), fatal: true })
 }
 
 const { data: record, error: recordError, refresh: refreshRecord } = await useFetch<AdminRow>(recordUrl, {
@@ -35,7 +40,7 @@ const { data: record, error: recordError, refresh: refreshRecord } = await useFe
 })
 if (!isNew.value && recordError.value) {
   const statusCode = recordError.value.statusCode ?? 404
-  throw createError({ statusCode, statusMessage: adminErrorMessage(statusCode, `${meta.value.label} not found`), fatal: true })
+  throw createError({ statusCode, statusMessage: adminErrorMessage(statusCode, t('knit.admin.errors.recordNotFound', params.value)), fatal: true })
 }
 
 // Inline rows, M2M selections, object actions and "View on site" for existing rows.
@@ -43,22 +48,21 @@ const { data: context, refresh: refreshContext } = await useFetch<AdminFormConte
   immediate: !isNew.value,
 })
 
-const label = computed(() => meta.value?.label.toLowerCase() ?? '')
 const title = computed(() => {
   if (!meta.value) return ''
-  if (isNew.value) return `Add ${label.value}`
-  return String(record.value?.[meta.value.displayField] ?? `${meta.value.label} ${id.value}`)
+  if (isNew.value) return t('knit.admin.form.add', params.value)
+  return String(record.value?.[meta.value.displayField] ?? t('knit.admin.form.fallbackTitle', { ...params.value, id: id.value }))
 })
 useHead({ title })
 
 const breadcrumbs = computed<BreadcrumbItem[]>(() => [
-  { label: 'Admin', to: '/admin' },
+  { label: t('knit.admin.breadcrumb'), to: '/admin' },
   { label: meta.value?.labelPlural ?? '', to: `/admin/${slug.value}` },
   { label: title.value },
 ])
 
 // ── Form state & dirty tracking ─────────────────────────────────────────────────────────────
-const state = reactive<Record<string, unknown>>(adminInitialState(meta.value, record.value))
+const state = reactive<Record<string, unknown>>(adminInitialState(rawMeta.value, record.value))
 const inlineRows = reactive<Record<string, AdminInlineFormRow[]>>({})
 const m2m = reactive<Record<string, (string | number)[]>>({})
 
@@ -109,7 +113,7 @@ const sections = computed(() => (meta.value?.fieldsets ?? [])
   }))
   .filter(set => set.fields.length))
 const sectionOpen = reactive<Record<number, boolean>>(
-  Object.fromEntries((meta.value.fieldsets ?? []).map((set, i) => [i, !set.collapsed])),
+  Object.fromEntries((rawMeta.value.fieldsets ?? []).map((set, i) => [i, !set.collapsed])),
 )
 
 const objectActions = computed(() =>
@@ -195,7 +199,7 @@ async function save(): Promise<void> {
   const clientIssues = [...issues, ...(related?.issues ?? [])]
   if (clientIssues.length) {
     showIssues(clientIssues)
-    formError.value = 'Please correct the errors below.'
+    formError.value = t('knit.admin.form.correctErrors')
     return
   }
 
@@ -209,7 +213,7 @@ async function save(): Promise<void> {
       catch (error) {
         const parsed = adminParseError(error)
         showIssues(remapIssues(parsed.issues, related.indexMap))
-        formError.value = parsed.issues.length ? 'Please correct the errors below.' : parsed.message
+        formError.value = parsed.issues.length ? t('knit.admin.form.correctErrors') : parsed.message
         return
       }
     }
@@ -229,20 +233,20 @@ async function save(): Promise<void> {
         const parsed = adminParseError(error)
         if (isNew.value) {
           // The parent exists now; continue on its change form so nothing else is lost.
-          toast.add({ title: `${meta.value.label} created, but related rows were not saved`, description: parsed.message, color: 'warning', icon: 'i-lucide-triangle-alert' })
+          toast.add({ title: t('knit.admin.form.createdRelatedFailed', params.value), description: parsed.message, color: 'warning', icon: 'i-lucide-triangle-alert' })
           snapshot.value = serialize()
           await navigateTo(`/admin/${slug.value}/${savedId}`, { replace: true })
           return
         }
         showIssues(remapIssues(parsed.issues, related.indexMap))
-        formError.value = parsed.issues.length ? 'Please correct the errors below.' : parsed.message
+        formError.value = parsed.issues.length ? t('knit.admin.form.correctErrors') : parsed.message
         return
       }
     }
 
     snapshot.value = serialize() // nothing unsaved any more; lets the route guard pass
     toast.add({
-      title: `${meta.value.label} ${isNew.value ? 'created' : 'saved'}`,
+      title: t(isNew.value ? 'knit.admin.form.created' : 'knit.admin.form.saved', params.value),
       description: String(saved[meta.value.displayField] ?? ''),
       color: 'success',
       icon: 'i-lucide-circle-check',
@@ -276,7 +280,7 @@ async function save(): Promise<void> {
     const fieldIssues = serverIssues.filter(i => i.path)
     if (fieldIssues.length) showIssues(fieldIssues)
     formError.value = serverIssues.find(i => !i.path)?.message
-      ?? (fieldIssues.length ? 'Please correct the errors below.' : message)
+      ?? (fieldIssues.length ? t('knit.admin.form.correctErrors') : message)
   }
   finally {
     saving.value = false
@@ -312,14 +316,14 @@ async function remove(): Promise<void> {
     // Widen to `string`: the typed-route matcher can't tell `[id]` apart from `_meta`/`_choices`.
     const url: string = recordUrl.value
     await $fetch<{ deleted: boolean }>(url, { method: 'DELETE' })
-    toast.add({ title: `${meta.value.label} deleted`, color: 'success', icon: 'i-lucide-trash-2' })
+    toast.add({ title: t('knit.admin.form.deleted', params.value), color: 'success', icon: 'i-lucide-trash-2' })
     snapshot.value = serialize()
     confirmDelete.value = false
     void refreshAdminIndex()
     await navigateTo(`/admin/${slug.value}`)
   }
   catch (error) {
-    toast.add({ title: 'Delete failed', description: adminParseError(error).message, color: 'error', icon: 'i-lucide-circle-alert' })
+    toast.add({ title: t('knit.admin.form.deleteFailed'), description: adminParseError(error).message, color: 'error', icon: 'i-lucide-circle-alert' })
   }
   finally {
     deleting.value = false
@@ -328,7 +332,7 @@ async function remove(): Promise<void> {
 
 // ── Unsaved-changes guard ───────────────────────────────────────────────────────────────────
 onBeforeRouteLeave(() => {
-  if (dirty.value && !saving.value && !window.confirm('You have unsaved changes. Leave without saving?')) return false
+  if (dirty.value && !saving.value && !window.confirm(t('knit.admin.form.leaveConfirm'))) return false
 })
 
 function onBeforeUnload(event: BeforeUnloadEvent): void {
@@ -344,12 +348,12 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
     <template #header>
       <AdminNavbar :breadcrumbs="breadcrumbs">
         <template #right>
-          <UBadge v-if="dirty" color="warning" variant="subtle" icon="i-lucide-circle-dot" label="Unsaved" class="hidden sm:inline-flex" />
+          <UBadge v-if="dirty" color="warning" variant="subtle" icon="i-lucide-circle-dot" :label="t('knit.admin.form.unsaved')" class="hidden sm:inline-flex" />
           <template v-if="!isNew">
             <UButton
               :to="`/admin/${slug}/${encodeURIComponent(id)}/history`"
               icon="i-lucide-history"
-              label="History"
+              :label="t('knit.admin.form.history')"
               color="neutral"
               variant="ghost"
               class="hidden sm:inline-flex"
@@ -359,7 +363,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               :to="context.siteUrl"
               target="_blank"
               icon="i-lucide-external-link"
-              label="View on site"
+              :label="t('knit.admin.form.viewOnSite')"
               color="neutral"
               variant="outline"
               class="hidden sm:inline-flex"
@@ -368,7 +372,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           <UButton
             v-if="canEdit"
             icon="i-lucide-save"
-            label="Save"
+            :label="t('knit.admin.form.save')"
             :loading="saving && saveMode === 'list'"
             class="lg:hidden"
             @click="submitWith('list')"
@@ -402,8 +406,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             color="neutral"
             variant="subtle"
             icon="i-lucide-lock"
-            :title="`${meta?.labelPlural} are read-only`"
-            description="Editing is disabled for this model in its admin.ts."
+            :title="t('knit.admin.form.readOnly', params)"
+            :description="t('knit.admin.form.readOnlyDescription')"
           />
 
           <UCard
@@ -438,18 +442,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               :label="field.label"
               :required="field.required"
               :help="field.help"
-              :hint="field.prepopulateFrom && isNew ? `From ${meta?.fields.find(f => f.key === field.prepopulateFrom)?.label.toLowerCase()}` : undefined"
+              :hint="field.prepopulateFrom && isNew ? t('knit.admin.form.prepopulatedFrom', { field: meta?.fields.find(f => f.key === field.prepopulateFrom)?.label ?? field.prepopulateFrom }) : undefined"
             >
               <AdminFieldInput v-model="state[field.key]" :field="field" :disabled="!canEdit" />
             </UFormField>
           </UCard>
           <UCard v-if="!sections.length">
-            <p class="text-sm text-muted">This model has no editable fields.</p>
+            <p class="text-sm text-muted">{{ t('knit.admin.form.noEditableFields') }}</p>
           </UCard>
 
           <UCard v-if="meta?.manyToMany.length" :ui="{ header: 'py-3 sm:px-6', body: 'space-y-6 sm:p-6' }">
             <template #header>
-              <h2 class="text-sm font-semibold text-highlighted">Relations</h2>
+              <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.admin.form.relations') }}</h2>
             </template>
             <UFormField
               v-for="relation in meta.manyToMany"
@@ -474,15 +478,15 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         <aside class="space-y-4 lg:sticky lg:top-0">
           <UCard v-if="canEdit || (!isNew && meta?.permissions.delete)" :ui="{ header: 'flex items-center justify-between gap-2 py-3 sm:px-5', body: 'space-y-2 sm:p-5' }">
             <template #header>
-              <h2 class="text-sm font-semibold text-highlighted">Actions</h2>
-              <UBadge v-if="dirty" color="warning" variant="subtle" size="sm" label="Unsaved changes" />
+              <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.admin.form.actions') }}</h2>
+              <UBadge v-if="dirty" color="warning" variant="subtle" size="sm" :label="t('knit.admin.form.unsavedChanges')" />
             </template>
 
             <template v-if="canEdit">
               <UButton
                 type="button"
                 icon="i-lucide-save"
-                label="Save"
+                :label="t('knit.admin.form.save')"
                 block
                 :loading="saving && saveMode === 'list'"
                 :disabled="saving"
@@ -499,7 +503,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
                 type="button"
                 color="neutral"
                 variant="outline"
-                label="Save and continue editing"
+                :label="t('knit.admin.form.saveContinue')"
                 block
                 :loading="saving && saveMode === 'continue'"
                 :disabled="saving"
@@ -510,7 +514,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
                 type="button"
                 color="neutral"
                 variant="outline"
-                label="Save and add another"
+                :label="t('knit.admin.form.saveAnother')"
                 block
                 :loading="saving && saveMode === 'another'"
                 :disabled="saving"
@@ -525,7 +529,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
                 color="error"
                 variant="ghost"
                 icon="i-lucide-trash-2"
-                :label="`Delete ${label}`"
+                :label="t('knit.admin.form.delete', params)"
                 block
                 @click="confirmDelete = true"
               />
@@ -534,14 +538,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
           <UCard v-if="!isNew && objectActions.length" :ui="{ header: 'py-3 sm:px-5', body: 'sm:p-5' }">
             <template #header>
-              <h2 class="text-sm font-semibold text-highlighted">Tools</h2>
+              <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.admin.form.tools') }}</h2>
             </template>
             <AdminObjectActions :actions="objectActions" :slug="slug" :id="id" @done="onObjectActionDone" />
           </UCard>
 
           <UCard v-if="!isNew && readonlyFields.length" :ui="{ header: 'py-3 sm:px-5', body: 'sm:p-5' }">
             <template #header>
-              <h2 class="text-sm font-semibold text-highlighted">Details</h2>
+              <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.admin.form.details') }}</h2>
             </template>
             <dl class="space-y-3 text-sm">
               <div v-for="field in readonlyFields" :key="field.key" class="flex items-baseline justify-between gap-4">
@@ -557,8 +561,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
       <UModal
         v-model:open="confirmDelete"
-        :title="`Delete ${label}?`"
-        :description="`“${title}” will be permanently deleted.`"
+        :title="t('knit.admin.list.deleteOneTitle', params)"
+        :description="t('knit.admin.list.deleteOneDescription', { name: title })"
         :ui="{ footer: 'justify-end' }"
       >
         <template #body>
@@ -566,13 +570,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             color="error"
             variant="subtle"
             icon="i-lucide-triangle-alert"
-            title="This can’t be undone."
-            description="Related records may also be removed or unlinked, depending on their foreign-key rules."
+            :title="t('knit.admin.list.cantUndo')"
+            :description="t('knit.admin.list.cascadeWarning')"
           />
         </template>
         <template #footer="{ close }">
-          <UButton color="neutral" variant="ghost" label="Cancel" @click="close" />
-          <UButton color="error" icon="i-lucide-trash-2" label="Delete" :loading="deleting" @click="remove" />
+          <UButton color="neutral" variant="ghost" :label="t('knit.common.cancel')" @click="close" />
+          <UButton color="error" icon="i-lucide-trash-2" :label="t('knit.common.delete')" :loading="deleting" @click="remove" />
         </template>
       </UModal>
     </template>

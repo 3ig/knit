@@ -17,7 +17,7 @@ defineProps<{
     </template>
     <template #right>
       <slot name="right" />
-      <UTooltip text="Toggle light / dark">
+      <UTooltip :text="$t('knit.common.toggleColorMode')">
         <UColorModeButton />
       </UTooltip>
     </template>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 definePageMeta({ layout: false })
-useHead({ title: 'Verify your email' })
+
+const { t } = useI18n()
+useHead({ title: () => t('knit.accounts.verify.title') })
 
 const route = useRoute()
 const config = useAccountsConfig()
@@ -29,7 +31,7 @@ async function resend(): Promise<void> {
   if (!user.value) return
   errorMessage.value = ''
   const { error } = await sendVerificationEmail(user.value.email)
-  if (error) errorMessage.value = error.message ?? 'Could not send the email.'
+  if (error) errorMessage.value = error.message ?? t('knit.accounts.login.sendFailed')
   else resent.value = true
 }
 </script>
@@ -39,29 +41,27 @@ async function resend(): Promise<void> {
     <div class="flex flex-col items-center gap-3 text-center">
       <template v-if="status === 'verified'">
         <UIcon name="i-lucide-badge-check" class="size-10 text-success" />
-        <h1 class="text-xl font-semibold text-highlighted">Email verified</h1>
-        <p class="text-sm text-muted">Thanks, your email address is confirmed.</p>
-        <UButton :to="loggedIn ? config.loginRedirect : '/accounts/login'" :label="loggedIn ? 'Continue' : 'Sign in'" />
+        <h1 class="text-xl font-semibold text-highlighted">{{ t('knit.accounts.verify.verified') }}</h1>
+        <p class="text-sm text-muted">{{ t('knit.accounts.verify.verifiedDescription') }}</p>
+        <UButton :to="loggedIn ? config.loginRedirect : '/accounts/login'" :label="loggedIn ? t('knit.common.continue') : t('knit.accounts.verify.signIn')" />
       </template>
       <template v-else-if="status === 'verifying'">
         <UIcon name="i-lucide-loader-circle" class="size-10 animate-spin text-primary" />
-        <h1 class="text-xl font-semibold text-highlighted">Verifying…</h1>
+        <h1 class="text-xl font-semibold text-highlighted">{{ t('knit.accounts.verify.verifying') }}</h1>
       </template>
       <template v-else>
         <UIcon :name="status === 'invalid' ? 'i-lucide-link-2-off' : 'i-lucide-mail'" class="size-10" :class="status === 'invalid' ? 'text-error' : 'text-primary'" />
         <h1 class="text-xl font-semibold text-highlighted">
-          {{ status === 'invalid' ? 'Invalid verification link' : 'Verify your email' }}
+          {{ status === 'invalid' ? t('knit.accounts.verify.invalid') : t('knit.accounts.verify.title') }}
         </h1>
         <p class="text-sm text-muted">
-          {{ status === 'invalid'
-            ? 'The link is invalid or has expired.'
-            : 'We sent a verification link to your email address. Open it to confirm your account.' }}
+          {{ status === 'invalid' ? t('knit.accounts.verify.invalidDescription') : t('knit.accounts.verify.pendingDescription') }}
         </p>
         <template v-if="loggedIn">
-          <p v-if="resent" class="text-sm text-success">A new link is on its way to {{ user?.email }}.</p>
-          <UButton v-else label="Send a new link" icon="i-lucide-send" @click="resend" />
+          <p v-if="resent" class="text-sm text-success">{{ t('knit.accounts.verify.resent', { email: user?.email ?? '' }) }}</p>
+          <UButton v-else :label="t('knit.accounts.verify.sendNew')" icon="i-lucide-send" @click="resend" />
         </template>
-        <UButton v-else to="/accounts/login" label="Sign in to get a new link" variant="subtle" />
+        <UButton v-else to="/accounts/login" :label="t('knit.accounts.verify.signInForLink')" variant="subtle" />
         <UAlert v-if="errorMessage" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="errorMessage" />
       </template>
     </div>

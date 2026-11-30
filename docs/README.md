@@ -12,6 +12,7 @@ New to Knit? Read **[Getting started](getting-started.md)**. Coming from Django?
 | [Resources & forms](resources.md) | `defineResource` REST APIs, permissions, scoping, OpenAPI, `useResource`, `<KnitModelForm>` |
 | [Admin](admin.md) | `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API |
 | [Auth & permissions](auth.md) | Users, staff, superusers, groups, permissions, `/accounts/*` pages |
+| [Internationalization](i18n.md) | Translations, locales per layer, translating models, the language switcher |
 | [Email](email.md) | `sendMail()`, mailers, templates, auth emails |
 | [Background tasks](tasks.md) | `defineTask`, `enqueue`, the worker, cron schedules |
 | [Files & uploads](files.md) | `fileColumn`, uploads, disk/S3 storage |

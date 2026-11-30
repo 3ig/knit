@@ -23,6 +23,7 @@ If you know Django, you already know Knit:
 | `admin.py` | `admin.ts` + `registerAdminModel(table, { listFilter, actions, inlines, … })` |
 | `ModelForm`, DRF `ModelViewSet` | `<KnitModelForm>`, `defineResource(table, { permissions, scope })` + OpenAPI |
 | `django.contrib.auth` | Users, staff, superusers, groups, permissions, `/accounts/*` pages |
+| `gettext`, `LANGUAGES`, `LocaleMiddleware` | `t()`, per-layer `i18n/locales/*.json`, cookie/`Accept-Language` detection |
 | Tasks, cache, messages, mail, sitemaps, feeds | `defineTask`, `cached`, `flash`, `sendMail`, `defineSitemap`, `defineFeed` |
 | `TestCase`, `manage.py test` | `createTestDatabase`, `defineFactory`, `createTestClient`, `pnpm test` |
 
@@ -30,7 +31,7 @@ The full mapping is in **[Django → Knit](docs/django.md)**.
 
 What you get:
 - **One typed database for the whole project.** Every app's tables merge into a single `useDB()`, so relational queries across apps are fully typed.
-- **A real admin.** Generated from your tables: list views with search, filters and date drill-down; forms with fieldsets, inlines, many-to-many and file uploads; bulk actions; CSV export; change history. Light and dark mode, plus a ⌘K command palette.
+- **A real admin.** Generated from your tables: list views with search, filters and date drill-down; forms with fieldsets, inlines, many-to-many and file uploads; bulk actions; CSV export; change history. Light and dark mode, a ⌘K command palette, and English, German and Spanish out of the box.
 - **Public APIs and forms.** `defineResource()` turns a table into a permissioned REST API with row-level scoping and an OpenAPI document; `<KnitModelForm>` renders a validated form for it.
 - **Auth that's already wired.** Email/password, verification, password reset, rate limiting, impersonation, plus Django-style groups and per-model permissions. Staff see only what their groups allow.
 - **The rest of the batteries.** Background tasks with a worker and cron, cache, flash messages, file storage (disk or S3), sitemaps and feeds, and security headers with CSRF protection and CSP.
@@ -43,7 +44,7 @@ What you get:
 | --- | --- |
 | **Start** | [Getting started](docs/getting-started.md) · [Django → Knit](docs/django.md) · [How Knit works](docs/architecture.md) |
 | **Build** | [Models & data](docs/models.md) · [Admin](docs/admin.md) · [Resources & forms](docs/resources.md) · [Auth & permissions](docs/auth.md) · [Email](docs/email.md) · [Files](docs/files.md) |
-| **Batteries** | [Background tasks](docs/tasks.md) · [Cache, messages & humanize](docs/utilities.md) · [Sitemaps & feeds](docs/sitemaps-and-feeds.md) · [Security](docs/security.md) |
+| **Batteries** | [Internationalization](docs/i18n.md) · [Background tasks](docs/tasks.md) · [Cache, messages & humanize](docs/utilities.md) · [Sitemaps & feeds](docs/sitemaps-and-feeds.md) · [Security](docs/security.md) |
 | **Operate** | [Testing](docs/testing.md) · [`manage` CLI](docs/cli.md) · [Configuration](docs/configuration.md) · [Deployment](docs/deployment.md) · [Troubleshooting](docs/troubleshooting.md) |
 | **Agents** | [Working with AI agents](docs/ai-agents.md) · [AGENTS.md](AGENTS.md) |
 

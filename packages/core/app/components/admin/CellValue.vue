@@ -24,15 +24,16 @@ const text = computed(() => {
     :color="value ? 'success' : 'neutral'"
     variant="subtle"
     :icon="value ? 'i-lucide-check' : 'i-lucide-x'"
-    :label="value ? 'Yes' : 'No'"
+    :label="value ? $t('knit.common.yes') : $t('knit.common.no')"
   />
   <NuxtTime
     v-else-if="field.widget === 'datetime'"
     :datetime="String(value)"
+    :locale="$i18n.locale"
     date-style="medium"
     time-style="short"
   />
-  <NuxtTime v-else-if="field.widget === 'date'" :datetime="String(value)" date-style="medium" />
+  <NuxtTime v-else-if="field.widget === 'date'" :datetime="String(value)" :locale="$i18n.locale" date-style="medium" />
   <ULink
     v-else-if="field.widget === 'file' && isStoredFile(value)"
     :to="fileUrl(value)"

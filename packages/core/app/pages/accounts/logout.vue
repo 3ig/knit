@@ -1,6 +1,8 @@
 <script setup lang="ts">
 definePageMeta({ layout: false })
-useHead({ title: 'Signed out' })
+
+const { t } = useI18n()
+useHead({ title: () => t('knit.accounts.logout.title') })
 
 const config = useAccountsConfig()
 const { signOut } = useAuth()
@@ -17,11 +19,11 @@ onMounted(async () => {
   <AccountsShell>
     <div class="flex flex-col items-center gap-3 text-center">
       <UIcon :name="done ? 'i-lucide-log-out' : 'i-lucide-loader-circle'" class="size-10 text-primary" :class="{ 'animate-spin': !done }" />
-      <h1 class="text-xl font-semibold text-highlighted">{{ done ? 'You are signed out' : 'Signing out…' }}</h1>
-      <p v-if="done" class="text-sm text-muted">Your session has ended on this device.</p>
+      <h1 class="text-xl font-semibold text-highlighted">{{ done ? t('knit.accounts.logout.done') : t('knit.accounts.logout.signingOut') }}</h1>
+      <p v-if="done" class="text-sm text-muted">{{ t('knit.accounts.logout.description') }}</p>
       <div v-if="done" class="flex gap-2">
-        <UButton to="/accounts/login" label="Sign in again" />
-        <UButton :to="config.logoutRedirect" label="Continue" color="neutral" variant="subtle" />
+        <UButton to="/accounts/login" :label="t('knit.accounts.logout.signInAgain')" />
+        <UButton :to="config.logoutRedirect" :label="t('knit.common.continue')" color="neutral" variant="subtle" />
       </div>
     </div>
   </AccountsShell>

@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const resolveLocal = (path: string): string => fileURLToPath(new URL(path, import.meta.url))
@@ -9,7 +11,38 @@ export default defineNuxtConfig({
 
   compatibilityDate: '2026-11-01',
 
-  modules: ['@nuxt/ui', resolveLocal('./kernel/schema-module.ts'), resolveLocal('./kernel/platform-module.ts'), resolveLocal('./kernel/resources-module.ts')],
+  modules: [
+    // Must precede @nuxtjs/i18n: declares every layer's `i18n/locales/*.json` (see the file).
+    resolveLocal('./i18n/layer-locales.ts'),
+    '@nuxtjs/i18n',
+    '@nuxt/ui',
+    resolveLocal('./kernel/schema-module.ts'),
+    resolveLocal('./kernel/platform-module.ts'),
+    resolveLocal('./kernel/resources-module.ts'),
+  ],
+
+  /**
+   * UI translations (Django: `LANGUAGES` + `LocaleMiddleware`). No URL prefixes: the language comes
+   * from the `knit_locale` cookie, then `Accept-Language`, then English. Messages live in each
+   * layer's `i18n/locales/<code>.json` and are lazy-loaded per language; see docs/i18n.md.
+   */
+  i18n: {
+    strategy: 'no_prefix',
+    defaultLocale: 'en',
+    langDir: 'locales',
+    locales: [
+      { code: 'en', language: 'en', name: 'English', file: 'en.json', dir: 'ltr' },
+      { code: 'de', language: 'de', name: 'Deutsch', file: 'de.json', dir: 'ltr' },
+      { code: 'es', language: 'es', name: 'Español', file: 'es.json', dir: 'ltr' },
+    ],
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'knit_locale',
+      redirectOn: 'root',
+      alwaysRedirect: false,
+      fallbackLocale: 'en',
+    },
+  },
 
   css: [resolveLocal('./app/assets/css/main.css')],
 
@@ -19,6 +52,8 @@ export default defineNuxtConfig({
     '#framework/auth-types': resolveLocal('./shared/auth.ts'),
     '#framework/files-types': resolveLocal('./shared/files.ts'),
     '#framework/flash-types': resolveLocal('./shared/flash.ts'),
+    // Nuxt UI's per-language messages, globbed lazily by `app/plugins/knit-i18n.ts`.
+    '#knit/ui-locales': dirname(createRequire(import.meta.url).resolve('@nuxt/ui/runtime/locale/en.js')),
   },
 
   icon: {

@@ -5,6 +5,7 @@ import type { AdminChoice, AdminFilterMeta } from '#framework/admin-types'
 const props = defineProps<{ filter: AdminFilterMeta }>()
 const emit = defineEmits<{ labels: [AdminChoice[]] }>()
 const model = defineModel<string>({ required: true })
+const { t } = useI18n()
 
 const ALL = '__all'
 const NULL = '__null'
@@ -14,9 +15,9 @@ const choices = ref<AdminChoice[]>([])
 const loading = ref(false)
 
 const items = computed(() => [
-  { label: 'All', value: ALL },
+  { label: t('knit.common.all'), value: ALL },
   ...choices.value.map(c => ({ label: c.label, value: String(c.value) })),
-  ...(props.filter.nullable ? [{ label: 'Empty', value: NULL }] : []),
+  ...(props.filter.nullable ? [{ label: t('knit.common.empty'), value: NULL }] : []),
 ])
 
 async function load(): Promise<void> {
@@ -58,6 +59,6 @@ onMounted(load)
     :loading="loading"
     size="sm"
     class="w-48"
-    :aria-label="`Filter by ${filter.label}`"
+    :aria-label="t('knit.admin.filters.filterBy', { field: filter.label })"
   />
 </template>
