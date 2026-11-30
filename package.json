@@ -34,7 +34,9 @@
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.test.json",
     "check": "pnpm manage check",
     "test": "pnpm manage test",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "services": "docker compose up -d",
+    "services:down": "docker compose down"
   },
   "devDependencies": {
     "@nuxt/test-utils": "^4.4.0",

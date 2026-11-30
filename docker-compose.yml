@@ -1,0 +1,74 @@
+# Local services for Knit development. See docs/development.md.
+#
+#   docker compose up -d                 # Postgres + Mailpit; run the app natively with `pnpm dev`
+#   docker compose --profile app up      # …and the app itself in a container
+#
+# With the app running natively, point it at these services in apps/web/.env:
+#   DATABASE_URL=postgres://knit:knit@localhost:5432/knit
+#   NUXT_MAIL_URL=smtp://localhost:1025
+#
+# Ports already taken by another project? Override them, e.g. in a root .env file:
+#   KNIT_POSTGRES_PORT=55432  KNIT_SMTP_PORT=51025  KNIT_MAIL_UI_PORT=58025  KNIT_APP_PORT=53000
+
+name: knit
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: knit
+      POSTGRES_PASSWORD: knit
+      POSTGRES_DB: knit
+    ports:
+      - "${KNIT_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U knit -d knit"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Catches every email the app sends (password resets, verification…). Inbox: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${KNIT_SMTP_PORT:-1025}:1025"
+      - "${KNIT_MAIL_UI_PORT:-8025}:8025"
+
+  # The whole dev environment in a container: `docker compose --profile app up`.
+  app:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    environment:
+      DATABASE_URL: postgres://knit:knit@postgres:5432/knit
+      NUXT_MAIL_URL: smtp://mailpit:1025
+      # Polling keeps file watching reliable on Docker Desktop bind mounts.
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${KNIT_APP_PORT:-3000}:3000"
+    volumes:
+      - .:/app
+      # Container-only dependencies and build output: Linux binaries must not replace your host's.
+      # Add a line here for each new layer (`pnpm manage startapp` creates layers/<name>).
+      - /app/node_modules
+      - /app/apps/web/node_modules
+      - /app/apps/web/.nuxt
+      - /app/apps/web/.data
+      - /app/packages/core/node_modules
+      - /app/packages/core/.nuxt
+      - /app/packages/cli/node_modules
+      - /app/layers/example-blog/node_modules
+      - /app/layers/example-blog/.nuxt
+      - /app/layers/example-dashboard/node_modules
+      - /app/layers/example-dashboard/.nuxt
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+volumes:
+  postgres-data:
