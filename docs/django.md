@@ -17,6 +17,7 @@ Every Django concept and where it lives in Knit. If you know Django, start here.
 | `<app>/management/commands/*.py` | `<layer>/commands/*.ts` with `defineManageCommand()` |
 | `admin.py` + `admin.site.register` | `admin.ts` + `registerAdminModel(table, { ... })` |
 | `list_display`, `list_filter`, `date_hierarchy`, `actions`, `fieldsets`, `inlines`, `list_editable`, `raw_id_fields`, `filter_horizontal`, `view_on_site` | Same options in camelCase (`listFilter`, `dateHierarchy`, …) |
+| `ModelForm`, generic views, DRF `ModelViewSet` / permissions | `<KnitModelForm>`, `defineResource(table, { permissions, scope, beforeCreate })`, `useResource()`, `/api/r/openapi.json` |
 | Admin `LogEntry` / object history | `admin_log_entry`, "Recent actions" and per-object History pages |
 | `createsuperuser` / `changepassword` | `pnpm manage createsuperuser` / `changepassword` (or the `/admin/setup` wizard) |
 | `request.user`, `@login_required` | `requireAuth(event)`, `definePageMeta({ middleware: 'auth' })` |

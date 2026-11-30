@@ -44,6 +44,13 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `packages/core/shared/admin.ts` | Metadata types shared by server and UI (`#framework/admin-types`) |
 | `packages/core/admin.ts` | Core registrations: users (set password, ban, sign out everywhere, impersonate), groups, log entries, tasks |
 | `packages/core/app/` | `layouts/admin.vue`, `pages/admin/**` (incl. `setup.vue`, `[model]/[id]/{index,history}.vue`), `components/admin/*`, `pages/accounts/**`, `composables/{useAuth,useAdmin,useFlash}.ts`, `middleware/admin-setup.global.ts` (runs first) + `admin.global.ts` + named `auth`/`guest` |
+| **Resources** | |
+| `packages/core/kernel/resources.ts` + `resources-module.ts` | Discovers `server/resources/*.ts`, generates `#framework/resources`, mounts the handler under `knitResources.prefix` (default `/api/r`), sets `#framework/resources-types` and `runtimeConfig.public.knitResources` |
+| `packages/core/server/lib/resources/` | `@framework/core/resources`: `defineResource`, permission rules (`checkRule`, `isOwner`, `allOf`), `resourceInfo` (reuses admin introspection), operations (`listResource`, `createResource`, …, `resourceSchema`, `resourceChoices`), `buildOpenApiDocument`, docs page |
+| `packages/core/server/handlers/resources.ts`, `server/utils/resources.ts` | The one Nitro handler routing `<prefix>/**`; registry loading and `createResourceContext()` |
+| `packages/core/shared/resources.ts` | Contract (`ResourceSchema`, `ResourcePage`), form value helpers, `resourceParseError`, component label defaults |
+| `packages/core/app/{composables/useResource.ts,components/KnitModelForm.vue,components/KnitFieldInput.vue}` | Typed client, ModelForm, generic field input (all admin widgets; relation options from a `choicesUrl`) |
+| `docs/resources.md` | Guide: DRF/ModelForm mapping, options, permission table, OpenAPI |
 | **Platform** | |
 | `packages/core/server/lib/security/`, `server/middleware/00.security.ts`, `server/plugins/knit-security.ts`, `app/plugins/knit-csp.server.ts` | Security headers, CSRF guard for `/api/**`, nonce CSP |
 | `packages/core/server/lib/tasks/` | `defineTask`, `enqueue`, `knit_task` queue, worker, cron; wired by `server/plugins/00.knit-tasks.ts` |
@@ -54,7 +61,7 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `vitest.config.ts`, `tsconfig.test.json`, `packages/*/test/` | Test projects (`unit`, `e2e`) and the typecheck config for test code |
 | **CLI & apps** | |
 | `packages/cli/src/` | `project.ts` (Nuxt config, layers, `.env`), `database.ts`, `drizzle.ts`, `fixtures.ts`, `auth.ts`, `custom-commands.ts`, `platform.ts`, `deploy-checks.ts`, `commands/*` |
-| `layers/example-blog/` | Reference app: schema with meta/signals/`fileColumn`, `admin.ts` showing every option, seed, custom command, tasks, sitemap, feeds, `/blog` pages, a test |
+| `layers/example-blog/` | Reference app: schema with meta/signals/`fileColumn`, `admin.ts` showing every option, seed, custom command, tasks, sitemap, feeds, `server/resources/{posts,comments}.ts`, `/blog` pages with comments (`KnitModelForm`), a test |
 | `apps/web/` | The consuming project; extends core and the layers |
 
 ## Commands
@@ -129,6 +136,13 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 - **CSRF guard:** cookie-carrying cross-site `POST`/`PUT`/`PATCH`/`DELETE` to `/api/**` get 403. When testing with curl, either send no `Origin` header or send the server's own origin. Webhooks need `NUXT_KNIT_SECURITY_CSRF_EXEMPT`.
 - **CSP:** inline scripts need the per-request nonce. Anything Nuxt/unhead renders is stamped automatically. For hand-written inline `<script>` in server output, use `useCspNonce(event)`. Third-party origins go in `NUXT_KNIT_SECURITY_CSP_EXTRA`.
 - **Platform server plugins:** `00.knit-tasks.ts` is named so that its `close` hook (which stops the in-server worker) runs before `database.ts` closes PGlite.
+- **Resources live in `<layer>/server/resources/*.ts` and must be exported** (default or named). The barrel collects exports, so a file that only calls `defineResource()` without exporting registers nothing. New files need a dev restart. They are Nitro-only (`manage` doesn't load them).
+- **Resource writes are default-deny.** `create`/`update`/`delete` without a rule return 401/403; reads default to `'public'`. A resource with no `fields` exposes every non-`exclude`d column, so list fields explicitly for public APIs.
+- **Read-only fields are stripped before hooks run.** `beforeCreate`/`beforeUpdate` get only the writable keys from the body; keys they add (e.g. `authorId`) are written even if read-only. Server-set values belong there, not in the request.
+- **Resource `_choices` read through the target table's resource.** No resource for the target → no `choicesUrl` and a 404, by design (no leaking rows a visitor can't list). Add a read-only resource (like `posts`) to make a foreign key selectable.
+- **Resource row-level rules run after the lookup.** A rule containing a function is evaluated with `ctx.row`, so out-of-scope rows give 404 before the rule runs; static rules give 401/403 first. The handler is one catch-all route, so typed `$fetch` can't infer its responses: pass the type (`$fetch<ResourcePage<T>>`).
+- **Don't edit `KnitFieldInput`/`KnitModelForm` strings in place.** Their UI strings are the `KNIT_*_LABELS` defaults in `shared/resources.ts`, overridable with the `labels` props (for i18n).
+- **Relative times in SSR pages hydrate differently.** Use `<NuxtTime relative>` instead of `naturaltime()` in templates rendered on the server.
 - **Route middleware redirect loops hang SSR** instead of erroring, because Nuxt follows middleware redirects internally on the server. Any public `/admin/*` page must be exempted in *both* `admin-setup.global.ts` and `admin.global.ts`.
 
 ## Verifying a change

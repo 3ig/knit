@@ -9,6 +9,7 @@ New to Knit? Read **[Getting started](getting-started.md)**. Coming from Django?
 | [Getting started](getting-started.md) | Install, project layout, your first app end to end |
 | [Django → Knit](django.md) | Every Django feature and its Knit equivalent |
 | [Models & data](models.md) | Tables, migrations, `useModel`, validators, `clean()`, signals, Postgres |
+| [Resources & forms](resources.md) | `defineResource` REST APIs, permissions, scoping, OpenAPI, `useResource`, `<KnitModelForm>` |
 | [Admin](admin.md) | `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API |
 | [Auth & permissions](auth.md) | Users, staff, superusers, groups, permissions, `/accounts/*` pages |
 | [Email](email.md) | `sendMail()`, mailers, templates, auth emails |
