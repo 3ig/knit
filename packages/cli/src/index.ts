@@ -36,6 +36,7 @@ const builtins: SubCommandsDef = {
   sqlmigrate: command(() => import('./commands/sqlmigrate')),
   createsuperuser: command(() => import('./commands/createsuperuser')),
   changepassword: command(() => import('./commands/changepassword')),
+  sendtestemail: command(() => import('./commands/sendtestemail')),
   shell: command(() => import('./commands/shell')),
   dbshell: command(() => import('./commands/dbshell')),
   dumpdata: command(() => import('./commands/dumpdata')),

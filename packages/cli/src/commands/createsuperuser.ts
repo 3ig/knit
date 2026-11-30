@@ -82,7 +82,7 @@ export default defineCommand({
       if (existing) throw new Error(`A user with email "${email}" already exists.`)
 
       const auth = createCliAuth(db)
-      const { user } = await auth.api.createUser({ body: { email, password, name, role: 'admin' } })
+      const { user } = await auth.api.createUser({ body: { email, password, name, role: 'admin', data: { emailVerified: true } } })
 
       if (interactive) p.outro(`Superuser created: ${user.email} (${user.id})`)
       else console.log(`Superuser created: ${user.email} (${user.id})`)

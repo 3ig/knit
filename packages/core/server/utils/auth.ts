@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3'
-import type { PgliteDatabase } from 'drizzle-orm/pglite'
+import { accessCanEnterAdmin, accessHasPerm, accessHasPerms, NO_ACCESS, type AuthAccess } from '../../shared/auth'
 import { ADMIN_ROLE, createAuth, hasRole, type AuthSession } from '../lib/auth'
+import { userHasPerm, userHasPerms, type PermissionSubject } from '../lib/permissions'
 
 type ServerAuth = ReturnType<typeof createAuth<Framework.Schema>>
 
@@ -20,20 +21,31 @@ export function useServerAuth(): ServerAuth {
       console.warn('[framework] NUXT_BETTER_AUTH_SECRET is not set; using an insecure development secret.')
       secret = DEV_SECRET
     }
-    // `createAuth` is typed for PGlite, but BetterAuth's drizzle adapter only uses the pg-core
-    // query API that both backends share (see FrameworkDatabase in lib/db.ts).
-    const db = useDB() as unknown as PgliteDatabase<Framework.Schema>
-    _auth = createAuth({ db, secret, baseURL: config.betterAuth.url })
+    const accounts = useAppConfig().knit?.accounts
+    _auth = createAuth({
+      db: useDB(),
+      secret,
+      baseURL: config.betterAuth.url,
+      siteName: config.betterAuth.appName,
+      requireEmailVerification: Boolean(config.betterAuth.requireEmailVerification),
+      rateLimit: Boolean(config.betterAuth.rateLimit),
+      disableSignUp: !(accounts?.allowSignup ?? true),
+    })
   }
   return _auth
 }
 
-/** Returns the current session (or `null`), cached per request. */
+/** Returns the current session (or `null`), cached per request. Includes `access` (permissions). */
 export async function getAuthSession(event: H3Event): Promise<AuthSession | null> {
   if (event.context.authSession !== undefined) return event.context.authSession
   const result = await useServerAuth().api.getSession({ headers: event.headers })
   event.context.authSession = result ?? null
   return event.context.authSession
+}
+
+/** The signed-in user's effective access; no access when signed out. */
+export async function getAuthAccess(event: H3Event): Promise<AuthAccess> {
+  return (await getAuthSession(event))?.access ?? NO_ACCESS
 }
 
 /** Throws 401 unless a user is signed in. */
@@ -44,13 +56,75 @@ export async function requireAuth(event: H3Event): Promise<AuthSession> {
   return session
 }
 
-/** Throws 401/403 unless the signed-in user has the `admin` role. */
+/** Throws 401/403 unless the signed-in user is a superuser (role `admin`). */
 export async function requireAdmin(event: H3Event): Promise<AuthSession> {
   const session = await requireAuth(event)
   if (!hasRole(session.user.role, ADMIN_ROLE)) {
     throw createError({ statusCode: 403, statusMessage: 'Admin role required' })
   }
   return session
+}
+
+/** Alias of `requireAdmin` (Django: `user.is_superuser`). */
+export const requireSuperuser = requireAdmin
+
+/** Throws 401/403 unless the user is staff or a superuser (Django: `@staff_member_required`). */
+export async function requireStaff(event: H3Event): Promise<AuthSession> {
+  const session = await requireAuth(event)
+  if (!session.access.isStaff) throw createError({ statusCode: 403, statusMessage: 'Staff access required' })
+  return session
+}
+
+/** Throws 401/403 unless the user may enter the admin: a superuser, or staff with any permission. */
+export async function requireAdminAccess(event: H3Event): Promise<AuthSession> {
+  const session = await requireAuth(event)
+  if (!accessCanEnterAdmin(session.access)) {
+    throw createError({ statusCode: 403, statusMessage: 'Admin access required' })
+  }
+  return session
+}
+
+/**
+ * Throws 401/403 unless the signed-in user holds every given permission
+ * (Django: `@permission_required`). Superusers always pass.
+ * @example await requirePermission(event, 'blog.publish_post')
+ */
+export async function requirePermission(event: H3Event, perm: string | readonly string[]): Promise<AuthSession> {
+  const session = await requireAuth(event)
+  const perms = typeof perm === 'string' ? [perm] : perm
+  if (!accessHasPerms(session.access, perms)) {
+    throw createError({ statusCode: 403, statusMessage: `Permission required: ${perms.join(', ')}` })
+  }
+  return session
+}
+
+/** For admin-only endpoints: `requireAdminAccess` plus `requirePermission`. */
+export async function requireAdminPermission(event: H3Event, perm: string | readonly string[]): Promise<AuthSession> {
+  await requireAdminAccess(event)
+  return requirePermission(event, perm)
+}
+
+type PermissionTarget = PermissionSubject | Pick<AuthSession, 'user' | 'access'>
+
+function isSession(target: PermissionTarget): target is Pick<AuthSession, 'user' | 'access'> {
+  return 'access' in target && 'user' in target
+}
+
+/**
+ * Django `user.has_perm(perm)`. Pass a session (no query; uses `session.access`) or any user row.
+ * @example if (await hasPerm(session, 'blog.change_post')) { … }
+ */
+export async function hasPerm(target: PermissionTarget | null | undefined, perm: string): Promise<boolean> {
+  if (!target) return false
+  if (isSession(target)) return accessHasPerm(target.access, perm)
+  return userHasPerm(useDB(), target, perm)
+}
+
+/** Django `user.has_perms(perms)`: every permission must be held. */
+export async function hasPerms(target: PermissionTarget | null | undefined, perms: readonly string[]): Promise<boolean> {
+  if (!target) return false
+  if (isSession(target)) return accessHasPerms(target.access, perms)
+  return userHasPerms(useDB(), target, perms)
 }
 
 declare module 'h3' {

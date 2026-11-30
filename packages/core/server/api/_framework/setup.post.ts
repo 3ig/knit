@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const { user } = await useServerAuth().api.createUser({ body: { ...parsed.data, role: 'admin' } })
+  const { user } = await useServerAuth().api.createUser({ body: { ...parsed.data, role: 'admin', data: { emailVerified: true } } })
   setResponseStatus(event, 201)
   return { id: user.id, email: user.email }
 })

@@ -5,7 +5,7 @@ const config = useAdminConfig()
 useHead({ title: () => `Log in · ${config.value.title}` })
 
 const route = useRoute()
-const { signIn, isAdmin } = useAuth()
+const { signIn, canAccessAdmin } = useAuth()
 
 const state = reactive({ email: '', password: '' })
 const errorMessage = ref('')
@@ -26,7 +26,7 @@ async function onSubmit(): Promise<void> {
       errorMessage.value = error.message ?? 'Invalid email or password.'
       return
     }
-    if (!isAdmin.value) {
+    if (!canAccessAdmin.value) {
       errorMessage.value = 'This account does not have admin access.'
       return
     }

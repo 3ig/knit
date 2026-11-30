@@ -19,7 +19,11 @@
     "./setup": "./server/lib/setup.ts",
     "./testing": "./testing/index.ts",
     "./models": "./server/lib/models/index.ts",
-    "./commands": "./server/lib/commands.ts"
+    "./commands": "./server/lib/commands.ts",
+    "./mail": "./server/lib/mail/index.ts",
+    "./mail/templates": "./server/lib/mail/templates.ts",
+    "./permissions": "./server/lib/permissions/index.ts",
+    "./auth/types": "./shared/auth.ts"
   },
   "scripts": {
     "postinstall": "nuxt prepare",
@@ -35,6 +39,7 @@
     "citty": "^0.2.2",
     "drizzle-orm": "^0.45.4",
     "drizzle-zod": "^0.8.3",
+    "nodemailer": "^10.6.1",
     "nuxt": "^4.7.0",
     "pathe": "^2.0.3",
     "pg": "^8.23.1",
@@ -43,6 +48,7 @@
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
+    "@types/nodemailer": "^8.0.2",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.14"
   }

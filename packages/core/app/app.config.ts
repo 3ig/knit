@@ -8,6 +8,16 @@ export default defineAppConfig({
       /** Where "View site" links to. */
       siteUrl: '/',
     },
+    accounts: {
+      /** Site account pages under /accounts (Django auth views). */
+      enabled: true,
+      /** Where sign-in and sign-up land (Django: LOGIN_REDIRECT_URL). */
+      loginRedirect: '/accounts/profile',
+      /** Where sign-out lands (Django: LOGOUT_REDIRECT_URL). */
+      logoutRedirect: '/',
+      /** Allow self-service sign-up at /accounts/signup. */
+      allowSignup: true,
+    },
   },
   ui: {
     colors: {
@@ -24,6 +34,12 @@ declare module '@nuxt/schema' {
         title?: string
         icon?: string
         siteUrl?: string
+      }
+      accounts?: {
+        enabled?: boolean
+        loginRedirect?: string
+        logoutRedirect?: string
+        allowSignup?: boolean
       }
     }
   }

@@ -55,7 +55,11 @@ export default defineCommand({
         await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: 'credential', accountId: user.id, password: hash })
       }
 
-      const message = `Password changed for ${user.email}.`
+      // Like Django's `update_session_auth_hash` inverse: a new password ends every existing session.
+      const sessions = await ctx.internalAdapter.listSessions(user.id)
+      if (sessions.length) await ctx.internalAdapter.deleteSessions(sessions.map(s => s.token))
+
+      const message = `Password changed for ${user.email}; all of their sessions were signed out.`
       if (interactive) p.outro(message)
       else console.log(message)
     }

@@ -3,7 +3,6 @@ import * as p from '@clack/prompts'
 import { createAuth } from '@framework/core/auth'
 import type { FrameworkDatabase } from '@framework/core/db'
 import { authTablesExist } from '@framework/core/setup'
-import type { PgliteDatabase } from 'drizzle-orm/pglite'
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const MIN_PASSWORD = 8
@@ -40,9 +39,7 @@ export async function assertAuthTables<T extends Record<string, unknown>>(db: Fr
 /** A BetterAuth instance for CLI use (no HTTP, no sessions issued). */
 export function createCliAuth<T extends Record<string, unknown>>(db: FrameworkDatabase<T>) {
   return createAuth({
-    // `createAuth` is typed for PGlite; BetterAuth's drizzle adapter only needs the pg-core API
-    // that both backends share.
-    db: db as unknown as PgliteDatabase<T>,
+    db,
     // Only used for signing tokens; this process issues none.
     secret: process.env.NUXT_BETTER_AUTH_SECRET || 'manage-cli-ephemeral-secret-not-used-for-sessions',
   })
