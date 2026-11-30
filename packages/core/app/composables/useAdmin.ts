@@ -5,7 +5,7 @@ export function useAdminConfig() {
   const appConfig = useAppConfig()
   return computed(() => ({
     title: appConfig.knit?.admin?.title ?? 'Knit Admin',
-    icon: appConfig.knit?.admin?.icon ?? 'i-lucide-layers',
+    icon: appConfig.knit?.admin?.icon ?? 'i-lucide-spool',
     siteUrl: appConfig.knit?.admin?.siteUrl ?? '/',
   }))
 }

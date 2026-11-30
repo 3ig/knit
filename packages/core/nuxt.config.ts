@@ -7,6 +7,13 @@ export default defineNuxtConfig({
     name: 'core',
   },
 
+  app: {
+    head: {
+      // Knit's spool mark (packages/core/public/favicon.svg); an app's own public/favicon.svg wins.
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    },
+  },
+
   compatibilityDate: '2026-11-01',
 
   modules: [

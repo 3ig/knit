@@ -3,3 +3,22 @@
 
 /* Scan @framework/core's own components/pages (it lives outside the consuming app). */
 @source "../..";
+
+/*
+ * Knit's own colours: "yarn", a warm terracotta (the primary), on Tailwind's warm `stone`
+ * neutrals. Pick any other palette in your app's `app.config.ts` (`ui.colors.primary`).
+ * 500 is tuned for white text in light mode, 400 for dark text in dark mode.
+ */
+@theme static {
+  --color-yarn-50: oklch(0.975 0.012 48);
+  --color-yarn-100: oklch(0.945 0.03 46);
+  --color-yarn-200: oklch(0.89 0.062 43);
+  --color-yarn-300: oklch(0.815 0.104 40);
+  --color-yarn-400: oklch(0.73 0.148 38);
+  --color-yarn-500: oklch(0.6 0.165 36);
+  --color-yarn-600: oklch(0.535 0.155 34);
+  --color-yarn-700: oklch(0.465 0.135 33);
+  --color-yarn-800: oklch(0.395 0.11 33);
+  --color-yarn-900: oklch(0.34 0.088 33);
+  --color-yarn-950: oklch(0.245 0.062 33);
+}

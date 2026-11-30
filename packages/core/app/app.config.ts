@@ -4,7 +4,7 @@ export default defineAppConfig({
       /** Shown in the admin sidebar, login page and browser title. */
       title: 'Knit Admin',
       /** Iconify icon used as the admin logo. */
-      icon: 'i-lucide-layers',
+      icon: 'i-lucide-spool',
       /** Where "View site" links to. */
       siteUrl: '/',
     },
@@ -21,8 +21,9 @@ export default defineAppConfig({
   },
   ui: {
     colors: {
-      primary: 'indigo',
-      neutral: 'zinc',
+      // Knit's terracotta (defined in app/assets/css/main.css) on warm grays.
+      primary: 'yarn',
+      neutral: 'stone',
     },
   },
 })
