@@ -10,8 +10,11 @@ Knit logs through [LogLayer](https://loglayer.dev): colourful, readable lines wh
 ```
 
 ```json
-{"level":"info","time":"2026-11-30T14:02:14.512Z","msg":"GET /admin/blog_post 200 38ms","requestId":"3f9c2a1b","method":"GET","path":"/admin/blog_post","userId":"7yqO…","status":200,"ms":38}
+{"level":"info","time":"2026-11-30T17:34:57.868Z","msg":"GET /admin/blog_post 200 37ms","requestId":"c1992bee","method":"GET","path":"/admin/blog_post","status":200,"ms":37}
+{"level":"info","time":"2026-11-30T17:35:06.300Z","msg":"GET /api/_admin/blog_category/_choices?limit=25 200 2ms","requestId":"f66fa21f","method":"GET","path":"/api/_admin/blog_category/_choices","userId":"Hqo3jkaeKfirXHoDoVnfpSLOVPnVjJ2Z","status":200,"ms":2}
 ```
+
+Requests that authenticate (API calls, `requireAuth`) also carry `userId`.
 
 | Django | Knit |
 | --- | --- |
