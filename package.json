@@ -1,6 +1,26 @@
 {
   "name": "knit-framework",
+  "version": "0.1.0",
   "private": true,
+  "description": "The batteries-included, Django-inspired meta-framework for TypeScript, built on Nuxt.",
+  "keywords": [
+    "nuxt",
+    "django",
+    "framework",
+    "admin",
+    "drizzle",
+    "better-auth",
+    "typescript",
+    "meta-framework"
+  ],
+  "homepage": "https://github.com/3ig/knit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/3ig/knit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/3ig/knit/issues"
+  },
   "type": "module",
   "packageManager": "pnpm@12.21.0",
   "engines": {
@@ -12,7 +32,8 @@
     "build": "pnpm --filter @framework/web build",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.test.json",
     "check": "pnpm manage check",
-    "test": "pnpm manage test"
+    "test": "pnpm manage test",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
     "@nuxt/test-utils": "^4.4.0",
@@ -20,6 +41,7 @@
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
     "pg": "^8.23.1",
+    "playwright-core": "^1.65.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

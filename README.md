@@ -1,7 +1,32 @@
-# Knit
+<p align="center">
+  <img src="docs/assets/logo.svg" width="72" height="72" alt="Knit">
+</p>
 
-**A batteries-included, Django-inspired meta-framework for TypeScript.**
-Apps, models, an auto-generated admin, auth with groups and permissions, background tasks and a `manage` CLI, built on Nuxt 4, Nitro, Drizzle ORM, BetterAuth and Nuxt UI.
+<h1 align="center">Knit</h1>
+
+<p align="center">
+  <strong>The batteries-included, Django-inspired meta-framework for TypeScript.</strong><br>
+  Apps, models, an auto-generated admin, auth with groups and permissions, background tasks and a <code>manage</code> CLI, built on Nuxt 4, Drizzle ORM, BetterAuth and Nuxt UI.
+</p>
+
+<p align="center">
+  <a href="https://github.com/3ig/knit/actions/workflows/ci.yml"><img src="https://github.com/3ig/knit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A522-c74b29" alt="Node 22+">
+  <img src="https://img.shields.io/badge/TypeScript-strict-c74b29" alt="Strict TypeScript">
+  <a href="docs/README.md"><img src="https://img.shields.io/badge/docs-guides-c74b29" alt="Docs"></a>
+</p>
+
+<p align="center">
+  <a href="docs/getting-started.md">Getting started</a> ·
+  <a href="docs/django.md">Django → Knit</a> ·
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png">
+  <img src="docs/screenshots/dashboard-light.png" alt="The Knit admin dashboard">
+</picture>
 
 ```bash
 pnpm dlx giget@latest gh:3ig/knit my-app && cd my-app
@@ -38,6 +63,15 @@ What you get:
 - **Tested and typed.** Strict TypeScript everywhere, a test framework with factories and an HTTP client, and CI out of the box.
 - **Built for agents.** `AGENTS.md`, and MCP servers for Nuxt, Nuxt UI and BetterAuth, are configured for Claude Code, Cursor and VS Code.
 
+## A tour
+
+| | |
+| :---: | :---: |
+| <img src="docs/screenshots/posts-list-light.png" alt="List view with filters and date drill-down"><br>**List views:** search, filters, date drill-down, bulk actions, export | <img src="docs/screenshots/post-form-dark.png" alt="Change form"><br>**Forms:** fieldsets, help text, file uploads, history, ⌘S |
+| <img src="docs/screenshots/command-palette-dark.png" alt="Command palette"><br>**⌘K palette:** jump to any model or action | <img src="docs/screenshots/permissions-dark.png" alt="Group permissions"><br>**Groups & permissions:** staff see what their groups allow |
+| <img src="docs/screenshots/german-light.png" alt="Admin in German"><br>**i18n:** English, German and Spanish out of the box | <img src="docs/screenshots/blog-post-light.png" alt="Blog post with comments"><br>**Your site:** public resources and forms, moderated comments |
+| <img src="docs/screenshots/setup.png" alt="First-run setup wizard"><br>**First run:** clone, install, dev, create your admin | <img src="docs/screenshots/posts-list-dark.png" alt="List view in dark mode"><br>**Light and dark**, in Knit's own terracotta |
+
 ## Documentation
 
 | | |
@@ -62,6 +96,10 @@ pnpm check                                 # project health check (add --deploy 
 ## Requirements
 
 Node.js 22+ and pnpm 10+ (developed on Node 26 and pnpm 12).
+
+## Contributing
+
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
 ## Stack
 

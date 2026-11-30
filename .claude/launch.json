@@ -12,15 +12,6 @@
         "3000"
       ],
       "port": 3000
-    },
-    {
-      "name": "fresh-prod",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "NUXT_BETTER_AUTH_SECRET=$(openssl rand -base64 32) NUXT_FRAMEWORK_AUTO_MIGRATE=always NUXT_FRAMEWORK_ALLOW_SETUP=always PORT=3200 node /private/tmp/claude-501/-Users-georgishteryanov--claude-spares-spare-xuczo3/5fd4573f-fea1-4117-835b-8df18542f493/scratchpad/fresh-knit/apps/web/.output/server/index.mjs"
-      ],
-      "port": 3200
     }
   ]
 }
