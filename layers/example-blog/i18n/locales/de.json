@@ -1,0 +1,126 @@
+{
+  "knit": {
+    "groups": {
+      "blog": "Blog"
+    },
+    "models": {
+      "blog_category": {
+        "label": "Kategorie",
+        "labelPlural": "Kategorien",
+        "fields": {
+          "name": "Name",
+          "slug": "Slug",
+          "description": "Beschreibung",
+          "createdAt": "Erstellt am"
+        },
+        "help": {
+          "slug": "URL-freundlicher Bezeichner. Wird beim Anlegen aus dem Namen übernommen.",
+          "description": "Optional. Wird auf der Kategorieseite angezeigt."
+        },
+        "inlines": {
+          "blog_post": "Beiträge"
+        }
+      },
+      "blog_post": {
+        "label": "Beitrag",
+        "labelPlural": "Beiträge",
+        "fields": {
+          "title": "Titel",
+          "slug": "Slug",
+          "body": "Text",
+          "cover": "Titelbild",
+          "published": "Veröffentlicht",
+          "publishedAt": "Veröffentlicht am",
+          "categoryId": "Kategorie",
+          "authorId": "Autor",
+          "createdAt": "Erstellt am",
+          "updatedAt": "Aktualisiert am"
+        },
+        "help": {
+          "slug": "Wird in der URL des Beitrags verwendet. Beim Anlegen aus dem Titel übernommen.",
+          "blog_post_tag": "Beliebig viele Schlagwörter auswählen.",
+          "cover": "PNG, JPEG, WebP oder AVIF; erscheint oben im Beitrag.",
+          "published": "Nur veröffentlichte Beiträge erscheinen auf der Website.",
+          "publishedAt": "Wird als Datum des Beitrags angezeigt. Leer lassen, um es auszublenden.",
+          "authorId": "Benutzer-ID des Autors. Über die Suche nachschlagen."
+        },
+        "fieldsets": {
+          "content": {
+            "title": "Inhalt"
+          },
+          "publishing": {
+            "title": "Veröffentlichung",
+            "description": "Steuert, wann und wo der Beitrag erscheint."
+          },
+          "advanced": {
+            "title": "Erweitert"
+          }
+        },
+        "manyToMany": {
+          "blog_post_tag": "Schlagwörter"
+        },
+        "actions": {
+          "publish": {
+            "label": "Auswahl veröffentlichen"
+          },
+          "unpublish": {
+            "label": "Veröffentlichung aufheben",
+            "confirm": "Die ausgewählten Beiträge von der Website nehmen?"
+          }
+        }
+      },
+      "blog_tag": {
+        "label": "Schlagwort",
+        "labelPlural": "Schlagwörter",
+        "fields": {
+          "name": "Name"
+        }
+      },
+      "blog_comment": {
+        "label": "Kommentar",
+        "labelPlural": "Kommentare",
+        "fields": {
+          "body": "Text",
+          "postId": "Beitrag",
+          "authorId": "Autor",
+          "approved": "Freigegeben",
+          "createdAt": "Erstellt am",
+          "updatedAt": "Aktualisiert am"
+        },
+        "help": {
+          "approved": "Nur freigegebene Kommentare sind für Besucher sichtbar.",
+          "authorId": "Wird für auf der Website verfasste Kommentare automatisch gesetzt."
+        },
+        "actions": {
+          "approve": {
+            "label": "Auswahl freigeben"
+          }
+        }
+      }
+    }
+  },
+  "blog": {
+    "title": "Blog",
+    "feed": "Knit-Blog ({format})",
+    "empty": "Noch keine veröffentlichten Beiträge. Erstellen Sie einen im Admin.",
+    "countWords": "Wörter zählen",
+    "allPosts": "Alle Beiträge",
+    "notFound": "Beitrag nicht gefunden",
+    "post": "Beitrag",
+    "comments": "Kommentare",
+    "noComments": "Noch keine Kommentare.",
+    "leaveComment": "Kommentar schreiben",
+    "placeholder": "Teilen Sie Ihre Gedanken…",
+    "submit": "Kommentar senden",
+    "signInPrompt": "Melden Sie sich an, um mitzudiskutieren.",
+    "signIn": "Anmelden",
+    "pending": "Wartet auf Freigabe",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "thanks": "Danke für Ihren Kommentar",
+    "thanksDescription": "Er ist für alle sichtbar, sobald ihn ein Moderator freigibt.",
+    "updated": "Kommentar aktualisiert",
+    "deleted": "Kommentar gelöscht",
+    "deleteFailed": "Der Kommentar konnte nicht gelöscht werden"
+  }
+}

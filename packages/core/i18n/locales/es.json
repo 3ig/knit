@@ -469,9 +469,17 @@
           "banned": "Los usuarios bloqueados no pueden iniciar sesión."
         },
         "fieldsets": {
-          "account": { "title": "Cuenta" },
-          "permissions": { "title": "Permisos", "description": "Los roles determinan lo que puede hacer el usuario." },
-          "ban": { "title": "Bloqueo", "description": "Mejor usa los botones Bloquear / Desbloquear, que además cierran las sesiones activas." }
+          "account": {
+            "title": "Cuenta"
+          },
+          "permissions": {
+            "title": "Permisos",
+            "description": "Los roles determinan lo que puede hacer el usuario."
+          },
+          "ban": {
+            "title": "Bloqueo",
+            "description": "Mejor usa los botones Bloquear / Desbloquear, que además cierran las sesiones activas."
+          }
         },
         "actions": {
           "revoke-sessions": {
@@ -482,17 +490,32 @@
         "objectActions": {
           "set-password": {
             "label": "Establecer contraseña",
-            "inputs": { "newPassword": { "label": "Nueva contraseña" } }
+            "inputs": {
+              "newPassword": {
+                "label": "Nueva contraseña"
+              }
+            }
           },
           "ban": {
             "label": "Bloquear",
             "inputs": {
-              "reason": { "label": "Motivo", "placeholder": "Se muestra al usuario cuando intenta iniciar sesión" },
-              "expires": { "label": "Bloquear hasta", "help": "Déjalo vacío para un bloqueo permanente." }
+              "reason": {
+                "label": "Motivo",
+                "placeholder": "Se muestra al usuario cuando intenta iniciar sesión"
+              },
+              "expires": {
+                "label": "Bloquear hasta",
+                "help": "Déjalo vacío para un bloqueo permanente."
+              }
             }
           },
-          "unban": { "label": "Desbloquear" },
-          "revoke-sessions": { "label": "Cerrar sesión en todas partes", "confirm": "¿Cerrar todas las sesiones activas de este usuario?" },
+          "unban": {
+            "label": "Desbloquear"
+          },
+          "revoke-sessions": {
+            "label": "Cerrar sesión en todas partes",
+            "confirm": "¿Cerrar todas las sesiones activas de este usuario?"
+          },
           "impersonate": {
             "label": "Suplantar",
             "confirm": "¿Iniciar sesión como este usuario? Saldrás del admin hasta que dejes de suplantarlo (desde el banner del sitio)."
@@ -555,6 +578,14 @@
           }
         }
       }
+    },
+    "forms": {
+      "create": "Crear",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "loading": "Cargando…",
+      "error": "No se pudo guardar",
+      "forbidden": "No tienes permiso para hacer esto."
     }
   }
 }

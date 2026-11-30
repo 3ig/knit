@@ -4,11 +4,12 @@ import { resourceParseError } from '#framework/resources-types'
 import type { comment } from '../../../server/database/schema'
 
 const route = useRoute()
+const { t } = useI18n()
 const slug = computed(() => String(route.params.slug))
 const { data: post, error } = await useFetch(() => `/api/blog/posts/${slug.value}`)
-if (error.value) throw createError({ statusCode: 404, statusMessage: 'Post not found', fatal: true })
+if (error.value) throw createError({ statusCode: 404, statusMessage: t('blog.notFound'), fatal: true })
 
-useHead({ title: () => post.value?.title ?? 'Post' })
+useHead({ title: () => post.value?.title ?? t('blog.post') })
 
 // Comments come from the public `comments` resource (layers/example-blog/server/resources/comments.ts):
 // visitors see approved comments, authors also their own pending ones.
@@ -30,8 +31,8 @@ async function onSaved(_row: Record<string, unknown>, created: boolean): Promise
   editing.value = null
   await refresh()
   toast.add({
-    title: created ? 'Thanks for your comment' : 'Comment updated',
-    description: created ? 'It will appear for everyone once a moderator approves it.' : undefined,
+    title: created ? t('blog.thanks') : t('blog.updated'),
+    description: created ? t('blog.thanksDescription') : undefined,
     color: 'success',
     icon: 'i-lucide-check',
   })
@@ -42,10 +43,10 @@ async function remove(id: number): Promise<void> {
   try {
     await comments.remove(id)
     await refresh()
-    toast.add({ title: 'Comment deleted', color: 'neutral', icon: 'i-lucide-trash-2' })
+    toast.add({ title: t('blog.deleted'), color: 'neutral', icon: 'i-lucide-trash-2' })
   }
   catch (e) {
-    toast.add({ title: 'Could not delete the comment', description: resourceParseError(e).message, color: 'error' })
+    toast.add({ title: t('blog.deleteFailed'), description: resourceParseError(e).message, color: 'error' })
   }
   finally {
     removing.value = null
@@ -57,7 +58,7 @@ const loginUrl = computed(() => `/accounts/login?redirect=${encodeURIComponent(r
 
 <template>
   <UContainer v-if="post" class="space-y-6 py-12">
-    <UButton to="/blog" icon="i-lucide-arrow-left" color="neutral" variant="link" label="All posts" class="px-0" />
+    <UButton to="/blog" icon="i-lucide-arrow-left" color="neutral" :label="t('blog.allPosts')" variant="link" class="px-0" />
     <article class="space-y-4">
       <img
         v-if="post.cover"
@@ -82,7 +83,7 @@ const loginUrl = computed(() => `/accounts/login?redirect=${encodeURIComponent(r
 
     <section class="space-y-6" aria-labelledby="comments-heading">
       <h2 id="comments-heading" class="text-xl font-semibold text-highlighted">
-        Comments <span class="text-muted">({{ total }})</span>
+        {{ t('blog.comments') }} <span class="text-muted">({{ total }})</span>
       </h2>
 
       <ul v-if="items.length" class="space-y-4">
@@ -91,15 +92,15 @@ const loginUrl = computed(() => `/accounts/login?redirect=${encodeURIComponent(r
             <UAvatar :alt="c.author.name" size="xs" />
             <span class="font-medium text-highlighted">{{ c.author.name }}</span>
             <span class="text-muted">· <NuxtTime :datetime="c.createdAt" relative /></span>
-            <UBadge v-if="!c.approved" color="warning" variant="subtle" size="sm" label="Awaiting moderation" />
+            <UBadge v-if="!c.approved" color="warning" variant="subtle" size="sm" :label="t('blog.pending')" />
             <div v-if="user && c.authorId === user.id && editing !== c.id" class="ms-auto flex gap-1">
-              <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" label="Edit" @click="editing = c.id" />
+              <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="t('blog.edit')" @click="editing = c.id" />
               <UButton
                 size="xs"
                 color="error"
                 variant="ghost"
                 icon="i-lucide-trash-2"
-                label="Delete"
+                :label="t('blog.delete')"
                 :loading="removing === c.id"
                 @click="remove(c.id)"
               />
@@ -121,20 +122,20 @@ const loginUrl = computed(() => `/accounts/login?redirect=${encodeURIComponent(r
         </li>
       </ul>
       <p v-else class="text-sm text-muted">
-        No comments yet.
+        {{ t('blog.noComments') }}
       </p>
 
       <div class="space-y-3">
         <h3 class="font-medium text-highlighted">
-          Leave a comment
+          {{ t('blog.leaveComment') }}
         </h3>
         <KnitModelForm
           v-if="loggedIn"
           resource="comments"
           :initial="{ postId: post.id }"
           :fields="['body']"
-          :placeholders="{ body: 'Share your thoughts…' }"
-          :labels="{ create: 'Post comment' }"
+          :placeholders="{ body: t('blog.placeholder') }"
+          :labels="{ create: t('blog.submit') }"
           hide-labels
           @saved="onSaved"
         />
@@ -143,8 +144,8 @@ const loginUrl = computed(() => `/accounts/login?redirect=${encodeURIComponent(r
           color="neutral"
           variant="subtle"
           icon="i-lucide-message-square"
-          title="Sign in to join the conversation."
-          :actions="[{ label: 'Sign in', to: loginUrl, color: 'neutral', variant: 'outline' }]"
+          :title="t('blog.signInPrompt')"
+          :actions="[{ label: t('blog.signIn'), to: loginUrl, color: 'neutral', variant: 'outline' }]"
         />
       </div>
     </section>

@@ -469,9 +469,17 @@
           "banned": "Gesperrte Benutzer können sich nicht anmelden."
         },
         "fieldsets": {
-          "account": { "title": "Konto" },
-          "permissions": { "title": "Berechtigungen", "description": "Rollen legen fest, was der Benutzer darf." },
-          "ban": { "title": "Sperre", "description": "Nutze lieber die Schaltflächen Sperren / Entsperren, die auch aktive Sitzungen beenden." }
+          "account": {
+            "title": "Konto"
+          },
+          "permissions": {
+            "title": "Berechtigungen",
+            "description": "Rollen legen fest, was der Benutzer darf."
+          },
+          "ban": {
+            "title": "Sperre",
+            "description": "Nutze lieber die Schaltflächen Sperren / Entsperren, die auch aktive Sitzungen beenden."
+          }
         },
         "actions": {
           "revoke-sessions": {
@@ -482,17 +490,32 @@
         "objectActions": {
           "set-password": {
             "label": "Passwort festlegen",
-            "inputs": { "newPassword": { "label": "Neues Passwort" } }
+            "inputs": {
+              "newPassword": {
+                "label": "Neues Passwort"
+              }
+            }
           },
           "ban": {
             "label": "Sperren",
             "inputs": {
-              "reason": { "label": "Grund", "placeholder": "Wird dem Benutzer beim Anmeldeversuch angezeigt" },
-              "expires": { "label": "Gesperrt bis", "help": "Leer lassen für eine dauerhafte Sperre." }
+              "reason": {
+                "label": "Grund",
+                "placeholder": "Wird dem Benutzer beim Anmeldeversuch angezeigt"
+              },
+              "expires": {
+                "label": "Gesperrt bis",
+                "help": "Leer lassen für eine dauerhafte Sperre."
+              }
             }
           },
-          "unban": { "label": "Entsperren" },
-          "revoke-sessions": { "label": "Überall abmelden", "confirm": "Alle aktiven Sitzungen dieses Benutzers beenden?" },
+          "unban": {
+            "label": "Entsperren"
+          },
+          "revoke-sessions": {
+            "label": "Überall abmelden",
+            "confirm": "Alle aktiven Sitzungen dieses Benutzers beenden?"
+          },
           "impersonate": {
             "label": "Als Benutzer handeln",
             "confirm": "Als dieser Benutzer anmelden? Du verlässt den Admin, bis du den Identitätswechsel beendest (über das Banner auf der Website)."
@@ -555,6 +578,14 @@
           }
         }
       }
+    },
+    "forms": {
+      "create": "Erstellen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "loading": "Wird geladen…",
+      "error": "Speichern fehlgeschlagen",
+      "forbidden": "Dazu fehlt Ihnen die Berechtigung."
     }
   }
 }

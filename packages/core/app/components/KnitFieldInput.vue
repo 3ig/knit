@@ -24,9 +24,25 @@ const props = defineProps<{
 
 const model = defineModel<unknown>()
 
-const text$ = computed<KnitFieldInputLabels>(() => ({ ...KNIT_FIELD_INPUT_LABELS, ...props.labels }))
+const i18n = useI18n()
+// Defaults follow the active locale (knit.admin.fields.* / knit.common.*); `labels` overrides them.
+// `{label}` stays a placeholder so custom labels and translations share one substitution.
+const text$ = computed<KnitFieldInputLabels>(() => {
+  const keep = { field: '{label}' }
+  return {
+    ...KNIT_FIELD_INPUT_LABELS,
+    select: i18n.t('knit.admin.fields.select', keep),
+    search: i18n.t('knit.common.search'),
+    noMatches: i18n.t('knit.common.noMatches'),
+    notFound: i18n.t('knit.admin.fields.notFound'),
+    idPlaceholder: i18n.t('knit.admin.fields.rawId', keep),
+    lookup: i18n.t('knit.admin.fields.lookup', keep),
+    ...props.labels,
+  }
+})
 function t(key: keyof KnitFieldInputLabels): string {
-  return text$.value[key].replace('{label}', props.field.label.toLowerCase())
+  // Labels keep their case: German capitalises nouns mid-sentence.
+  return text$.value[key].replace('{label}', props.field.label)
 }
 
 const file = computed<StoredFile | null>({

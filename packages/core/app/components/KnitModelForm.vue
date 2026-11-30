@@ -80,7 +80,18 @@ defineSlots<{
   forbidden?: (props: { schema: ResourceSchema }) => unknown
 }>()
 
-const text = computed<KnitModelFormLabels>(() => ({ ...KNIT_MODEL_FORM_LABELS, ...props.labels }))
+const formI18n = useI18n()
+// Defaults follow the active locale (knit.forms.*); `labels` overrides them.
+const text = computed<KnitModelFormLabels>(() => ({
+  ...KNIT_MODEL_FORM_LABELS,
+  create: formI18n.t('knit.forms.create'),
+  save: formI18n.t('knit.forms.save'),
+  cancel: formI18n.t('knit.forms.cancel'),
+  loading: formI18n.t('knit.forms.loading'),
+  error: formI18n.t('knit.forms.error'),
+  forbidden: formI18n.t('knit.forms.forbidden'),
+  ...props.labels,
+}))
 const config = useRuntimeConfig()
 const prefix = (config.public as { knitResources?: { prefix?: string } }).knitResources?.prefix || DEFAULT_RESOURCE_PREFIX
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined

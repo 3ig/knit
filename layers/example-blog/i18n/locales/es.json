@@ -1,0 +1,126 @@
+{
+  "knit": {
+    "groups": {
+      "blog": "Blog"
+    },
+    "models": {
+      "blog_category": {
+        "label": "Categoría",
+        "labelPlural": "Categorías",
+        "fields": {
+          "name": "Nombre",
+          "slug": "Slug",
+          "description": "Descripción",
+          "createdAt": "Creada el"
+        },
+        "help": {
+          "slug": "Identificador apto para URL. Se rellena a partir del nombre al crearla.",
+          "description": "Opcional. Se muestra en la página de la categoría."
+        },
+        "inlines": {
+          "blog_post": "Publicaciones"
+        }
+      },
+      "blog_post": {
+        "label": "Publicación",
+        "labelPlural": "Publicaciones",
+        "fields": {
+          "title": "Título",
+          "slug": "Slug",
+          "body": "Texto",
+          "cover": "Portada",
+          "published": "Publicada",
+          "publishedAt": "Publicada el",
+          "categoryId": "Categoría",
+          "authorId": "Autor",
+          "createdAt": "Creada el",
+          "updatedAt": "Actualizada el"
+        },
+        "help": {
+          "slug": "Se usa en la URL de la publicación. Se rellena a partir del título al crearla.",
+          "blog_post_tag": "Elige tantas etiquetas como quieras.",
+          "cover": "PNG, JPEG, WebP o AVIF; se muestra al principio de la publicación.",
+          "published": "Solo las publicaciones publicadas aparecen en el sitio.",
+          "publishedAt": "Se muestra como fecha de la publicación. Déjalo vacío para ocultarla.",
+          "authorId": "ID de usuario del autor. Usa la búsqueda para encontrarlo."
+        },
+        "fieldsets": {
+          "content": {
+            "title": "Contenido"
+          },
+          "publishing": {
+            "title": "Publicación",
+            "description": "Controla cuándo y dónde aparece la publicación."
+          },
+          "advanced": {
+            "title": "Avanzado"
+          }
+        },
+        "manyToMany": {
+          "blog_post_tag": "Etiquetas"
+        },
+        "actions": {
+          "publish": {
+            "label": "Publicar selección"
+          },
+          "unpublish": {
+            "label": "Despublicar selección",
+            "confirm": "¿Retirar del sitio las publicaciones seleccionadas?"
+          }
+        }
+      },
+      "blog_tag": {
+        "label": "Etiqueta",
+        "labelPlural": "Etiquetas",
+        "fields": {
+          "name": "Nombre"
+        }
+      },
+      "blog_comment": {
+        "label": "Comentario",
+        "labelPlural": "Comentarios",
+        "fields": {
+          "body": "Texto",
+          "postId": "Publicación",
+          "authorId": "Autor",
+          "approved": "Aprobado",
+          "createdAt": "Creado el",
+          "updatedAt": "Actualizado el"
+        },
+        "help": {
+          "approved": "Solo los comentarios aprobados son visibles para los visitantes.",
+          "authorId": "Se asigna automáticamente a los comentarios publicados en el sitio."
+        },
+        "actions": {
+          "approve": {
+            "label": "Aprobar selección"
+          }
+        }
+      }
+    }
+  },
+  "blog": {
+    "title": "Blog",
+    "feed": "Blog de Knit ({format})",
+    "empty": "Aún no hay publicaciones. Crea una en el admin.",
+    "countWords": "Contar palabras",
+    "allPosts": "Todas las publicaciones",
+    "notFound": "Publicación no encontrada",
+    "post": "Publicación",
+    "comments": "Comentarios",
+    "noComments": "Aún no hay comentarios.",
+    "leaveComment": "Deja un comentario",
+    "placeholder": "Comparte tu opinión…",
+    "submit": "Publicar comentario",
+    "signInPrompt": "Inicia sesión para unirte a la conversación.",
+    "signIn": "Iniciar sesión",
+    "pending": "Pendiente de moderación",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "thanks": "Gracias por tu comentario",
+    "thanksDescription": "Será visible para todos cuando un moderador lo apruebe.",
+    "updated": "Comentario actualizado",
+    "deleted": "Comentario eliminado",
+    "deleteFailed": "No se pudo eliminar el comentario"
+  }
+}

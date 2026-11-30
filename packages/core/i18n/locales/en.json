@@ -469,9 +469,17 @@
           "banned": "Banned users cannot sign in."
         },
         "fieldsets": {
-          "account": { "title": "Account" },
-          "permissions": { "title": "Permissions", "description": "Roles decide what the user can do." },
-          "ban": { "title": "Ban", "description": "Prefer the Ban / Unban buttons, which also end active sessions." }
+          "account": {
+            "title": "Account"
+          },
+          "permissions": {
+            "title": "Permissions",
+            "description": "Roles decide what the user can do."
+          },
+          "ban": {
+            "title": "Ban",
+            "description": "Prefer the Ban / Unban buttons, which also end active sessions."
+          }
         },
         "actions": {
           "revoke-sessions": {
@@ -482,17 +490,32 @@
         "objectActions": {
           "set-password": {
             "label": "Set password",
-            "inputs": { "newPassword": { "label": "New password" } }
+            "inputs": {
+              "newPassword": {
+                "label": "New password"
+              }
+            }
           },
           "ban": {
             "label": "Ban",
             "inputs": {
-              "reason": { "label": "Reason", "placeholder": "Shown to the user when they try to sign in" },
-              "expires": { "label": "Ban until", "help": "Leave empty for a permanent ban." }
+              "reason": {
+                "label": "Reason",
+                "placeholder": "Shown to the user when they try to sign in"
+              },
+              "expires": {
+                "label": "Ban until",
+                "help": "Leave empty for a permanent ban."
+              }
             }
           },
-          "unban": { "label": "Unban" },
-          "revoke-sessions": { "label": "Sign out everywhere", "confirm": "End all of this user’s active sessions?" },
+          "unban": {
+            "label": "Unban"
+          },
+          "revoke-sessions": {
+            "label": "Sign out everywhere",
+            "confirm": "End all of this user’s active sessions?"
+          },
           "impersonate": {
             "label": "Impersonate",
             "confirm": "Sign in as this user? You will leave the admin until you stop impersonating (from the banner on the site)."
@@ -555,6 +578,14 @@
           }
         }
       }
+    },
+    "forms": {
+      "create": "Create",
+      "save": "Save",
+      "cancel": "Cancel",
+      "loading": "Loading…",
+      "error": "Could not save",
+      "forbidden": "You do not have permission to do this."
     }
   }
 }

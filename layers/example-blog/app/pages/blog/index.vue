@@ -1,13 +1,14 @@
 <script setup lang="ts">
 const { data: posts } = await useFetch('/api/blog/posts')
 const { loggedIn, fetchSession } = useAuth()
+const { t } = useI18n()
 await fetchSession()
 
 useHead({
-  title: 'Blog',
+  title: () => t('blog.title'),
   link: [
-    { rel: 'alternate', type: 'application/rss+xml', title: 'Knit blog (RSS)', href: '/blog/feed.xml' },
-    { rel: 'alternate', type: 'application/atom+xml', title: 'Knit blog (Atom)', href: '/blog/atom.xml' },
+    { rel: 'alternate', type: 'application/rss+xml', title: t('blog.feed', { format: 'RSS' }), href: '/blog/feed.xml' },
+    { rel: 'alternate', type: 'application/atom+xml', title: t('blog.feed', { format: 'Atom' }), href: '/blog/atom.xml' },
   ],
 })
 
@@ -29,7 +30,7 @@ async function countWords(postId: number): Promise<void> {
   <UContainer class="space-y-6 py-12">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-3xl font-bold text-highlighted">
-        Blog
+        {{ t('blog.title') }}
       </h1>
       <div class="flex gap-2">
         <UButton to="/blog/feed.xml" external target="_blank" icon="i-lucide-rss" color="neutral" variant="outline" label="RSS" />
@@ -38,7 +39,7 @@ async function countWords(postId: number): Promise<void> {
     </div>
 
     <p v-if="!posts?.length" class="text-muted">
-      No published posts yet. Create one in the admin.
+      {{ t('blog.empty') }}
     </p>
 
     <UCard v-for="post in posts" :key="post.id">
@@ -62,7 +63,7 @@ async function countWords(postId: number): Promise<void> {
           size="sm"
           color="neutral"
           variant="soft"
-          label="Count words"
+          :label="t('blog.countWords')"
           :loading="counting === post.id"
           @click="countWords(post.id)"
         />

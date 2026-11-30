@@ -1,0 +1,26 @@
+{
+  "blog": {
+    "title": "Blog",
+    "feed": "Knit blog ({format})",
+    "empty": "No published posts yet. Create one in the admin.",
+    "countWords": "Count words",
+    "allPosts": "All posts",
+    "notFound": "Post not found",
+    "post": "Post",
+    "comments": "Comments",
+    "noComments": "No comments yet.",
+    "leaveComment": "Leave a comment",
+    "placeholder": "Share your thoughts…",
+    "submit": "Post comment",
+    "signInPrompt": "Sign in to join the conversation.",
+    "signIn": "Sign in",
+    "pending": "Awaiting moderation",
+    "edit": "Edit",
+    "delete": "Delete",
+    "thanks": "Thanks for your comment",
+    "thanksDescription": "It will appear for everyone once a moderator approves it.",
+    "updated": "Comment updated",
+    "deleted": "Comment deleted",
+    "deleteFailed": "Could not delete the comment"
+  }
+}
