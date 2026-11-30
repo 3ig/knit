@@ -248,6 +248,7 @@ await fetchSession()
 | `pnpm manage showmigrations` | List migrations: `[X]` applied, `[ ]` pending |
 | `pnpm manage createsuperuser [--email] [--name] [--noinput]` | Create an admin user. With `--noinput`, the password comes from `FRAMEWORK_SUPERUSER_PASSWORD` |
 | `pnpm manage shell` | A REPL with `db`, every table and the Drizzle operators preloaded. Top-level `await` works |
+| `pnpm manage test [--unit\|--e2e\|--watch] [vitest args]` (or `pnpm test`) | Run the test suite with Vitest |
 | `pnpm manage check` (or `pnpm check`) | Health check: Node version, layers, admin files, `app.vue`, secret, pending migrations, admin user |
 
 Errors print as one readable line. Set `DEBUG=1` to see the stack trace. The CLI loads `apps/web/.env` just like `pnpm dev` does.
@@ -259,6 +260,41 @@ knit> await db.select().from(user).where(eq(user.role, 'admin'))
 ```
 
 Migrations for the whole project live in one folder, `apps/web/server/database/migrations`, because tables in one layer reference tables in another. Commit them.
+
+## Testing
+
+`pnpm test` runs everything; `pnpm manage test --unit` skips the e2e build. Filter like Vitest: `pnpm manage test blog -t "published"`.
+
+| Django | Knit (`@framework/core/testing`) |
+| --- | --- |
+| `TestCase` test database | `createTestDatabase({ schema })`: a fresh in-memory PGlite with your migrations applied. `reset()` truncates; `close()` disposes |
+| model_bakery / factory_boy | `defineFactory(table, n => defaults)` → `build()`, `create(db)`, `createMany(db, n)`, all typed against the table |
+| `django.test.Client` + `force_login` | `createTestClient(baseURL)` → `get/post/patch/delete` with a cookie jar, plus `signIn(email, password)` |
+| `LiveServerTestCase` | `@nuxt/test-utils/e2e` `setup({ rootDir })` builds and boots the real app |
+
+Put app tests in `layers/<app>/test/*.test.ts`. They are picked up automatically (see [`layers/example-blog/test/blog.test.ts`](layers/example-blog/test/blog.test.ts)):
+
+```ts
+import * as coreSchema from '@framework/core/schema'
+import { createTestDatabase, defineFactory, type TestDatabase } from '@framework/core/testing'
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
+import * as blogSchema from '../server/database/schema'
+
+const schema = { ...coreSchema, ...blogSchema }
+const posts = defineFactory(blogSchema.post, n => ({ title: `Post ${n}`, slug: `post-${n}` }))
+
+let t: TestDatabase<typeof schema>
+beforeAll(async () => { t = await createTestDatabase({ schema }) })
+beforeEach(() => t.reset())
+afterAll(() => t.close())
+
+it('creates posts', async () => {
+  await posts.createMany(t.db, 3, { published: true })
+  expect(await t.db.$count(blogSchema.post)).toBe(3)
+})
+```
+
+For end-to-end tests over HTTP, set `NUXT_FRAMEWORK_DATA_DIR=memory://`, `NUXT_FRAMEWORK_AUTO_MIGRATE=always` and `NUXT_FRAMEWORK_ALLOW_SETUP=always` before `setup()`. [`packages/core/test/e2e/admin.test.ts`](packages/core/test/e2e/admin.test.ts) shows this. CI (`.github/workflows/ci.yml`) runs typecheck, `check`, the tests and a production build on every push and PR.
 
 ## Configuration
 
@@ -312,7 +348,8 @@ Start with `pnpm check`. It catches most of the problems below.
 ```bash
 pnpm dev          # dev server for apps/web (applies migrations, prints the admin URL)
 pnpm build        # production build
-pnpm typecheck    # typecheck every package
+pnpm typecheck    # typecheck every package (and the tests)
+pnpm test         # unit + e2e tests
 pnpm check        # project health check
 pnpm manage …     # management commands
 ```

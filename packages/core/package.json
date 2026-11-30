@@ -16,7 +16,8 @@
     "./admin/types": "./shared/admin.ts",
     "./kernel/settings": "./kernel/settings.ts",
     "./migrations": "./server/lib/migrations.ts",
-    "./setup": "./server/lib/setup.ts"
+    "./setup": "./server/lib/setup.ts",
+    "./testing": "./testing/index.ts"
   },
   "scripts": {
     "postinstall": "nuxt prepare",

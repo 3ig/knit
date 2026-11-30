@@ -10,14 +10,17 @@
     "manage": "tsx packages/cli/src/index.ts",
     "dev": "pnpm --filter @framework/web dev",
     "build": "pnpm --filter @framework/web build",
-    "typecheck": "pnpm -r typecheck",
-    "check": "pnpm manage check"
+    "typecheck": "pnpm -r typecheck && tsc -p tsconfig.test.json",
+    "check": "pnpm manage check",
+    "test": "pnpm manage test"
   },
   "devDependencies": {
+    "@nuxt/test-utils": "^4.4.0",
     "@types/node": "^26.6.11",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "framework": {
     "app": "apps/web",

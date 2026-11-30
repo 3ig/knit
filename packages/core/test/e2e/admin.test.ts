@@ -1,0 +1,111 @@
+/**
+ * End-to-end: builds apps/web, boots the production server on an in-memory database,
+ * and exercises first-run setup, auth and the admin REST API over HTTP.
+ */
+import { randomBytes } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { setup, url } from '@nuxt/test-utils/e2e'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { createTestClient, type TestClient } from '../../testing'
+
+Object.assign(process.env, {
+  NUXT_FRAMEWORK_DATA_DIR: 'memory://',
+  NUXT_FRAMEWORK_AUTO_MIGRATE: 'always',
+  NUXT_FRAMEWORK_ALLOW_SETUP: 'always',
+  NUXT_BETTER_AUTH_SECRET: randomBytes(32).toString('base64'),
+})
+
+await setup({
+  rootDir: fileURLToPath(new URL('../../../../apps/web', import.meta.url)),
+  server: true,
+  browser: false,
+})
+
+const ADMIN = { name: 'Ada', email: 'ada@example.com', password: 'correct-horse-battery' }
+
+describe('first run → admin API', () => {
+  // `setup()` boots the server in a beforeAll hook, so clients are created lazily.
+  let admin: TestClient
+  beforeAll(() => {
+    admin = createTestClient(url('/'))
+  })
+
+  it('boots with migrations applied and every layer discovered', async () => {
+    const res = await admin.get<{ ok: boolean, layers: string[] }>('/api/_framework/health')
+    expect(res.status).toBe(200)
+    expect(res.data.layers).toEqual(expect.arrayContaining(['core', 'example-blog']))
+  })
+
+  it('locks the admin API before sign-in', async () => {
+    expect((await admin.get('/api/_admin')).status).toBe(401)
+  })
+
+  it('creates the first admin through the setup wizard exactly once', async () => {
+    expect((await admin.get<{ state: string }>('/api/_framework/setup')).data.state).toBe('needs-admin')
+    expect((await admin.post('/api/_framework/setup', ADMIN)).status).toBe(201)
+    expect((await admin.get<{ state: string }>('/api/_framework/setup')).data.state).toBe('ready')
+    expect((await admin.post('/api/_framework/setup', { ...ADMIN, email: 'eve@example.com' })).status).toBe(403)
+  })
+
+  it('lists registered models after sign-in', async () => {
+    await admin.signIn(ADMIN.email, ADMIN.password)
+    const res = await admin.get<{ groups: { name: string, models: { slug: string }[] }[] }>('/api/_admin')
+    expect(res.status).toBe(200)
+    const slugs = res.data.groups.flatMap(g => g.models.map(m => m.slug))
+    expect(slugs).toEqual(expect.arrayContaining(['users', 'blog_category', 'blog_post']))
+  })
+
+  it('creates, validates, searches, updates and deletes rows', async () => {
+    const created = await admin.post<{ id: number }>('/api/_admin/blog_category', { name: 'News', slug: 'news' })
+    expect(created.status).toBe(201)
+
+    const duplicate = await admin.post<{ data: { issues: { path: string }[] } }>('/api/_admin/blog_category', { name: 'Again', slug: 'news' })
+    expect(duplicate.status).toBe(422)
+    expect(duplicate.data.data.issues[0]?.path).toBe('slug')
+
+    const invalid = await admin.post<{ data: { issues: { path: string }[] } }>('/api/_admin/blog_category', { slug: 5 })
+    expect(invalid.status).toBe(422)
+    expect(invalid.data.data.issues.map(i => i.path)).toEqual(expect.arrayContaining(['name', 'slug']))
+
+    const post = await admin.post<{ id: number, createdAt: string }>('/api/_admin/blog_post', {
+      title: 'Hello',
+      slug: 'hello',
+      categoryId: created.data.id,
+      createdAt: '1999-01-01T00:00:00.000Z', // read-only: ignored
+    })
+    expect(post.status).toBe(201)
+    expect(post.data.createdAt.startsWith('1999')).toBe(false)
+
+    const list = await admin.get<{ total: number, labels: Record<string, Record<string, string>> }>('/api/_admin/blog_post?q=hel')
+    expect(list.data.total).toBe(1)
+    expect(list.data.labels.categoryId?.[String(created.data.id)]).toBe('News')
+
+    const patched = await admin.patch<{ title: string }>(`/api/_admin/blog_post/${post.data.id}`, { title: 'Hello world' })
+    expect(patched.data.title).toBe('Hello world')
+
+    const fk = await admin.patch<{ data: { issues: { path: string }[] } }>(`/api/_admin/blog_post/${post.data.id}`, { categoryId: 424242 })
+    expect(fk.status).toBe(422)
+    expect(fk.data.data.issues[0]?.path).toBe('categoryId')
+
+    expect((await admin.delete(`/api/_admin/blog_post/${post.data.id}`)).status).toBe(200)
+    expect((await admin.get(`/api/_admin/blog_post/${post.data.id}`)).status).toBe(404)
+  })
+
+  it('respects per-model permissions', async () => {
+    expect((await admin.post('/api/_admin/users', { email: 'x@example.com' })).status).toBe(403)
+  })
+
+  it('forbids non-admin users', async () => {
+    const regular = createTestClient(url('/'))
+    const signup = await regular.post('/api/auth/sign-up/email', { name: 'Reg', email: 'reg@example.com', password: 'regular-password-1' })
+    expect(signup.status).toBe(200)
+    expect((await regular.get('/api/_admin')).status).toBe(403)
+  })
+
+  it('serves the admin UI behind the login redirect', async () => {
+    const anonymous = createTestClient(url('/'))
+    const res = await anonymous.get('/admin')
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toContain('/admin/login')
+  })
+})

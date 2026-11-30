@@ -12,6 +12,7 @@
     "postinstall": "nuxt prepare"
   },
   "devDependencies": {
-    "nuxt": "^4.7.0"
+    "nuxt": "^4.7.0",
+    "vitest": "^5.1.2"
   }
 }

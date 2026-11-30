@@ -35,6 +35,8 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `packages/core/shared/admin.ts` | Metadata types shared by server and UI (`#framework/admin-types`) |
 | `packages/core/app/` | Admin UI: `layouts/admin.vue`, `pages/admin/**` (incl. `setup.vue` wizard), `components/admin/*`, `composables/useAuth.ts`, `composables/useAdmin.ts`, `middleware/admin-setup.global.ts` (runs first) + `admin.global.ts` |
 | `packages/core/admin.ts` | Core's own admin registrations (users) |
+| `packages/core/testing/` | `@framework/core/testing`: `createTestDatabase`, `defineFactory`, `createTestClient` |
+| `vitest.config.ts`, `tsconfig.test.json` | Test projects (`unit`, `e2e`) and the typecheck config for test code (Nuxt's tsconfigs don't cover `test/`) |
 | `packages/cli/src/` | `manage` CLI (citty): `project.ts` (loads Nuxt config, layers and `<app>/.env`), `drizzle.ts` (generated drizzle-kit config), `database.ts` (opens the DB with the merged schema), `commands/*` (startapp, makemigrations, migrate, showmigrations, createsuperuser, shell, check) |
 | `layers/example-blog/` | Reference app: schema, `admin.ts`, an API route |
 | `apps/web/` | The consuming project; extends core and the layers |
@@ -44,7 +46,9 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 ```bash
 pnpm install
 pnpm dev                                  # apps/web dev server
-pnpm -r typecheck                         # core + cli + web; must pass
+pnpm typecheck                            # core + cli + web + test code; must pass
+pnpm test                                 # unit (~3 s) + e2e (~10 s, builds apps/web); must pass
+pnpm manage test --unit                   # fast loop while iterating
 pnpm --filter @framework/core typecheck   # core alone (as a standalone layer)
 pnpm manage makemigrations --name <slug>  # after any schema change
 pnpm manage migrate
@@ -81,7 +85,11 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 
 ## Verifying a change
 
-1. `pnpm -r typecheck` passes.
+1. `pnpm typecheck` and `pnpm test` pass. New behaviour gets a test:
+   - Framework internals: `packages/core/test/unit/*.test.ts` (use the real schemas from `test/unit/fixtures.ts`).
+   - HTTP behaviour: `packages/core/test/e2e/*.test.ts` (`createTestClient`).
+   - App features: `layers/<app>/test/*.test.ts`.
+   Prove a regression test can fail (break the code, watch it go red) before trusting it.
 2. Schema change: run `pnpm manage makemigrations` (it should print "No schema changes" afterwards) and `pnpm manage migrate`.
 3. Admin or API change: `pnpm dev`, sign in at `/admin/login` with a superuser, and exercise list, create (including a validation error), edit and delete, in both light and dark mode. The admin sidebar hides below the `lg` breakpoint (1024px).
 4. Security-sensitive change: confirm that `/api/_admin` returns 401 when signed out and 403 for a non-admin.

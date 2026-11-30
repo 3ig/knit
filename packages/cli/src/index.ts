@@ -41,6 +41,7 @@ const main = defineCommand({
     createsuperuser: command(() => import('./commands/createsuperuser')),
     shell: command(() => import('./commands/shell')),
     check: command(() => import('./commands/check')),
+    test: command(() => import('./commands/test')),
   },
 })
 
