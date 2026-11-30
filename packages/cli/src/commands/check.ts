@@ -2,10 +2,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import { hasAdminUser, authTablesExist } from '@framework/core/setup'
 import { DatabaseLockedError } from '@framework/core/db'
 import { migrationStatus } from '@framework/core/migrations'
+import { loadNuxtConfig } from '@nuxt/kit'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { join, relative } from 'pathe'
 import { closeProjectDatabase, describeProjectDatabase, openProjectDatabase } from '../database'
+import { runDeployChecks } from '../deploy-checks'
 import { loadProject } from '../project'
 
 type Level = 'ok' | 'warn' | 'error'
@@ -15,9 +17,12 @@ const ICON: Record<Level, string> = { ok: '✔', warn: '⚠', error: '✖' }
 export default defineCommand({
   meta: {
     name: 'check',
-    description: 'Inspect the project for common problems (Django: `manage.py check`).',
+    description: 'Inspect the project for common problems (Django: `manage.py check`). --deploy adds production checks.',
   },
-  async run() {
+  args: {
+    deploy: { type: 'boolean', description: 'Also check production settings (Django: `check --deploy`)', default: false },
+  },
+  async run({ args }) {
     const results: { level: Level, message: string, hint?: string }[] = []
     const report = (level: Level, message: string, hint?: string): void => {
       results.push({ level, message, hint })
@@ -44,7 +49,12 @@ export default defineCommand({
       report('ok', 'app.vue renders layouts')
     }
 
-    if (process.env.NUXT_BETTER_AUTH_SECRET) {
+    if (args.deploy) {
+      // The deploy checks below report on the secret (length, not the dev default) themselves.
+      const options = await loadNuxtConfig({ cwd: project.appDir })
+      runDeployChecks(options.runtimeConfig as unknown as Record<string, unknown>, report)
+    }
+    else if (process.env.NUXT_BETTER_AUTH_SECRET) {
       report('ok', 'NUXT_BETTER_AUTH_SECRET is set')
     }
     else {

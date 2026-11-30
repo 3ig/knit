@@ -458,6 +458,127 @@ await welcome.send('ada@example.com', { name: 'Ada' })
 
 For more named mailers, call `configureMail({ defaultFrom, mailers: { default: {...}, bulk: { backend: 'smtp', url } } })` from a Nitro plugin, then `sendMail(message, { using: 'bulk' })`. A `{ backend: 'custom', send }` mailer plugs in any provider API. Check the setup with `pnpm manage sendtestemail you@example.com`.
 
+## Security
+
+Knit ships Django's `SecurityMiddleware`, CSRF protection, clickjacking protection and the Django 6.0 CSP middleware, on by default and configured through `runtimeConfig.knit.security` (`NUXT_KNIT_SECURITY_*`, see `apps/web/.env.example`).
+
+- **Headers on every response:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` (`SAMEORIGIN` in dev, so Nuxt DevTools works), `Cross-Origin-Opener-Policy: same-origin`, and `Strict-Transport-Security` for HTTPS requests in production. Behind a TLS-terminating proxy, set `NUXT_KNIT_SECURITY_TRUST_PROXY=true`.
+- **Content-Security-Policy with per-request nonces:** every `<script>`, `<style>` and preload `<link>` that Nuxt renders gets the nonce, including the payload, the color-mode script and streamed chunks. Scripts are limited to `'self'` plus the nonce. Dev also allows `'unsafe-eval'` and websockets for Vite. Add sources with `NUXT_KNIT_SECURITY_CSP_EXTRA="img-src https://cdn.example.com"`. If you render your own inline script, use `useCspNonce(event)`.
+- **CSRF:** cookie-authenticated `POST`/`PUT`/`PATCH`/`DELETE` requests to `/api/**` are rejected with **403** when `Sec-Fetch-Site` or `Origin` says they are cross-site. Same-origin requests, `NUXT_BETTER_AUTH_URL` and `NUXT_KNIT_SECURITY_TRUSTED_ORIGINS` pass. `/api/auth/**` keeps BetterAuth's own origin check. Requests without cookies (API clients, curl) aren't affected. Exempt webhooks with `NUXT_KNIT_SECURITY_CSRF_EXEMPT=/api/webhooks/`.
+
+`pnpm manage check --deploy` runs Django-style deployment checks: secret strength, an HTTPS `NUXT_BETTER_AUTH_URL`, CSP and CSRF enabled, HSTS, the setup wizard not `always`, the auto-migrate mode, a real mail backend, the tasks backend and the storage settings.
+
+## Tasks
+
+Background tasks follow the Django 6.0 Tasks framework. Define them in any layer's `server/tasks/*.ts`. The server, `manage worker` and `manage runtask` all discover them.
+
+```ts
+// layers/blog/server/tasks/blog.ts
+import { eq } from 'drizzle-orm'
+import { defineTask } from '@framework/core/tasks'
+import { post } from '../database/schema'
+
+export const wordCount = defineTask({
+  name: 'blog.word-count',
+  async run(payload: { postId: number }, ctx) {
+    const [row] = await ctx.db.select().from(post).where(eq(post.id, payload.postId))
+    return { words: row?.body.split(/\s+/).length ?? 0 }   // JSON-serialisable
+  },
+})
+
+export const nightly = defineTask({
+  name: 'blog.nightly',
+  schedule: '0 3 * * *',          // cron; enqueued by the worker or by Nitro's scheduler
+  async run(_payload, ctx) { ctx.log('cleaning up') },
+})
+```
+
+```ts
+// any server route (auto-imported)
+const task = await enqueue('blog.word-count', { postId: 1 })            // or enqueue(wordCount, …)
+await enqueue('blog.word-count', { postId: 1 }, { runAt: new Date(Date.now() + 60_000) })
+await getTaskResult(task.id!)                                            // database backend
+```
+
+Task files run inside Nitro and inside the CLI. Use `ctx.db`, which is typed with the merged schema, and explicit imports. Nitro auto-imports aren't available in them. `ctx` also has `enqueue`, `log`, `attempt` and `id`.
+
+| Backend (`NUXT_KNIT_TASKS_BACKEND`) | Behaviour |
+| --- | --- |
+| `immediate` (default) | `enqueue()` runs the task in-process, once, and returns its result. A future `runAt` uses an in-memory timer. |
+| `database` | `enqueue()` inserts a row in `knit_task` (status, attempts, result, error, runAt). Failures retry with exponential backoff (`maxAttempts`, `retryDelay`). |
+
+With the database backend, the running server processes the queue itself (`NUXT_KNIT_TASKS_SERVER_WORKER=always`), because PGlite is single-process. When the server is stopped, run `pnpm manage worker [--concurrency 2] [--burst] [--no-schedule]`. Ctrl+C stops it gracefully: running tasks finish first. Scheduled tasks are enqueued by Nitro's `scheduledTasks` while the server runs, and by the worker otherwise. `pnpm manage runtask <name> --payload '{"postId":1}'` runs a task right away. Add `--enqueue` to queue it instead, or omit the name to list all tasks.
+
+## Cache
+
+```ts
+const stats = await cached('blog:stats', () => computeStats(), { ttl: 60 })   // seconds
+const cache = useCache()      // get, set(key, value, { ttl }), has, delete, clear, getOrSet
+```
+
+The cache lives in Nitro's `useStorage('cache')`, so Nitro's `defineCachedEventHandler` uses the same backend. `NUXT_KNIT_CACHE_DRIVER` can be `memory` (the default), `fs` (`.data/cache`) or `redis` (`NUXT_KNIT_CACHE_URL`). When several callers miss the same key at once, they share a single computation. `pnpm manage clearcache` empties the fs or redis cache.
+
+## Messages (flash)
+
+```ts
+// server
+flash(event, { type: 'success', title: 'Post published', description: post.title })
+```
+
+The message is stored in a cookie and appears as a Nuxt UI toast on the next page load or client navigation. The cookie is then cleared. After a `$fetch` you can show the message immediately with `useFlash().check()`. `useFlash().show({ type, title })` shows a toast without a server round trip. The types are `success`, `info`, `warning` and `error`.
+
+## File storage
+
+```ts
+// schema: a FileField
+import { fileColumn } from '@framework/core/storage'
+export const doc = pgTable('docs_doc', { id: serial('id').primaryKey(), attachment: fileColumn('attachment') })
+// stores { key, name, size, type } as jsonb
+```
+
+```vue
+<KnitFileInput v-model="form.attachment" accept="image/*,application/pdf" />
+```
+
+- `POST /api/_framework/files` takes multipart field `file` and requires a signed-in user. It checks the size (`NUXT_KNIT_STORAGE_MAX_SIZE`, 10 MiB by default) and the MIME type (`NUXT_KNIT_STORAGE_ALLOWED_TYPES`), and returns `{ files: StoredFile[] }`.
+- `GET /api/_framework/files/<key>` serves the file with its stored content type, `nosniff`, a sandboxing CSP, and `attachment` disposition for types that aren't safe to show inline. Like Django's `MEDIA_URL`, it's public. Keys are UUID paths.
+- Storage uses the local filesystem at `apps/web/.data/uploads` by default. Set `NUXT_KNIT_STORAGE_DRIVER=s3` with `NUXT_KNIT_STORAGE_S3_*` for any S3-compatible bucket (AWS, R2, MinIO). On the server, call `useFileStorage()` together with `saveFile` / `readFile` / `deleteFile` from `@framework/core/storage`. `fileUrl(file)` comes from `#framework/files-types`.
+
+## Sitemaps & feeds
+
+```ts
+// layers/blog/server/sitemaps/blog.ts → merged into /sitemap.xml
+export default defineSitemap(async () => [
+  { loc: '/blog', changefreq: 'daily' },
+  ...(await useDB().query.post.findMany()).map(p => ({ loc: `/blog/${p.slug}`, lastmod: p.updatedAt })),
+])
+```
+
+```ts
+// layers/blog/server/routes/blog/feed.xml.ts (RSS 2.0); atom.xml.ts serves Atom
+export default defineFeed({
+  title: 'Blog', link: '/blog',
+  items: async () => posts.map(p => ({ title: p.title, link: `/blog/${p.slug}`, date: p.publishedAt })),
+})
+```
+
+Relative URLs resolve against `NUXT_KNIT_SITE_URL`, then `NUXT_BETTER_AUTH_URL`, then the request (`getSiteUrl(event)`).
+
+## Humanize
+
+`shared/utils/humanize.ts` is auto-imported in components and on the server. It matches `django.contrib.humanize`:
+
+| Function | Example |
+| --- | --- |
+| `naturaltime(date)` | "5 minutes ago", "1 day, 2 hours ago", "3 minutes from now" |
+| `naturalday(date)` | "today", "yesterday", "tomorrow", "Nov 30, 2026" |
+| `intcomma(1234567)` | "1,234,567" |
+| `intword(1200000000)` | "1.2 billion" |
+| `filesizeformat(4300000)` | "4.1 MB" |
+| `` `vote${pluralize(n)}` `` / `pluralize(n, 'y,ies')` | "votes" / "ies" |
+| `truncatewords(text, 3)` | "Knit is a …" |
+| `ordinal(22)` | "22nd" |
+
 ## `manage` CLI
 
 | Command | Description |
@@ -481,6 +602,10 @@ For more named mailers, call `configureMail({ defaultFrom, mailers: { default: {
 | `pnpm manage inspectdb <layer> [--out dir]` | Introspect the database into Drizzle code (drizzle-kit pull), written to `<layer>/.inspectdb/` for you to review and move into `schema.ts` |
 | `pnpm manage <custom>` | Commands from every layer's `commands/*.ts` (see below). They show up in `pnpm manage --help` |
 | `pnpm manage check` (or `pnpm check`) | Health check: Node version, layers, admin files, `app.vue`, secret, pending migrations, admin user |
+| `pnpm manage check --deploy` | Adds production checks: secret, HTTPS URL, CSP/CSRF/HSTS, setup wizard, auto-migrate, mail, tasks, storage |
+| `pnpm manage worker [--concurrency n] [--burst] [--no-schedule]` | Process the database task queue and run scheduled tasks |
+| `pnpm manage runtask [name] [--payload json] [--enqueue]` | Run a task now (or queue it). Without a name, it lists the tasks |
+| `pnpm manage clearcache` | Empty the fs or redis cache |
 
 Errors print as one readable line. Set `DEBUG=1` to see the stack trace. The CLI loads `apps/web/.env` just like `pnpm dev` does.
 
@@ -591,6 +716,8 @@ For end-to-end tests over HTTP, set `NUXT_FRAMEWORK_DATA_DIR=memory://`, `NUXT_F
 | `FRAMEWORK_SUPERUSER_PASSWORD` | — | Password for `createsuperuser --noinput` |
 | `FRAMEWORK_NEW_PASSWORD` | — | New password for `changepassword --noinput` |
 
+Platform services are configured with `NUXT_KNIT_*` variables: `NUXT_KNIT_SECURITY_*`, `NUXT_KNIT_TASKS_*`, `NUXT_KNIT_CACHE_*`, `NUXT_KNIT_STORAGE_*` and `NUXT_KNIT_SITE_URL`. Each maps to `runtimeConfig.knit.*` in `packages/core/nuxt.config.ts`.
+
 Every variable is optional in development. `apps/web/.env.example` documents them all: `cp apps/web/.env.example apps/web/.env`.
 
 ### Databases
@@ -658,6 +785,7 @@ pnpm manage …     # management commands
 1. Set `NUXT_BETTER_AUTH_SECRET` (e.g. `openssl rand -base64 32`) and `NUXT_BETTER_AUTH_URL` (email links use it). Set `NUXT_MAIL_URL` so verification and reset emails are actually sent.
 2. Run `pnpm build`, then run `node apps/web/.output/server/index.mjs`. Production doesn't auto-migrate unless `NUXT_FRAMEWORK_AUTO_MIGRATE=always`.
 3. Create the first admin with `pnpm manage createsuperuser --noinput --email you@example.com` (password from `FRAMEWORK_SUPERUSER_PASSWORD`).
+4. Run `pnpm manage check --deploy` with the production environment and fix every error it reports.
 
 ## Stack
 

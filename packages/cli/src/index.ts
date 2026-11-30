@@ -46,6 +46,9 @@ const builtins: SubCommandsDef = {
   inspectdb: command(() => import('./commands/inspectdb')),
   check: command(() => import('./commands/check')),
   test: command(() => import('./commands/test')),
+  worker: command(() => import('./commands/worker')),
+  runtask: command(() => import('./commands/runtask')),
+  clearcache: command(() => import('./commands/clearcache')),
 }
 
 /**

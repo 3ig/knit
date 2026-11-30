@@ -1,0 +1,103 @@
+<script setup lang="ts">
+/**
+ * File field input: uploads to `/api/_framework/files` (signed-in users) and v-models the
+ * resulting `StoredFile` — exactly what a `fileColumn()` stores.
+ *
+ * <KnitFileInput v-model="post.cover" accept="image/*" label="Cover image" />
+ */
+import { FILES_ENDPOINT, fileUrl, type StoredFile, type UploadResponse } from '#framework/files-types'
+
+const props = withDefaults(defineProps<{
+  modelValue?: StoredFile | null
+  /** MIME types / extensions, e.g. `image/*,application/pdf`. */
+  accept?: string
+  label?: string
+  description?: string
+  disabled?: boolean
+}>(), {
+  modelValue: null,
+  accept: '*',
+  label: 'Drop a file here or click to browse',
+  description: undefined,
+  disabled: false,
+})
+
+const emit = defineEmits<{
+  'update:modelValue': [file: StoredFile | null]
+  'error': [message: string]
+}>()
+
+const selected = ref<File | null>(null)
+const uploading = ref(false)
+const error = ref<string | null>(null)
+
+function errorMessage(e: unknown): string {
+  const err = e as { data?: { statusMessage?: string, message?: string }, statusMessage?: string, message?: string }
+  return err.data?.statusMessage || err.data?.message || err.statusMessage || err.message || 'Upload failed'
+}
+
+async function upload(file: File): Promise<void> {
+  uploading.value = true
+  error.value = null
+  try {
+    const body = new FormData()
+    body.append('file', file)
+    const res = await $fetch<UploadResponse>(FILES_ENDPOINT, { method: 'POST', body })
+    emit('update:modelValue', res.files[0] ?? null)
+  }
+  catch (e) {
+    error.value = errorMessage(e)
+    emit('error', error.value)
+  }
+  finally {
+    uploading.value = false
+    selected.value = null
+  }
+}
+
+watch(selected, (file) => {
+  if (file) void upload(file)
+})
+
+const isImage = computed(() => !!props.modelValue?.type.startsWith('image/'))
+</script>
+
+<template>
+  <div class="space-y-2">
+    <div v-if="modelValue" class="flex items-center gap-3 rounded-md border border-default bg-elevated/50 p-2">
+      <img v-if="isImage" :src="fileUrl(modelValue)" alt="" class="size-10 shrink-0 rounded object-cover">
+      <UIcon v-else name="i-lucide-file" class="size-6 shrink-0 text-muted" />
+      <div class="min-w-0 flex-1">
+        <ULink :to="fileUrl(modelValue)" target="_blank" external class="block truncate text-sm font-medium text-highlighted">
+          {{ modelValue.name }}
+        </ULink>
+        <p class="text-xs text-muted">
+          {{ filesizeformat(modelValue.size) }} · {{ modelValue.type }}
+        </p>
+      </div>
+      <UButton
+        icon="i-lucide-x"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        aria-label="Remove file"
+        :disabled="disabled || uploading"
+        @click="emit('update:modelValue', null)"
+      />
+    </div>
+    <UFileUpload
+      v-model="selected"
+      :accept="accept"
+      :label="uploading ? 'Uploading…' : label"
+      :description="description"
+      :disabled="disabled || uploading"
+      :preview="false"
+      icon="i-lucide-upload"
+      class="min-h-28 w-full"
+    />
+    <UProgress v-if="uploading" animation="carousel" size="xs" />
+    <p v-if="error" class="text-sm text-error">
+      {{ error }}
+    </p>
+  </div>
+</template>
