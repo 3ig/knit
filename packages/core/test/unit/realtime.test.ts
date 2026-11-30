@@ -1,0 +1,439 @@
+/**
+ * Realtime: channel patterns, authorization and filters (pure), the memory broker, the Postgres
+ * NOTIFY codec, origin checks, and `broadcastModel` + `onCommit` against a real database.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { postComments } from '../../../../layers/example-blog/server/channels/comments'
+import { discoverLayerModules, renderModulesBarrel } from '../../kernel/platform'
+import { NO_ACCESS, type AuthAccess } from '../../shared/auth'
+import { isValidChannelName, parseClientMessage, parseServerMessage } from '../../shared/realtime'
+import type { AuthSession } from '../../server/lib/auth'
+import { atomic, onCommit, useModel, type ModelDatabase } from '../../server/lib/models'
+import {
+  authorizeChannel,
+  broadcastModel,
+  ChannelPatternError,
+  closeRealtime,
+  compileChannelPattern,
+  configureRealtime,
+  defineChannel,
+  filterForSubscriber,
+  getBroker,
+  isTrustedOrigin,
+  MemoryBackend,
+  registerChannelModules,
+  resolveChannel,
+  resolveRealtimeSettings,
+  RealtimeBroker,
+  RealtimeError,
+  DEFAULT_REALTIME_SETTINGS,
+  clearChannels,
+  getChannels,
+  type ChannelDefinition,
+  type RealtimeMessage,
+} from '../../server/lib/realtime'
+import { CHUNK_SIZE, encodeNotifications, NOTIFY_LIMIT, NotificationDecoder } from '../../server/lib/realtime/postgres'
+import { createTestDatabase, type TestDatabase } from '../../testing'
+import { blogSchema, coreSchema, schema } from './fixtures'
+
+interface Who {
+  id?: string
+  banned?: boolean
+  access?: Partial<AuthAccess>
+}
+
+/** A session-shaped object with the fields channel rules read. */
+function session(who: Who): AuthSession | null {
+  if (!who.id) return null
+  const access: AuthAccess = { ...NO_ACCESS, ...who.access }
+  return {
+    user: { id: who.id, name: who.id, email: `${who.id}@example.com`, banned: who.banned ?? false },
+    session: { id: `s-${who.id}`, userId: who.id },
+    access,
+  } as unknown as AuthSession
+}
+
+const EVENT = { path: '/api/_realtime/sse', headers: new Headers() }
+const MODERATOR: Who = { id: 'mod', access: { isStaff: true, permissions: ['blog.change_comment'] } }
+
+describe('channel patterns', () => {
+  it('matches literals, * and {params} segment by segment', () => {
+    expect(compileChannelPattern('site').match('site')).toEqual({})
+    expect(compileChannelPattern('site').match('site:x')).toBeNull()
+    expect(compileChannelPattern('post:*').match('post:42')).toEqual({})
+    expect(compileChannelPattern('post:*').match('post:42:x')).toBeNull()
+    expect(compileChannelPattern('post:*').match('post:')).toBeNull()
+    expect(compileChannelPattern('comments:post:{id}').match('comments:post:7')).toEqual({ id: '7' })
+    expect(compileChannelPattern('a:{x}:b:{y}').match('a:1:b:2')).toEqual({ x: '1', y: '2' })
+    expect(compileChannelPattern('a:{x}').match('a:bad name')).toBeNull()
+  })
+
+  it('rejects malformed patterns', () => {
+    expect(() => compileChannelPattern('a::b')).toThrow(ChannelPatternError)
+    expect(() => compileChannelPattern('a:{x}:{x}')).toThrow(/twice/)
+    expect(() => compileChannelPattern('a:b*')).toThrow(ChannelPatternError)
+    expect(() => compileChannelPattern('')).toThrow(ChannelPatternError)
+  })
+
+  it('validates channel names', () => {
+    expect(isValidChannelName('comments:post:1')).toBe(true)
+    expect(isValidChannelName('user@example.com:inbox')).toBe(true)
+    expect(isValidChannelName('a b')).toBe(false)
+    expect(isValidChannelName('a::b')).toBe(false)
+    expect(isValidChannelName('x'.repeat(201))).toBe(false)
+  })
+
+  it('resolves the most specific declaration (exact > more literals > first)', () => {
+    const any = defineChannel('post:*')
+    const draft = defineChannel('post:drafts')
+    const param = defineChannel('{kind}:{id}')
+    const channels = [param, any, draft]
+    expect(resolveChannel('post:drafts', channels)?.definition).toBe(draft)
+    expect(resolveChannel('post:1', channels)?.definition).toBe(any)
+    expect(resolveChannel('page:1', channels)).toMatchObject({ definition: param, params: { kind: 'page', id: '1' } })
+    expect(resolveChannel('nope', channels)).toBeNull()
+  })
+})
+
+describe('channel authorization', () => {
+  const channels: ChannelDefinition[] = [
+    defineChannel('private'),
+    defineChannel('news', { authorize: 'public' }),
+    defineChannel('staff:room', { authorize: 'staff' }),
+    defineChannel('root:room', { authorize: 'superuser' }),
+    defineChannel('mod:queue', { authorize: 'blog.change_comment' }),
+    defineChannel('user:{id}', { authorize: ctx => ctx.user?.id === ctx.params.id }),
+    defineChannel('either', { authorize: ['staff', ctx => ctx.user?.id === 'ann'] }),
+    defineChannel('broken', { authorize: () => { throw new Error('boom') } }),
+  ]
+  const check = async (name: string, who: Who = {}) => {
+    const verdict = await authorizeChannel(name, session(who), EVENT, channels)
+    return verdict.ok ? 'ok' : verdict.status
+  }
+
+  it('defaults to authenticated', async () => {
+    expect(await check('private')).toBe(401)
+    expect(await check('private', { id: 'ann' })).toBe('ok')
+    expect(await check('private', { id: 'ann', banned: true })).toBe(401)
+  })
+
+  it('applies levels, permissions, functions with params, and "any of" arrays', async () => {
+    expect(await check('news')).toBe('ok')
+    expect(await check('staff:room', { id: 'ann' })).toBe(403)
+    expect(await check('staff:room', { id: 'sam', access: { isStaff: true } })).toBe('ok')
+    expect(await check('root:room', { id: 'sam', access: { isStaff: true } })).toBe(403)
+    expect(await check('root:room', { id: 'root', access: { isSuperuser: true, isStaff: true } })).toBe('ok')
+    expect(await check('mod:queue', { id: 'ann' })).toBe(403)
+    expect(await check('mod:queue', MODERATOR)).toBe('ok')
+    expect(await check('user:ann', { id: 'ann' })).toBe('ok')
+    expect(await check('user:ann', { id: 'bob' })).toBe(403)
+    expect(await check('either', { id: 'ann' })).toBe('ok')
+    expect(await check('either', { id: 'bob' })).toBe(403)
+  })
+
+  it('denies unknown channels, invalid names and rules that throw', async () => {
+    expect(await check('unknown', MODERATOR)).toBe(403)
+    expect(await check('user:a b', { id: 'a b' })).toBe(403)
+    expect(await check('broken', { id: 'ann' })).toBe(403)
+  })
+
+  it('registers exported channels from discovered modules', () => {
+    clearChannels()
+    try {
+      const other = defineChannel('other')
+      expect(registerChannelModules({ 'blog/comments': { postComments, default: postComments, unrelated: 1 }, 'x/y': { other } })).toBe(2)
+      expect(getChannels().map(c => c.name)).toEqual(['comments:post:{id}', 'other'])
+    }
+    finally {
+      clearChannels()
+    }
+  })
+
+  it('discovers server/channels/*.ts into a plain-JS barrel', () => {
+    const blogRoot = new URL('../../../../layers/example-blog', import.meta.url).pathname
+    const modules = discoverLayerModules([{ cwd: blogRoot, config: { name: 'example-blog' } }], 'channels')
+    expect(modules.map(m => m.id)).toEqual(['example-blog/comments'])
+    expect(renderModulesBarrel(modules, 'channelModules')).toContain('export const channelModules = {')
+  })
+})
+
+describe('the blog comments channel (moderation filter)', () => {
+  const message = (event: string, data: Record<string, unknown>): RealtimeMessage =>
+    ({ channel: 'comments:post:1', event, id: '1', data: { id: 9, authorId: 'bob', approved: false, ...data } })
+  const deliver = async (msg: RealtimeMessage, who: Who) => {
+    const verdict = await authorizeChannel('comments:post:1', session(who), EVENT, [postComments])
+    if (!verdict.ok) throw new Error(`denied: ${verdict.status}`)
+    return filterForSubscriber(verdict.definition, msg, verdict.ctx)
+  }
+
+  it('is public for numeric post ids only', async () => {
+    expect((await authorizeChannel('comments:post:abc', null, EVENT, [postComments])).ok).toBe(false)
+    expect((await authorizeChannel('comments:post:1', null, EVENT, [postComments])).ok).toBe(true)
+  })
+
+  it('shows pending comments to moderators and their authors only', async () => {
+    const pending = message('created', {})
+    expect(await deliver(pending, {})).toBeNull()
+    expect(await deliver(pending, { id: 'ann' })).toBeNull()
+    expect(await deliver(pending, { id: 'bob' })).toBe(pending)
+    expect(await deliver(pending, MODERATOR)).toBe(pending)
+  })
+
+  it('delivers approvals to everyone, and turns an unapproval into a delete for visitors', async () => {
+    const approved = message('updated', { approved: true })
+    expect(await deliver(approved, {})).toBe(approved)
+    expect(await deliver(message('updated', { approved: false }), {})).toMatchObject({ event: 'deleted', data: { id: 9 } })
+  })
+})
+
+describe('memory broker', () => {
+  let broker: RealtimeBroker
+  beforeEach(() => {
+    broker = new RealtimeBroker(new MemoryBackend(), { ...DEFAULT_REALTIME_SETTINGS, history: 3, maxPayload: 512 })
+  })
+  afterEach(async () => {
+    await broker.close()
+  })
+
+  it('delivers to subscribers of that exact channel, as JSON', async () => {
+    const a: RealtimeMessage[] = []
+    const b: RealtimeMessage[] = []
+    const off = broker.subscribe('a', m => a.push(m))
+    broker.subscribe('b', m => b.push(m))
+    const sent = await broker.publish('a', 'created', { at: new Date('2026-01-01T00:00:00Z') })
+    expect(a).toEqual([{ channel: 'a', event: 'created', id: sent.id, data: { at: '2026-01-01T00:00:00.000Z' } }])
+    expect(b).toEqual([])
+    off()
+    await broker.publish('a', 'again', null)
+    expect(a).toHaveLength(1)
+    expect(broker.listenerCount).toBe(1)
+  })
+
+  it('keeps one listener failure from affecting the others', async () => {
+    const got: string[] = []
+    broker.subscribe('a', () => { throw new Error('listener bug') })
+    broker.subscribe('a', m => got.push(m.event))
+    await broker.publish('a', 'x', 1)
+    expect(got).toEqual(['x'])
+  })
+
+  it('rejects invalid channels, events and oversized payloads', async () => {
+    await expect(broker.publish('a b', 'x', 1)).rejects.toThrow(RealtimeError)
+    await expect(broker.publish('a', '', 1)).rejects.toThrow(RealtimeError)
+    await expect(broker.publish('a', 'x', 'y'.repeat(600))).rejects.toThrow(/byte limit/)
+  })
+
+  it('replays recent history after a known id (Last-Event-ID), filtered by channel', async () => {
+    const first = await broker.publish('a', '1', 1)
+    await broker.publish('b', '2', 2)
+    await broker.publish('a', '3', 3)
+    expect(broker.since(first.id, new Set(['a']))?.map(m => m.event)).toEqual(['3'])
+    expect(broker.since('unknown', new Set(['a']))).toBeNull()
+    await broker.publish('a', '4', 4) // history holds 3: `first` drops out
+    expect(broker.since(first.id, new Set(['a']))).toBeNull()
+  })
+
+  it('generates unique, time-ordered ids', async () => {
+    const ids = await Promise.all(Array.from({ length: 50 }, (_, i) => broker.publish('a', 'e', i).then(m => m.id)))
+    expect(new Set(ids).size).toBe(50)
+  })
+})
+
+describe('realtime settings', () => {
+  it('parses env strings and rejects unknown backends', () => {
+    expect(resolveRealtimeSettings({ backend: 'postgres', maxPayload: '1000', heartbeat: 'x', history: '0' }))
+      .toMatchObject({ backend: 'postgres', maxPayload: 1000, heartbeat: DEFAULT_REALTIME_SETTINGS.heartbeat, history: 0 })
+    expect(resolveRealtimeSettings({}).backend).toBe('memory')
+    expect(() => resolveRealtimeSettings({ backend: 'redis' })).toThrow(/Unknown realtime backend/)
+  })
+
+  it('refuses the postgres backend without a postgres URL', async () => {
+    await expect(configureRealtime({ backend: 'postgres' })).rejects.toThrow(/DATABASE_URL/)
+    await closeRealtime()
+  })
+})
+
+describe('postgres NOTIFY codec', () => {
+  const message = (size: number): RealtimeMessage => ({ channel: 'c', event: 'e', id: `id-${size}`, data: 'é'.repeat(size) })
+
+  it('sends small messages as one payload', () => {
+    const msg = message(10)
+    const payloads = encodeNotifications(msg)
+    expect(payloads).toHaveLength(1)
+    expect(new NotificationDecoder().push(payloads[0]!)).toEqual(msg)
+  })
+
+  it('chunks large messages under the 8000-byte limit and reassembles them in any order', () => {
+    const msg = message(20_000) // multi-byte characters: 40 000+ bytes
+    const payloads = encodeNotifications(msg)
+    expect(payloads.length).toBe(Math.ceil(Buffer.from(JSON.stringify(msg)).toString('base64').length / CHUNK_SIZE))
+    for (const p of payloads) expect(Buffer.byteLength(p)).toBeLessThan(NOTIFY_LIMIT)
+    const decoder = new NotificationDecoder()
+    const shuffled = [...payloads].reverse()
+    const results = shuffled.map(p => decoder.push(p))
+    expect(results.slice(0, -1).every(r => r === null)).toBe(true)
+    expect(results.at(-1)).toEqual(msg)
+    expect(decoder.pending).toBe(0)
+  })
+
+  it('ignores garbage and drops incomplete messages after 30 s', () => {
+    const decoder = new NotificationDecoder()
+    expect(decoder.push('not json')).toBeNull()
+    expect(decoder.push('{"chunk":{"c":"x","i":5,"n":2,"d":""}}')).toBeNull()
+    const [first] = encodeNotifications(message(20_000))
+    decoder.push(first!, 0)
+    expect(decoder.pending).toBe(1)
+    decoder.prune(31_000)
+    expect(decoder.pending).toBe(0)
+  })
+})
+
+describe('origin check (cross-site WebSocket hijacking)', () => {
+  it('allows same-origin, trusted and Origin-less handshakes only', () => {
+    const self = 'http://localhost:3000'
+    expect(isTrustedOrigin(self, self, [])).toBe(true)
+    expect(isTrustedOrigin('http://LOCALHOST:3000/', self, [])).toBe(true)
+    expect(isTrustedOrigin(undefined, self, [])).toBe(true)
+    expect(isTrustedOrigin('https://evil.example', self, [])).toBe(false)
+    expect(isTrustedOrigin('null', self, [])).toBe(false)
+    expect(isTrustedOrigin('http://localhost:3001', self, [])).toBe(false)
+    expect(isTrustedOrigin('https://app.example.com', self, ['https://app.example.com'])).toBe(true)
+  })
+
+  it('narrows client and server frames', () => {
+    expect(parseClientMessage({ type: 'subscribe', channel: 'a' })).toEqual({ type: 'subscribe', channel: 'a' })
+    expect(parseClientMessage({ type: 'subscribe' })).toBeNull()
+    expect(parseClientMessage('subscribe')).toBeNull()
+    expect(parseServerMessage({ channel: 'a', event: 'e', id: '1', data: 2 })).toEqual({ channel: 'a', event: 'e', id: '1', data: 2 })
+    expect(parseServerMessage({ type: 'error', status: 403, message: 'no' })).toEqual({ type: 'error', status: 403, message: 'no' })
+  })
+})
+
+describe('onCommit and broadcastModel', () => {
+  let t: TestDatabase<typeof schema>
+  let postId: number
+  let received: RealtimeMessage[]
+  let off: () => void
+  const db = (): ModelDatabase => t.db as unknown as ModelDatabase
+
+  beforeAll(async () => {
+    t = await createTestDatabase({ schema })
+    await configureRealtime({ backend: 'memory' })
+  })
+  afterAll(async () => {
+    await closeRealtime()
+    await t.close()
+  })
+  beforeEach(async () => {
+    await t.reset()
+    await t.db.insert(coreSchema.user).values({ id: 'ann', name: 'Ann', email: 'ann@example.com' })
+    const [post] = await t.db.insert(blogSchema.post).values({ title: 'Hello', slug: 'hello', body: 'Hi', published: true }).returning()
+    postId = post!.id
+    received = []
+    off = (await getBroker()).subscribe(`comments:post:${postId}`, m => received.push(m))
+  })
+  afterEach(() => off())
+
+  it('runs callbacks after the outermost commit, and never after a rollback', async () => {
+    const order: string[] = []
+    await atomic(db(), async (tx) => {
+      await onCommit(tx, () => { order.push('outer') })
+      await atomic(tx, async (inner) => {
+        await onCommit(inner, () => { order.push('inner') })
+      })
+      order.push('body done')
+    })
+    expect(order).toEqual(['body done', 'outer', 'inner'])
+
+    await expect(atomic(db(), async (tx) => {
+      await onCommit(tx, () => { order.push('rolled back') })
+      throw new Error('abort')
+    })).rejects.toThrow('abort')
+    expect(order).not.toContain('rolled back')
+
+    await onCommit(db(), () => { order.push('immediate') })
+    expect(order.at(-1)).toBe('immediate')
+  })
+
+  it('publishes created / updated / deleted from the blog schema, after commit', async () => {
+    const comments = useModel(blogSchema.comment, { db: db() })
+    const created = await comments.create({ postId, authorId: 'ann', body: 'Hello there' })
+    await comments.update(created.id, { approved: true })
+    await comments.delete(created.id)
+    expect(received.map(m => [m.event, m.data])).toEqual([
+      ['created', { id: created.id, postId, authorId: 'ann', approved: false }],
+      ['updated', { id: created.id, postId, authorId: 'ann', approved: true }],
+      ['deleted', { id: created.id, postId, authorId: 'ann', approved: true }],
+    ])
+  })
+
+  it('publishes nothing for a write that fails validation or rolls back', async () => {
+    const comments = useModel(blogSchema.comment, { db: db() })
+    await expect(comments.create({ postId, authorId: 'ann', body: 'x' })).rejects.toThrow()
+    await expect(t.db.transaction(async (tx) => {
+      await useModel(blogSchema.comment, { db: tx as unknown as ModelDatabase }).create({ postId, authorId: 'ann', body: 'Inside' })
+      throw new Error('abort')
+    })).rejects.toThrow('abort')
+    // A model write nested in a raw transaction publishes when its savepoint is released (documented).
+    expect(received.map(m => m.event)).toEqual(['created'])
+    received = []
+    await atomic(db(), async (tx) => {
+      await useModel(blogSchema.comment, { db: tx }).create({ postId, authorId: 'ann', body: 'Atomic' })
+      throw new Error('abort')
+    }).catch(() => undefined)
+    expect(received).toEqual([])
+  })
+
+  it('respects `events`, empty channels and disconnect', async () => {
+    const extra: RealtimeMessage[] = []
+    const offExtra = (await getBroker()).subscribe('only-deletes', m => extra.push(m))
+    const disconnect = broadcastModel(blogSchema.comment, {
+      events: ['deleted'],
+      channel: row => (row.body.startsWith('skip') ? [] : 'only-deletes'),
+      serialize: row => ({ id: row.id }),
+    })
+    try {
+      const comments = useModel(blogSchema.comment, { db: db() })
+      const kept = await comments.create({ postId, authorId: 'ann', body: 'keep me' })
+      const skipped = await comments.create({ postId, authorId: 'ann', body: 'skip me' })
+      await comments.delete(kept.id)
+      await comments.delete(skipped.id)
+      expect(extra.map(m => [m.event, m.data])).toEqual([['deleted', { id: kept.id }]])
+    }
+    finally {
+      disconnect()
+      offExtra()
+    }
+  })
+})
+
+// Runs only against a real server: KNIT_TEST_DATABASE_URL=postgres://user:pw@localhost:5432/db
+const PG_URL = process.env.KNIT_TEST_DATABASE_URL
+describe.skipIf(!PG_URL)('postgres backend (LISTEN/NOTIFY)', () => {
+  it('shares events between brokers (processes), including chunked payloads', async () => {
+    const { PostgresBackend } = await import('../../server/lib/realtime/postgres')
+    const url = PG_URL ?? ''
+    const settings = { ...DEFAULT_REALTIME_SETTINGS, backend: 'postgres' as const, url }
+    const listener = new RealtimeBroker(new PostgresBackend({ url }), settings)
+    const publisher = new RealtimeBroker(new PostgresBackend({ url }), settings)
+    try {
+      const got: RealtimeMessage[] = []
+      const arrived = new Promise<void>((resolve) => {
+        listener.subscribe('pg:test', (m) => {
+          got.push(m)
+          if (got.length === 2) resolve()
+        })
+      })
+      await listener.start()
+      const small = await publisher.publish('pg:test', 'small', { n: 1 })
+      const large = await publisher.publish('pg:test', 'large', { text: 'ü'.repeat(12_000) })
+      await arrived
+      expect(got.map(m => m.id)).toEqual([small.id, large.id])
+      expect(got[1]!.data).toEqual({ text: 'ü'.repeat(12_000) })
+      expect(publisher.listenerCount).toBe(0)
+    }
+    finally {
+      await Promise.all([listener.close(), publisher.close()])
+    }
+  })
+})

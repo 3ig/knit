@@ -21,6 +21,7 @@
     "thanksDescription": "It will appear for everyone once a moderator approves it.",
     "updated": "Comment updated",
     "deleted": "Comment deleted",
-    "deleteFailed": "Could not delete the comment"
+    "deleteFailed": "Could not delete the comment",
+    "live": "Live"
   }
 }

@@ -36,7 +36,9 @@
     "./resources": "./server/lib/resources/index.ts",
     "./resources/types": "./shared/resources.ts",
     "./kernel/resources": "./kernel/resources.ts",
-    "./logger": "./server/lib/logger/index.ts"
+    "./logger": "./server/lib/logger/index.ts",
+    "./realtime": "./server/lib/realtime/index.ts",
+    "./realtime/types": "./shared/realtime.ts"
   },
   "scripts": {
     "postinstall": "nuxt prepare",

@@ -1,5 +1,6 @@
 /**
- * Discovery for platform services (Django: autodiscovery of `tasks.py`, `sitemaps.py`).
+ * Discovery for platform services (Django: autodiscovery of `tasks.py`, `sitemaps.py`, and
+ * Django Channels' routing modules for `server/channels/*.ts`).
  * Pure functions shared by the Nuxt module (`platform-module.ts`) and the `manage` CLI.
  */
 import { existsSync, readdirSync } from 'node:fs'
@@ -10,6 +11,7 @@ import { toImportPath, type LayerLike } from './discover'
 export const PLATFORM_DIRS = {
   tasks: 'tasks',
   sitemaps: 'sitemaps',
+  channels: 'channels',
 } as const
 
 export type PlatformDir = keyof typeof PLATFORM_DIRS

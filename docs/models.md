@@ -55,6 +55,7 @@ await products.delete(id); await products.bulkDelete([1, 2, 3]); await products.
 | `{ fields: [...] }` | Write option: only these keys may be written (others are dropped), like the admin's readonly handling |
 | `useModel(table, { db: tx })` | Run inside your own transaction |
 | Signals | `preSave` (`instance` = values about to be written, mutable), `postSave` (the stored row), `preDelete`, `postDelete`. Each gets `{ table, instance, created, db }`; `connect()` returns a disconnect function |
+| `onCommit(db, fn)`, `atomic(db, fn)` | Django `transaction.on_commit` / `atomic`: from a receiver, `onCommit(db, …)` defers work until the outermost model write commits (dropped on rollback); see [Realtime](realtime.md#broadcasting-model-writes) |
 
 On update, field validators run for the fields being changed and `clean()` sees the whole merged row. Outside Nitro
 (seeds, custom commands, `manage shell`), import from `@framework/core/models`. `manage` binds its database, so

@@ -23,6 +23,11 @@ const { items, total, refresh } = comments.list({
   perPage: 50,
 })
 
+// Live updates: `broadcastModel(comment, …)` publishes every comment write on
+// `comments:post:<id>` (server/channels/comments.ts decides who hears what); the list re-reads
+// through the resource, so moderation and scoping apply exactly as on the first load.
+const live = useRealtimeModel({ refresh }, () => (post.value ? `comments:post:${post.value.id}` : null))
+
 const toast = useToast()
 const editing = ref<number | null>(null)
 const removing = ref<number | null>(null)
@@ -82,9 +87,20 @@ const loginUrl = computed(() => `/accounts/login?redirect=${encodeURIComponent(r
     <USeparator />
 
     <section class="space-y-6" aria-labelledby="comments-heading">
-      <h2 id="comments-heading" class="text-xl font-semibold text-highlighted">
-        {{ t('blog.comments') }} <span class="text-muted">({{ total }})</span>
-      </h2>
+      <div class="flex items-center gap-3">
+        <h2 id="comments-heading" class="text-xl font-semibold text-highlighted">
+          {{ t('blog.comments') }} <span class="text-muted">({{ total }})</span>
+        </h2>
+        <UBadge
+          v-if="live.status.value === 'open'"
+          color="success"
+          variant="subtle"
+          size="sm"
+          icon="i-lucide-radio"
+          :label="t('blog.live')"
+          data-testid="comments-live"
+        />
+      </div>
 
       <ul v-if="items.length" class="space-y-4">
         <li v-for="c in items" :key="c.id" class="space-y-2 rounded-lg border border-default bg-elevated/40 p-4">

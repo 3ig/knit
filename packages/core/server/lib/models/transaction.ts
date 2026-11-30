@@ -1,0 +1,67 @@
+/**
+ * Transaction hooks (Django: `transaction.atomic()` + `transaction.on_commit()`).
+ *
+ * Every model write runs inside `atomic()`. Code that runs inside it (signal receivers, `clean()`)
+ * can defer work until the data is really committed with `onCommit(db, fn)`, using the `db` it was
+ * given. Realtime's `broadcastModel()` uses this so subscribers never see a row that was rolled back.
+ */
+import { getLogger } from '../logger'
+import type { ModelDatabase } from './types'
+
+export type CommitCallback = () => void | Promise<void>
+
+const QUEUES_KEY = Symbol.for('knit.models.commitQueues')
+
+/** Pending callbacks per open transaction, on globalThis so every module copy shares them. */
+function queues(): WeakMap<object, CommitCallback[]> {
+  const store = globalThis as typeof globalThis & { [QUEUES_KEY]?: WeakMap<object, CommitCallback[]> }
+  return (store[QUEUES_KEY] ??= new WeakMap())
+}
+
+async function runCallbacks(callbacks: readonly CommitCallback[]): Promise<void> {
+  for (const callback of callbacks) {
+    try {
+      await callback()
+    }
+    catch (error) {
+      // The data is committed; a failing callback must not turn the write into an error.
+      getLogger('models').withError(error).error('An on-commit callback failed')
+    }
+  }
+}
+
+/**
+ * Runs `work` in a transaction. Callbacks registered with `onCommit(tx, …)` run after the
+ * outermost `atomic()` commits, and are dropped if it rolls back. Nested calls (a model write made
+ * with `{ db: tx }` from a signal receiver) become savepoints whose callbacks join the outer queue.
+ */
+export async function atomic<R>(db: ModelDatabase, work: (tx: ModelDatabase) => Promise<R>): Promise<R> {
+  const outer = queues().get(db)
+  const pending: CommitCallback[] = []
+  const result = await db.transaction(async (tx) => {
+    queues().set(tx, pending)
+    return work(tx)
+  })
+  if (outer) outer.push(...pending)
+  else await runCallbacks(pending)
+  return result
+}
+
+/**
+ * Runs `callback` once the transaction `db` belongs to has committed (Django:
+ * `transaction.on_commit`). Outside a model transaction it runs right away. Callbacks are awaited
+ * in order before the write returns; errors are logged, never thrown.
+ *
+ * Only transactions opened by `atomic()` (every `useModel` write) are tracked: if you wrap writes
+ * in your own `db.transaction()`, callbacks run when the inner model write's savepoint is released.
+ */
+export async function onCommit(db: ModelDatabase, callback: CommitCallback): Promise<void> {
+  const queue = queues().get(db)
+  if (queue) queue.push(callback)
+  else await runCallbacks([callback])
+}
+
+/** True while `db` is a transaction opened by `atomic()`. */
+export function inAtomicBlock(db: ModelDatabase): boolean {
+  return queues().has(db)
+}

@@ -43,6 +43,8 @@ Put them in **`apps/web/.env`**: start from the template with `cp apps/web/.env.
 | `NUXT_KNIT_TASKS_BACKEND` | `immediate` | `immediate` (run on enqueue) · `database` (`knit_task` queue with retries) |
 | `NUXT_KNIT_TASKS_SERVER_WORKER` | `always` | Whether the web server also processes the database queue: `always` · `dev` · `never` |
 | `NUXT_KNIT_TASKS_POLL_INTERVAL` / `_MAX_ATTEMPTS` / `_RETRY_DELAY` | `1000` ms / `3` / `10` s | Queue polling and retry policy |
+| `NUXT_KNIT_REALTIME_BACKEND` | `memory` | `memory` (one process) · `postgres` (LISTEN/NOTIFY on `DATABASE_URL`, for several instances or a separate worker); see [Realtime](realtime.md) |
+| `NUXT_KNIT_REALTIME_HEARTBEAT` / `_HISTORY` / `_MAX_PAYLOAD` / `_MAX_CHANNELS` | `25` s / `200` / `65536` bytes / `20` | Keep-alive interval, messages kept for SSE `Last-Event-ID` replay, largest message, channels per connection |
 | `NUXT_KNIT_CACHE_DRIVER` | `memory` | `memory` · `fs` · `redis` |
 | `NUXT_KNIT_CACHE_BASE` / `_URL` / `_TTL` | `.data/cache` / — / `300` | fs directory, Redis URL, default TTL (seconds) |
 | `NUXT_KNIT_STORAGE_DRIVER` | `fs` | `fs` (`apps/web/.data/uploads`) · `s3` (any S3-compatible bucket) |

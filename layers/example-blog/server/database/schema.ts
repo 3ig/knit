@@ -2,6 +2,7 @@ import { relations } from 'drizzle-orm'
 import { boolean, index, integer, pgTable, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core'
 import { fileColumn } from '@framework/core/fields'
 import { defineModelMeta, signals, ValidationError } from '@framework/core/models'
+import { broadcastModel } from '@framework/core/realtime'
 import { user } from '@framework/core/schema'
 
 export const category = pgTable('blog_category', {
@@ -142,6 +143,15 @@ signals.preSave.connect(post, ({ instance }) => {
 })
 signals.preSave.connect(comment, ({ instance }) => {
   if (typeof instance.body === 'string') instance.body = instance.body.trim()
+})
+
+// Realtime (Django Channels: a post_save receiver calling `group_send`): every comment write
+// through useModel (the site, the admin's "Approve selected", tasks) is published, after commit,
+// on `comments:post:<id>`. Who receives what is decided by `server/channels/comments.ts`.
+broadcastModel(comment, {
+  channel: row => `comments:post:${row.postId}`,
+  // Ids only: the page re-reads the list through the `comments` resource, which applies moderation.
+  serialize: row => ({ id: row.id, postId: row.postId, authorId: row.authorId, approved: row.approved }),
 })
 
 export type Category = typeof category.$inferSelect

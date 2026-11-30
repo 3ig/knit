@@ -6,13 +6,15 @@
  *   await posts.paginate({ where: { published: true } }, { page: 2 })
  *
  * Every write runs in a transaction: validation, `clean()`, `preSave`, the statement and
- * `postSave` either all succeed or nothing is written.
+ * `postSave` either all succeed or nothing is written. Receivers can defer work until the commit
+ * with `onCommit(db, fn)` (see `transaction.ts`).
  */
 import { and, asc, desc, eq, inArray, is, isNull, sql, SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { constraintToValidationError, DoesNotExistError, MultipleObjectsReturnedError, ValidationError } from './errors'
 import { getModelMeta, resolveModelDatabase } from './registry'
 import { signals } from './signals'
+import { atomic } from './transaction'
 import { columnsOf, primaryKeyOf } from './table'
 import type {
   FindOptions,
@@ -131,7 +133,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
 
   const run = async <R>(work: (tx: ModelDatabase) => Promise<R>): Promise<R> => {
     try {
-      return await db.transaction(tx => work(tx))
+      return await atomic(db, work)
     }
     catch (error) {
       throw constraintToValidationError(error, table) ?? error
