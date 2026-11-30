@@ -10,6 +10,7 @@ New to Knit? Read **[Getting started](getting-started.md)**. Coming from Django?
 | [Django → Knit](django.md) | Every Django feature and its Knit equivalent |
 | [Models & data](models.md) | Tables, migrations, `useModel`, validators, `clean()`, signals, Postgres |
 | [Resources & forms](resources.md) | `defineResource` REST APIs, permissions, scoping, OpenAPI, `useResource`, `<KnitModelForm>` |
+| [Rendering modes](rendering.md) | SSR by default; SPA per route, per path or per layer; prerender and caching |
 | [Admin](admin.md) | `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API |
 | [Auth & permissions](auth.md) | Users, staff, superusers, groups, permissions, `/accounts/*` pages |
 | [Internationalization](i18n.md) | Translations, locales per layer, translating models, the language switcher |

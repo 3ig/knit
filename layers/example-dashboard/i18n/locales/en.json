@@ -1,0 +1,12 @@
+{
+  "dashboard": {
+    "title": "Dashboard",
+    "badge": "Client-side rendered",
+    "intro": "This page is a SPA: the layer sets knit: { spa: true }, so it renders in your browser.",
+    "published": "Published posts",
+    "latest": "Latest post",
+    "browser": "Your browser",
+    "online": "online",
+    "offline": "offline"
+  }
+}

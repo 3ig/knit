@@ -128,6 +128,12 @@
     "thanksDescription": "Er ist für alle sichtbar, sobald ihn ein Moderator freigibt.",
     "updated": "Kommentar aktualisiert",
     "deleted": "Kommentar gelöscht",
-    "deleteFailed": "Der Kommentar konnte nicht gelöscht werden"
+    "deleteFailed": "Der Kommentar konnte nicht gelöscht werden",
+    "stats": {
+      "title": "Lesestatistik",
+      "summary": "{posts} Beiträge · {words} Wörter · etwa {minutes} Min. Lesezeit für alle",
+      "speed": "Ihre Lesegeschwindigkeit (Wörter pro Minute)",
+      "speedHelp": "Wird in diesem Browser gespeichert."
+    }
   }
 }

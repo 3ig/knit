@@ -1,0 +1,12 @@
+{
+  "dashboard": {
+    "title": "Panel",
+    "badge": "Renderizado en el cliente",
+    "intro": "Esta página es una SPA: la capa define knit: { spa: true }, así que se renderiza en tu navegador.",
+    "published": "Publicaciones publicadas",
+    "latest": "Última publicación",
+    "browser": "Tu navegador",
+    "online": "en línea",
+    "offline": "sin conexión"
+  }
+}

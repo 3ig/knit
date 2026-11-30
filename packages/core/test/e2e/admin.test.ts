@@ -232,6 +232,27 @@ describe('first run → admin API', () => {
     expect(english).toContain('Sign in with an admin account to continue.')
   })
 
+  it('renders SPA layers and opted-out routes in the browser, everything else on the server', async () => {
+    const visitor = createTestClient(url('/'))
+    // A client-rendered route ships an empty app root: <div id="__nuxt" …></div>.
+    const isShell = (html: string) => /<div id="__nuxt"[^>]*>\s*<\/div>/.test(html)
+
+    // Layer level: layers/example-dashboard sets knit: { spa: true }.
+    const dashboard = await visitor.get<string>('/dashboard')
+    expect(dashboard.status).toBe(200)
+    expect(isShell(dashboard.data)).toBe(true)
+    expect(dashboard.data).not.toContain('data-testid="post-count"')
+
+    // Route level: /blog/stats calls defineRouteRules({ ssr: false }).
+    const stats = await visitor.get<string>('/blog/stats')
+    expect(isShell(stats.data)).toBe(true)
+
+    // The rest of the blog is still server-rendered.
+    const blog = await visitor.get<string>('/blog')
+    expect(isShell(blog.data)).toBe(false)
+    expect(blog.data).toContain('feed.xml')
+  })
+
   it('serves the admin UI behind the login redirect', async () => {
     const anonymous = createTestClient(url('/'))
     const res = await anonymous.get('/admin')

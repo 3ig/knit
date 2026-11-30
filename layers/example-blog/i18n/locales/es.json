@@ -128,6 +128,12 @@
     "thanksDescription": "Será visible para todos cuando un moderador lo apruebe.",
     "updated": "Comentario actualizado",
     "deleted": "Comentario eliminado",
-    "deleteFailed": "No se pudo eliminar el comentario"
+    "deleteFailed": "No se pudo eliminar el comentario",
+    "stats": {
+      "title": "Estadísticas de lectura",
+      "summary": "{posts} publicaciones · {words} palabras · unos {minutes} min para leerlas todas",
+      "speed": "Tu velocidad de lectura (palabras por minuto)",
+      "speedHelp": "Se guarda en este navegador."
+    }
   }
 }

@@ -1,0 +1,16 @@
+{
+  "name": "@framework/example-dashboard",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./nuxt.config.ts",
+  "scripts": {
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@framework/core": "workspace:*"
+  },
+  "devDependencies": {
+    "nuxt": "^4.7.0"
+  }
+}

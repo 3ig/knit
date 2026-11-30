@@ -12,6 +12,7 @@ Every Django app is a Nuxt layer (`layers/<app>`), and your project (`apps/web`)
 | `admin.ts` | `kernel/schema-module.ts` | Imported at startup (Django's `admin.autodiscover()`) |
 | `server/tasks/*.ts` | `kernel/platform-module.ts` | `#framework/tasks` (worker, `runtask`, cron) |
 | `server/sitemaps/*.ts` | `kernel/platform-module.ts` | `#framework/sitemaps` → `/sitemap.xml` |
+| `knit: { spa: true }` in `nuxt.config.ts` | `kernel/rendering-module.ts` | `ssr: false` route rules for the layer's pages ([Rendering modes](rendering.md)) |
 | `commands/*.ts` | the CLI | `pnpm manage <name>` |
 | `server/database/seed.ts` | the CLI | `pnpm manage seed` |
 

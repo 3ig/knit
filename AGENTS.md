@@ -23,6 +23,7 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `packages/core/kernel/schema-module.ts` | Discovers layer schemas and `admin.ts`, generates `#framework/schema` / `#framework/admin`, declares the global `Framework.*` types |
 | `packages/core/kernel/platform.ts` + `platform-module.ts` | Discovers `server/tasks/*.ts` and `server/sitemaps/*.ts`, generates `#framework/tasks` / `#framework/sitemaps`, registers the `knit:scheduler` Nitro task |
 | `packages/core/kernel/discover.ts`, `kernel/settings.ts` | Pure discovery + barrel rendering, and `framework` settings from package.json (both shared with the CLI) |
+| `packages/core/kernel/rendering.ts` + `rendering-module.ts` | `knit: { spa: true }` layers → `ssr: false` route rules; enables `defineRouteRules` (inline route rules) |
 | **Data** | |
 | `packages/core/server/database/schema.ts` | Core tables: `auth_*` (BetterAuth + admin plugin), groups/permissions, `admin_log_entry`; re-exports `knit_task` |
 | `packages/core/server/lib/db.ts` | `createDatabase()` (PGlite, or node-postgres with `DATABASE_URL`), `FrameworkDatabase`, `closeDatabase()`, the PGlite-only process lock |

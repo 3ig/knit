@@ -24,6 +24,7 @@ export default defineNuxtConfig({
     resolveLocal('./kernel/schema-module.ts'),
     resolveLocal('./kernel/platform-module.ts'),
     resolveLocal('./kernel/resources-module.ts'),
+    resolveLocal('./kernel/rendering-module.ts'),
   ],
 
   /**

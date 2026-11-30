@@ -33,6 +33,7 @@ Every Django concept and where it lives in Knit. If you know Django, start here.
 | `SecurityMiddleware`, CSRF, clickjacking, CSP (6.0) | Built in: Origin/`Sec-Fetch-Site` CSRF guard, security headers, per-request CSP nonces |
 | Sitemaps, syndication feeds, `humanize` | `defineSitemap()`, `defineFeed()`, `naturaltime()` / `intcomma()` / … |
 | `TestCase`, test client, `manage.py test` | `createTestDatabase()`, `createTestClient()`, `defineFactory()`, `pnpm test` |
+| Server-rendered templates vs. a JS frontend | SSR by default; `knit: { spa: true }` per layer, `defineRouteRules({ ssr: false })` per page, `routeRules` for prerender/caching |
 | URLs, views, templates, middleware, static files | Nuxt: file-based pages and API routes, Vue components, route/server middleware, `public/` |
 
 What you get:
