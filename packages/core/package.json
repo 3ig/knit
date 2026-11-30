@@ -32,7 +32,10 @@
     "./feeds": "./server/lib/feeds/index.ts",
     "./files-types": "./shared/files.ts",
     "./kernel/platform": "./kernel/platform.ts",
-    "./fields": "./server/lib/storage/column.ts"
+    "./fields": "./server/lib/storage/column.ts",
+    "./resources": "./server/lib/resources/index.ts",
+    "./resources/types": "./shared/resources.ts",
+    "./kernel/resources": "./kernel/resources.ts"
   },
   "scripts": {
     "postinstall": "nuxt prepare",

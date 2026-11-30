@@ -27,6 +27,7 @@ That's all. On first run, Knit creates the database and applies migrations, and 
 | `DATABASES` (sqlite3 → postgresql) | PGlite by default; `DATABASE_URL=postgres://…` for a Postgres server |
 | `dumpdata` / `loaddata` / `flush`, data seeding | `pnpm manage dumpdata` / `loaddata` / `flush` / `seed` |
 | `shell` / `dbshell` / `inspectdb` / `check [--deploy]` | `pnpm manage shell` / `dbshell` / `inspectdb` / `check [--deploy]` |
+| Django REST Framework `ModelViewSet`, serializers, `ModelForm` | `defineResource(table, { permissions, scope, serialize })` → `/api/r/<slug>` + OpenAPI; `<KnitModelForm resource>`, `useResource()` |
 | `<app>/management/commands/*.py` | `<layer>/commands/*.ts` with `defineManageCommand()` |
 | `admin.py` + `admin.site.register` | `admin.ts` + `registerAdminModel(table, { ... })` |
 | `list_display`, `list_filter`, `date_hierarchy`, `actions`, `fieldsets`, `inlines`, `list_editable`, `raw_id_fields`, `filter_horizontal`, `view_on_site` | Same options in camelCase (`listFilter`, `dateHierarchy`, …) |
@@ -347,6 +348,34 @@ export default defineAppConfig({
   ui: { colors: { primary: 'emerald', neutral: 'slate' } },
 })
 ```
+
+## Public APIs and forms
+
+The admin is for staff. For your visitors, `defineResource()` publishes a table as a REST API (Django REST Framework's `ModelViewSet`) and `<KnitModelForm>` renders a form for it (Django's `ModelForm`). Put resources in `<layer>/server/resources/*.ts`:
+
+```ts
+// layers/example-blog/server/resources/comments.ts (excerpt)
+export default defineResource(comment, {
+  slug: 'comments',
+  readonlyFields: ['authorId', 'approved', 'createdAt', 'updatedAt'],
+  filterFields: ['postId'],
+  permissions: { list: 'public', create: 'authenticated', update: [isOwner('authorId'), 'blog.change_comment'] },
+  scope: ctx => (ctx.can('blog.change_comment') ? undefined : { approved: true }),
+  beforeCreate: (data, ctx) => ({ ...data, authorId: ctx.user!.id }),
+})
+```
+
+```vue
+<KnitModelForm resource="comments" :initial="{ postId: post.id }" :fields="['body']" @saved="refresh" />
+```
+
+- Endpoints under `/api/r/<slug>`: list (`?page`, `?perPage`, `?q`, `?sort`, filters), create, retrieve, `PATCH`, `DELETE`, plus `_schema` (form metadata) and `_choices/<field>` (foreign-key options, read through the target table's resource).
+- Permissions per action: `'public'`, `'authenticated'`, `'staff'`, `'superuser'`, `'blog.add_comment'`, or a function that can look at the row. Writes are denied until you allow them.
+- Writes go through `useModel`, so validators, `clean()` and signals apply; errors use the same 422 `data.issues` shape as the admin.
+- **OpenAPI 3.1** at `/api/r/openapi.json` (schemas from drizzle-zod) and a reference page at `/api/r/docs`.
+- `useResource<typeof comment>('comments')` gives typed, reactive `list()` plus `get`/`create`/`update`/`remove`.
+
+The blog's `/blog/[slug]` page shows comments built this way. Full guide: [docs/resources.md](docs/resources.md).
 
 ## Auth
 

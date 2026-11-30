@@ -50,6 +50,32 @@ export const postTag = pgTable(
   t => [uniqueIndex('blog_post_tag_post_tag_idx').on(t.postId, t.tagId)],
 )
 
+/**
+ * Reader comments (Django: a `Comment` model with `ForeignKey`s to the post and the user).
+ * Exposed publicly by `server/resources/comments.ts`; moderated in the admin.
+ */
+export const comment = pgTable(
+  'blog_comment',
+  {
+    id: serial('id').primaryKey(),
+    postId: integer('post_id').notNull().references(() => post.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    approved: boolean('approved').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  t => [index('blog_comment_post_id_idx').on(t.postId)],
+)
+
+export const commentRelations = relations(comment, ({ one }) => ({
+  post: one(post, { fields: [comment.postId], references: [post.id] }),
+  author: one(user, { fields: [comment.authorId], references: [user.id] }),
+}))
+
 export const tagRelations = relations(tag, ({ many }) => ({
   posts: many(postTag),
 }))
@@ -65,6 +91,7 @@ export const categoryRelations = relations(category, ({ many }) => ({
 
 export const postRelations = relations(post, ({ one, many }) => ({
   tags: many(postTag),
+  comments: many(comment),
   category: one(category, { fields: [post.categoryId], references: [category.id] }),
   author: one(user, { fields: [post.authorId], references: [user.id] }),
 }))
@@ -98,11 +125,26 @@ defineModelMeta(post, {
   },
 })
 
+defineModelMeta(comment, {
+  ordering: ['createdAt'],
+  validators: {
+    body: [(value) => {
+      const length = value?.trim().length ?? 0
+      if (value !== undefined && length < 2) return 'Write at least 2 characters.'
+      if (length > 2000) return 'Keep it under 2000 characters.'
+    }],
+  },
+})
+
 // Signals (Django: pre_save). Receivers run inside the write's transaction.
 signals.preSave.connect(post, ({ instance }) => {
   if (typeof instance.title === 'string') instance.title = instance.title.trim()
+})
+signals.preSave.connect(comment, ({ instance }) => {
+  if (typeof instance.body === 'string') instance.body = instance.body.trim()
 })
 
 export type Category = typeof category.$inferSelect
 export type Post = typeof post.$inferSelect
 export type Tag = typeof tag.$inferSelect
+export type Comment = typeof comment.$inferSelect

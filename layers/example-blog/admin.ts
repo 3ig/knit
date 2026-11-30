@@ -1,6 +1,7 @@
 import { inArray, sql } from 'drizzle-orm'
 import { manyToMany, registerAdminModel, tabularInline } from '@framework/core/admin'
-import { category, post, postTag, tag } from './server/database/schema'
+import { useModel, type ModelDatabase } from '@framework/core/models'
+import { category, comment, post, postTag, tag } from './server/database/schema'
 
 registerAdminModel(category, {
   icon: 'i-lucide-folder',
@@ -86,4 +87,40 @@ registerAdminModel(tag, {
   searchFields: ['name'],
   ordering: ['name'],
   displayField: 'name',
+})
+
+registerAdminModel(comment, {
+  icon: 'i-lucide-message-square',
+  listDisplay: ['body', 'postId', 'authorId', 'approved', 'createdAt'],
+  listFilter: ['approved', 'postId', 'createdAt'],
+  listEditable: ['approved'],
+  searchFields: ['body'],
+  ordering: ['-createdAt'],
+  displayField: 'body',
+  readonlyFields: ['createdAt', 'updatedAt'],
+  rawIdFields: ['authorId'],
+  help: {
+    approved: 'Only approved comments are shown to visitors.',
+    authorId: 'Set automatically for comments posted on the site.',
+  },
+  actions: [
+    {
+      name: 'approve',
+      label: 'Approve selected',
+      icon: 'i-lucide-check',
+      color: 'success',
+      // Through useModel, so comment validators and signals run as for any other write.
+      async handler({ ids, db }) {
+        const comments = useModel(comment, { db: db as unknown as ModelDatabase })
+        let approved = 0
+        for (const id of ids.map(Number)) {
+          const row = await comments.get(id)
+          if (row.approved) continue
+          await comments.update(id, { approved: true })
+          approved++
+        }
+        return { message: `Approved ${approved} comment${approved === 1 ? '' : 's'}` }
+      },
+    },
+  ],
 })

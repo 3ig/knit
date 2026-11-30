@@ -9,7 +9,7 @@ export default defineNuxtConfig({
 
   compatibilityDate: '2026-11-01',
 
-  modules: ['@nuxt/ui', resolveLocal('./kernel/schema-module.ts'), resolveLocal('./kernel/platform-module.ts')],
+  modules: ['@nuxt/ui', resolveLocal('./kernel/schema-module.ts'), resolveLocal('./kernel/platform-module.ts'), resolveLocal('./kernel/resources-module.ts')],
 
   css: [resolveLocal('./app/assets/css/main.css')],
 

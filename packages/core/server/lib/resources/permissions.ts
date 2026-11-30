@@ -1,0 +1,136 @@
+/**
+ * Permission resolution for resources (DRF: permission classes). Pure: everything comes from
+ * the context, so it is unit-tested without a server.
+ */
+import type { PgTable } from 'drizzle-orm/pg-core'
+import { accessHasPerm } from '../../../shared/auth'
+import type { ResourceAction } from '../../../shared/resources'
+import { ModelError } from '../models'
+import type { ResourceContext, ResourceRule } from './types'
+
+const WRITE_ACTIONS = new Set<ResourceAction>(['create', 'update', 'delete'])
+const ROW_ACTIONS = new Set<ResourceAction>(['retrieve', 'update', 'delete'])
+
+/** Reads are public unless configured; writes are denied unless configured. */
+export function defaultRule(action: ResourceAction): ResourceRule | null {
+  return WRITE_ACTIONS.has(action) ? null : 'public'
+}
+
+/** The configured rule for `action`, or its default (`null` = always denied). */
+export function ruleFor<T extends PgTable>(ctx: Pick<ResourceContext<T>, 'resource'>, action: ResourceAction): ResourceRule<T> | null {
+  const configured = ctx.resource.options.permissions?.[action] as ResourceRule<T> | undefined
+  return configured ?? (defaultRule(action) as ResourceRule<T> | null)
+}
+
+/** True if the rule (or any rule nested in it) is a function, i.e. may depend on `ctx.row`. */
+export function ruleIsDynamic<T extends PgTable>(rule: ResourceRule<T> | null): boolean {
+  if (rule === null) return false
+  if (typeof rule === 'function') return true
+  if (Array.isArray(rule)) return (rule as readonly ResourceRule<T>[]).some(r => ruleIsDynamic(r))
+  return false
+}
+
+/** Evaluates one rule. Arrays are "any of". Unknown strings without a dot deny. */
+export async function checkRule<T extends PgTable>(rule: ResourceRule<T> | null, ctx: ResourceContext<T>): Promise<boolean> {
+  if (rule === null) return false
+  if (typeof rule === 'function') return Boolean(await rule(ctx))
+  if (Array.isArray(rule)) {
+    for (const entry of rule as readonly ResourceRule<T>[]) {
+      if (await checkRule(entry, ctx)) return true
+    }
+    return false
+  }
+  const signedIn = Boolean(ctx.user)
+  switch (rule) {
+    case 'public':
+      return true
+    case 'authenticated':
+      return signedIn
+    case 'staff':
+      return signedIn && ctx.access.isStaff
+    case 'superuser':
+      return signedIn && ctx.access.isSuperuser
+    default:
+      return signedIn && typeof rule === 'string' && rule.includes('.') && accessHasPerm(ctx.access, rule)
+  }
+}
+
+/** Allowed only if every rule allows (Django: `permission_classes = [A, B]`). */
+export function allOf<T extends PgTable>(...rules: ResourceRule<T>[]): (ctx: ResourceContext<T>) => Promise<boolean> {
+  return async (ctx) => {
+    for (const rule of rules) {
+      if (!(await checkRule(rule, ctx))) return false
+    }
+    return true
+  }
+}
+
+/** Allowed if any rule allows (the same as passing an array). */
+export function anyOf<T extends PgTable>(...rules: ResourceRule<T>[]): ResourceRule<T> {
+  return rules
+}
+
+/**
+ * Row-level rule: the signed-in user owns the row (`row[field] === user.id`).
+ * Without a row (create, list, `_schema`) it is false.
+ * @example permissions: { update: isOwner('authorId'), delete: [isOwner('authorId'), 'blog.delete_comment'] }
+ */
+export function isOwner<T extends PgTable>(field: Extract<keyof T['$inferSelect'], string>): (ctx: ResourceContext<T>) => boolean {
+  return (ctx) => {
+    if (!ctx.user || !ctx.row) return false
+    return (ctx.row as Record<string, unknown>)[field] === ctx.user.id
+  }
+}
+
+/** 401 / 403 from a resource endpoint (an h3 error by duck typing, like the model errors). */
+export class ResourcePermissionError extends ModelError {
+  readonly statusCode: 401 | 403
+  readonly statusMessage: string
+
+  constructor(signedIn: boolean, action: ResourceAction, label: string) {
+    super(signedIn ? `You do not have permission to ${action} ${label}.` : 'Authentication required')
+    this.name = 'ResourcePermissionError'
+    this.statusCode = signedIn ? 403 : 401
+    this.statusMessage = this.message
+  }
+}
+
+/** 400 / 404 / 405 from a resource endpoint. */
+export class ResourceRequestError extends ModelError {
+  readonly statusMessage: string
+
+  constructor(readonly statusCode: 400 | 404 | 405, message: string) {
+    super(message)
+    this.name = 'ResourceRequestError'
+    this.statusMessage = message
+  }
+}
+
+/** Throws 401 (signed out) / 403 unless `ctx.action` is allowed for this context (and `ctx.row`). */
+export async function authorize(ctx: ResourceContext, label: string): Promise<void> {
+  if (!(await checkRule(ruleFor(ctx, ctx.action), ctx))) {
+    throw new ResourcePermissionError(Boolean(ctx.user), ctx.action, label)
+  }
+}
+
+/**
+ * The current user's permissions for every action, evaluated without a row (for `_schema`).
+ * A signed-in user gets `true` for retrieve/update/delete when a row-level rule might allow it.
+ */
+export async function describePermissions(
+  ctx: ResourceContext,
+): Promise<Record<ResourceAction, boolean>> {
+  const actions: ResourceAction[] = ['list', 'retrieve', 'create', 'update', 'delete']
+  const entries = await Promise.all(actions.map(async (action) => {
+    try {
+      const rule = ruleFor(ctx, action)
+      const allowed = await checkRule(rule, { ...ctx, action })
+      const maybe = !allowed && Boolean(ctx.user) && ROW_ACTIONS.has(action) && ruleIsDynamic(rule)
+      return [action, allowed || maybe] as const
+    }
+    catch {
+      return [action, false] as const
+    }
+  }))
+  return Object.fromEntries(entries) as Record<ResourceAction, boolean>
+}
