@@ -1,6 +1,6 @@
 import { inArray } from 'drizzle-orm'
 import { z } from 'zod'
-import type { AdminBulkDeleteResponse } from '../../../../shared/admin'
+import type { AdminBulkDeleteResponse, AdminRow } from '../../../../shared/admin'
 
 const bodySchema = z.object({
   ids: z.array(z.union([z.string(), z.number()])).min(1).max(500),
@@ -13,12 +13,7 @@ export default defineEventHandler(async (event): Promise<AdminBulkDeleteResponse
 
   const parsed = bodySchema.safeParse(await readBody(event))
   if (!parsed.success) throw createError({ statusCode: 400, statusMessage: 'Expected { ids: [...] }' })
-
-  const numeric = info.primaryColumn.dataType === 'number'
-  const ids = parsed.data.ids.map(id => (numeric ? Number(id) : String(id)))
-  if (numeric && ids.some(id => !Number.isInteger(id))) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid id in selection' })
-  }
+  const ids = parseAdminIds(parsed.data.ids, info.primaryColumn)
 
   if (model.tableName === 'auth_user') {
     const session = await requireAdmin(event)
@@ -27,14 +22,22 @@ export default defineEventHandler(async (event): Promise<AdminBulkDeleteResponse
     }
   }
 
+  let deleted: AdminRow[] = []
   try {
-    const deleted = await useDB()
+    deleted = (await useDB()
       .delete(model.table)
       .where(inArray(info.primaryColumn, ids))
-      .returning({ id: info.primaryColumn })
-    return { deleted: deleted.length }
+      .returning(info.columns)) as AdminRow[]
   }
   catch (error) {
     translateDbError(error, info)
   }
+
+  await adminLog(event, deleted.map(row => ({
+    model: info.meta.slug,
+    objectId: row[info.meta.primaryKey] as string | number,
+    objectRepr: adminRowRepr(info, row, row[info.meta.primaryKey]),
+    actionFlag: 'delete' as const,
+  })))
+  return { deleted: deleted.length }
 })

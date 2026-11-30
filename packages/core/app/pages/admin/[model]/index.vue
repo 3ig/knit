@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { BreadcrumbItem, ButtonProps, DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type {
+  AdminActionMeta,
+  AdminActionResponse,
   AdminBulkDeleteResponse,
   AdminFieldMeta,
   AdminListResponse,
   AdminModelMeta,
   AdminRow,
 } from '#framework/admin-types'
-import { AdminCellValue, NuxtLink, UButton, UDropdownMenu } from '#components'
+import { AdminCellValue, AdminEditableCell, NuxtLink, UButton, UDropdownMenu } from '#components'
 
 // Resolved by name like the Nuxt UI table examples: the typed import trips `h()`'s overloads.
 const UCheckbox = resolveComponent('UCheckbox')
@@ -39,6 +41,16 @@ const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const q = ref(search.value)
 const sort = ref<string | undefined>(typeof route.query.sort === 'string' ? route.query.sort : undefined)
 
+/** `listFilter` / `dateHierarchy` params (`f.<field>[__lookup]`), mirrored to the URL as-is. */
+function readFilters(): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(route.query)
+      .filter((e): e is [string, string] => e[0].startsWith('f.') && typeof e[1] === 'string' && e[1] !== ''),
+  )
+}
+const filters = ref<Record<string, string>>(readFilters())
+const activeFilterCount = computed(() => Object.keys(filters.value).length)
+
 const perPageItems = computed(() =>
   [...new Set([...PER_PAGE_OPTIONS, meta.value?.perPage ?? 25])].sort((a, b) => a - b).map(n => ({ label: `${n} / page`, value: n })),
 )
@@ -51,23 +63,51 @@ watch(search, (value) => {
     page.value = 1
   }, 250)
 })
-watch(perPage, () => {
+watch([perPage, filters], () => {
   page.value = 1
 })
-watch([page, perPage, q, sort], () => {
+watch([page, perPage, q, sort, filters], () => {
   void router.replace({
     query: {
       page: page.value > 1 ? page.value : undefined,
       perPage: perPage.value !== meta.value?.perPage ? perPage.value : undefined,
       q: q.value || undefined,
       sort: sort.value,
+      ...filters.value,
     },
   })
 })
 
+const listQuery = computed(() => ({ page: page.value, perPage: perPage.value, q: q.value || undefined, sort: sort.value, ...filters.value }))
 const { data: list, status, error: listError, refresh } = await useFetch<AdminListResponse>(() => `/api/_admin/${slug.value}`, {
-  query: { page, perPage, q, sort },
+  query: listQuery,
 })
+
+// ── Date hierarchy ──────────────────────────────────────────────────────────────────────────
+function selectDate(parts: { year?: number, month?: number, day?: number }): void {
+  const field = meta.value?.dateHierarchy
+  if (!field) return
+  const next = { ...filters.value }
+  for (const part of ['year', 'month', 'day'] as const) {
+    const value = parts[part]
+    if (value) next[`f.${field}__${part}`] = String(value)
+    else delete next[`f.${field}__${part}`]
+  }
+  filters.value = next
+}
+
+// ── Export (same filters, search and sort as the list) ──────────────────────────────────────
+function exportUrl(format: 'csv' | 'json'): string {
+  const params = new URLSearchParams({ format })
+  if (q.value) params.set('q', q.value)
+  if (sort.value) params.set('sort', sort.value)
+  for (const [key, value] of Object.entries(filters.value)) params.set(key, value)
+  return `/api/_admin/${slug.value}/_export?${params.toString()}`
+}
+const exportItems = computed<DropdownMenuItem[]>(() => [
+  { label: 'Export CSV', icon: 'i-lucide-file-spreadsheet', to: exportUrl('csv'), external: true, target: '_blank' },
+  { label: 'Export JSON', icon: 'i-lucide-file-json', to: exportUrl('json'), external: true, target: '_blank' },
+])
 
 const total = computed(() => list.value?.total ?? 0)
 const rangeStart = computed(() => (total.value === 0 ? 0 : (page.value - 1) * perPage.value + 1))
@@ -139,6 +179,58 @@ async function confirmDelete(): Promise<void> {
   }
 }
 
+// ── Admin actions (Django `actions`) ────────────────────────────────────────────────────────
+const pendingAction = ref<{ action: AdminActionMeta, ids: (string | number)[] } | null>(null)
+const runningAction = ref(false)
+const actionOpen = computed({
+  get: () => pendingAction.value !== null,
+  set: (open) => {
+    if (!open) pendingAction.value = null
+  },
+})
+
+const actionItems = computed<DropdownMenuItem[][]>(() => {
+  const m = meta.value
+  if (!m) return []
+  const groups: DropdownMenuItem[][] = []
+  if (m.actions.length) {
+    groups.push(m.actions.map(action => ({
+      label: action.label,
+      icon: action.icon,
+      color: action.color,
+      onSelect: () => askAction(action),
+    })))
+  }
+  if (m.permissions.delete) {
+    groups.push([{ label: 'Delete selected', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => askDelete(selectedRows.value) }])
+  }
+  return groups
+})
+
+function askAction(action: AdminActionMeta): void {
+  const ids = selectedRows.value.map(rowId)
+  if (!ids.length) return
+  if (action.confirm) pendingAction.value = { action, ids }
+  else void runAction(action, ids)
+}
+
+async function runAction(action: AdminActionMeta, ids: (string | number)[]): Promise<void> {
+  runningAction.value = true
+  try {
+    const url: string = `/api/_admin/${slug.value}/_actions/${action.name}`
+    const { message } = await $fetch<AdminActionResponse>(url, { method: 'POST', body: { ids } })
+    toast.add({ title: message, color: 'success', icon: action.icon ?? 'i-lucide-circle-check' })
+    pendingAction.value = null
+    await Promise.all([refresh(), refreshAdminIndex()])
+  }
+  catch (error) {
+    toast.add({ title: `${action.label} failed`, description: adminParseError(error).message, color: 'error', icon: 'i-lucide-circle-alert' })
+  }
+  finally {
+    runningAction.value = false
+  }
+}
+
 // ── Columns ─────────────────────────────────────────────────────────────────────────────────
 const fieldsByKey = computed(() => new Map((meta.value?.fields ?? []).map(f => [f.key, f])))
 
@@ -154,8 +246,11 @@ function sortIcon(key: string): string {
 
 function rowActions(row: AdminRow): DropdownMenuItem[][] {
   const m = meta.value!
+  const siteUrl = list.value?.siteUrls[String(rowId(row))]
   const items: DropdownMenuItem[][] = [[
     { label: m.permissions.update ? 'Edit' : 'View', icon: m.permissions.update ? 'i-lucide-pencil' : 'i-lucide-eye', to: editPath(row) },
+    { label: 'History', icon: 'i-lucide-history', to: `${editPath(row)}/history` },
+    ...(siteUrl ? [{ label: 'View on site', icon: 'i-lucide-external-link', to: siteUrl, target: '_blank' }] : []),
   ]]
   if (m.permissions.delete) {
     items.push([{ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => askDelete([row]) }])
@@ -186,6 +281,16 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
         }),
       cell: ({ row }) => {
         const value = row.original[field.key]
+        if (index > 0 && m.permissions.update && m.listEditable.includes(field.key)) {
+          return h(AdminEditableCell, {
+            field,
+            value,
+            slug: slug.value,
+            id: rowId(row.original),
+            rowLabel: rowLabel(row.original),
+            onSaved: () => refresh(),
+          })
+        }
         const cell = h(AdminCellValue, { field, value, relationLabel: list.value?.labels[field.key]?.[String(value)] })
         // Django-style: the first column links to the change form.
         return index === 0
@@ -226,13 +331,24 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
     meta: { class: { th: 'w-12', td: 'w-12 text-right' } },
   }
 
-  return [...(m.permissions.delete ? [selectColumn] : []), ...dataColumns, actionsColumn]
+  return [...(m.permissions.delete || m.actions.length ? [selectColumn] : []), ...dataColumns, actionsColumn]
 })
 
 // ── Empty state & keyboard shortcuts ────────────────────────────────────────────────────────
 const emptyActions = computed<ButtonProps[]>(() => {
   const m = meta.value
-  if (q.value) return [{ label: 'Clear search', icon: 'i-lucide-x', color: 'neutral', variant: 'outline', onClick: () => { search.value = '' } }]
+  if (q.value || activeFilterCount.value) {
+    return [{
+      label: 'Clear search and filters',
+      icon: 'i-lucide-x',
+      color: 'neutral',
+      variant: 'outline',
+      onClick: () => {
+        search.value = ''
+        filters.value = {}
+      },
+    }]
+  }
   if (m?.permissions.create) return [{ label: `Add first ${m.label.toLowerCase()}`, icon: 'i-lucide-plus', to: `/admin/${slug.value}/new` }]
   return []
 })
@@ -307,15 +423,30 @@ defineShortcuts({
             leave-active-class="transition duration-100"
             leave-to-class="opacity-0"
           >
-            <UButton
-              v-if="selectedRows.length"
-              color="error"
-              variant="soft"
-              icon="i-lucide-trash-2"
-              :label="`Delete ${selectedRows.length} selected`"
-              @click="askDelete(selectedRows)"
-            />
+            <div v-if="selectedRows.length" class="flex items-center gap-1.5">
+              <UDropdownMenu v-if="meta?.actions.length" :items="actionItems" :content="{ align: 'end' }">
+                <UButton
+                  color="primary"
+                  variant="soft"
+                  icon="i-lucide-zap"
+                  trailing-icon="i-lucide-chevron-down"
+                  :label="`Actions (${selectedRows.length})`"
+                  :loading="runningAction"
+                />
+              </UDropdownMenu>
+              <UButton
+                v-if="meta?.permissions.delete"
+                color="error"
+                variant="soft"
+                icon="i-lucide-trash-2"
+                :label="meta?.actions.length ? 'Delete' : `Delete ${selectedRows.length} selected`"
+                @click="askDelete(selectedRows)"
+              />
+            </div>
           </Transition>
+          <UDropdownMenu :items="exportItems" :content="{ align: 'end' }">
+            <UButton color="neutral" variant="ghost" icon="i-lucide-download" label="Export" class="hidden sm:inline-flex" />
+          </UDropdownMenu>
           <USelect
             v-model="perPage"
             :items="perPageItems"
@@ -327,9 +458,15 @@ defineShortcuts({
           />
         </template>
       </UDashboardToolbar>
+
+      <UDashboardToolbar v-if="meta?.listFilter.length" :ui="{ root: 'h-auto min-h-12' }">
+        <AdminFilterBar v-model="filters" :meta="meta" />
+      </UDashboardToolbar>
     </template>
 
     <template #body>
+      <AdminDateHierarchy v-if="list?.dateHierarchy" :data="list.dateHierarchy" @select="selectDate" />
+
       <UTable
         v-model:row-selection="rowSelection"
         :data="list?.items ?? []"
@@ -358,9 +495,9 @@ defineShortcuts({
           />
           <UEmpty
             v-else
-            :icon="q ? 'i-lucide-search-x' : meta?.icon"
-            :title="q ? 'No matches' : `No ${meta?.labelPlural.toLowerCase()} yet`"
-            :description="q ? `Nothing matches “${q}”.` : meta?.permissions.create ? `Create the first ${meta.label.toLowerCase()} to get started.` : undefined"
+            :icon="q || activeFilterCount ? 'i-lucide-search-x' : meta?.icon"
+            :title="q || activeFilterCount ? 'No matches' : `No ${meta?.labelPlural.toLowerCase()} yet`"
+            :description="q ? `Nothing matches “${q}”.` : activeFilterCount ? 'No rows match the active filters.' : meta?.permissions.create ? `Create the first ${meta.label.toLowerCase()} to get started.` : undefined"
             :actions="emptyActions"
             variant="naked"
             class="py-12"
@@ -382,6 +519,27 @@ defineShortcuts({
           show-edges
         />
       </div>
+
+      <UModal
+        v-model:open="actionOpen"
+        :title="pendingAction ? `${pendingAction.action.label}?` : ''"
+        :description="pendingAction ? `${pendingAction.ids.length} ${plural(pendingAction.ids.length)} selected.` : undefined"
+        :ui="{ footer: 'justify-end' }"
+      >
+        <template #body>
+          <p class="text-sm text-default">{{ pendingAction?.action.confirm }}</p>
+        </template>
+        <template #footer="{ close }">
+          <UButton color="neutral" variant="ghost" label="Cancel" @click="close" />
+          <UButton
+            :color="pendingAction?.action.color ?? 'primary'"
+            :icon="pendingAction?.action.icon"
+            :label="pendingAction?.action.label ?? 'Run'"
+            :loading="runningAction"
+            @click="pendingAction && runAction(pendingAction.action, pendingAction.ids)"
+          />
+        </template>
+      </UModal>
 
       <UModal
         v-model:open="deleteOpen"

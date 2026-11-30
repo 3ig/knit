@@ -1,8 +1,12 @@
-import { registerAdminModel } from './server/lib/admin'
-import { authGroup, user } from './server/database/schema'
+import { inArray } from 'drizzle-orm'
+import { AdminActionError, registerAdminModel } from './server/lib/admin'
+import { adminLogEntry, authGroup, session, user } from './server/database/schema'
+
+const isBanned = (row: { banned: boolean | null, banExpires: Date | null }): boolean =>
+  Boolean(row.banned) && (!row.banExpires || new Date(row.banExpires).getTime() > Date.now())
 
 // Users are created via sign-up or `pnpm manage createsuperuser` (BetterAuth owns password hashing),
-// so the generic admin only edits and deletes them.
+// so the generic admin only edits and deletes them. Account operations go through BetterAuth's admin API.
 registerAdminModel(user, {
   slug: 'users',
   icon: 'i-lucide-users',
@@ -13,13 +17,123 @@ registerAdminModel(user, {
   ordering: ['-createdAt'],
   displayField: 'email',
   readonlyFields: ['id', 'createdAt', 'updatedAt'],
+  listFilter: ['role', 'banned', 'emailVerified', 'createdAt'],
+  dateHierarchy: 'createdAt',
   widgets: { banReason: 'textarea' },
+  fieldsets: [
+    { title: 'Account', fields: ['email', 'name', 'image', 'emailVerified'] },
+    { title: 'Permissions', description: 'Roles decide what the user can do.', fields: ['role'] },
+    { title: 'Ban', description: 'Prefer the Ban / Unban buttons, which also end active sessions.', fields: ['banned', 'banReason', 'banExpires'], collapsible: true, collapsed: true },
+  ],
   help: {
     role: 'Comma-separated roles. `admin` = superuser (everything); `staff` = may enter this admin, limited by '
       + 'permissions. Assign groups and permissions at /admin/auth/users.',
     banned: 'Banned users cannot sign in.',
   },
   permissions: { create: false },
+  actions: [
+    {
+      name: 'revoke-sessions',
+      label: 'Sign out everywhere',
+      icon: 'i-lucide-log-out',
+      color: 'warning',
+      confirm: 'End every active session of the selected users? They will have to sign in again.',
+      async handler({ ids, db }) {
+        const removed = await db.delete(session).where(inArray(session.userId, ids.map(String))).returning({ id: session.id })
+        return { message: `Ended ${removed.length} session${removed.length === 1 ? '' : 's'}` }
+      },
+    },
+  ],
+  objectActions: [
+    {
+      name: 'set-password',
+      label: 'Set password',
+      icon: 'i-lucide-key-round',
+      inputs: [{ key: 'newPassword', label: 'New password', type: 'password', required: true, minLength: 8 }],
+      async handler({ id, input, auth, headers }) {
+        await auth.api.setUserPassword({ body: { userId: String(id), newPassword: String(input.newPassword) }, headers })
+        return { message: 'Password updated' }
+      },
+    },
+    {
+      name: 'ban',
+      label: 'Ban',
+      icon: 'i-lucide-ban',
+      color: 'error',
+      visible: row => !isBanned(row),
+      inputs: [
+        { key: 'reason', label: 'Reason', type: 'textarea', placeholder: 'Shown to the user when they try to sign in' },
+        { key: 'expires', label: 'Ban until', type: 'datetime', help: 'Leave empty for a permanent ban.' },
+      ],
+      async handler({ id, input, auth, headers, user: actor }) {
+        if (String(id) === actor.id) throw new AdminActionError('You cannot ban yourself.')
+        const expires = input.expires instanceof Date ? input.expires : undefined
+        if (expires && expires.getTime() <= Date.now()) throw new AdminActionError('“Ban until” must be in the future.')
+        await auth.api.banUser({
+          body: {
+            userId: String(id),
+            banReason: typeof input.reason === 'string' && input.reason ? input.reason : undefined,
+            banExpiresIn: expires ? Math.round((expires.getTime() - Date.now()) / 1000) : undefined,
+          },
+          headers,
+        })
+        return { message: expires ? `Banned until ${expires.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'Banned permanently' }
+      },
+    },
+    {
+      name: 'unban',
+      label: 'Unban',
+      icon: 'i-lucide-shield-check',
+      color: 'success',
+      visible: row => isBanned(row),
+      confirm: true,
+      async handler({ id, auth, headers }) {
+        await auth.api.unbanUser({ body: { userId: String(id) }, headers })
+        return { message: 'Ban lifted' }
+      },
+    },
+    {
+      name: 'revoke-sessions',
+      label: 'Sign out everywhere',
+      icon: 'i-lucide-log-out',
+      color: 'warning',
+      confirm: 'End all of this user’s active sessions?',
+      async handler({ id, auth, headers }) {
+        await auth.api.revokeUserSessions({ body: { userId: String(id) }, headers })
+        return { message: 'All sessions ended' }
+      },
+    },
+    {
+      name: 'impersonate',
+      label: 'Impersonate',
+      icon: 'i-lucide-venetian-mask',
+      color: 'primary',
+      visible: row => !isBanned(row),
+      confirm: 'Sign in as this user? You will leave the admin until you stop impersonating (from the banner on the site).',
+      async handler({ id, auth, headers, responseHeaders, user: actor }) {
+        if (String(id) === actor.id) throw new AdminActionError('You are already signed in as this user.')
+        const result = await auth.api.impersonateUser({ body: { userId: String(id) }, headers, returnHeaders: true })
+        for (const cookie of result.headers.getSetCookie()) responseHeaders.append('set-cookie', cookie)
+        return { message: 'Impersonating', redirect: '/' }
+      },
+    },
+  ],
+})
+
+// Django's LogEntry admin: read-only, filterable history of every admin write.
+registerAdminModel(adminLogEntry, {
+  slug: 'log-entries',
+  icon: 'i-lucide-history',
+  group: 'Administration',
+  label: 'Log entry',
+  labelPlural: 'Log entries',
+  listDisplay: ['actionTime', 'userId', 'actionFlag', 'model', 'objectRepr'],
+  searchFields: ['objectRepr', 'objectId', 'model'],
+  ordering: ['-actionTime'],
+  displayField: 'objectRepr',
+  listFilter: ['actionFlag', 'model', 'userId', 'actionTime'],
+  dateHierarchy: 'actionTime',
+  permissions: { create: false, update: false, delete: false },
 })
 
 // Django: django.contrib.auth.admin.GroupAdmin. Permissions are assigned at /admin/auth/groups.

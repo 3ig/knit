@@ -33,7 +33,7 @@ const text = computed(() => {
   />
   <NuxtTime v-else-if="field.widget === 'date'" :datetime="String(value)" date-style="medium" />
   <ULink
-    v-else-if="field.widget === 'relation' && field.relation?.model"
+    v-else-if="(field.widget === 'relation' || field.widget === 'rawId') && field.relation?.model"
     :to="`/admin/${field.relation.model}/${encodeURIComponent(String(value))}`"
     class="text-primary hover:underline"
   >

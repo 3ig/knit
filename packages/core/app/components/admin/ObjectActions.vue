@@ -1,0 +1,147 @@
+<script setup lang="ts">
+import type { AdminActionResponse, AdminObjectActionMeta } from '#framework/admin-types'
+
+/** Change-form buttons for `objectActions`, with an input/confirmation modal when needed. */
+const props = defineProps<{
+  actions: AdminObjectActionMeta[]
+  slug: string
+  id: string
+}>()
+const emit = defineEmits<{ done: [] }>()
+const toast = useToast()
+
+const active = ref<AdminObjectActionMeta | null>(null)
+const input = reactive<Record<string, unknown>>({})
+const running = ref(false)
+const modalError = ref('')
+const form = useTemplateRef('form')
+
+const open = computed({
+  get: () => active.value !== null,
+  set: (v) => {
+    if (!v) active.value = null
+  },
+})
+
+function start(action: AdminObjectActionMeta): void {
+  modalError.value = ''
+  for (const key of Object.keys(input)) delete input[key]
+  for (const i of action.inputs) input[i.key] = i.type === 'boolean' ? false : ''
+  if (action.inputs.length || action.confirm) active.value = action
+  else void run(action)
+}
+
+async function run(action: AdminObjectActionMeta): Promise<void> {
+  running.value = true
+  modalError.value = ''
+  form.value?.clear()
+  try {
+    const body: Record<string, unknown> = {}
+    for (const i of action.inputs) {
+      const value = input[i.key]
+      // `datetime-local` is local time; send an ISO instant.
+      body[i.key] = i.type === 'datetime' && typeof value === 'string' && value ? new Date(value).toISOString() : value
+    }
+    const url: string = `/api/_admin/${props.slug}/${encodeURIComponent(props.id)}/_object_actions/${action.name}`
+    const result = await $fetch<AdminActionResponse>(url, { method: 'POST', body: { input: body } })
+    active.value = null
+    toast.add({ title: result.message, color: 'success', icon: action.icon ?? 'i-lucide-circle-check' })
+    if (result.redirect) {
+      // Full navigation: the action may have changed the session (e.g. impersonation).
+      await navigateTo(result.redirect, { external: true })
+      return
+    }
+    emit('done')
+  }
+  catch (error) {
+    const { issues, message } = adminParseError(error)
+    const fieldIssues = issues.filter(i => i.path)
+    if (fieldIssues.length && active.value) form.value?.setErrors(fieldIssues.map(i => ({ name: i.path, message: i.message })))
+    else if (active.value) modalError.value = message
+    else toast.add({ title: `${action.label} failed`, description: message, color: 'error', icon: 'i-lucide-circle-alert' })
+  }
+  finally {
+    running.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="space-y-2">
+    <UButton
+      v-for="action in actions"
+      :key="action.name"
+      type="button"
+      :icon="action.icon"
+      :label="action.label"
+      :color="action.color"
+      variant="soft"
+      block
+      class="justify-start"
+      :loading="running && active === null"
+      @click="start(action)"
+    />
+
+    <UModal
+      v-model:open="open"
+      :title="active?.label"
+      :description="active?.inputs.length ? active?.confirm : undefined"
+      :ui="{ footer: 'justify-end' }"
+    >
+      <template #body>
+        <UForm
+          v-if="active?.inputs.length"
+          ref="form"
+          :state="input"
+          class="space-y-4"
+          @submit="active && run(active)"
+        >
+          <UAlert v-if="modalError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="modalError" />
+          <UFormField
+            v-for="field in active.inputs"
+            :key="field.key"
+            :name="field.key"
+            :label="field.label"
+            :required="field.required"
+            :help="field.help"
+          >
+            <USwitch v-if="field.type === 'boolean'" :model-value="Boolean(input[field.key])" @update:model-value="input[field.key] = $event" />
+            <UTextarea
+              v-else-if="field.type === 'textarea'"
+              :model-value="String(input[field.key] ?? '')"
+              @update:model-value="input[field.key] = $event"
+              :placeholder="field.placeholder"
+              :rows="3"
+              autoresize
+              class="w-full"
+            />
+            <UInput
+              v-else
+              :model-value="String(input[field.key] ?? '')"
+              @update:model-value="input[field.key] = $event"
+              :type="field.type === 'datetime' ? 'datetime-local' : field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text'"
+              :placeholder="field.placeholder"
+              :autocomplete="field.type === 'password' ? 'new-password' : undefined"
+              class="w-full"
+            />
+          </UFormField>
+          <button type="submit" class="hidden" aria-hidden="true" tabindex="-1" />
+        </UForm>
+        <template v-else>
+          <UAlert v-if="modalError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="modalError" class="mb-3" />
+          <p class="text-sm text-default">{{ active?.confirm }}</p>
+        </template>
+      </template>
+      <template #footer="{ close }">
+        <UButton color="neutral" variant="ghost" label="Cancel" @click="close" />
+        <UButton
+          :color="active?.color === 'neutral' ? 'primary' : active?.color"
+          :icon="active?.icon"
+          :label="active?.label ?? 'Run'"
+          :loading="running"
+          @click="active?.inputs.length ? form?.submit() : active && run(active)"
+        />
+      </template>
+    </UModal>
+  </div>
+</template>

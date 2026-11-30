@@ -1,50 +1,33 @@
-import { asc, count, desc, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { count, inArray } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import type { AdminListResponse, AdminRow } from '../../../../shared/admin'
 import { getAdminModel } from '../../../lib/admin'
+import { adminDateHierarchy, buildAdminOrderBy, buildAdminWhere } from '../../../lib/admin/filters'
 import { introspectModel, relationTargetKey } from '../../../lib/admin/introspect'
 
-const querySchema = z.object({
+const querySchema = z.looseObject({
   page: z.coerce.number().int().min(1).default(1),
   perPage: z.coerce.number().int().min(1).max(500).optional(),
   q: z.string().trim().max(200).optional(),
   sort: z.string().optional(),
 })
 
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, c => `\\${c}`)
-}
-
-/** Paginated, searchable, sortable list (Django changelist). */
+/** Paginated, searchable, sortable, filterable list (Django changelist). */
 export default defineEventHandler(async (event): Promise<AdminListResponse> => {
   const { model, info } = resolveAdminModel(event)
   const query = await getValidatedQuery(event, querySchema.parse)
   const { meta, columns } = info
   const perPage = query.perPage ?? meta.perPage
-  const db = useDB()
+  const db = useAdminDB()
 
-  let where: SQL | undefined
-  if (query.q && meta.searchFields.length) {
-    const pattern = `%${escapeLike(query.q)}%`
-    where = or(...meta.searchFields.map(key => ilike(sql`${columns[key]!}::text`, pattern)))
-  }
-
-  const ordering = query.sort ? [query.sort] : meta.ordering
-  const orderBy = ordering
-    .map((term) => {
-      const descending = term.startsWith('-')
-      const column = columns[descending ? term.slice(1) : term]
-      return column ? (descending ? desc(column) : asc(column)) : undefined
-    })
-    .filter((o): o is SQL => Boolean(o))
-
+  const where = buildAdminWhere(info, query)
   const [totalRow] = await db.select({ value: count() }).from(model.table).where(where)
   const items = (await db
     .select(columns)
     .from(model.table)
     .where(where)
-    .orderBy(...orderBy, asc(info.primaryColumn))
+    .orderBy(...buildAdminOrderBy(info, query.sort))
     .limit(perPage)
     .offset((query.page - 1) * perPage)) as AdminRow[]
 
@@ -67,5 +50,22 @@ export default defineEventHandler(async (event): Promise<AdminListResponse> => {
     labels[field.key] = Object.fromEntries(rows.map(r => [String(r.value), String(r.label)]))
   }
 
-  return { items, total: totalRow?.value ?? 0, page: query.page, perPage, labels }
+  const siteUrls: Record<string, string> = {}
+  const viewOnSite = model.config.viewOnSite
+  if (viewOnSite) {
+    for (const item of items) {
+      const url = viewOnSite(item)
+      if (url) siteUrls[String(item[meta.primaryKey])] = url
+    }
+  }
+
+  return {
+    items,
+    total: totalRow?.value ?? 0,
+    page: query.page,
+    perPage,
+    labels,
+    dateHierarchy: await adminDateHierarchy(db, model, info, query),
+    siteUrls,
+  }
 })

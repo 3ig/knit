@@ -38,7 +38,7 @@ describe('introspectModel', () => {
       authorId: 'relation',
     })
     const category = meta.fields.find(f => f.key === 'categoryId')!
-    expect(category.relation).toEqual({ model: 'blog_category', table: 'blog_category' })
+    expect(category.relation).toMatchObject({ model: 'blog_category', table: 'blog_category' })
     expect(category.label).toBe('Category')
     expect(meta.fields.find(f => f.key === 'authorId')!.relation?.model).toBe('users')
   })
@@ -64,7 +64,8 @@ describe('introspectModel', () => {
 
   it('requires a single-column primary key', () => {
     const pair = pgTable('test_pair', { a: integer('a').notNull(), b: text('b').notNull() }, t => [primaryKey({ columns: [t.a, t.b] })])
-    expect(() => introspectModel(registerAdminModel(pair))).toThrow(/single-column primary key/)
+    registerAdminModel(pair)
+    expect(() => introspectModel(getAdminModel('test_pair')!)).toThrow(/single-column primary key/)
   })
 })
 

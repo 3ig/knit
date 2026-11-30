@@ -56,7 +56,50 @@ watch(searchTerm, () => {
 
 onMounted(() => {
   if (props.field.widget === 'relation') void loadChoices()
+  if (props.field.widget === 'rawId') void loadRawLabel()
 })
+
+// Django `raw_id_fields`: a plain id input, the current row's label, and a lookup popover.
+const rawText = computed<string>({
+  get: () => (model.value === null || model.value === undefined ? '' : String(model.value)),
+  set: (v) => {
+    const trimmed = v.trim()
+    model.value = trimmed === '' ? null : props.field.relation?.numeric && /^-?\d+$/.test(trimmed) ? Number(trimmed) : trimmed
+  },
+})
+const rawLabel = ref<string | null>(null)
+const lookupOpen = ref(false)
+
+async function loadRawLabel(): Promise<void> {
+  const current = rawText.value
+  if (!target.value || !current) {
+    rawLabel.value = null
+    return
+  }
+  try {
+    const [match] = await $fetch<AdminChoice[]>(`/api/_admin/${target.value}/_choices`, { query: { ids: current, limit: 1 } })
+    rawLabel.value = match && String(match.value) === current ? match.label : 'Not found'
+  }
+  catch {
+    rawLabel.value = null
+  }
+}
+
+let rawTimer: ReturnType<typeof setTimeout> | undefined
+watch(rawText, () => {
+  if (props.field.widget !== 'rawId') return
+  clearTimeout(rawTimer)
+  rawTimer = setTimeout(loadRawLabel, 300)
+})
+
+watch(lookupOpen, (open) => {
+  if (open) void loadChoices()
+})
+
+function pickRaw(choice: AdminChoice): void {
+  model.value = choice.value
+  lookupOpen.value = false
+}
 </script>
 
 <template>
@@ -83,6 +126,41 @@ onMounted(() => {
     :placeholder="`Select ${field.label.toLowerCase()}…`"
     class="w-full"
   />
+
+  <div v-else-if="field.widget === 'rawId'" class="space-y-1">
+    <div class="flex gap-2">
+      <UInput v-model="rawText" :disabled="disabled" :placeholder="`${field.label} id`" class="w-full font-mono" />
+      <UPopover v-if="target" v-model:open="lookupOpen" :content="{ align: 'end' }">
+        <UButton type="button" icon="i-lucide-search" color="neutral" variant="outline" :disabled="disabled" :aria-label="`Look up ${field.label.toLowerCase()}`" />
+        <template #content>
+          <div class="w-72 space-y-2 p-2">
+            <UInput v-model="searchTerm" icon="i-lucide-search" size="sm" placeholder="Search…" autofocus class="w-full" :loading="loadingChoices" />
+            <div class="max-h-64 overflow-y-auto">
+              <UButton
+                v-for="choice in choices"
+                :key="String(choice.value)"
+                type="button"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                block
+                class="justify-between"
+                @click="pickRaw(choice)"
+              >
+                <span class="min-w-0 flex-1 truncate text-left">{{ choice.label }}</span>
+                <span class="max-w-20 shrink-0 truncate font-mono text-xs text-dimmed">{{ choice.value }}</span>
+              </UButton>
+              <p v-if="!choices.length && !loadingChoices" class="px-2 py-3 text-center text-xs text-muted">No matches</p>
+            </div>
+          </div>
+        </template>
+      </UPopover>
+    </div>
+    <p v-if="rawLabel" class="text-xs" :class="rawLabel === 'Not found' ? 'text-error' : 'text-muted'">
+      <UIcon :name="rawLabel === 'Not found' ? 'i-lucide-circle-alert' : 'i-lucide-link'" class="size-3 align-middle" />
+      {{ rawLabel }}
+    </p>
+  </div>
 
   <USelect
     v-else-if="field.widget === 'select'"

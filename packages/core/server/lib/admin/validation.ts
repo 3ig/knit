@@ -36,5 +36,8 @@ export function adminSchemas(table: PgTable, model: IntrospectedModel): { insert
 }
 
 export function toIssues(error: z.ZodError): AdminValidationIssue[] {
-  return error.issues.map(issue => ({ path: issue.path.map(String).join('.'), message: issue.message }))
+  return error.issues.map(issue => ({
+    path: issue.path.map(String).join('.'),
+    message: issue.code === 'invalid_type' && /received undefined$/.test(issue.message) ? 'This field is required.' : issue.message,
+  }))
 }
