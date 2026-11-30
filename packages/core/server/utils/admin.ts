@@ -1,7 +1,14 @@
 import type { H3Event } from 'h3'
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import type { AdminValidationIssue } from '../../shared/admin'
-import { getAdminModel, type RegisteredAdminModel } from '../lib/admin'
+import {
+  getAdminModel,
+  logAdminEntries,
+  type AdminActionUser,
+  type AdminDatabase,
+  type AdminLogInput,
+  type RegisteredAdminModel,
+} from '../lib/admin'
 import { introspectModel, type IntrospectedModel } from '../lib/admin/introspect'
 
 export interface ResolvedAdminModel {
@@ -67,4 +74,43 @@ export function translateDbError(error: unknown, info: IntrospectedModel): never
     current = (current as { cause?: unknown }).cause
   }
   throw error
+}
+
+/** `useDB()` typed for admin helpers and action handlers. */
+export function useAdminDB(): AdminDatabase {
+  return useDB() as unknown as AdminDatabase
+}
+
+/** The signed-in admin (cached per request by `getAuthSession`). */
+export async function adminActor(event: H3Event): Promise<AdminActionUser> {
+  const { user } = await requireAdmin(event)
+  return { id: user.id, email: user.email, name: user.name, role: user.role }
+}
+
+/** How a row is labelled in history and messages (Django: `str(obj)`). */
+export function adminRowRepr(info: IntrospectedModel, row: Record<string, unknown> | undefined, fallbackId: unknown): string {
+  const value = row?.[info.meta.displayField]
+  return value === null || value === undefined || value === '' ? `${info.meta.label} ${String(fallbackId)}` : String(value)
+}
+
+/** Writes history entries for the signed-in admin. */
+export async function adminLog(event: H3Event, entries: Omit<AdminLogInput, 'userId'>[]): Promise<void> {
+  const actor = await adminActor(event)
+  await logAdminEntries(useAdminDB(), entries.map(e => ({ ...e, userId: actor.id })))
+}
+
+/** Parses ids from a request body into the primary key's JS type. */
+export function parseAdminIds(raw: (string | number)[], column: PgColumn): (string | number)[] {
+  const numeric = column.dataType === 'number'
+  const ids = raw.map(id => (numeric ? Number(id) : String(id)))
+  if (numeric && ids.some(id => !Number.isInteger(id))) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid id in selection' })
+  }
+  return ids
+}
+
+/** Field keys whose values differ between two rows (dates compared by time). */
+export function adminChangedFields(before: Record<string, unknown>, after: Record<string, unknown>, keys: string[]): string[] {
+  const norm = (v: unknown): string => (v instanceof Date ? v.toISOString() : JSON.stringify(v ?? null))
+  return keys.filter(k => k in after && norm(before[k]) !== norm(after[k]))
 }

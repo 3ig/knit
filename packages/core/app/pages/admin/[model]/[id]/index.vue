@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import type { BreadcrumbItem } from '@nuxt/ui'
-import type { AdminModelMeta, AdminRow } from '#framework/admin-types'
+import type {
+  AdminFieldMeta,
+  AdminFormContext,
+  AdminInlineFormRow,
+  AdminInlineRow,
+  AdminModelMeta,
+  AdminRelatedPayload,
+  AdminRow,
+  AdminValidationIssue,
+} from '#framework/admin-types'
 
 // Remount when moving between records (e.g. "Save and add another") so all state resets.
 definePageMeta({ layout: 'admin', key: route => route.fullPath })
@@ -29,6 +38,11 @@ if (!isNew.value && recordError.value) {
   throw createError({ statusCode, statusMessage: adminErrorMessage(statusCode, `${meta.value.label} not found`), fatal: true })
 }
 
+// Inline rows, M2M selections, object actions and "View on site" for existing rows.
+const { data: context, refresh: refreshContext } = await useFetch<AdminFormContext>(() => `${recordUrl.value}/_form`, {
+  immediate: !isNew.value,
+})
+
 const label = computed(() => meta.value?.label.toLowerCase() ?? '')
 const title = computed(() => {
   if (!meta.value) return ''
@@ -45,18 +59,61 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => [
 
 // ── Form state & dirty tracking ─────────────────────────────────────────────────────────────
 const state = reactive<Record<string, unknown>>(adminInitialState(meta.value, record.value))
-const snapshot = ref(JSON.stringify(state))
-const dirty = computed(() => JSON.stringify(state) !== snapshot.value)
+const inlineRows = reactive<Record<string, AdminInlineFormRow[]>>({})
+const m2m = reactive<Record<string, (string | number)[]>>({})
 
-function resetState(row: AdminRow | null | undefined): void {
+let rowCounter = 0
+function initRelated(ctx: AdminFormContext | null | undefined): void {
+  for (const inline of meta.value?.inlines ?? []) {
+    const existing = (ctx?.inlines[inline.name] ?? []).map(row => ({
+      key: `pk-${String(row[inline.primaryKey])}`,
+      pk: row[inline.primaryKey] as string | number,
+      values: Object.fromEntries(inline.fields.map(f => [f.key, adminToFormValue(f, row[f.key])])),
+      deleted: false,
+    }))
+    const extra = Array.from({ length: inline.extra }, () => ({
+      key: `extra-${++rowCounter}`,
+      values: Object.fromEntries(inline.fields.map(f => [f.key, adminToFormValue(f, undefined)])),
+      deleted: false,
+    }))
+    inlineRows[inline.name] = [...existing, ...extra]
+  }
+  for (const relation of meta.value?.manyToMany ?? []) {
+    m2m[relation.name] = [...(ctx?.manyToMany[relation.name] ?? [])]
+  }
+}
+initRelated(context.value)
+
+const serialize = (): string => JSON.stringify({ state, inlineRows, m2m })
+const snapshot = ref(serialize())
+const dirty = computed(() => serialize() !== snapshot.value)
+
+function resetState(row: AdminRow | null | undefined, ctx?: AdminFormContext | null): void {
   if (!meta.value) return
   Object.assign(state, adminInitialState(meta.value, row))
-  snapshot.value = JSON.stringify(state)
+  initRelated(ctx)
+  snapshot.value = serialize()
 }
 
 const canEdit = computed(() => (isNew.value ? meta.value?.permissions.create : meta.value?.permissions.update) ?? false)
 const editableFields = computed(() => (meta.value?.fields ?? []).filter(f => !f.readonly))
 const readonlyFields = computed(() => (meta.value?.fields ?? []).filter(f => f.readonly))
+const fieldByKey = computed(() => new Map((meta.value?.fields ?? []).map(f => [f.key, f])))
+
+// Django `fieldsets`: titled (optionally collapsible) sections of editable fields.
+const sections = computed(() => (meta.value?.fieldsets ?? [])
+  .map((set, index) => ({
+    ...set,
+    index,
+    fields: set.fields.map(k => fieldByKey.value.get(k)).filter((f): f is AdminFieldMeta => Boolean(f && !f.readonly)),
+  }))
+  .filter(set => set.fields.length))
+const sectionOpen = reactive<Record<number, boolean>>(
+  Object.fromEntries((meta.value.fieldsets ?? []).map((set, i) => [i, !set.collapsed])),
+)
+
+const objectActions = computed(() =>
+  (meta.value?.objectActions ?? []).filter(a => context.value?.objectActions.includes(a.name)))
 
 const form = useTemplateRef('form')
 const formKey = ref(0)
@@ -69,6 +126,55 @@ for (const field of editableFields.value) {
     const touched = form.value?.dirtyFields as ReadonlySet<string> | undefined
     if (!touched?.has(field.key)) state[field.key] = adminSlugify(String(value ?? ''))
   })
+}
+
+// ── Related payload (inlines + many-to-many) ────────────────────────────────────────────────
+const hasRelated = computed(() => Boolean(meta.value?.inlines.length || meta.value?.manyToMany.length))
+
+/** Payload plus, per inline, the UI index of each sent row (server issues use the sent index). */
+function buildRelated(): { payload: AdminRelatedPayload, indexMap: Record<string, number[]>, issues: AdminValidationIssue[] } {
+  const payload: AdminRelatedPayload = { inlines: {}, manyToMany: {} }
+  const indexMap: Record<string, number[]> = {}
+  const issues: AdminValidationIssue[] = []
+  if (!meta.value) return { payload, indexMap, issues }
+  for (const inline of meta.value.inlines) {
+    const rows = inlineRows[inline.name] ?? []
+    const sent: { rows: AdminInlineRow[], deleted: (string | number)[] } = { rows: [], deleted: [] }
+    indexMap[inline.name] = []
+    rows.forEach((row, uiIndex) => {
+      if (row.deleted) {
+        if (row.pk !== undefined) sent.deleted.push(row.pk)
+        return
+      }
+      const built = adminBuildPayload({ ...meta.value!, fields: inline.fields }, row.values)
+      for (const issue of built.issues) issues.push({ path: `inlines.${inline.name}.${uiIndex}.${issue.path}`, message: issue.message })
+      indexMap[inline.name]!.push(uiIndex)
+      sent.rows.push({ pk: row.pk, values: built.payload })
+    })
+    payload.inlines![inline.name] = sent
+  }
+  for (const relation of meta.value.manyToMany) payload.manyToMany![relation.name] = [...(m2m[relation.name] ?? [])]
+  return { payload, indexMap, issues }
+}
+
+/** Maps server paths `inlines.<name>.<sentIndex>.<field>` back to UI row indexes. */
+function remapIssues(issues: AdminValidationIssue[], indexMap: Record<string, number[]>): AdminValidationIssue[] {
+  return issues.map((issue) => {
+    const match = /^inlines\.([^.]+)\.(\d+)\.(.+)$/.exec(issue.path)
+    if (!match) return issue
+    const [, name = '', index = '0', field = ''] = match
+    const uiIndex = indexMap[name]?.[Number(index)] ?? Number(index)
+    return { ...issue, path: `inlines.${name}.${uiIndex}.${field}` }
+  })
+}
+
+function showIssues(issues: AdminValidationIssue[]): void {
+  const fieldIssues = issues.filter(i => i.path)
+  form.value?.setErrors(fieldIssues.map(i => ({ name: i.path, message: i.message })))
+  // Open collapsed sections that contain an error.
+  for (const section of sections.value) {
+    if (section.fields.some(f => fieldIssues.some(i => i.path === f.key))) sectionOpen[section.index] = true
+  }
 }
 
 // ── Saving ──────────────────────────────────────────────────────────────────────────────────
@@ -85,19 +191,56 @@ async function save(): Promise<void> {
   form.value?.clear()
 
   const { payload, issues } = adminBuildPayload(meta.value, state)
-  if (issues.length) {
-    form.value?.setErrors(issues.map(i => ({ name: i.path, message: i.message })))
+  const related = hasRelated.value ? buildRelated() : undefined
+  const clientIssues = [...issues, ...(related?.issues ?? [])]
+  if (clientIssues.length) {
+    showIssues(clientIssues)
     formError.value = 'Please correct the errors below.'
     return
   }
 
   saving.value = true
   try {
+    // Validate child rows first so a bad inline never leaves a half-saved form.
+    if (related && meta.value.inlines.length) {
+      try {
+        await $fetch(`/api/_admin/${slug.value}/_validate_related`, { method: 'POST', body: related.payload })
+      }
+      catch (error) {
+        const parsed = adminParseError(error)
+        showIssues(remapIssues(parsed.issues, related.indexMap))
+        formError.value = parsed.issues.length ? 'Please correct the errors below.' : parsed.message
+        return
+      }
+    }
+
     const saved = await $fetch<AdminRow>(isNew.value ? `/api/_admin/${slug.value}` : recordUrl.value, {
       method: isNew.value ? 'POST' : 'PATCH',
       body: payload,
     })
-    snapshot.value = JSON.stringify(state) // nothing unsaved any more; lets the route guard pass
+    const savedId = encodeURIComponent(String(saved[meta.value.primaryKey]))
+
+    if (related) {
+      try {
+        const url: string = `/api/_admin/${slug.value}/${savedId}/_related`
+        await $fetch(url, { method: 'PUT', body: related.payload })
+      }
+      catch (error) {
+        const parsed = adminParseError(error)
+        if (isNew.value) {
+          // The parent exists now; continue on its change form so nothing else is lost.
+          toast.add({ title: `${meta.value.label} created, but related rows were not saved`, description: parsed.message, color: 'warning', icon: 'i-lucide-triangle-alert' })
+          snapshot.value = serialize()
+          await navigateTo(`/admin/${slug.value}/${savedId}`, { replace: true })
+          return
+        }
+        showIssues(remapIssues(parsed.issues, related.indexMap))
+        formError.value = parsed.issues.length ? 'Please correct the errors below.' : parsed.message
+        return
+      }
+    }
+
+    snapshot.value = serialize() // nothing unsaved any more; lets the route guard pass
     toast.add({
       title: `${meta.value.label} ${isNew.value ? 'created' : 'saved'}`,
       description: String(saved[meta.value.displayField] ?? ''),
@@ -121,18 +264,17 @@ async function save(): Promise<void> {
       }
     }
     else if (isNew.value) {
-      const newId = encodeURIComponent(String(saved[meta.value.primaryKey]))
-      await navigateTo(`/admin/${slug.value}/${newId}`, { replace: true })
+      await navigateTo(`/admin/${slug.value}/${savedId}`, { replace: true })
     }
     else {
-      await refreshRecord()
-      resetState(record.value)
+      await Promise.all([refreshRecord(), refreshContext()])
+      resetState(record.value, context.value)
     }
   }
   catch (error) {
     const { issues: serverIssues, message } = adminParseError(error)
     const fieldIssues = serverIssues.filter(i => i.path)
-    if (fieldIssues.length) form.value?.setErrors(fieldIssues.map(i => ({ name: i.path, message: i.message })))
+    if (fieldIssues.length) showIssues(fieldIssues)
     formError.value = serverIssues.find(i => !i.path)?.message
       ?? (fieldIssues.length ? 'Please correct the errors below.' : message)
   }
@@ -153,6 +295,12 @@ defineShortcuts({
   },
 })
 
+async function onObjectActionDone(): Promise<void> {
+  await Promise.all([refreshRecord(), refreshContext()])
+  resetState(record.value, context.value)
+  void refreshAdminIndex()
+}
+
 // ── Deleting ────────────────────────────────────────────────────────────────────────────────
 const confirmDelete = ref(false)
 const deleting = ref(false)
@@ -165,7 +313,7 @@ async function remove(): Promise<void> {
     const url: string = recordUrl.value
     await $fetch<{ deleted: boolean }>(url, { method: 'DELETE' })
     toast.add({ title: `${meta.value.label} deleted`, color: 'success', icon: 'i-lucide-trash-2' })
-    snapshot.value = JSON.stringify(state)
+    snapshot.value = serialize()
     confirmDelete.value = false
     void refreshAdminIndex()
     await navigateTo(`/admin/${slug.value}`)
@@ -197,6 +345,26 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       <AdminNavbar :breadcrumbs="breadcrumbs">
         <template #right>
           <UBadge v-if="dirty" color="warning" variant="subtle" icon="i-lucide-circle-dot" label="Unsaved" class="hidden sm:inline-flex" />
+          <template v-if="!isNew">
+            <UButton
+              :to="`/admin/${slug}/${encodeURIComponent(id)}/history`"
+              icon="i-lucide-history"
+              label="History"
+              color="neutral"
+              variant="ghost"
+              class="hidden sm:inline-flex"
+            />
+            <UButton
+              v-if="context?.siteUrl"
+              :to="context.siteUrl"
+              target="_blank"
+              icon="i-lucide-external-link"
+              label="View on site"
+              color="neutral"
+              variant="outline"
+              class="hidden sm:inline-flex"
+            />
+          </template>
           <UButton
             v-if="canEdit"
             icon="i-lucide-save"
@@ -219,7 +387,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         class="mx-auto grid w-full max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
         @submit="save"
       >
-        <div class="space-y-4">
+        <div class="min-w-0 space-y-4">
           <UAlert
             v-if="formError"
             color="error"
@@ -238,9 +406,33 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             description="Editing is disabled for this model in its admin.ts."
           />
 
-          <UCard :ui="{ body: 'space-y-6 sm:p-6' }">
+          <UCard
+            v-for="section in sections"
+            :key="section.index"
+            :ui="{ header: 'py-3 sm:px-6', body: section.collapsible && !sectionOpen[section.index] ? 'hidden' : 'space-y-6 sm:p-6' }"
+          >
+            <template v-if="section.title" #header>
+              <component
+                :is="section.collapsible ? 'button' : 'div'"
+                :type="section.collapsible ? 'button' : undefined"
+                class="flex w-full items-start justify-between gap-3 text-left"
+                :aria-expanded="section.collapsible ? sectionOpen[section.index] : undefined"
+                @click="section.collapsible && (sectionOpen[section.index] = !sectionOpen[section.index])"
+              >
+                <span>
+                  <span class="block text-sm font-semibold text-highlighted">{{ section.title }}</span>
+                  <span v-if="section.description" class="mt-0.5 block text-xs text-muted">{{ section.description }}</span>
+                </span>
+                <UIcon
+                  v-if="section.collapsible"
+                  name="i-lucide-chevron-down"
+                  class="mt-0.5 size-4 shrink-0 text-muted transition-transform"
+                  :class="sectionOpen[section.index] ? 'rotate-180' : ''"
+                />
+              </component>
+            </template>
             <UFormField
-              v-for="field in editableFields"
+              v-for="field in section.fields"
               :key="field.key"
               :name="field.key"
               :label="field.label"
@@ -250,8 +442,33 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             >
               <AdminFieldInput v-model="state[field.key]" :field="field" :disabled="!canEdit" />
             </UFormField>
-            <p v-if="!editableFields.length" class="text-sm text-muted">This model has no editable fields.</p>
           </UCard>
+          <UCard v-if="!sections.length">
+            <p class="text-sm text-muted">This model has no editable fields.</p>
+          </UCard>
+
+          <UCard v-if="meta?.manyToMany.length" :ui="{ header: 'py-3 sm:px-6', body: 'space-y-6 sm:p-6' }">
+            <template #header>
+              <h2 class="text-sm font-semibold text-highlighted">Relations</h2>
+            </template>
+            <UFormField
+              v-for="relation in meta.manyToMany"
+              :key="relation.name"
+              :name="`manyToMany.${relation.name}`"
+              :label="relation.label"
+              :help="relation.help"
+            >
+              <AdminManyToManyInput v-model="m2m[relation.name]!" :relation="relation" :disabled="!canEdit" />
+            </UFormField>
+          </UCard>
+
+          <AdminInlineTable
+            v-for="inline in meta?.inlines ?? []"
+            :key="inline.name"
+            v-model="inlineRows[inline.name]!"
+            :inline="inline"
+            :disabled="!canEdit"
+          />
         </div>
 
         <aside class="space-y-4 lg:sticky lg:top-0">
@@ -313,6 +530,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
                 @click="confirmDelete = true"
               />
             </template>
+          </UCard>
+
+          <UCard v-if="!isNew && objectActions.length" :ui="{ header: 'py-3 sm:px-5', body: 'sm:p-5' }">
+            <template #header>
+              <h2 class="text-sm font-semibold text-highlighted">Tools</h2>
+            </template>
+            <AdminObjectActions :actions="objectActions" :slug="slug" :id="id" @done="onObjectActionDone" />
           </UCard>
 
           <UCard v-if="!isNew && readonlyFields.length" :ui="{ header: 'py-3 sm:px-5', body: 'sm:p-5' }">

@@ -21,10 +21,10 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `packages/core/nuxt.config.ts` | Core layer config: modules, runtimeConfig, aliases |
 | `packages/core/kernel/schema-module.ts` | Nuxt module: discovers layer schemas and `admin.ts`, generates `#framework/schema` and `#framework/admin`, and declares the global `Framework.*` types |
 | `packages/core/kernel/discover.ts` | Pure discovery and barrel rendering, shared with the CLI |
-| `packages/core/server/database/schema.ts` | BetterAuth tables (`auth_*`), including the admin-plugin fields |
+| `packages/core/server/database/schema.ts` | BetterAuth tables (`auth_*`), including the admin-plugin fields, and `admin_log_entry` (admin history) |
 | `packages/core/server/lib/db.ts` | `createDatabase()` (PGlite + Drizzle) and the cross-process lock |
 | `packages/core/server/lib/auth.ts` | `createAuth()` (BetterAuth + drizzle adapter + `admin()` plugin) and `hasRole` |
-| `packages/core/server/lib/admin/` | `registry.ts` (registerAdminModel), `introspect.ts` (table → field metadata), `validation.ts` (drizzle-zod) |
+| `packages/core/server/lib/admin/` | `registry.ts` (registerAdminModel + option types, `tabularInline`, `manyToMany`, `AdminActionError`), `introspect.ts` (table → field/filter/fieldset/inline metadata), `filters.ts` (search, `f.*` filters, date hierarchy, ordering), `related.ts` (inline + M2M saves), `log.ts` (admin history), `validation.ts` (drizzle-zod) |
 | `packages/core/server/lib/migrations.ts` | `migrationStatus` / `applyMigrations` (same bookkeeping table as drizzle-kit), shared with the CLI |
 | `packages/core/server/lib/setup.ts` + `server/api/_framework/setup.*` | First-run state (`ready` / `needs-admin` / `needs-migrations` / `disabled`) and first-admin creation |
 | `packages/core/server/utils/ready.ts` + `server/middleware/00.framework-ready.ts` | Startup work (dev auto-migrate) that every request waits for; `frameworkToggle('dev'|'always'|'never')` |
@@ -34,7 +34,7 @@ Knit is a Django-inspired TypeScript meta-framework: Nuxt 4 layers act as Django
 | `packages/core/server/middleware/admin-guard.ts` | Requires the `admin` role for `/api/_admin/*` |
 | `packages/core/shared/admin.ts` | Metadata types shared by server and UI (`#framework/admin-types`) |
 | `packages/core/app/` | Admin UI: `layouts/admin.vue`, `pages/admin/**` (incl. `setup.vue` wizard), `components/admin/*`, `composables/useAuth.ts`, `composables/useAdmin.ts`, `middleware/admin-setup.global.ts` (runs first) + `admin.global.ts` |
-| `packages/core/admin.ts` | Core's own admin registrations (users) |
+| `packages/core/admin.ts` | Core's own admin registrations: users (with BetterAuth object actions: set password, ban/unban, sign out everywhere, impersonate) and the read-only log entries |
 | `packages/cli/src/` | `manage` CLI (citty): `project.ts` (loads Nuxt config, layers and `<app>/.env`), `drizzle.ts` (generated drizzle-kit config), `database.ts` (opens the DB with the merged schema), `commands/*` (startapp, makemigrations, migrate, showmigrations, createsuperuser, shell, check) |
 | `layers/example-blog/` | Reference app: schema, `admin.ts`, an API route |
 | `apps/web/` | The consuming project; extends core and the layers |
@@ -77,6 +77,10 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 - **New layer files** (a schema or `admin.ts`) are picked up on restart. Restart `pnpm dev` after adding one.
 - **Every layer runs `postinstall: nuxt prepare`.** A layer's `tsconfig.json` references its own `.nuxt/`, and Vite fails to transform the layer's files if that's missing. `startapp` adds the script and a `nuxt` devDependency.
 - **Generated barrels must be valid JavaScript** (no `as const` and no type syntax). In `nuxt build` the build dir moves to `node_modules/.cache/nuxt/.nuxt`, which Nitro neither transpiles nor treats as having side effects. Whatever imports a generated barrel must also *use* its export at runtime, or production drops it (see `server/plugins/admin-registry.ts`).
+- **Admin pages for one record live in `pages/admin/[model]/[id]/`** (`index.vue` is the change form, `history.vue` the history). A `[id].vue` next to an `[id]/` folder would turn the change form into a parent route.
+- **Admin writes must log.** New write endpoints call `adminLog(event, [...])` (server/utils/admin.ts) so history stays complete.
+- **List filters are whitelisted.** `buildAdminWhere` only honours `f.<field>` params for `listFilter` fields and the `dateHierarchy` field. Export, the list and the date bar share it, so they always agree.
+- **Testing in the shared browser:** auth cookies are per host, not per port, so two dev servers on `localhost` log each other out. Use a distinct host such as `http://<name>.localhost:<port>`.
 - **Route middleware redirect loops hang SSR** instead of erroring, because Nuxt follows middleware redirects internally on the server. Any public `/admin/*` page must be exempted in *both* `admin-setup.global.ts` and `admin.global.ts`.
 
 ## Verifying a change

@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm'
+import type { AdminRow } from '../../../../shared/admin'
 
 export default defineEventHandler(async (event) => {
   const { model, info } = resolveAdminModel(event)
@@ -12,15 +13,23 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  let deleted: AdminRow[] = []
   try {
-    const deleted = await useDB()
+    deleted = (await useDB()
       .delete(model.table)
       .where(eq(info.primaryColumn, id))
-      .returning({ id: info.primaryColumn })
-    if (!deleted.length) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
-    return { deleted: true }
+      .returning(info.columns)) as AdminRow[]
   }
   catch (error) {
     translateDbError(error, info)
   }
+  if (!deleted.length) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
+
+  await adminLog(event, [{
+    model: info.meta.slug,
+    objectId: id,
+    objectRepr: adminRowRepr(info, deleted[0], id),
+    actionFlag: 'delete',
+  }])
+  return { deleted: true }
 })

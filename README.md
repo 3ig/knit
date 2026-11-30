@@ -158,7 +158,7 @@ The admin lives at `/admin`. It reads each registered table with `getTableConfig
 | `timestamp` / `date` | Date-time / date picker |
 | `pgEnum` / `text({ enum })` | Select |
 | `json` / `jsonb` | JSON textarea |
-| Foreign key | Searchable select, with options loaded from the server |
+| Foreign key | Searchable select, with options loaded from the server (`rawIdFields`: id input + lookup) |
 
 ### `registerAdminModel(table, config)`
 
@@ -181,6 +181,52 @@ Field names are type-checked against the table, so an unknown field fails to com
 | `help` | `help_text` | Help text under each form field. |
 | `prepopulatedFields` | `prepopulated_fields` | Slug autofill, e.g. `{ slug: 'title' }`. |
 | `permissions` | `has_*_permission` | `{ create, update, delete }`. All default to `true`. |
+| `fields` | `fields` | Form field order. Listed fields come first, the rest follow in table order. |
+| `fieldsets` | `fieldsets` | `[{ title, description?, fields, collapsible?, collapsed? }]`: form sections. Fields not listed are left out of the form. |
+| `listFilter` | `list_filter` | Filter bar for boolean, enum, foreign-key (options from `_choices`), text (distinct values) and date (presets or a custom range) fields. Active filters show as chips and live in the URL (`?f.published=true&f.publishedAt__gte=2026-01-01`). |
+| `dateHierarchy` | `date_hierarchy` | A date/timestamp field for the year → month → day drill-down bar (`?f.<field>__year=2026&…__month=11`). |
+| `listEditable` | `list_editable` | Boolean, text, number and enum columns edited in place in the list. Each change is saved immediately (`PATCH`). The first column stays a link. |
+| `actions` | `actions` | `[{ name, label, icon?, confirm?, color?, handler({ ids, db, user }) => ({ message? }) }]`: bulk actions in the list's **Actions** menu. Throw `AdminActionError` to show a message. |
+| `objectActions` | object tools | Buttons on the change form for one row: `{ name, label, icon?, color?, confirm?, inputs?, visible?(row), handler({ id, row, db, user, input, auth, headers, responseHeaders }) => ({ message?, redirect? }) }`. `inputs` are asked for in a modal. |
+| `inlines` | `inlines` (`TabularInline`) | `[tabularInline(childTable, { fkField, fields?, extra?, label? })]`: child rows edited on the parent's change form (add, edit, delete), validated before and saved after the parent. |
+| `manyToMany` | `ManyToManyField` + `filter_horizontal` | `[manyToMany(joinTable, { sourceField, targetField, target, label?, help? })]`: a searchable multi-select on the change form. `target` must be registered. |
+| `viewOnSite` | `view_on_site` | `(row) => url \| null`: adds **View on site** to the change form and the row menu. |
+| `rawIdFields` | `raw_id_fields` | Foreign keys edited as a plain id input with a lookup popover and the current row's label. |
+| `autocompleteFields` | `autocomplete_fields` | Foreign keys with a searchable select. This is already the default for every foreign key. |
+
+```ts
+// layers/example-blog/admin.ts (excerpt)
+registerAdminModel(post, {
+  listFilter: ['published', 'categoryId', 'authorId', 'publishedAt'],
+  dateHierarchy: 'publishedAt',
+  listEditable: ['published'],
+  fieldsets: [
+    { title: 'Content', fields: ['title', 'slug', 'body'] },
+    { title: 'Advanced', fields: ['authorId'], collapsed: true },
+  ],
+  manyToMany: [manyToMany(postTag, { sourceField: 'postId', targetField: 'tagId', target: tag })],
+  viewOnSite: row => (row.published ? `/blog/${row.slug}` : null),
+  actions: [{
+    name: 'publish',
+    label: 'Publish selected',
+    async handler({ ids, db }) {
+      await db.update(post).set({ published: true }).where(inArray(post.id, ids.map(Number)))
+      return { message: `Published ${ids.length} posts` }
+    },
+  }],
+})
+registerAdminModel(category, {
+  inlines: [tabularInline(post, { fkField: 'categoryId', fields: ['title', 'slug', 'published'], extra: 1 })],
+})
+```
+
+### History
+
+Every admin write (create, change, delete, bulk delete, inline and many-to-many saves, actions) is recorded in `admin_log_entry` (Django's `LogEntry`): who, when, which object, and a JSON change message with the changed fields. The dashboard shows **Recent actions**, each change form links to its object's **History** page, and **Log entries** (under Administration) is a read-only, filterable list of all of it.
+
+### Users
+
+The users change form has buttons backed by BetterAuth's admin plugin: **Set password** (`setUserPassword`), **Ban** with a reason and an optional expiry, **Unban**, **Sign out everywhere** (`revokeUserSessions`) and **Impersonate** (`impersonateUser`). While impersonating, core's default layout and the admin login page show a banner with **Stop impersonating**. If your app overrides `layouts/default.vue`, render `<AdminImpersonationBanner />` in it.
 
 ### REST API
 
@@ -197,6 +243,15 @@ Every registered model gets these endpoints, all requiring the `admin` role:
 | `DELETE /api/_admin/:model/:id` | Delete one row |
 | `DELETE /api/_admin/:model` with body `{ ids }` | Bulk delete |
 | `GET /api/_admin/:model/_choices?q&ids` | `{ value, label }` options for foreign-key selects |
+| `GET /api/_admin/:model/_values?field` | Distinct values for a text `listFilter` |
+| `GET /api/_admin/:model/_export?format=csv\|json&q&sort&f.*` | The current filtered list as a CSV or JSON download |
+| `POST /api/_admin/:model/_actions/:action` with body `{ ids }` | Run a bulk action |
+| `GET /api/_admin/:model/:id/_form` | Change-form extras: inline rows, M2M ids, available object actions, site URL |
+| `POST /api/_admin/:model/_validate_related` | Validate inline rows before the parent is saved |
+| `PUT /api/_admin/:model/:id/_related` | Save inline rows and many-to-many selections |
+| `POST /api/_admin/:model/:id/_object_actions/:action` with body `{ input }` | Run an object action |
+| `GET /api/_admin/:model/:id/history` | The object's history |
+| `GET /api/_admin/_log?limit&model` | Recent actions across all models |
 
 Validation errors return **422** with `data.issues: [{ path, message }]`. Unique and foreign-key violations are reported against the offending field.
 

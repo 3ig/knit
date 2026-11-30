@@ -1,10 +1,16 @@
 <script setup lang="ts">
+import type { AdminLogResponse } from '#framework/admin-types'
+
 definePageMeta({ layout: 'admin' })
 useHead({ title: 'Dashboard' })
 
 const { data: index, models } = await useAdminIndex()
 const { user } = useAuth()
 const config = useAdminConfig()
+
+// Django's "Recent actions" box.
+const { data: recent } = await useFetch<AdminLogResponse>('/api/_admin/_log', { query: { limit: 10 } })
+const objectPath = (model: string, objectId: string): string => `/admin/${model}/${encodeURIComponent(objectId)}`
 
 const totalRecords = computed(() => models.value.reduce((sum, m) => sum + m.count, 0))
 
@@ -78,6 +84,51 @@ const tips = [
           title="No models registered"
           description="Call registerAdminModel() in a layer's admin.ts, then restart the dev server."
         />
+
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Recent actions</h2>
+            <ULink to="/admin/log-entries" class="text-xs text-muted hover:text-highlighted">View all</ULink>
+          </div>
+          <UCard :ui="{ body: 'p-0 sm:p-0' }">
+            <ul v-if="recent?.entries.length" class="divide-y divide-default">
+              <li v-for="entry in recent.entries" :key="entry.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
+                <AdminActionFlagBadge :flag="entry.actionFlag" class="mt-0.5 shrink-0" />
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm">
+                    <span v-if="entry.actionFlag === 'delete'" class="font-medium text-highlighted">{{ entry.objectRepr }}</span>
+                    <NuxtLink v-else :to="objectPath(entry.model, entry.objectId)" class="font-medium text-highlighted hover:text-primary">
+                      {{ entry.objectRepr }}
+                    </NuxtLink>
+                    <span class="text-muted"> · {{ entry.modelLabel }}</span>
+                  </p>
+                  <p class="truncate text-xs text-muted">
+                    <AdminLogMessage :entry="entry" /> · {{ entry.userLabel ?? 'Unknown user' }} ·
+                    <NuxtTime :datetime="entry.actionTime" relative />
+                  </p>
+                </div>
+                <UTooltip text="History">
+                  <UButton
+                    :to="`${objectPath(entry.model, entry.objectId)}/history`"
+                    icon="i-lucide-history"
+                    color="neutral"
+                    variant="ghost"
+                    size="sm"
+                    :aria-label="`History of ${entry.objectRepr}`"
+                  />
+                </UTooltip>
+              </li>
+            </ul>
+            <UEmpty
+              v-else
+              icon="i-lucide-history"
+              title="No actions yet"
+              description="Adds, changes, deletions and actions made in the admin show up here."
+              variant="naked"
+              class="py-8"
+            />
+          </UCard>
+        </section>
 
         <section class="space-y-3">
           <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Keyboard shortcuts</h2>

@@ -1,11 +1,13 @@
-import { registerAdminModel } from '@framework/core/admin'
-import { category, post } from './server/database/schema'
+import { inArray, sql } from 'drizzle-orm'
+import { manyToMany, registerAdminModel, tabularInline } from '@framework/core/admin'
+import { category, post, postTag, tag } from './server/database/schema'
 
 registerAdminModel(category, {
   icon: 'i-lucide-folder',
   label: 'Category',
   labelPlural: 'Categories',
   listDisplay: ['name', 'slug', 'createdAt'],
+  listEditable: ['slug'],
   searchFields: ['name', 'slug'],
   ordering: ['name'],
   displayField: 'name',
@@ -15,19 +17,72 @@ registerAdminModel(category, {
     slug: 'URL-friendly identifier. Filled in from the name while creating.',
     description: 'Optional. Shown on the category page.',
   },
+  // Django TabularInline: edit the category's posts on its change form.
+  inlines: [
+    tabularInline(post, { fkField: 'categoryId', fields: ['title', 'slug', 'published', 'publishedAt'], extra: 1 }),
+  ],
 })
 
 registerAdminModel(post, {
   icon: 'i-lucide-file-text',
   listDisplay: ['title', 'published', 'categoryId', 'publishedAt', 'updatedAt'],
+  listEditable: ['published'],
+  listFilter: ['published', 'categoryId', 'authorId', 'publishedAt'],
+  dateHierarchy: 'publishedAt',
   searchFields: ['title', 'slug', 'body'],
   ordering: ['-createdAt'],
   displayField: 'title',
   readonlyFields: ['createdAt', 'updatedAt'],
   prepopulatedFields: { slug: 'title' },
+  rawIdFields: ['authorId'],
+  fieldsets: [
+    { title: 'Content', fields: ['title', 'slug', 'body'] },
+    { title: 'Publishing', description: 'Controls when and where the post appears.', fields: ['published', 'publishedAt', 'categoryId'] },
+    { title: 'Advanced', fields: ['authorId'], collapsible: true, collapsed: true },
+  ],
   help: {
     slug: 'Used in the post URL. Filled in from the title while creating.',
     published: 'Only published posts appear on the site.',
     publishedAt: 'Shown as the post date. Leave empty to hide it.',
+    authorId: 'User id of the author. Use the search button to look one up.',
   },
+  manyToMany: [
+    manyToMany(postTag, { sourceField: 'postId', targetField: 'tagId', target: tag, label: 'Tags', help: 'Pick any number of tags.' }),
+  ],
+  viewOnSite: row => (row.published ? `/blog/${row.slug}` : null),
+  actions: [
+    {
+      name: 'publish',
+      label: 'Publish selected',
+      icon: 'i-lucide-send',
+      color: 'success',
+      async handler({ ids, db }) {
+        const rows = await db
+          .update(post)
+          .set({ published: true, publishedAt: sql`coalesce(${post.publishedAt}, now())` })
+          .where(inArray(post.id, ids.map(Number)))
+          .returning({ id: post.id })
+        return { message: `Published ${rows.length} post${rows.length === 1 ? '' : 's'}` }
+      },
+    },
+    {
+      name: 'unpublish',
+      label: 'Unpublish selected',
+      icon: 'i-lucide-eye-off',
+      color: 'warning',
+      confirm: 'Hide the selected posts from the site?',
+      async handler({ ids, db }) {
+        const rows = await db.update(post).set({ published: false }).where(inArray(post.id, ids.map(Number))).returning({ id: post.id })
+        return { message: `Unpublished ${rows.length} post${rows.length === 1 ? '' : 's'}` }
+      },
+    },
+  ],
+})
+
+registerAdminModel(tag, {
+  icon: 'i-lucide-tag',
+  listDisplay: ['name'],
+  searchFields: ['name'],
+  ordering: ['name'],
+  displayField: 'name',
 })

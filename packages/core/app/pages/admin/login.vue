@@ -40,6 +40,9 @@ async function onSubmit(): Promise<void> {
 
 <template>
   <div class="relative flex min-h-dvh flex-col items-center justify-center bg-default px-4 py-12">
+    <div class="absolute inset-x-0 top-0 z-10">
+      <AdminImpersonationBanner />
+    </div>
     <div
       aria-hidden="true"
       class="pointer-events-none absolute inset-x-0 top-0 h-96 bg-linear-to-b from-primary/10 to-transparent"

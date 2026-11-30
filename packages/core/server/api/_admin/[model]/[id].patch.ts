@@ -13,16 +13,32 @@ export default defineEventHandler(async (event): Promise<AdminRow> => {
     throw adminValidationError([{ path: '', message: 'No editable fields were provided.' }])
   }
 
+  const db = useDB()
+  const [before] = (await db.select(info.columns).from(model.table).where(eq(info.primaryColumn, id)).limit(1)) as AdminRow[]
+  if (!before) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
+
+  let row: AdminRow | undefined
   try {
-    const [row] = await useDB()
+    ;[row] = (await db
       .update(model.table)
       .set(parsed.data as Partial<typeof model.table.$inferInsert>)
       .where(eq(info.primaryColumn, id))
-      .returning(info.columns)
-    if (!row) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
-    return row as AdminRow
+      .returning(info.columns)) as AdminRow[]
   }
   catch (error) {
     translateDbError(error, info)
   }
+  if (!row) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
+
+  const changed = adminChangedFields(before, row, Object.keys(parsed.data))
+  if (changed.length) {
+    await adminLog(event, [{
+      model: info.meta.slug,
+      objectId: id,
+      objectRepr: adminRowRepr(info, row, id),
+      actionFlag: 'change',
+      changeMessage: { fields: changed },
+    }])
+  }
+  return row
 })
