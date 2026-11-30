@@ -1,0 +1,22 @@
+{
+  "name": "@framework/web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck"
+  },
+  "dependencies": {
+    "@framework/core": "workspace:*",
+    "@framework/example-blog": "workspace:*",
+    "nuxt": "^4.7.0"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.3.14"
+  }
+}

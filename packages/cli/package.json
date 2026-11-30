@@ -1,0 +1,27 @@
+{
+  "name": "@framework/cli",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "manage": "./src/index.ts"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "@electric-sql/pglite": "^0.6.1",
+    "@framework/core": "workspace:*",
+    "@nuxt/kit": "^4.7.0",
+    "citty": "^0.2.2",
+    "consola": "^3.4.2",
+    "drizzle-orm": "^0.45.4",
+    "pathe": "^2.0.3",
+    "drizzle-kit": "^0.31.11"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

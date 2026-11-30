@@ -1,0 +1,27 @@
+{
+  "name": "knit-framework",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "manage": "tsx packages/cli/src/index.ts",
+    "dev": "pnpm --filter @framework/web dev",
+    "build": "pnpm --filter @framework/web build",
+    "typecheck": "pnpm -r typecheck",
+    "check": "pnpm manage check"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  },
+  "framework": {
+    "app": "apps/web",
+    "layersDir": "layers",
+    "migrationsDir": "server/database/migrations"
+  }
+}

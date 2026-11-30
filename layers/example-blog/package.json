@@ -1,0 +1,17 @@
+{
+  "name": "@framework/example-blog",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./nuxt.config.ts",
+  "dependencies": {
+    "@framework/core": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  },
+  "scripts": {
+    "postinstall": "nuxt prepare"
+  },
+  "devDependencies": {
+    "nuxt": "^4.7.0"
+  }
+}

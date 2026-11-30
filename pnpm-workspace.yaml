@@ -1,0 +1,11 @@
+packages:
+  - packages/*
+  - layers/*
+  - apps/*
+
+allowBuilds:
+  esbuild: true
+  vue-demi: true
+  '@parcel/watcher': true
+  '@tailwindcss/oxide': true
+  unrs-resolver: true

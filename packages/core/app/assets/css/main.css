@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* Scan @framework/core's own components/pages (it lives outside the consuming app). */
+@source "../..";
