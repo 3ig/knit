@@ -39,7 +39,9 @@ const [minMajor = 0, minMinor = 4] = (option('min', '0.4') ?? '0.4').split('.').
 /** Files a version's site is rendered from. */
 const DOC_PATHS = ['docs', 'CHANGELOG.md', 'llms.txt', 'packages/core/package.json']
 /** Bump to invalidate every cached build (when the site changes in a way old builds must pick up). */
-const CACHE_FORMAT = 1
+// Bump when cached builds must be redone with today's site app, e.g. 2: the version banner reads
+// the live versions.json (builds made before it named the latest release they knew of).
+const CACHE_FORMAT = 2
 
 /** @param {string[]} gitArgs */
 const git = gitArgs => execFileSync('git', gitArgs, { cwd: repoRoot, encoding: 'utf8' }).trim()

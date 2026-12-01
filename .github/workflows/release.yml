@@ -1,6 +1,7 @@
 name: Release
 
-# Publishes @knit-framework/core, @knit-framework/cli and create-knit to npm when a version tag is pushed:
+# Publishes @knit-framework/core, @knit-framework/cli and create-knit to npm when a version tag is pushed,
+# then creates the GitHub release (notes from the version's CHANGELOG.md section) and rebuilds the site:
 #   node scripts/set-version.mjs 0.3.0 && git commit -am "Release 0.3.0" && git tag v0.3.0 && git push --follow-tags
 #
 # Uses npm trusted publishing (OIDC): no npm token is stored anywhere. Each package's settings on
@@ -14,7 +15,7 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: read
+  contents: write # to create the GitHub release
   id-token: write # the OIDC token npm trusted publishing exchanges for a one-time publish credential
   actions: write # to start the Site workflow once the release is out
 
@@ -36,6 +37,9 @@ jobs:
             v=$(node -p "require('./$p/package.json').version")
             [ "$v" = "$tag" ] || { echo "::error::$p is $v, tag is $tag (run node scripts/set-version.mjs $tag)"; exit 1; }
           done
+      # Before anything is published: a release can't go out without its CHANGELOG section.
+      - name: Release notes from CHANGELOG.md
+        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm manage check
@@ -76,6 +80,16 @@ jobs:
           done
           echo "::error::Not on npm after 15 minutes:$missing. Check npmjs.com for a staged release awaiting approval."
           exit 1
+      # The release page on GitHub. One that already exists (made by hand) is left as it is.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "The GitHub release $GITHUB_REF_NAME already exists; left as it is."
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Knit ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/release-notes.md" --latest
+          fi
       # The site's newest version is the newest tag: rebuild it now that the release exists.
       - name: Rebuild the documentation site
         env:

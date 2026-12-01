@@ -41,7 +41,7 @@ Open an issue with the steps to reproduce, what you expected, and what happened.
 1. Move the CHANGELOG's Unreleased entries under the new version, with the date. Mark changes that need action from users with **Upgrade note**.
 2. `node scripts/set-version.mjs 0.3.0`, then commit ("Release 0.3.0").
 3. `git tag v0.3.0 && git push --follow-tags`. The Release workflow checks that the versions match the tag, runs the checks and tests, and publishes the three packages to npm through **trusted publishing** (no stored token; each package on npmjs.com lists `3ig/knit` → `release.yml` as its trusted publisher, and npm adds provenance).
-4. Create the GitHub release from the changelog section.
+4. The workflow then creates the GitHub release, with notes from the version's CHANGELOG section (`node scripts/release-notes.mjs 0.3.0` previews them; the workflow refuses to publish without that section), and rebuilds the documentation site.
 
 ### First release (once)
 
