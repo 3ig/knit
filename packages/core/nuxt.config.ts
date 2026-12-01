@@ -84,7 +84,9 @@ export default defineNuxtConfig({
     experimental: { asyncContext: true, websocket: true },
     // PGlite ships WASM + data bundles that must be loaded from node_modules, not inlined.
     externals: {
-      external: ['@electric-sql/pglite'],
+      // OpenTelemetry is an optional peer (loaded only when telemetry is on): resolved at runtime,
+      // so a build without it installed still works.
+      external: ['@electric-sql/pglite', '@opentelemetry/api', '@opentelemetry/sdk-node', '@opentelemetry/exporter-trace-otlp-http'],
     },
   },
 

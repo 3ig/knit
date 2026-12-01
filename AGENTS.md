@@ -17,7 +17,8 @@ Don't read files to find out what exists. Ask Knit:
   - `knit_migrations`, `knit_migration_plan`, `knit_pending_migration_sql`, `knit_sqlmigrate`.
   - `knit_docs`: the guides, e.g. `{ "topic": "models" }`. Also as MCP resources: `knit://docs/{topic}`, `knit://describe`, `knit://agents`.
 - **Error codes:** an error with a code (`KNIT_E1203`) has a page that says why and how to fix it: read it with `knit_docs { "topic": "errors/KNIT_E1203" }` before changing code.
-  - Only when the server runs with `--allow-writes`: `knit_startapp`, `knit_generate`, `knit_makemigrations`, `knit_migrate`.
+  - With `pnpm dev` running: `knit_errors` (recent server errors with hints and codes), `knit_outbox` (sent emails, e.g. a reset link), `knit_tasks` (task runs and the queue).
+  - Only when the server runs with `--allow-writes`: `knit_startapp`, `knit_generate`, `knit_makemigrations`, `knit_migrate`. Each takes `dryRun: true` to see what it would do first.
 - **CLI:** `pnpm -s manage describe --json` (the same document; `--section <name>` for one part), `routes --json`, `openapi`, `check --json`, `showmigrations --json`, `runtask --json`. Commands that change things take `--json` too (`startapp`, `generate`, `makemigrations`, `migrate`, …). `-s` keeps pnpm's banner out of the JSON.
 - **Library docs:** the `nuxt`, `nuxt-ui` and `better-auth` MCP servers. Use them instead of guessing APIs.
 
@@ -51,7 +52,19 @@ Don't edit `packages/core` or `packages/cli` to build an app. Never edit generat
 - **UI strings** go through `t()`; a literal `{`, `}`, `@` or `|` in a locale message breaks the whole language.
 - **Logging:** `useLogger('scope')` in server code, never `console.*`.
 
-## 4. Change → verify loop
+## 4. Recipes
+
+Step-by-step procedures for common jobs. Claude Code loads them as skills; any other agent can read and follow the file:
+
+- Add or change a model: [`.claude/skills/knit-add-model/SKILL.md`](.claude/skills/knit-add-model/SKILL.md)
+- Add a public API and forms: [`.claude/skills/knit-add-api/SKILL.md`](.claude/skills/knit-add-api/SKILL.md)
+- Add a permission and grant it: [`.claude/skills/knit-add-permission/SKILL.md`](.claude/skills/knit-add-permission/SKILL.md)
+- Add or translate UI strings: [`.claude/skills/knit-add-translation/SKILL.md`](.claude/skills/knit-add-translation/SKILL.md)
+- Add a background or scheduled task: [`.claude/skills/knit-add-task/SKILL.md`](.claude/skills/knit-add-task/SKILL.md)
+- Write an end-to-end test: [`.claude/skills/knit-write-e2e-test/SKILL.md`](.claude/skills/knit-write-e2e-test/SKILL.md)
+- Deploy to production: [`.claude/skills/knit-deploy/SKILL.md`](.claude/skills/knit-deploy/SKILL.md)
+
+## 5. Change → verify loop
 
 ```bash
 pnpm -s manage check --json              # schema, admin field names, settings, layers, migrations (or MCP: knit_check)
@@ -70,7 +83,7 @@ pnpm manage test --unit                  # fast; pnpm test runs e2e too (builds 
 - **Tests:** `createTestDatabase`, `defineFactory`, `createTestClient` from `@knit-framework/core/testing`; app tests in `layers/<app>/test/*.test.ts`. See `docs/testing.md`.
 - **Admin or API changes:** sign in at `/admin` and try list, create (including a validation error), edit and delete.
 
-## 5. Gotchas
+## 6. Gotchas
 
 - **Relational queries need `relations()`.** `with: { author: true }` fails without a relation named `author`.
 - **Resources** must be *exported*. `_choices` for a foreign key goes through the target table's resource (no resource, no choices).

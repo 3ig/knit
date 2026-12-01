@@ -16,7 +16,7 @@ function clearOutbox(): void;
 
 `import { clearOutbox } from '@knit-framework/core/mail'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L137)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L139)
 
 ### configureMail
 
@@ -28,7 +28,7 @@ function configureMail(settings: MailSettings): void;
 
 `import { configureMail } from '@knit-framework/core/mail'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L117)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L119)
 
 ### DEFAULT_FROM
 
@@ -40,7 +40,7 @@ const DEFAULT_FROM: "Knit <webmaster@localhost>"
 
 `import { DEFAULT_FROM } from '@knit-framework/core/mail'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L102)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L104)
 
 ### defineMailTemplate
 
@@ -72,7 +72,7 @@ const welcome = defineMailTemplate<{ name: string }>({
 await welcome.send('ada@example.com', { name: 'Ada' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L328)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L346)
 
 ### escapeMailHtml
 
@@ -84,7 +84,7 @@ function escapeMailHtml(value: string): string;
 
 `import { escapeMailHtml } from '@knit-framework/core/mail'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L344)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L362)
 
 ### getMailSettings
 
@@ -96,7 +96,7 @@ function getMailSettings(): MailSettings;
 
 `import { getMailSettings } from '@knit-framework/core/mail'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L127)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L129)
 
 ### getOutbox
 
@@ -108,7 +108,7 @@ function getOutbox(): readonly SentMail[];
 
 `import { getOutbox } from '@knit-framework/core/mail'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L132)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L134)
 
 ### MailAddress
 
@@ -120,7 +120,7 @@ type MailAddress = string;
 
 `import { MailAddress } from '@knit-framework/core/mail'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L13)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L15)
 
 ### MailBackend
 
@@ -132,7 +132,7 @@ type MailBackend = MailerConfig['backend'];
 
 `import { MailBackend } from '@knit-framework/core/mail'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L76)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L78)
 
 ### MailEnvConfig
 
@@ -154,7 +154,7 @@ interface MailEnvConfig {
 | `url?` | `string` |  | SMTP connection URL, e.g. `smtp://user:pass@smtp.example.com:587` or `smtps://…:465`. |
 | `from?` | `string` |  | Default sender. Empty: `DEFAULT_FROM`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L142)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L144)
 
 ### MailerConfig
 
@@ -177,7 +177,7 @@ type MailerConfig = {
 
 `import { MailerConfig } from '@knit-framework/core/mail'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L69)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L71)
 
 ### MailMessage
 
@@ -211,7 +211,7 @@ interface MailMessage {
 | `replyTo?` | `MailAddress` |  | The `Reply-To` address. |
 | `headers?` | `Record<string, string>` |  | Extra headers, e.g. `{ 'List-Unsubscribe': '<https://example.com/unsubscribe>' }`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L16)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L18)
 
 ### MailSettings
 
@@ -233,7 +233,7 @@ interface MailSettings {
 | `defaultFrom` | `MailAddress` |  | Sender used when a message has no `from`. |
 | `mailers` | `Record<string, MailerConfig> & { default: MailerConfig }` |  | Named mailers. `default` is used unless `sendMail(…, { using })` says otherwise. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L79)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L81)
 
 ### mailSettingsFrom
 
@@ -245,7 +245,7 @@ function mailSettingsFrom(config: MailEnvConfig): MailSettings;
 
 `import { mailSettingsFrom } from '@knit-framework/core/mail'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L152)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L154)
 
 ### MailTemplate
 
@@ -265,7 +265,7 @@ interface MailTemplate<P> {
 | `render` | `(props: P) => RenderedMail` |  | Renders the subject and bodies without sending (previews, tests). |
 | `send` | `( to: MailAddress | MailAddress[], props: P, overrides?: Omit<MailMessage, 'to' | 'subject' | 'text' | 'html'> & SendMailOptions, ) => Promise<SentMail>` |  | Renders and sends to `to`; `overrides` sets other message fields and the mailer (`using`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L308)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L326)
 
 ### MailTemplateDefinition
 
@@ -287,7 +287,7 @@ interface MailTemplateDefinition<P> {
 | `text` | `(props: P) => string` |  | Builds the plain-text body. |
 | `html?` | `(props: P) => string` |  | Builds the HTML alternative. Escape interpolated values with `escapeMailHtml()`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L298)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L316)
 
 ### RenderedMail
 
@@ -309,7 +309,7 @@ interface RenderedMail {
 | `text` | `string` |  | Plain-text body. |
 | `html?` | `string | undefined` |  | HTML alternative, when the template has one. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L288)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L306)
 
 ### sendMail
 
@@ -346,7 +346,7 @@ await sendMail({
 await sendMail({ to: 'ops@example.com', subject: 'Nightly report', text: report }, { using: 'bulk' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L231)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L233)
 
 ### SendMailOptions
 
@@ -364,7 +364,7 @@ interface SendMailOptions {
 | --- | --- | --- | --- |
 | `using?` | `string | undefined` | `'default'` | Name of the mailer to use. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L87)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L89)
 
 ### SentMail
 
@@ -404,7 +404,7 @@ interface SentMail {
 | `headers` | `Record<string, string>` |  | Extra headers. |
 | `date` | `Date` |  | When it was sent. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L38)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L40)
 
 ## `@knit-framework/core/mail/templates`
 

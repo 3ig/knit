@@ -74,6 +74,41 @@ await hasPerms(user, ['blog.view_post', 'blog.change_post'])
 
 Framework-agnostic helpers (for scripts and the CLI) live in `@knit-framework/core/permissions`: `syncPermissions`, `resolveAccess`, `userHasPerm`, `userHasPerms`, `setGroupPermissions`, `setUserGroups`, `setUserPermissions`, `addUserToGroup`, `removeUserFromGroup`, `permissionIds`.
 
+### Grant a permission in code
+
+To give a group or user permissions from a seed, a command or a script, turn the names into ids with `permissionIds()`, then grant them. `setGroupPermissions()` replaces the group's whole list, so it is safe to run twice:
+
+```ts
+// layers/blog/server/database/seed.ts
+import { eq } from 'drizzle-orm'
+import { defineSeed } from '@knit-framework/core/commands'
+import { addUserToGroup, permissionIds, setGroupPermissions } from '@knit-framework/core/permissions'
+import { authGroup, user } from '@knit-framework/core/schema'
+
+export default defineSeed(async ({ db }) => {
+  await db.insert(authGroup).values({ name: 'Editors' }).onConflictDoNothing()
+  const [editors] = await db.select().from(authGroup).where(eq(authGroup.name, 'Editors'))
+  await setGroupPermissions(db, editors!.id, await permissionIds(db, ['blog.change_post', 'blog.publish_post']))
+
+  const [bob] = await db.select().from(user).where(eq(user.email, 'bob@example.com'))
+  if (bob) await addUserToGroup(db, bob.id, editors!.id)
+})
+```
+
+Permission rows are created by the running server at startup, not by migrations. In a fresh database, start the server once before `pnpm manage seed`, or `permissionIds()` fails with [KNIT_E1903](errors/KNIT_E1903.md). `knit_describe` with `section: "models"` (or `pnpm -s manage describe --json --section models`) lists each model's `view`, `add`, `change` and `delete` permissions; custom ones are the `customPermissions` in its `admin.ts`.
+
+### Test a denied request
+
+Test permissions end to end with `createTestClient` from `@knit-framework/core/testing`: one client per user, and check one allowed and one denied request. Signed out and denied is a 401; signed in and denied is a 403:
+
+```ts
+expect((await admin.post('/api/r/shop-items', { name: 'Lamp' })).status).toBe(201)    // superuser
+expect((await user.post('/api/r/shop-items', { name: 'Chair' })).status).toBe(403)    // signed in, no shop.add_item
+expect((await anon.post('/api/r/shop-items', { name: 'Chair' })).status).toBe(401)    // signed out
+```
+
+[Testing: end-to-end tests](testing.md#end-to-end-tests) has the whole file, including creating the first admin and signing up a user.
+
 ### Typed permission names
 
 Every place that takes a permission autocompletes the model permissions of your project, derived
@@ -115,4 +150,5 @@ Sign-up sends a verification email. Set `NUXT_BETTER_AUTH_REQUIRE_EMAIL_VERIFICA
 
 - [Email](email.md)
 - [Admin](admin.md)
+- [Testing](testing.md)
 - [Security](security.md)

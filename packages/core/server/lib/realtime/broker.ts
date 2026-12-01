@@ -18,6 +18,7 @@ import type { RealtimeMessage } from './channels'
 import type { KnitChannelInput } from '../../../shared/knit-types'
 import { isValidChannelName } from '../../../shared/realtime'
 import { KnitError, type KnitErrorCode } from '../../../shared/errors'
+import { withSpan } from '../telemetry'
 
 /** The realtime backends: `memory` (one process) or `postgres` (`LISTEN/NOTIFY`, every process). */
 export type RealtimeBackendName = 'memory' | 'postgres'
@@ -220,7 +221,7 @@ export class RealtimeBroker {
     // The memory backend only needs the receiving side when someone listens; for postgres the
     // publisher does not have to listen at all (a worker process only sends).
     if (this.backend.name === 'memory') await this.start()
-    await this.backend.publish(message, encoded)
+    await withSpan(`realtime.publish ${channel}`, { 'knit.realtime.channel': channel, 'knit.realtime.event': event, 'knit.realtime.bytes': size, 'knit.realtime.backend': this.backend.name }, () => this.backend.publish(message, encoded), { kind: 'producer' })
     return message
   }
 

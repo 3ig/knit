@@ -3,11 +3,14 @@
 // Folders are kept (docs/reference/, docs/errors/, …); the screenshots and site assets stay behind.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { packageLink, rewriteLinks } from './doc-links.mjs'
+import { packageLink, REPO_BLOB_URL, repoUrl, rewriteLinks } from './doc-links.mjs'
 
 const source = new URL('../docs/', import.meta.url).pathname
 const target = join(process.cwd(), 'docs')
 const SKIP = new Set(['screenshots', 'assets'])
+// GitHub links point at this release's tag, so they match the docs (and code) of the installed version.
+const { version } = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8'))
+const ref = `v${version}`
 
 /** @param {string} dir @returns {string[]} files relative to `source` */
 function walk(dir) {
@@ -30,7 +33,11 @@ for (const file of walk(source)) {
   mkdirSync(join(dest, '..'), { recursive: true })
   const text = readFileSync(join(source, file), 'utf8')
   const from = `docs/${file.split('\\').join('/')}`
-  writeFileSync(dest, file.endsWith('.md') ? rewriteLinks(text, (link, kind) => packageLink(link, kind, from)) : text)
+  // The generated reference (reference/reference.json) links each symbol to its source on GitHub.
+  const output = file.endsWith('.md')
+    ? rewriteLinks(text, (link, kind) => packageLink(link, kind, from, ref))
+    : file.endsWith('.json') ? text.split(REPO_BLOB_URL).join(repoUrl('blob', ref)) : text
+  writeFileSync(dest, output)
   if (file.endsWith('.md')) count++
 }
-console.log(`Copied ${count} guides into ${target}`)
+console.log(`Copied ${count} guides into ${target} (GitHub links at ${ref})`)

@@ -17,7 +17,7 @@ Every public function, type, component, setting and command in Knit, generated f
 | [Files and storage](files.md) | File columns, uploads and storage drivers. |
 | [Cache](cache.md) | The cache behind `cached()` and `useCache()`. |
 | [Sitemaps and feeds](sitemaps-and-feeds.md) | Sitemap sources and RSS/Atom feeds. |
-| [Logging](logging.md) | Knit's logger and its settings. |
+| [Logging and telemetry](logging.md) | Knit's logger, and OpenTelemetry tracing (`withSpan`). |
 | [Security](security.md) | CSRF checks, security headers and Content-Security-Policy helpers. |
 | [Commands and seeds](commands.md) | Custom `pnpm manage` commands and seed files. |
 | [Testing](testing.md) | Test databases, factories and the HTTP test client. |

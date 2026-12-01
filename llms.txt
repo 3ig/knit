@@ -26,6 +26,7 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 - [Files & uploads](docs/files.md): `fileColumn`, uploads, disk/S3 storage
 - [Cache, messages & humanize](docs/utilities.md): `cached()`, flash messages, formatting helpers
 - [Sitemaps & feeds](docs/sitemaps-and-feeds.md): `/sitemap.xml`, RSS and Atom
+- [Observability](docs/observability.md): OpenTelemetry traces (NUXT_KNIT_TELEMETRY_ENABLED), what each span contains, `withSpan`
 - [Logging](docs/logging.md): LogLayer: pretty dev output, JSON in production, request logs, redaction
 - [Security](docs/security.md): CSRF, security headers, CSP
 - [Testing](docs/testing.md): Test databases, factories, the HTTP client, `pnpm test`

@@ -89,7 +89,8 @@ export default defineCommand({
     name: { type: 'positional', description: 'File name without extension, e.g. `order-items`', required: true },
     table: { type: 'string', description: `For ${TABLE_KINDS.join(', ')}: the model's export name in the app's schema, e.g. \`shopItem\` (default: the app's only model)` },
     resource: { type: 'string', description: 'For page with --table: slug of the resource to read (default: the app\'s resource for that table)' },
-    json: { type: 'boolean', description: 'Print `{ kind, app, files }` as JSON', default: false },
+    'dry-run': { type: 'boolean', description: 'Write nothing; print the file and its contents', default: false },
+    json: { type: 'boolean', description: 'Print `{ kind, app, files }` as JSON (with --dry-run: `{ kind, app, files, contents }`)', default: false },
   },
   async run({ args }) {
     const kind = parseKind(args.kind)
@@ -148,6 +149,13 @@ export default defineCommand({
       }
     }
 
+    if (args['dry-run']) {
+      assertNewFiles(layerDir, [path])
+      const file = relative(project.root, join(layerDir, path))
+      if (args.json) console.log(JSON.stringify({ kind, app: args.app, files: [file], contents: { [file]: contents }, dryRun: true }, null, 2))
+      else consola.log(`Would create ${file}:\n\n${contents}`)
+      return
+    }
     const files = writeNewFiles(layerDir, { [path]: contents }).map(file => relative(project.root, join(layerDir, file)))
     if (args.json) {
       console.log(JSON.stringify({ kind, app: args.app, files }, null, 2))

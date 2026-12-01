@@ -13,6 +13,8 @@ export interface KnitSettings {
   layersDir: string
   /** Migrations folder, relative to the app. */
   migrationsDir: string
+  /** The Knit version the project's template files match (written by create-knit and `knit upgrade`). */
+  template?: string
 }
 
 export const DEFAULT_SETTINGS: KnitSettings = {

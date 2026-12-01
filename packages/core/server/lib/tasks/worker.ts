@@ -185,7 +185,7 @@ export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
       return true
     }
     const started = Date.now()
-    const outcome = await executeTask(task, row.payload, { id: row.id, attempt: row.attempts })
+    const outcome = await executeTask(task, row.payload, { id: row.id, attempt: row.attempts, traceContext: row.traceContext })
     const ms = Date.now() - started
     if (outcome.ok) {
       await completeTask(options.db, row.id, outcome.result)

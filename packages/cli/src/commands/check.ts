@@ -90,6 +90,12 @@ export async function runProjectChecks(report: Report, options: { deploy: boolea
     if (layer.rootDir.split(/[\\/]/).includes('node_modules')) continue
     note(versionOf('@knit-framework/core', layer.rootDir), `@knit-framework/core in ${relative(project.root, layer.rootDir) || '.'}`)
   }
+  // The project's template files (skills, AGENTS.md, CI…) match an older Knit than the one installed.
+  const coreVersion = versionOf('@knit-framework/core', project.appDir)
+  const template = project.settings.template
+  if (template && coreVersion && template.split('.').slice(0, 2).join('.') !== coreVersion.split('.').slice(0, 2).join('.')) {
+    report('warn', `The project was set up for Knit ${template}, and ${coreVersion} is installed`, 'Run `pnpm manage upgrade` to apply the codemods and template updates for the versions in between.')
+  }
   if (knitVersions.size > 1) {
     report('warn', `Knit versions differ: ${[...knitVersions].map(([v, who]) => `${v} (${who.join(', ')})`).join('; ')}`, 'Run `pnpm up "@knit-framework/*" --latest` so every package uses the same version (docs/upgrading.md).', 'KNIT_E1111')
   }

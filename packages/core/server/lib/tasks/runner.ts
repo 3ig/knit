@@ -7,6 +7,8 @@ import { insertTask, rowToResult } from './queue'
 import type { EnqueueArgs, EnqueueOptions, KnitDynamicString, KnitTask, KnitTaskName, KnitTaskPayload, KnitTaskResult, QueueDatabase, TaskBackend, TaskContext, TaskDatabase, TaskResultInfo } from './types'
 import { formatLogArgs, getLogger } from '../logger'
 import { knitError } from '../../../shared/errors'
+import { recordRecent } from '../dev/recent'
+import { currentTraceCarrier, withSpan } from '../telemetry'
 
 const taskInfoLog = (...a: unknown[]): void => getLogger('tasks').info(formatLogArgs(a))
 const taskErrorLog = (...a: unknown[]): void => getLogger('tasks').error(formatLogArgs(a))
@@ -81,7 +83,7 @@ export type TaskOutcome = { ok: true, result: unknown } | { ok: false, error: st
 export async function executeTask(
   task: AnyTask,
   payload: unknown,
-  meta: { id: string | null, attempt: number },
+  meta: { id: string | null, attempt: number, traceContext?: Record<string, string> | null | undefined },
 ): Promise<TaskOutcome> {
   const rt = getTaskRuntime()
   const name = task.definition.name
@@ -98,13 +100,23 @@ export async function executeTask(
     enqueue: (next, nextPayload, options) => enqueueAny(next as string | AnyTask, nextPayload, options),
     log: (...args) => (rt.log ?? taskInfoLog)(`[task ${name}]`, ...args),
   }
-  try {
-    const result = await task.definition.run(jsonRoundTrip(payload), ctx)
-    return { ok: true, result: jsonRoundTrip(result) }
+  const started = Date.now()
+  const record = (outcome: TaskOutcome): TaskOutcome => {
+    recordRecent('tasks', { time: new Date(started).toISOString(), name, id: meta.id, attempt: meta.attempt, ok: outcome.ok, ms: Date.now() - started, ...(outcome.ok ? {} : { error: outcome.error }) })
+    return outcome
   }
-  catch (error) {
-    return { ok: false, error: errorMessage(error) }
-  }
+  // A span per run; a queued task continues the trace of the request that enqueued it.
+  return withSpan(`task ${name}`, { 'knit.task.name': name, 'knit.task.id': meta.id ?? undefined, 'knit.task.attempt': meta.attempt, 'knit.task.backend': rt.backend }, async (span) => {
+    try {
+      const result = await task.definition.run(jsonRoundTrip(payload), ctx)
+      return record({ ok: true, result: jsonRoundTrip(result) })
+    }
+    catch (error) {
+      span?.recordException(error instanceof Error ? error : String(error))
+      span?.setStatus({ code: 2, message: error instanceof Error ? error.message : String(error) })
+      return record({ ok: false, error: errorMessage(error) })
+    }
+  }, { kind: 'consumer', ...(meta.traceContext ? { parent: meta.traceContext } : {}) })
 }
 
 function maxAttemptsFor(task: AnyTask, options: EnqueueOptions | undefined, rt: TaskRuntimeOptions): number {
@@ -145,8 +157,10 @@ async function enqueueAny(task: string | AnyTask, payload?: unknown, options?: E
   const runAt = options?.runAt ?? new Date()
 
   if (rt.backend === 'database') {
-    const row = await insertTask(rt.db(), { name, payload: data, runAt: options?.runAt, maxAttempts: maxAttemptsFor(resolved, options, rt) })
-    return rowToResult(row)
+    return withSpan(`enqueue ${name}`, { 'knit.task.name': name }, async () => {
+      const row = await insertTask(rt.db(), { name, payload: data, runAt: options?.runAt, maxAttempts: maxAttemptsFor(resolved, options, rt), traceContext: currentTraceCarrier() })
+      return rowToResult(row)
+    }, { kind: 'producer' })
   }
 
   const delay = runAt.getTime() - Date.now()

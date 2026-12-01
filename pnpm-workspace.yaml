@@ -9,3 +9,5 @@ allowBuilds:
   '@parcel/watcher': true
   '@tailwindcss/oxide': true
   unrs-resolver: true
+  # Its install script only prints a notice; OpenTelemetry's exporter pulls it in.
+  protobufjs: false

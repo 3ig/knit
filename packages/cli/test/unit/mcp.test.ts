@@ -275,6 +275,15 @@ describe('MCP server (this repository, over stdio)', () => {
     expect(missing.isError).toBe(true)
   }, 60_000)
 
+  it('says when no dev server runs, instead of failing, for the dev-server tools', async () => {
+    for (const name of ['knit_errors', 'knit_outbox', 'knit_tasks']) {
+      const result = await client.callTool({ name, arguments: {} })
+      expect(result.isError, name).toBeFalsy()
+      // A dev server may be running on the developer's machine; either answer is valid.
+      expect(result.structuredContent, name).toMatchObject({ running: expect.any(Boolean) })
+    }
+  })
+
   it('serves the guides as Markdown resources', async () => {
     const { resourceTemplates } = await client.listResourceTemplates()
     expect(resourceTemplates.map(t => t.uriTemplate)).toContain('knit://docs/{+topic}')

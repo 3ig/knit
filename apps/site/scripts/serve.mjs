@@ -4,10 +4,12 @@
 //   NUXT_APP_BASE_URL=/knit/ node scripts/serve.mjs      → http://localhost:4173/knit/
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, join, normalize } from 'node:path'
+import { extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const root = join(fileURLToPath(new URL('..', import.meta.url)), '.output/public')
+// `--dir <folder>` serves another output, e.g. the merged versions from scripts/build-versions.mjs.
+const dirAt = process.argv.indexOf('--dir')
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)), (dirAt !== -1 && process.argv[dirAt + 1]) || '.output/public')
 const base = (process.env.NUXT_APP_BASE_URL ?? '/knit/').replace(/\/?$/, '/')
 const port = Number(process.env.PORT ?? 4173)
 

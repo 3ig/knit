@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { DatabaseLockedError } from '@knit-framework/core/db'
 import {
+  DEV_BRIDGE_RECENT_ROUTES,
   DEV_BRIDGE_ROUTE,
   DEV_BRIDGE_TOKEN_HEADER,
   devBridgeFile,
@@ -41,10 +42,10 @@ export function findDevBridge(project: { dataDir: string }): DevBridgeInfo | und
   }
 }
 
-async function callBridge<T>(info: DevBridgeInfo, method: 'GET' | 'POST'): Promise<T> {
+async function callBridge<T>(info: DevBridgeInfo, method: 'GET' | 'POST', route: string = DEV_BRIDGE_ROUTE): Promise<T> {
   let res: Response
   try {
-    res = await fetch(new URL(DEV_BRIDGE_ROUTE, info.url), { method, headers: { [DEV_BRIDGE_TOKEN_HEADER]: info.token } })
+    res = await fetch(new URL(route, info.url), { method, headers: { [DEV_BRIDGE_TOKEN_HEADER]: info.token }, signal: AbortSignal.timeout(10_000) })
   }
   catch (error) {
     throw knitError('KNIT_E2009', `The dev server at ${info.url} did not answer (${(error as Error).message}).`, { cause: error })
@@ -104,4 +105,13 @@ export function applyPendingMigrations(project: LoadedProject): Promise<{ result
     async db => ({ applied: await applyMigrations(db, project.migrationsDir) }),
     info => callBridge<DevBridgeMigrateResult>(info, 'POST'),
   )
+}
+
+/**
+ * What the running dev server did recently (errors, mail, task runs), or `undefined` when no dev
+ * server runs for this project. Read over the dev bridge; the data only exists in that process.
+ */
+export async function readDevServerRecent<T>(project: { dataDir: string }, kind: keyof typeof DEV_BRIDGE_RECENT_ROUTES): Promise<T | undefined> {
+  const info = findDevBridge(project)
+  return info ? callBridge<T>(info, 'GET', DEV_BRIDGE_RECENT_ROUTES[kind]) : undefined
 }

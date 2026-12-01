@@ -12,6 +12,11 @@ const slug = computed(() => {
 })
 const path = computed(() => `/docs/${slug.value}`)
 const asset = useAsset()
+const { docs } = useRuntimeConfig().public
+/** Older releases' pages can't be edited: they link to the file at the release's tag instead. */
+const source = computed(() => docs.channel === 'old'
+  ? { label: 'View on GitHub', icon: 'i-lucide-file-code', to: `${GITHUB_URL}/blob/${docs.ref}/${page.value?.stem}.md` }
+  : { label: 'Edit on GitHub', icon: 'i-lucide-pencil', to: `${GITHUB_URL}/edit/main/${page.value?.stem}.md` })
 
 // By stem (the file path, case kept): Content lowercases `path`, and error pages are `errors/KNIT_E1203`.
 const { data: page } = await useAsyncData(`guide-${slug.value}`, async () =>
@@ -50,9 +55,9 @@ usePageSeo({ title: page.value.title, description: page.value.description, path:
 
       <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
         <UButton
-          label="Edit on GitHub"
-          icon="i-lucide-pencil"
-          :to="`${GITHUB_URL}/edit/main/${page.stem}.md`"
+          :label="source.label"
+          :icon="source.icon"
+          :to="source.to"
           target="_blank"
           color="neutral"
           variant="link"

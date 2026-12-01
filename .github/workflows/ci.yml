@@ -30,10 +30,15 @@ jobs:
         env:
           NUXT_BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-0123456789
 
-  # The published experience: pack the packages, generate a project from them (with the examples),
-  # and typecheck it under the strictest settings, check and build it.
+  # The published experience: pack the packages and check projects made from them (with the
+  # examples, empty, and a 0.4.1 project upgraded), one job each so they run side by side.
   packages:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [examples, no-examples, upgrade]
+    name: packages (${{ matrix.variant }})
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -42,7 +47,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/verify-packages.mjs
+      - run: node scripts/verify-packages.mjs --only ${{ matrix.variant }}
 
   # The documentation site (apps/site) renders docs/*.md: a broken link between guides fails here.
   site:

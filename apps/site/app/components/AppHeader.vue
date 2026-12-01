@@ -27,6 +27,7 @@ const items = computed<NavigationMenuItem[]>(() => [
     <UNavigationMenu :items="items" variant="link" />
 
     <template #right>
+      <VersionSwitcher />
       <UContentSearchButton :collapsed="false" class="hidden lg:flex w-52" />
       <UContentSearchButton class="lg:hidden" />
       <UColorModeButton />

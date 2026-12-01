@@ -11,17 +11,10 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 | **A full tutorial.** Build the example blog step by step: models, admin, a public API, forms, permissions, a background task, live comments, tests, deployment. | The guides are reference material. A tutorial is how most people decide whether a framework fits them. | M |
 | **A cookbook.** Short, tested recipes: soft delete, slugs, image thumbnails, CSV import, webhooks, multi-step forms, a JSON API for a mobile app. | Recipes are the most searched-for kind of documentation, and the easiest for agents to apply. | M |
 
-## Run it anywhere
-
-| Proposal | Why it matters | Size |
-| --- | --- | --- |
-| **OpenTelemetry.** Traces for requests, queries, tasks and realtime messages, with the request id that logs already carry. | You can't operate what you can't see. | M |
-
 ## Catch mistakes earlier
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **`knit upgrade`.** Bumps the packages, runs codemods for breaking changes, generates the migration for Knit's own tables and prints what's left to do by hand. | Upgrades should be one command, especially before 1.0 while names still change. | M |
 | **Lint rules for Knit conventions.** Writes that bypass `useModel`, a resource with no explicit `fields`, a channel without `authorize`, a missing translation key. | Conventions that are only written in a guide get broken; a lint rule teaches at the moment of the mistake. | M |
 
 ## Built for agents
@@ -29,9 +22,6 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
 | **Agent evals in CI.** A fixed set of tasks ("add a model with an API and a test", "make this endpoint staff-only", "fix this failing migration") run by a coding agent against every release, with success rate and step count tracked over time. | "Good for agents" should be a number that can regress, not a claim. | L |
-| **More in the MCP server.** Recent server errors with their hints, the mail outbox, task queue state, and a dry-run mode for every write tool. | An agent that can see what the running app is doing fixes problems in one pass instead of three. | M |
-| **Skills for the common jobs.** Add a permission, add a translation, add a background task, write an e2e test, deploy. | Step-by-step recipes make agents faster and more consistent. | S |
-| **Versioned `llms.txt` and docs.** The docs an agent reads match the installed version. | Agents (and people) following newer docs against an older install is a common source of wrong code. | S |
 
 ## More batteries
 

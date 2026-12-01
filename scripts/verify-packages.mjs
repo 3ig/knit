@@ -1,32 +1,64 @@
 // Verifies the published experience end to end: packs @knit-framework/core, @knit-framework/cli and
-// create-knit, then generates two projects from the tarballs (with the example apps, and empty).
-// In each one it turns on the strictest TypeScript settings a project might use and runs what the
-// project's own CI runs (typecheck, lint, `knit check`, tests, a production build), then scaffolds
-// an app with `startapp` and `generate` and checks that the result still typechecks, lints and passes.
+// create-knit, then checks three projects made from the tarballs:
+//   examples     with the example apps: strict typecheck, lint, `knit check`, a production build,
+//                then `startapp` + `generate`, then typecheck, lint and tests again, and the
+//                commands that must work without a terminal;
+//   no-examples  the same on an empty project;
+//   upgrade      a project from the published create-knit 0.4.1, upgraded to the tarballs.
+// The three run in parallel, each logging to its own file (printed when one fails).
 //
-//   node scripts/verify-packages.mjs            (CI runs this on every push)
-//   node scripts/verify-packages.mjs --keep     (keep the generated projects to poke at)
-import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+//   node scripts/verify-packages.mjs                    (CI runs this on every push)
+//   node scripts/verify-packages.mjs --only upgrade     (one variant, in this terminal)
+//   node scripts/verify-packages.mjs --sequential       (all three, one after another, in this terminal)
+//   node scripts/verify-packages.mjs --keep             (keep the generated projects to poke at)
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repo = fileURLToPath(new URL('..', import.meta.url))
-const keep = process.argv.includes('--keep')
-const work = mkdtempSync(join(tmpdir(), 'knit-verify-'))
+const argv = process.argv.slice(2)
+const option = name => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined)
+const keep = argv.includes('--keep')
+const VARIANTS = ['examples', 'no-examples', 'upgrade']
+const only = option('--only')
+if (only && !VARIANTS.includes(only)) throw new Error(`--only takes one of: ${VARIANTS.join(', ')}`)
+// A variant started by the parallel parent shares its work folder and tarballs.
+const ownsWork = !option('--work')
+const work = option('--work') ?? mkdtempSync(join(tmpdir(), 'knit-verify-'))
 const tarballs = join(work, 'tarballs')
 const SECRET = { NUXT_BETTER_AUTH_SECRET: 'verify-only-secret-not-used-anywhere-0123456789' }
 
+/** How long each step took, for the summary at the end. */
+const timings = []
+function timed(label, fn) {
+  const started = Date.now()
+  try {
+    return fn()
+  }
+  finally {
+    timings.push({ label, ms: Date.now() - started })
+  }
+}
+
 function run(command, args, cwd, env = {}) {
-  console.log(`\n$ ${command} ${args.join(' ')}   (${cwd.replace(work, '<tmp>')})`)
-  execFileSync(command, args, { cwd, stdio: 'inherit', env: { ...process.env, ...env } })
+  const label = `${command} ${args.join(' ')}   (${cwd.replace(work, '<tmp>')})`
+  console.log(`\n$ ${label}`)
+  timed(label, () => execFileSync(command, args, { cwd, stdio: 'inherit', env: { ...process.env, ...env } }))
+}
+
+function printTimings(title) {
+  const total = timings.reduce((sum, t) => sum + t.ms, 0)
+  const slowest = [...timings].sort((a, b) => b.ms - a.ms).slice(0, 8)
+  console.log(`\n${title}: ${Math.round(total / 1000)}s in ${timings.length} steps. Slowest:`)
+  for (const t of slowest) console.log(`  ${String(Math.round(t.ms / 1000)).padStart(4)}s  ${t.label}`)
 }
 
 /** Runs `pnpm -s manage … --json` and parses stdout, which must be the JSON document and nothing else. */
 function manageJson(app, args, env = {}) {
   console.log(`\n$ pnpm -s manage ${args.join(' ')}   (${app.replace(work, '<tmp>')})`)
-  const stdout = execFileSync('pnpm', ['-s', 'manage', ...args], { cwd: app, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...env }, encoding: 'utf8' })
+  const stdout = timed(`pnpm -s manage ${args.join(' ')}`, () => execFileSync('pnpm', ['-s', 'manage', ...args], { cwd: app, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...env }, encoding: 'utf8' }))
   try {
     const value = JSON.parse(stdout)
     console.log(JSON.stringify(value))
@@ -41,11 +73,14 @@ function assert(condition, message) {
   if (!condition) throw new Error(`verify-packages: ${message}`)
 }
 
-/** Everything a generated project promises out of the box. */
-function checkProject(app) {
+/**
+ * Everything a generated project promises out of the box. The tests (whose end-to-end half builds
+ * the app) run once, after `startapp` and `generate`: that run covers the project's own tests too.
+ */
+function checkProject(app, { tests = true } = {}) {
   run('pnpm', ['typecheck'], app)
   run('pnpm', ['lint'], app)
-  run('pnpm', ['test'], app)
+  if (tests) run('pnpm', ['test'], app)
 }
 
 function verify(variant) {
@@ -64,7 +99,7 @@ function verify(variant) {
   assert(source.includes('  devtools: { enabled: true },'), 'apps/web/nuxt.config.ts changed shape; update this script')
   writeFileSync(config, source.replace('  devtools: { enabled: true },', strict))
 
-  checkProject(app)
+  checkProject(app, { tests: false })
   run('pnpm', ['manage', 'check'], app)
   run('pnpm', ['build'], app, SECRET)
 
@@ -124,15 +159,96 @@ function verifyNonInteractive(app) {
   assert(version === JSON.parse(readFileSync(join(repo, 'packages/cli/package.json'), 'utf8')).version, `knit --version printed "${version}"`)
 }
 
-try {
+/**
+ * `knit upgrade` on a real older project: one made by the published create-knit 0.4.1, with a
+ * pre-0.4 variable name added, bumped by hand to these tarballs (0.4.1 has no `upgrade` command),
+ * then upgraded with `--from 0.3.2`: the codemods run, the template version is recorded, and the
+ * project still typechecks and passes `check`.
+ */
+function verifyUpgrade() {
+  console.log('\n━━ upgrade from 0.4.1 ━━')
+  const app = join(work, 'upgrade')
+  run('pnpm', ['dlx', 'create-knit@0.4.1', app, '--no-examples'], work)
+  writeFileSync(join(app, 'apps/web/.env.example'), `${readFileSync(join(app, 'apps/web/.env.example'), 'utf8')}NUXT_FRAMEWORK_AUTO_MIGRATE=dev\n`)
+  run('git', ['commit', '-qam', 'a pre-0.4 name'], app)
+  const tgz = name => join(tarballs, execFileSync('ls', [tarballs], { encoding: 'utf8' }).split('\n').find(f => f.startsWith(name)))
+  // Overrides, not `pnpm up`: the CLI tarball depends on a core version that may not be on npm yet.
+  const workspace = join(app, 'pnpm-workspace.yaml')
+  writeFileSync(workspace, `${readFileSync(workspace, 'utf8').trimEnd()}\noverrides:\n  '@knit-framework/core': 'file:${tgz('knit-framework-core-')}'\n  '@knit-framework/cli': 'file:${tgz('knit-framework-cli-')}'\n`)
+  run('pnpm', ['install', '--no-frozen-lockfile'], app)
+  run('git', ['add', '-A'], app)
+  run('git', ['commit', '-qm', 'bump knit by hand'], app)
+  const report = manageJson(app, ['upgrade', '--from', '0.3.2', '--json'], { KNIT_UPGRADE_TARBALLS: tarballs })
+  assert(report.codemods.some(c => c.files.includes('apps/web/.env.example')), 'upgrade did not run the 0.4 codemods')
+  assert(readFileSync(join(app, 'apps/web/.env.example'), 'utf8').includes('NUXT_KNIT_AUTO_MIGRATE=dev'), 'upgrade did not rename NUXT_FRAMEWORK_AUTO_MIGRATE')
+  const version = JSON.parse(readFileSync(join(repo, 'packages/core/package.json'), 'utf8')).version
+  assert(JSON.parse(readFileSync(join(app, 'package.json'), 'utf8')).knit.template === version, 'upgrade did not record the template version')
+  run('pnpm', ['typecheck'], app)
+  run('pnpm', ['manage', 'check'], app)
+  const again = manageJson(app, ['upgrade', version, '--from', version, '--dry-run', '--json'], { KNIT_UPGRADE_TARBALLS: tarballs })
+  assert(again.codemods.length === 0, 'a second upgrade must find nothing to change')
+}
+
+function pack() {
   for (const pkg of ['core', 'cli', 'create-knit']) {
     run('pnpm', ['pack', '--pack-destination', tarballs], join(repo, 'packages', pkg))
   }
-  verifyNonInteractive(verify('examples'))
-  verify('no-examples')
-  console.log('\n✔ Generated projects (with and without the examples) install, typecheck (strict), lint, test, check and build, before and after `startapp` and `generate`.')
+}
+
+function runVariant(variant) {
+  if (variant === 'examples') verifyNonInteractive(verify('examples'))
+  else if (variant === 'no-examples') verify('no-examples')
+  else verifyUpgrade()
+}
+
+/** Runs each variant as a child process with its own log; resolves with the ones that failed. */
+async function runParallel() {
+  const results = await Promise.all(VARIANTS.map(variant => new Promise((resolve) => {
+    const log = join(work, `${variant}.log`)
+    const out = createWriteStream(log)
+    const started = Date.now()
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', variant, '--work', work], { stdio: ['ignore', 'pipe', 'pipe'] })
+    child.stdout.pipe(out)
+    child.stderr.pipe(out)
+    child.on('close', (code) => {
+      const seconds = Math.round((Date.now() - started) / 1000)
+      console.log(`${code === 0 ? '✔' : '✖'} ${variant} (${seconds}s)`)
+      resolve({ variant, code, log })
+    })
+  })))
+  for (const { variant, code, log } of results) {
+    const text = readFileSync(log, 'utf8')
+    // Each variant's own timing summary, and the tail of the log when it failed.
+    const summary = text.slice(text.lastIndexOf('\n' + variant + ':'))
+    if (code === 0) console.log(summary.trimEnd())
+    else console.log(`\n━━ ${variant} failed; the end of ${log}:\n${text.split('\n').slice(-60).join('\n')}`)
+  }
+  return results.filter(r => r.code !== 0).map(r => r.variant)
+}
+
+try {
+  if (only) {
+    if (ownsWork) pack()
+    runVariant(only)
+    printTimings(only)
+  }
+  else if (argv.includes('--sequential')) {
+    pack()
+    for (const variant of VARIANTS) runVariant(variant)
+    printTimings('all')
+  }
+  else {
+    pack()
+    console.log(`\nChecking ${VARIANTS.join(', ')} in parallel (logs in ${work}/<variant>.log)…`)
+    const failed = await runParallel()
+    if (failed.length) {
+      console.error(`\n✖ Failed: ${failed.join(', ')}`)
+      process.exitCode = 1
+    }
+  }
+  if (!process.exitCode && !only) console.log('\n✔ Generated projects (with and without the examples) install, typecheck (strict), lint, test, check and build, before and after `startapp` and `generate`, and an 0.4.1 project upgrades.')
 }
 finally {
-  if (keep) console.log(`\nKept: ${work} (examples/ and no-examples/)`)
-  else rmSync(work, { recursive: true, force: true })
+  if (keep || process.exitCode) console.log(`\nKept: ${work}`)
+  else if (ownsWork) rmSync(work, { recursive: true, force: true })
 }

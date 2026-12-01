@@ -1,0 +1,26 @@
+---
+name: knit-add-permission
+description: Add a custom permission to a Knit app, enforce it on the server and grant it to a group or user - customPermissions, requirePermission, resource rules, seeds and a denied-request test. Use when asked to restrict who can do something, add a role-like capability ("only editors can publish"), or grant permissions in a Knit project.
+---
+
+# Add a permission and grant it
+
+1. **Look first.**
+   - `knit_describe` with `section: "models"` lists each model's permissions (`<label>.view_<model>`, `add_`, `change_`, `delete_`).
+   - `knit_describe` with `section: "resources"` shows which rule guards each API action.
+   - The four model permissions may already be enough: use them before inventing a new one.
+2. **Declare a custom permission** in `layers/<app>/admin.ts`: `registerAdminModel(table, { customPermissions: ['publish_post'] })`. Its full name is `<label>.publish_post`, the label being the app label (`knit.app` in the layer's `nuxt.config.ts`).
+3. **Enforce it on the server.** The UI check `useAuth().can(perm)` only hides buttons.
+   - Server route: `await requirePermission(event, 'blog.publish_post')` in a route under `layers/<app>/server/api/` (auto-imported there).
+   - Resource: put the name in the action's rule, e.g. `permissions: { update: 'blog.publish_post' }` or `[isOwner('authorId'), 'blog.change_post']` (any rule allows).
+4. **Create the permission rows.** The server creates them when it starts. A running `pnpm dev` reloads on the `admin.ts` change; restart it if the permission is still unknown. Granting before that fails with `KNIT_E1903` (`knit_docs { "topic": "errors/KNIT_E1903" }`).
+5. **Grant it.**
+   - By hand: `/admin/auth/groups/:id` (a matrix per group) or `/admin/auth/users/:id`.
+   - In code (a seed or command): `permissionIds(db, [...])`, then `setGroupPermissions` and `addUserToGroup` from `@knit-framework/core/permissions`. The full seed is in the auth guide, "Grant a permission in code". Run it with `pnpm manage seed` (stop `pnpm dev` first on PGlite).
+6. **Verify.**
+   - `pnpm -s manage check --json` (MCP: `knit_check`) has no errors; `pnpm typecheck` passes.
+   - `knit_resource` shows the new rule on the resource's endpoints.
+   - An e2e test with one allowed request and one denied: 403 for a signed-in user without the permission, 401 when signed out. Follow the `knit-write-e2e-test` skill.
+   - Sign in as a user in the group and as one outside it, and try the action.
+
+Guide: `knit_docs { "topic": "auth" }` (or `docs/auth.md`), section "Groups & permissions".

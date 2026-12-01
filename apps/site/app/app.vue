@@ -3,12 +3,19 @@ import type { ContentNavigationItem } from '@nuxt/content'
 import type { GuideLink } from '~/composables/useGuides'
 
 const { data: guides } = await useGuides()
+const route = useRoute()
 
-/** A guide's sidebar entry; a section's pages are its children. */
+/** True on the section's overview or any page in it. */
+const inSection = (path: string): boolean => route.path === path || route.path.startsWith(`${path}/`)
+
+/**
+ * A guide's sidebar entry; a section's pages are its children. Sections are long (every error
+ * code, every reference page), so they start closed unless the current page is in them.
+ */
 function navItem(guide: GuideLink): ContentNavigationItem {
   const pages = sectionPages(guides.value, guide.slug)
   return pages.length
-    ? { title: guide.title, path: guide.path, children: [{ title: 'Overview', path: guide.path }, ...pages.map(navItem)] }
+    ? { title: guide.title, path: guide.path, defaultOpen: inSection(guide.path), children: [{ title: 'Overview', path: guide.path }, ...pages.map(navItem)] }
     : { title: guide.title, path: guide.path }
 }
 
@@ -44,6 +51,7 @@ const searchLinks = [
 <template>
   <UApp>
     <NuxtLoadingIndicator color="var(--ui-primary)" />
+    <VersionBanner />
     <AppHeader />
     <UMain>
       <NuxtLayout>

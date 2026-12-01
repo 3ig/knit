@@ -37,9 +37,84 @@ it('creates posts', async () => {
 })
 ```
 
-For end-to-end tests over HTTP, set `NUXT_KNIT_DATA_DIR=memory://` and `NUXT_KNIT_AUTO_MIGRATE=always` (plus `NUXT_KNIT_ALLOW_SETUP=always` to create the first admin through the setup API) before `setup()`. The generated `apps/web/test/e2e/smoke.test.ts` is the smallest example; [`packages/core/test/e2e/admin.test.ts`](../packages/core/test/e2e/admin.test.ts) signs in and exercises the admin API. CI (`.github/workflows/ci.yml`, also generated for new projects) runs typecheck, `check`, `makemigrations --check`, the tests and a production build on every push and PR; new projects also run `pnpm lint`.
+## End-to-end tests
+
+An end-to-end test builds the app, boots the production server and talks to it over HTTP. Put it in `apps/web/test/e2e/*.test.ts`; `pnpm test` and `pnpm manage test --e2e` run it. Set these before `setup()`:
+
+| Variable | Why |
+| --- | --- |
+| `NUXT_KNIT_DATA_DIR=memory://` | A fresh in-memory database for each run |
+| `NUXT_KNIT_AUTO_MIGRATE=always` | The server applies your migrations at startup |
+| `NUXT_KNIT_ALLOW_SETUP=always` | Lets the test create the first admin through the setup API (`POST /api/_knit/setup`), which production otherwise refuses |
+| `NUXT_BETTER_AUTH_SECRET` | Signs the session cookies; without it the server warns and uses an insecure development secret |
+
+`createTestClient(url('/'))` keeps cookies, sends the server's own `Origin` (so the CSRF guard accepts its writes) and returns errors instead of throwing them. Make one client per user. This test checks the permissions of the `shop-items` resource that `pnpm manage startapp shop` writes (public reads, writes need `shop.add_item`):
+
+```ts
+// apps/web/test/e2e/shop.test.ts
+import { randomBytes } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { createTestClient, type TestClient } from '@knit-framework/core/testing'
+import { setup, url } from '@nuxt/test-utils/e2e'
+import { beforeAll, describe, expect, it } from 'vitest'
+
+Object.assign(process.env, {
+  NUXT_KNIT_DATA_DIR: 'memory://',
+  NUXT_KNIT_AUTO_MIGRATE: 'always',
+  NUXT_KNIT_ALLOW_SETUP: 'always',
+  NUXT_BETTER_AUTH_SECRET: randomBytes(32).toString('base64'),
+})
+
+await setup({ rootDir: fileURLToPath(new URL('../..', import.meta.url)), server: true, browser: false })
+
+const ADMIN = { name: 'Ada', email: 'ada@example.com', password: 'correct-horse-battery' }
+
+describe('shop items API', () => {
+  let admin: TestClient
+  let user: TestClient
+  let anon: TestClient
+
+  // setup() starts the server in its own beforeAll, so create the clients in a hook too.
+  beforeAll(async () => {
+    admin = createTestClient(url('/'))
+    user = createTestClient(url('/'))
+    anon = createTestClient(url('/'))
+    // The first admin (a superuser, so it holds every permission), then sign in.
+    expect((await admin.post('/api/_knit/setup', ADMIN)).status).toBe(201)
+    await admin.signIn(ADMIN.email, ADMIN.password)
+    // An ordinary user: signing up also signs the client in.
+    expect((await user.post('/api/auth/sign-up/email', { name: 'Bob', email: 'bob@example.com', password: 'bob-password-12' })).status).toBe(200)
+  })
+
+  it('lets a user with the permission create an item', async () => {
+    const res = await admin.post<{ id: number, name: string }>('/api/r/shop-items', { name: 'Lamp' })
+    expect(res.status).toBe(201)
+    expect(res.data.name).toBe('Lamp')
+  })
+
+  it('lets anyone read', async () => {
+    const res = await anon.get<{ total: number }>('/api/r/shop-items')
+    expect(res.status).toBe(200)
+    expect(res.data.total).toBe(1)
+  })
+
+  it('denies a signed-in user without the permission (403)', async () => {
+    expect((await user.post('/api/r/shop-items', { name: 'Chair' })).status).toBe(403)
+  })
+
+  it('asks a signed-out visitor to sign in (401)', async () => {
+    expect((await anon.post('/api/r/shop-items', { name: 'Chair' })).status).toBe(401)
+  })
+})
+```
+
+Signed out and denied is a 401; signed in and denied is a 403. The server runs once per file, so tests in a file share its data: order them, or give each its own rows. The generated `apps/web/test/e2e/smoke.test.ts` is the smallest example.
+
+CI (`.github/workflows/ci.yml`, also generated for new projects) runs typecheck, `check`, `makemigrations --check`, the tests and a production build on every push and PR; new projects also run `pnpm lint`.
 
 ## See also
 
 - [Models & data](models.md)
+- [Auth & permissions](auth.md)
+- [Background tasks: test a task](tasks.md#test-a-task)
 - [`manage` CLI](cli.md)

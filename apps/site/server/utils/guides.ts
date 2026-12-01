@@ -26,7 +26,7 @@ export async function readRepoFile(path: string): Promise<string> {
 
 /** A repository Markdown file with links pointing at the site (guides as raw `.md`) and GitHub. */
 export async function readRepoMarkdown(path: string): Promise<string> {
-  return rewriteForSite(await readRepoFile(path), { from: path, origin: siteUrl(), markdown: true })
+  return rewriteForSite(await readRepoFile(path), { from: path, origin: siteUrl(), markdown: true, ref: useRuntimeConfig().public.docs.ref })
 }
 
 export async function readGuide(slug: string): Promise<Guide | null> {

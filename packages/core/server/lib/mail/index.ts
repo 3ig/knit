@@ -8,6 +8,8 @@
  */
 import type { Transporter } from 'nodemailer'
 import { knitError } from '../../../shared/errors'
+import { recordRecent } from '../dev/recent'
+import { withSpan } from '../telemetry'
 
 /** An email address, optionally with a display name: `ada@example.com` or `Ada <ada@example.com>`. */
 export type MailAddress = string
@@ -229,6 +231,10 @@ async function smtpTransport(name: string, url: string): Promise<Transporter> {
  * await sendMail({ to: 'ops@example.com', subject: 'Nightly report', text: report }, { using: 'bulk' })
  */
 export async function sendMail(message: MailMessage, options: SendMailOptions = {}): Promise<SentMail> {
+  return withSpan('mail.send', { 'knit.mail.mailer': options.using ?? 'default' }, () => send(message, options), { kind: 'client' })
+}
+
+async function send(message: MailMessage, options: SendMailOptions): Promise<SentMail> {
   const { settings, outbox } = state()
   const name = options.using ?? 'default'
   const config = settings.mailers[name]
@@ -281,6 +287,18 @@ export async function sendMail(message: MailMessage, options: SendMailOptions = 
       break
     }
   }
+  // Under `nuxt dev`, every mailer's messages are visible to agents (MCP `knit_outbox`).
+  recordRecent('mail', {
+    time: mail.date.toISOString(),
+    mailer: name,
+    from: mail.from,
+    to: mail.to,
+    cc: mail.cc,
+    bcc: mail.bcc,
+    subject: mail.subject,
+    ...(mail.text !== undefined ? { text: mail.text } : {}),
+    ...(mail.html !== undefined ? { html: mail.html } : {}),
+  })
   return mail
 }
 

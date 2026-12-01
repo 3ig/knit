@@ -16,7 +16,7 @@ const CACHE_PREFIX: "knit"
 
 `import { CACHE_PREFIX } from '@knit-framework/core/cache'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L56)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L57)
 
 ### CacheDriverName
 
@@ -28,7 +28,7 @@ type CacheDriverName = 'memory' | 'fs' | 'redis';
 
 `import { CacheDriverName } from '@knit-framework/core/cache'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L11)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L12)
 
 ### CacheSetOptions
 
@@ -46,7 +46,7 @@ interface CacheSetOptions {
 | --- | --- | --- | --- |
 | `ttl?` | `number` |  | Seconds until the entry expires; `0` means never. Default: the configured TTL. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L70)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L71)
 
 ### CacheSettings
 
@@ -70,7 +70,7 @@ interface CacheSettings {
 | `url` | `string` |  | redis URL. |
 | `ttl` | `number` | `300` | Default TTL in seconds; `0` keeps values until they are deleted. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L14)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L15)
 
 ### createCache
 
@@ -108,7 +108,7 @@ const stats = await cache.getOrSet('blog:stats', () => computeStats(), { ttl: 30
 await cache.delete('blog:stats')
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L102)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L103)
 
 ### createCacheDriver
 
@@ -120,7 +120,7 @@ async function createCacheDriver(settings: Pick<CacheSettings, 'driver' | 'base'
 
 `import { createCacheDriver } from '@knit-framework/core/cache'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L40)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L41)
 
 ### KnitCache
 
@@ -148,7 +148,7 @@ interface KnitCache {
 | `clear` | `() => Promise<void>` |  | Removes every `useCache()` entry (Nitro's own cache entries are left alone). |
 | `getOrSet` | `<T>(key: string, compute: () => T | Promise<T>, options?: CacheSetOptions) => Promise<T>` |  | Returns the cached value, or computes, stores and returns it. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L76)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L77)
 
 ### openCacheStorage
 
@@ -160,7 +160,7 @@ async function openCacheStorage(settings: Pick<CacheSettings, 'driver' | 'base' 
 
 `import { openCacheStorage } from '@knit-framework/core/cache'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L158)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L164)
 
 ## See also
 

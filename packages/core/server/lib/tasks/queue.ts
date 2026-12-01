@@ -9,6 +9,8 @@ export interface InsertTaskInput {
   payload: unknown
   runAt?: Date | undefined
   maxAttempts: number
+  /** Trace context to continue when the task runs (`currentTraceCarrier()`). */
+  traceContext?: Record<string, string> | undefined
 }
 
 /**
@@ -22,6 +24,7 @@ export async function insertTask(db: QueueDatabase, input: InsertTaskInput): Pro
     payload: input.payload ?? {},
     maxAttempts: Math.max(1, input.maxAttempts),
     ...(input.runAt ? { runAt: input.runAt } : {}),
+    ...(input.traceContext ? { traceContext: input.traceContext } : {}),
   }).returning()
   return row!
 }

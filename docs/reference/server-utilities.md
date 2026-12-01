@@ -827,7 +827,7 @@ await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 await publish(`comments:post:${post.id}`, 'created', { id: comment.id })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L366)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L367)
 
 ### useRealtimeChannels
 

@@ -20,6 +20,7 @@ New to Knit? Start with **[Getting started](getting-started.md)**: it installs K
 | [Files & uploads](files.md) | `fileColumn`, uploads, disk/S3 storage |
 | [Cache, messages & humanize](utilities.md) | `cached()`, flash messages, formatting helpers |
 | [Sitemaps & feeds](sitemaps-and-feeds.md) | `/sitemap.xml`, RSS and Atom |
+| [Observability](observability.md) | OpenTelemetry traces for requests, queries, tasks, realtime, mail and cache |
 | [Logging](logging.md) | LogLayer: pretty dev output, JSON in production, request logs, redaction |
 | [Security](security.md) | CSRF, security headers, CSP |
 | [Testing](testing.md) | Test databases, factories, the HTTP client, `pnpm test` |

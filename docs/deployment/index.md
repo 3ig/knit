@@ -31,6 +31,8 @@ Each page says what was checked locally and what was not tested on the real host
 
 ## Checklist
 
+Work through it in order: pick a host from the table above and follow its page, using these steps for the settings.
+
 1. **Secrets and URL.** Set `NUXT_BETTER_AUTH_SECRET` (`openssl rand -base64 32`) and `NUXT_BETTER_AUTH_URL=https://your.domain`. Email links, sitemaps and the CSRF guard use the URL.
 2. **Database.** For one server process, the embedded PGlite database works; back up `NUXT_KNIT_DATA_DIR`. For more than one process (several app instances, or a separate task worker), or a host without a persistent disk, use Postgres: `DATABASE_URL=postgres://…`. PGlite allows only one process at a time. Behind a transaction pooler, also set `DATABASE_DIRECT_URL` to a direct connection. [Postgres in production](../postgres.md) covers the move, pooling and backups.
 3. **Migrations.** The build carries its migrations, so the server can apply them itself with `NUXT_KNIT_AUTO_MIGRATE=always` (the Docker image does). Or run `pnpm manage migrate` as a release step before starting the new version. On Postgres, migrating holds a lock: instances starting together, or the server and `manage migrate`, apply each migration once.
@@ -41,6 +43,7 @@ Each page says what was checked locally and what was not tested on the real host
 8. **Logs.** Production writes one JSON object per line to stdout (`NUXT_KNIT_LOG_FORMAT=json`); point your log shipper at it. Proxies that set `X-Request-Id` get matching request ids.
 9. **Reverse proxy.** Behind a TLS-terminating proxy, set `NUXT_KNIT_SECURITY_TRUST_PROXY=true` (HTTPS detection, HSTS) and `NUXT_BETTER_AUTH_TRUST_PROXY=true` (client IPs for rate limiting).
 10. **Health check.** Point your host's health check at `GET /api/_knit/health`: 200 `{ "ok": true }` while the database answers, 503 otherwise.
+11. **Verify.** With the production environment variables set, `pnpm manage check --deploy` passes with no errors. After the deploy, `curl https://your.domain/api/_knit/health` returns `{ "ok": true }`, and you can sign in at `/admin` as the admin from step 4.
 
 Every setting is in [Configuration](../configuration.md).
 

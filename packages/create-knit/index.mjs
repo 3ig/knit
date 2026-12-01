@@ -115,7 +115,7 @@ function writeProject(target, name, examples) {
       vitest: versions.vitest,
     },
     // Project settings, read by the `knit` CLI and the core layer.
-    knit: { app: 'apps/web', layersDir: 'layers', migrationsDir: 'server/database/migrations' },
+    knit: { app: 'apps/web', layersDir: 'layers', migrationsDir: 'server/database/migrations', template: versions.knit },
   }))
 
   writeFileSync(join(target, 'pnpm-workspace.yaml'), [
@@ -129,6 +129,8 @@ function writeProject(target, name, examples) {
     "  '@parcel/watcher': true",
     "  '@tailwindcss/oxide': true",
     '  unrs-resolver: true',
+    '  # Pulled in by OpenTelemetry\'s exporter (docs/observability.md); its script only prints a notice.',
+    '  protobufjs: false',
     ...(local ? ['', '# Local @knit-framework packages (KNIT_CREATE_TARBALLS)', 'overrides:', `  '@knit-framework/core': '${local.core}'`, `  '@knit-framework/cli': '${local.cli}'`] : []),
     '',
   ].join('\n'))

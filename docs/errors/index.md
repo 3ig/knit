@@ -23,6 +23,7 @@ In your own code, `KnitError` and `getErrorCode()` are exported from `@knit-fram
 | [KNIT_E1002](KNIT_E1002.md) | A setting needs another one that isn't set |
 | [KNIT_E1003](KNIT_E1003.md) | The auth secret is not set in production |
 | [KNIT_E1004](KNIT_E1004.md) | An environment variable sets nothing |
+| [KNIT_E1005](KNIT_E1005.md) | Telemetry is on but OpenTelemetry isn't installed |
 
 ## Project and schema
 
@@ -138,6 +139,8 @@ In your own code, `KnitError` and `getErrorCode()` are exported from `@knit-fram
 | [KNIT_E2010](KNIT_E2010.md) | pnpm install failed |
 | [KNIT_E2011](KNIT_E2011.md) | No test configuration |
 | [KNIT_E2012](KNIT_E2012.md) | A page needs a resource that doesn't exist |
+| [KNIT_E2013](KNIT_E2013.md) | There are uncommitted changes |
+| [KNIT_E2014](KNIT_E2014.md) | The Knit version could not be found |
 
 ## create-knit
 

@@ -23,6 +23,7 @@ const COMMANDS: Record<string, () => Promise<{ default: unknown }>> = {
   seed: () => import('./commands/seed'),
   inspectdb: () => import('./commands/inspectdb'),
   check: () => import('./commands/check'),
+  upgrade: () => import('./commands/upgrade'),
   doctor: () => import('./commands/doctor'),
   describe: () => import('./commands/describe'),
   routes: () => import('./commands/routes'),

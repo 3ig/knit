@@ -51,6 +51,9 @@ export const READ_TOOLS = [
   'knit_sqlmigrate',
   'knit_docs',
   'knit_reference',
+  'knit_errors',
+  'knit_outbox',
+  'knit_tasks',
 ] as const
 export const WRITE_TOOLS = ['knit_makemigrations', 'knit_migrate', 'knit_generate', 'knit_startapp'] as const
 
@@ -411,8 +414,14 @@ const docsOutput = z.looseObject({
   topic: z.string().optional(),
   markdown: z.string().optional(),
 })
-const makemigrationsOutput = z.looseObject({ created: z.string().nullable(), sql: z.string().nullable() })
-const migrateOutput = z.looseObject({ applied: names, via: z.string() })
+const makemigrationsOutput = z.looseObject({
+  created: z.string().nullable().optional(),
+  sql: z.string().nullable().optional(),
+  changes: z.boolean().optional().describe('dryRun: whether the schema has changes without a migration'),
+  files: z.array(z.looseObject({ file: z.string(), sql: z.string() })).optional().describe('dryRun: what would be written'),
+})
+const migrateOutput = z.looseObject({ applied: names.optional(), pending: z.array(z.looseObject({ name: z.string() })).optional().describe('dryRun: what would be applied'), via: z.string() })
+const dryRun = z.boolean().optional().describe('Change nothing; return what would happen')
 
 /** A name passed to a child command as one argument: never a flag. */
 const argument = (description: string): z.ZodString => z.string().regex(/^[\w.][\w.-]*$/, 'letters, digits, "_", "-" and "." only; must not start with "-"').describe(description)
@@ -431,7 +440,7 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
   if (!settings) throw knitError('KNIT_E1106', 'Run `manage mcp` inside a Knit project.')
   const appDir = resolve(root, settings.settings.app)
   const layersDir = resolve(root, settings.settings.layersDir)
-  const { migrationsDir } = appPaths(appDir, settings.settings)
+  const { migrationsDir, dataDir } = appPaths(appDir, settings.settings)
 
   const docsDir = guidesDir(root)
   const guides = listGuides(docsDir)
@@ -490,6 +499,7 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
         'knit_migration_plan to see what `migrate` would apply. An error with a code (KNIT_E1203) has a page that explains',
         'the fix: read knit_docs { topic: "errors/KNIT_E1203" } before guessing. When the environment seems broken, run knit_doctor.',
         'For an exact signature, import path or option, ask knit_reference ({ symbol: "defineResource" }) instead of reading Knit\'s source.',
+        'With `pnpm dev` running, knit_errors, knit_outbox and knit_tasks show what the app just did: recent server errors, sent emails and task runs.',
         options.allowWrites
           ? 'Write tools are enabled: knit_generate and knit_startapp scaffold files, knit_makemigrations writes a migration'
           + ' for the current schema and knit_migrate applies pending migrations. Edit everything else with your editor.'
@@ -636,6 +646,29 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
     return ok({ matches: matches.slice(0, 10), ...(matches.length > 10 ? { hint: `${matches.length - 10} more; narrow the query.` } : {}) })
   }))
 
+  // What the running dev server did recently: only that process knows, so these read it over the
+  // dev bridge (`<dataDir>.dev.json`). Without `pnpm dev` they say so instead of failing.
+  const notRunning = { running: false, hint: 'No dev server is running for this project. Start `pnpm dev`, reproduce the problem, then call this again.' }
+  const recentTool = (name: 'knit_errors' | 'knit_outbox' | 'knit_tasks', kind: 'errors' | 'outbox' | 'tasks', title: string, description: string): void => {
+    server.registerTool(name, {
+      title,
+      description,
+      inputSchema: { limit: z.number().int().min(1).max(100).optional().describe('How many, newest first (default 20)') },
+      outputSchema: z.looseObject({ running: z.boolean(), hint: z.string().optional() }),
+      annotations: readOnly,
+    }, ({ limit }) => attempt(async () => {
+      // Loaded on use: the bridge module pulls in the database code, which the MCP server otherwise never loads.
+      const { readDevServerRecent } = await import('../dev-bridge')
+      const result = await readDevServerRecent<Record<string, unknown>>({ dataDir }, kind)
+      if (!result) return ok(notRunning)
+      const trimmed = Object.fromEntries(Object.entries(result).map(([key, value]) => [key, Array.isArray(value) && key !== 'queue' ? value.slice(0, limit ?? 20) : value]))
+      return ok({ running: true, ...trimmed })
+    }))
+  }
+  recentTool('knit_errors', 'errors', 'Recent server errors', 'Errors (5xx) the running dev server logged, newest first: method, path, status, message, stack, the hint Knit printed and the error code (read its page with knit_docs { topic: "errors/<code>" }). Use it after a request fails.')
+  recentTool('knit_outbox', 'outbox', 'Recent emails', 'Emails the running dev server sent, from every mailer (console, smtp, memory), newest first, with subject, recipients and body: e.g. the link in a password-reset or verification email.')
+  recentTool('knit_tasks', 'tasks', 'Background tasks', 'Task runs in the running dev server (name, attempt, ok, duration, error), and with the database backend the queue: counts per status and the pending, running and failed rows.')
+
   server.registerTool('knit_docs', {
     title: 'Knit guides',
     description: `Knit's guides (Markdown). Without \`topic\`, lists them. Topics: ${guideIndex.guides.join(', ')}.`
@@ -644,11 +677,15 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
     outputSchema: docsOutput,
     annotations: readOnly,
   }, ({ topic }) => attempt(async () => {
-    if (!topic) return ok({ ...guideIndex, hint: 'Call knit_docs with a topic, e.g. { "topic": "models" }; a section\'s overview, e.g. { "topic": "errors" }, lists its pages.' })
+    // The Knit version the guides describe: the installed @knit-framework/core (its docs/ sit next to its
+    // package.json), or packages/core's in the Knit repository (whose guides are <root>/docs).
+    const versionFile = docsDir ? [join(docsDir, '../packages/core/package.json'), join(docsDir, '../package.json')].find(file => existsSync(file)) : undefined
+    const version = versionFile ? (JSON.parse(readFileSync(versionFile, 'utf8')) as { version?: string }).version ?? 'unknown' : 'unknown'
+    if (!topic) return ok({ ...guideIndex, version, hint: `These guides describe Knit ${version} (the installed version). Call knit_docs with a topic, e.g. { "topic": "models" }; a section's overview, e.g. { "topic": "errors" }, lists its pages.` })
     const guide = readGuide(topic)
     if (!guide) return fail(`No guide "${topic}". Guides: ${guideIndex.guides.join(', ')}${sectionNames.length ? `; sections: ${sectionNames.join(', ')}` : ''}`)
     // The text is the guide itself: Markdown reads better than Markdown inside a JSON string.
-    return ok({ topic: guide.name, markdown: guide.markdown }, guide.markdown)
+    return ok({ topic: guide.name, version, markdown: guide.markdown }, `<!-- Knit ${version} docs -->\n${guide.markdown}`)
   }))
 
   // --- Write tools (opt-in) ---
@@ -669,18 +706,19 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
       description: 'Runs `pnpm manage makemigrations`: writes one migration for the difference between the schema and the existing migrations. '
         + '`created` is null when there is nothing to do. Preview first with knit_pending_migration_sql; undo an unapplied one with `pnpm manage removemigration`. '
         + 'A renamed column or table cannot be answered here: split the change (add, migrate, then remove).',
-      inputSchema: { name: argument('Migration name, e.g. add_post_tags').optional() },
+      inputSchema: { name: argument('Migration name, e.g. add_post_tags').optional(), dryRun },
       outputSchema: makemigrationsOutput,
       annotations: writes,
-    }, ({ name }) => afterWrite(() => manageJson(['makemigrations', ...(name ? ['--name', name] : []), '--json'], root)))
+    }, ({ name, dryRun: preview }) => afterWrite(() => manageJson(['makemigrations', ...(name ? ['--name', name] : []), ...(preview ? ['--dry-run'] : []), '--json'], root)))
 
     server.registerTool('knit_migrate', {
       title: 'Apply migrations',
       description: 'Runs `pnpm manage migrate`: applies the pending migrations in one transaction (through `pnpm dev` when it is running). '
         + 'See what would run with knit_migration_plan.',
+      inputSchema: { dryRun },
       outputSchema: migrateOutput,
       annotations: writes,
-    }, () => afterWrite(() => manageJson(['migrate', '--json'], root)))
+    }, ({ dryRun: preview }) => afterWrite(() => manageJson(['migrate', ...(preview ? ['--plan'] : []), '--json'], root)))
 
     server.registerTool('knit_generate', {
       title: 'Generate a file',
@@ -691,18 +729,19 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
         app: argument('The app (layer folder name), e.g. blog'),
         name: pathArgument('Name of the new resource, task, channel, command, test or page'),
         table: argument('For a resource: the export name of its table in the app\'s schema.ts').optional(),
+        dryRun,
       },
       outputSchema: open,
       annotations: writes,
-    }, ({ kind, app, name, table }) => afterWrite(() => manageJson(['generate', kind, app, name, ...(table ? ['--table', table] : []), '--json'], root)))
+    }, ({ kind, app, name, table, dryRun: preview }) => afterWrite(() => manageJson(['generate', kind, app, name, ...(table ? ['--table', table] : []), ...(preview ? ['--dry-run'] : []), '--json'], root)))
 
     server.registerTool('knit_startapp', {
       title: 'Create an app',
       description: 'Runs `pnpm manage startapp <name>`: scaffolds a new app (layer) and adds it to the app\'s `extends`. A running `pnpm dev` restarts itself and picks it up.',
-      inputSchema: { name: argument('App name, e.g. shop') },
+      inputSchema: { name: argument('App name, e.g. shop'), dryRun },
       outputSchema: open,
       annotations: writes,
-    }, ({ name }) => afterWrite(() => manageJson(['startapp', name, '--json'], root)))
+    }, ({ name, dryRun: preview }) => afterWrite(() => manageJson(['startapp', name, ...(preview ? ['--dry-run'] : []), '--json'], root)))
   }
 
   // --- Resources ---

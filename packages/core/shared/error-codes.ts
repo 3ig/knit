@@ -57,6 +57,7 @@ export const ERROR_CODES = {
   KNIT_E1002: { area: 'Settings', title: 'A setting needs another one that isn\'t set' },
   KNIT_E1003: { area: 'Settings', title: 'The auth secret is not set in production' },
   KNIT_E1004: { area: 'Settings', title: 'An environment variable sets nothing' },
+  KNIT_E1005: { area: 'Settings', title: 'Telemetry is on but OpenTelemetry isn\'t installed' },
 
   // --- Project and schema ---
   KNIT_E1101: { area: 'Project and schema', title: 'An app label is not valid' },
@@ -142,6 +143,8 @@ export const ERROR_CODES = {
   KNIT_E2010: { area: 'Command line', title: 'pnpm install failed' },
   KNIT_E2011: { area: 'Command line', title: 'No test configuration' },
   KNIT_E2012: { area: 'Command line', title: 'A page needs a resource that doesn\'t exist' },
+  KNIT_E2013: { area: 'Command line', title: 'There are uncommitted changes' },
+  KNIT_E2014: { area: 'Command line', title: 'The Knit version could not be found' },
 
   // --- create-knit ---
   KNIT_E2101: { area: 'create-knit', title: 'create-knit got an option it doesn\'t know' },

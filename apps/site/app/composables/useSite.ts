@@ -16,7 +16,7 @@ export function useAsset() {
 
 /** Title, description and Open Graph tags for a page. */
 export function usePageSeo(options: { title?: string, description: string, path: string }) {
-  const { siteUrl } = useRuntimeConfig().public
+  const { siteUrl, docs } = useRuntimeConfig().public
   const title = options.title ? `${options.title} · Knit` : `Knit: ${TAGLINE}`
   const url = joinURL(siteUrl, options.path)
   useSeoMeta({
@@ -30,7 +30,8 @@ export function usePageSeo(options: { title?: string, description: string, path:
     ogImage: joinURL(siteUrl, 'screenshots/dashboard-light.png'),
     twitterCard: 'summary_large_image',
   })
-  useHead({ link: [{ rel: 'canonical', href: url }] })
+  // Every version's page points search engines at the latest release's copy of it.
+  useHead({ link: [{ rel: 'canonical', href: joinURL(docs.latestUrl, options.path) }] })
 }
 
 /** Copies text; `copied` is true for two seconds afterwards. */

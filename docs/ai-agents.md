@@ -10,7 +10,7 @@ Knit is built so coding agents can learn a project quickly, change it safely and
 | **`knit` MCP server** | The project describes itself: models, resources, routes, checks, migrations, guides | `pnpm -s manage mcp`, preconfigured in `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` |
 | **`manage … --json`** | The same information, and the result of every change, in scripts and CI | Most commands: see [Output for scripts and agents](cli.md#output-for-scripts-and-agents) |
 | **Generators** | New files that already follow the conventions | `pnpm manage startapp`, `pnpm manage generate` |
-| **Skills** | Step-by-step recipes for Claude Code | `.claude/skills/knit-add-model`, `knit-add-api` |
+| **Skills** | Step-by-step recipes for Claude Code; other agents follow them through `AGENTS.md` | `.claude/skills/`: `knit-add-model`, `knit-add-api`, `knit-add-permission`, `knit-add-translation`, `knit-add-task`, `knit-write-e2e-test`, `knit-deploy` |
 | **`llms.txt`** | An index of the guides for LLM tools | [`llms.txt`](../llms.txt) in the project; online at `https://3ig.github.io/knit/llms.txt` |
 | **Library MCP servers** | Current Nuxt, Nuxt UI and BetterAuth APIs | `nuxt`, `nuxt-ui`, `better-auth` in the same MCP configs |
 | **Errors with hints** | Common errors are logged with what to do next ("run makemigrations, then migrate") | Server log and `manage` output |
@@ -34,11 +34,16 @@ Knit is built so coding agents can learn a project quickly, change it safely and
 | `knit_pending_migration_sql` | The SQL `makemigrations` would write now, without writing it |
 | `knit_sqlmigrate` | The statements of one migration |
 | `knit_docs` | Knit's guides: the list, or one guide as Markdown. Sections are read as `<section>/<page>`: `errors/KNIT_E1203`, `reference/models`, `deployment/fly` |
+| `knit_errors` | Recent server errors (5xx) the running `pnpm dev` logged: method, path, message, stack, Knit's hint and the error code |
+| `knit_outbox` | Emails the running `pnpm dev` sent, from every mailer, with recipients and body (a verification or reset link, say) |
+| `knit_tasks` | Task runs in the running `pnpm dev` (ok, duration, error) and, with the database backend, the queue's counts and its pending, running and failed rows |
 | `knit_reference` | The API reference, generated from the installed version's source: `symbol` for an exact name (`defineResource`, `KnitModelForm`, `NUXT_KNIT_TASKS_BACKEND`, `makemigrations`), `query` to search. Returns signature, import path, parameters, options and examples |
 
 **Resources.** MCP clients that support resources can also read `knit://describe` (the project document), `knit://docs/{topic}` (every guide, as Markdown) and `knit://agents` (the project's `AGENTS.md`).
 
-**Write tools are opt-in.** By default the server only reads. Start it with `pnpm -s manage mcp --allow-writes` to add four tools that change the project: `knit_startapp`, `knit_generate`, `knit_makemigrations` and `knit_migrate`. They run the same commands you would run by hand and return the same JSON.
+**Write tools are opt-in.** By default the server only reads. Start it with `pnpm -s manage mcp --allow-writes` to add four tools that change the project: `knit_startapp`, `knit_generate`, `knit_makemigrations` and `knit_migrate`. They run the same commands you would run by hand and return the same JSON. Each takes `dryRun: true`, which changes nothing and returns what it would do: the files and their contents, the migration SQL, or the migrations that would be applied.
+
+**The dev-server tools** (`knit_errors`, `knit_outbox`, `knit_tasks`) read what the running `pnpm dev` keeps in memory, over the same token-protected local bridge `pnpm manage migrate` uses. Nothing is kept outside `nuxt dev`, and without a dev server they answer `running: false` instead of failing.
 
 **Speed.** The project document is cached between calls and rebuilt when a file it depends on changes (schemas, `admin.ts`, resources, tasks, channels, pages, config, migrations). Migration status is always read fresh.
 

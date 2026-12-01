@@ -35,5 +35,5 @@ pnpm manage makemigrations
 
 ## See also
 
-- [Upgrading: the upgrade, step by step](../upgrading.md#the-upgrade-step-by-step)
+- [Upgrading: the upgrade, step by step](../upgrading.md#one-command-pnpm-manage-upgrade)
 - [All error codes](index.md)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { channelFile, commandFile, GENERATE_KINDS, GENERATED_PATHS, pageFile, resourceFile, taskFile, testFile } from '../../src/templates/files'
-import { layerFiles, layerNames, starterModel } from '../../src/templates/layer'
+import { readFileSync } from 'node:fs'
+import { LOCALES, layerFiles, layerNames, starterModel } from '../../src/templates/layer'
 import type { ModelInfo } from '../../src/templates/model'
 
 describe('layerNames', () => {
@@ -29,7 +30,9 @@ describe('layerFiles', () => {
       'admin.ts',
       'app/pages/shop/index.vue',
       'commands/shop-stats.ts',
+      'i18n/locales/de.json',
       'i18n/locales/en.json',
+      'i18n/locales/es.json',
       'nuxt.config.ts',
       'package.json',
       'server/database/schema.ts',
@@ -76,9 +79,26 @@ describe('layerFiles', () => {
   it('labels the model in a locale file that vue-i18n can compile', () => {
     const locale = files['i18n/locales/en.json']!
     expect(JSON.parse(locale)).toMatchObject({ knit: { groups: { shop: 'Shop' }, models: { shop_item: { label: 'Item', fields: { name: 'Name' } } } } })
-    // `{`, `}`, `@` and `|` are message syntax; a literal one breaks the whole language.
-    const messages = locale.split('\n').map(line => /: "(.*)",?$/.exec(line)?.[1] ?? '')
-    expect(messages.filter(message => /[{}@|]/.test(message))).toEqual([])
+    for (const code of LOCALES) {
+      // `{`, `}`, `@` and `|` are message syntax; a literal one breaks the whole language.
+      const messages = files[`i18n/locales/${code}.json`]!.split('\n').map(line => /: "(.*)",?$/.exec(line)?.[1] ?? '')
+      expect(messages.filter(message => /[{}@|]/.test(message))).toEqual([])
+    }
+  })
+
+  it('writes the same keys in every language', () => {
+    const keys = (value: unknown, prefix = ''): string[] => typeof value === 'object' && value
+      ? Object.entries(value).flatMap(([key, child]) => keys(child, `${prefix}${key}.`))
+      : [prefix]
+    const english = keys(JSON.parse(files['i18n/locales/en.json']!)).sort()
+    for (const code of LOCALES) expect(keys(JSON.parse(files[`i18n/locales/${code}.json`]!)).sort()).toEqual(english)
+    expect(JSON.parse(files['i18n/locales/de.json']!).knit.models.shop_item.label).toBe('Eintrag')
+  })
+
+  it('writes one locale file per language core configures', () => {
+    const config = readFileSync(new URL('../../../core/nuxt.config.ts', import.meta.url), 'utf8')
+    const coreLocales = [...config.matchAll(/\{ code: '([a-z-]+)'/g)].map(match => match[1])
+    expect(coreLocales).toEqual([...LOCALES])
   })
 
   it('tests the app against its own schema merged with core\'s', () => {

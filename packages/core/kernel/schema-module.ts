@@ -2,7 +2,7 @@ import { addServerHandler, addServerImports, addTemplate, addTypeTemplate, creat
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'pathe'
-import { DEV_BRIDGE_ROUTE, devBridgeFile, type DevBridgeInfo } from '../shared/dev-bridge'
+import { DEV_BRIDGE_RECENT_ROUTES, DEV_BRIDGE_ROUTE, devBridgeFile, type DevBridgeInfo } from '../shared/dev-bridge'
 import { DEFAULT_DATA_DIR, MIGRATIONS_ASSETS } from './constants'
 import { DEFAULT_SETTINGS, resolveSettings } from './settings'
 import {
@@ -183,6 +183,7 @@ export default defineNuxtModule<KnitSchemaModuleOptions>({
     let bridgeFile: string | undefined
     if (nuxt.options.dev) {
       addServerHandler({ route: DEV_BRIDGE_ROUTE, handler: resolveCore('../server/handlers/dev-migrations.ts') })
+      for (const route of Object.values(DEV_BRIDGE_RECENT_ROUTES)) addServerHandler({ route, handler: resolveCore('../server/handlers/dev-recent.ts') })
       nuxt.hook('close', () => {
         if (bridgeFile) rmSync(bridgeFile, { force: true })
       })

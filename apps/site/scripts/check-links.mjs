@@ -2,12 +2,14 @@
 //
 //   NUXT_APP_BASE_URL=/knit/ node scripts/check-links.mjs [--dir .output/public] [--site https://3ig.github.io/knit]
 //
+// `--dir` is relative to apps/site, or absolute. scripts/build-versions.mjs runs it once per docs version.
+//
 // Every root-relative URL must start with the base path and resolve to a generated file (the way a
 // static host resolves it: the file, `<path>.html` or `<path>/index.html`); every `#anchor` must be an
 // id on the target page. Absolute links to the site itself (llms.txt, raw Markdown) are checked too.
 // External links are not fetched.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const args = process.argv.slice(2)
@@ -17,7 +19,7 @@ const option = (name, fallback) => {
   return index !== -1 && args[index + 1] ? args[index + 1] : fallback
 }
 
-const root = join(fileURLToPath(new URL('..', import.meta.url)), option('dir', '.output/public'))
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)), option('dir', '.output/public'))
 const base = (process.env.NUXT_APP_BASE_URL ?? '/').replace(/\/?$/, '/')
 const site = option('site', process.env.NUXT_PUBLIC_SITE_URL ?? 'https://3ig.github.io/knit').replace(/\/$/, '')
 

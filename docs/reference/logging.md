@@ -1,6 +1,6 @@
-# Logging
+# Logging and telemetry
 
-Knit's logger and its settings. For concepts and examples, read the [guide](../logging.md).
+Knit's logger, and OpenTelemetry tracing (`withSpan`). For concepts and examples, read the [guide](../observability.md).
 
 <!-- Generated from the source by scripts/reference. Do not edit: change the TSDoc comments and run `pnpm docs:reference`. -->
 
@@ -285,6 +285,149 @@ function usePrettyTransport(factory: () => LogLayerTransport): void;
 `import { usePrettyTransport } from '@knit-framework/core/logger'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L48)
+
+## `@knit-framework/core/telemetry`
+
+### currentTraceCarrier
+
+The current trace context as W3C headers (to store with a queued task), or `undefined`.
+
+```ts
+function currentTraceCarrier(): TraceCarrier | undefined;
+```
+
+`import { currentTraceCarrier } from '@knit-framework/core/telemetry'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L246)
+
+### currentTraceIds
+
+The ids of the current span, for log lines.
+
+```ts
+function currentTraceIds(): {
+    traceId: string;
+    spanId: string;
+} | undefined;
+```
+
+`import { currentTraceIds } from '@knit-framework/core/telemetry'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L253)
+
+### setupTelemetry
+
+Turns tracing on in this process. Imports `@opentelemetry/api` (and, when nothing registered a
+tracer provider yet, the Node SDK with the OTLP trace exporter); throws `KNIT_E1005` when they
+are not installed.
+
+```ts
+async function setupTelemetry(options: TelemetryOptions): Promise<void>;
+```
+
+`import { setupTelemetry } from '@knit-framework/core/telemetry'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L78)
+
+### shutdownTelemetry
+
+Flushes and stops the SDK Knit started (server shutdown).
+
+```ts
+async function shutdownTelemetry(): Promise<void>;
+```
+
+`import { shutdownTelemetry } from '@knit-framework/core/telemetry'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L112)
+
+### SpanAttributes
+
+Span attributes: plain values only.
+
+```ts
+type SpanAttributes = Record<string, string | number | boolean | undefined>;
+```
+
+`import { SpanAttributes } from '@knit-framework/core/telemetry'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L43)
+
+### telemetryEnabled
+
+Whether `setupTelemetry()` has run in this process.
+
+```ts
+function telemetryEnabled(): boolean;
+```
+
+`import { telemetryEnabled } from '@knit-framework/core/telemetry'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L121)
+
+### TelemetryOptions
+
+Options for `setupTelemetry()`.
+
+```ts
+interface TelemetryOptions {
+    serviceName: string;
+    startSdk?: boolean;
+}
+```
+
+`import { TelemetryOptions } from '@knit-framework/core/telemetry'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `serviceName` | `string` |  | The service name on every span, unless `OTEL_SERVICE_NAME` is set. |
+| `startSdk?` | `boolean` | `true` | Start the OpenTelemetry Node SDK with the OTLP exporter when no tracer provider is registered yet. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L63)
+
+### TraceCarrier
+
+W3C trace context, as stored with a queued task (`traceparent`, `tracestate`).
+
+```ts
+type TraceCarrier = Record<string, string>;
+```
+
+`import { TraceCarrier } from '@knit-framework/core/telemetry'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L46)
+
+### withSpan
+
+Runs `fn` in a span named `name` (a child of the current one), recording an exception and an
+error status when it throws. Without telemetry, just runs `fn`.
+
+```ts
+function withSpan<T>(name: string, attributes: SpanAttributes, fn: (span: Span | undefined) => T, options: {
+    parent?: TraceCarrier | undefined;
+    kind?: 'server' | 'client' | 'producer' | 'consumer' | 'internal';
+} = {}): T;
+```
+
+`import { withSpan } from '@knit-framework/core/telemetry'`
+
+**Example**
+
+```ts
+import { withSpan } from '@knit-framework/core/telemetry'
+
+const report = await withSpan('reports.build', { 'report.kind': 'monthly' }, () => buildReport())
+```
+
+**Example**
+
+```ts
+import { withSpan } from '@knit-framework/core/telemetry'
+
+const report = await withSpan('reports.build', { 'report.kind': 'monthly' }, () => buildReport())
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L171)
 
 ## See also
 

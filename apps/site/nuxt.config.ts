@@ -1,12 +1,27 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { relative } from 'node:path'
+import { relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { guideSlug, rewriteForSite } from '../../scripts/doc-links.mjs'
+import type { DocsVersion, DocsVersionInfo } from './shared/utils/versions'
 
 // The Knit documentation and landing site: a static Nuxt site (`nuxt generate`), not a Knit app.
 // It renders the repository's own files: docs/*.md, CHANGELOG.md and llms.txt.
+//
+// The site is published once per docs version (scripts/build-versions.mjs): today's site code built
+// against each version's files. These variables describe the version being built; without them the
+// build renders this checkout as a single, unversioned site.
+//   KNIT_DOCS_ROOT      a checkout (or export) of the repository whose docs/, CHANGELOG.md, llms.txt
+//                       and packages/core/package.json are rendered. Default: this checkout.
+//   KNIT_DOCS_REF       the git ref GitHub links point at: the release tag (`v0.5.0`) or `main`. Default: main.
+//   KNIT_DOCS_CHANNEL   `latest`, `next` (unreleased main: banner) or `old` (an older release: banner). Default: latest.
+//   KNIT_DOCS_LABEL     the version's name in the switcher, e.g. `0.4.1`. Default: the package version.
+//   KNIT_DOCS_LATEST_URL the latest release's site, for canonical links and the banners. Default: NUXT_PUBLIC_SITE_URL.
+//   KNIT_DOCS_ROOT_BASE base path of the deployment's root, where versions.json lives. Default: NUXT_APP_BASE_URL.
+//   KNIT_DOCS_VERSIONS  JSON array of every published version (DocsVersion[]), for the switcher. Default: none.
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
+/** The repository files being rendered: this checkout, or another version's (with a trailing slash). */
+const docsRoot = resolve(process.env['KNIT_DOCS_ROOT'] ?? repoRoot).replace(/\/?$/, '/')
 
 /** GitHub Pages serves the site under /knit/: `NUXT_APP_BASE_URL=/knit/ nuxt generate`. */
 const baseURL = (process.env['NUXT_APP_BASE_URL'] ?? '/').replace(/\/?$/, '/')
@@ -14,18 +29,31 @@ const baseURL = (process.env['NUXT_APP_BASE_URL'] ?? '/').replace(/\/?$/, '/')
 const siteUrl = (process.env['NUXT_PUBLIC_SITE_URL'] ?? 'https://3ig.github.io/knit').replace(/\/$/, '')
 
 /** Every guide, sections included: `models`, `reference`, `reference/models`. */
-const guideSlugs = readdirSync(`${repoRoot}docs`, { recursive: true, encoding: 'utf8' }).flatMap((file) => {
+const guideSlugs = readdirSync(`${docsRoot}docs`, { recursive: true, encoding: 'utf8' }).flatMap((file) => {
   const slug = guideSlug(`docs/${file.split('\\').join('/')}`)
   return slug ? [slug] : []
 })
 
 /** The released version, shown on the landing page. */
-const version = /"version":\s*"([^"]+)"/.exec(readFileSync(`${repoRoot}packages/core/package.json`, 'utf8'))?.[1] ?? ''
+const version = /"version":\s*"([^"]+)"/.exec(readFileSync(`${docsRoot}packages/core/package.json`, 'utf8'))?.[1] ?? ''
+
+const channel = process.env['KNIT_DOCS_CHANNEL'] ?? 'latest'
+if (channel !== 'latest' && channel !== 'next' && channel !== 'old') throw new Error(`KNIT_DOCS_CHANNEL must be latest, next or old, not "${channel}"`)
+const docsRef = process.env['KNIT_DOCS_REF'] ?? 'main'
+/** Which docs version this build is, for the switcher, the banners and canonical links. */
+const docs: DocsVersionInfo = {
+  channel,
+  label: process.env['KNIT_DOCS_LABEL'] ?? (channel === 'next' ? 'next' : version),
+  ref: docsRef,
+  latestUrl: (process.env['KNIT_DOCS_LATEST_URL'] ?? siteUrl).replace(/\/$/, ''),
+  rootBase: (process.env['KNIT_DOCS_ROOT_BASE'] ?? baseURL).replace(/\/?$/, '/'),
+  versions: JSON.parse(process.env['KNIT_DOCS_VERSIONS'] ?? '[]') as DocsVersion[],
+}
 
 /** A docs collection file's repo-relative path (`docs/reference/models.md`), however Content reports it. */
 function repoDocPath(path: string): string {
   const normalized = path.split('\\').join('/')
-  if (normalized.startsWith('/')) return relative(repoRoot, normalized).split('\\').join('/')
+  if (normalized.startsWith('/')) return relative(docsRoot, normalized).split('\\').join('/')
   return normalized.startsWith('docs/') ? normalized : `docs/${normalized}`
 }
 
@@ -63,9 +91,9 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
-    /** The repository checkout, read by the prerendered text routes (llms.txt, /docs/<slug>.md). Build time only. */
-    repoRoot,
-    public: { siteUrl, version },
+    /** The repository files being rendered, read by the prerendered text routes (llms.txt, /docs/<slug>.md). Build time only. */
+    repoRoot: docsRoot,
+    public: { siteUrl, version, docs },
   },
 
   compatibilityDate: '2026-11-01',
@@ -119,7 +147,7 @@ export default defineNuxtConfig({
       const from = collection.name === 'changelog'
         ? 'CHANGELOG.md'
         : repoDocPath(file.path)
-      file.body = rewriteForSite(file.body, { from })
+      file.body = rewriteForSite(file.body, { from, ref: docsRef })
     },
     // The page header shows the title, so the body's own H1 goes.
     'content:file:afterParse'({ content, collection }) {

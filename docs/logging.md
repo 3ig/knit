@@ -59,8 +59,13 @@ The full LogLayer API is available: `withMetadata`, `withContext`, `withError`, 
 
 The request id comes from an incoming `X-Request-Id` header when a proxy sets one, so logs line up across services.
 
+## Traces
+
+With OpenTelemetry turned on, every log line written during a request also carries `traceId` and `spanId`, so a log line leads to its trace. See [Observability](observability.md).
+
 ## See also
 
+- [Observability](observability.md)
 - [Configuration](configuration.md)
 - [Deployment](deployment/index.md)
 - [Background tasks](tasks.md)

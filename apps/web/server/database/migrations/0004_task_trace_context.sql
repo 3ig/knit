@@ -1,0 +1,1 @@
+ALTER TABLE "knit_task" ADD COLUMN "trace_context" jsonb;

@@ -71,6 +71,13 @@ Every setting, its environment variable, default and meaning. In server code, re
 | `NUXT_KNIT_LOG_REQUESTS` | `knit.log.requests` | `true` | Log one line per request. Example: `false`. |
 | `NUXT_KNIT_LOG_REDACT` | `knit.log.redact` | — | More field paths to redact from logs, comma-separated. Example: `body.cardNumber,headers.x-api-key`. |
 
+## Telemetry
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_KNIT_TELEMETRY_ENABLED` | `knit.telemetry.enabled` | `false` | Send OpenTelemetry traces for requests, queries, tasks, realtime, mail and cache. Needs the OpenTelemetry packages installed; the exporter is configured with the standard `OTEL_*` variables (docs/observability.md). Example: `true`. |
+| `NUXT_KNIT_TELEMETRY_SERVICE_NAME` | `knit.telemetry.serviceName` | `knit` | The service name on every span, unless `OTEL_SERVICE_NAME` is set. Example: `acme-web`. |
+
 ## Tasks
 
 | Variable | `runtimeConfig` | Default | Description |

@@ -288,7 +288,7 @@ async function closeRealtime(): Promise<void>;
 
 `import { closeRealtime } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L344)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L345)
 
 ### configureRealtime
 
@@ -308,7 +308,7 @@ async function configureRealtime(settings: Partial<RealtimeSettings> = {}): Prom
 await configureRealtime({ backend: 'memory', history: 0 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L317)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L318)
 
 ### createChannelContext
 
@@ -332,7 +332,7 @@ const DEFAULT_REALTIME_SETTINGS: RealtimeSettings
 
 `import { DEFAULT_REALTIME_SETTINGS } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L74)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L75)
 
 ### defineChannel
 
@@ -380,7 +380,7 @@ async function getBroker(): Promise<RealtimeBroker>;
 
 `import { getBroker } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L336)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L337)
 
 ### getChannels
 
@@ -516,7 +516,7 @@ await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 await publish(`comments:post:${post.id}`, 'created', { id: comment.id })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L366)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L367)
 
 ### REALTIME_BASE
 
@@ -576,7 +576,7 @@ interface RealtimeBackend {
 | `start` | `(deliver: (message: RealtimeMessage) => void) => Promise<void>` |  | Starts receiving; called once, on the first local subscription. |
 | `close` | `() => Promise<void>` |  | Stops receiving and releases connections. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L26)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L27)
 
 ### RealtimeBackendName
 
@@ -588,7 +588,7 @@ type RealtimeBackendName = 'memory' | 'postgres';
 
 `import { RealtimeBackendName } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L23)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L24)
 
 ### RealtimeBroker
 
@@ -614,7 +614,7 @@ class RealtimeBroker {
 
 `import { RealtimeBroker } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L185)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L186)
 
 ### RealtimeEnvelope
 
@@ -652,7 +652,7 @@ class RealtimeError extends KnitError {
 
 `import { RealtimeError } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L83)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L84)
 
 ### RealtimeListener
 
@@ -664,7 +664,7 @@ type RealtimeListener = (message: RealtimeMessage) => void;
 
 `import { RealtimeListener } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L38)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L39)
 
 ### RealtimeMessage
 
@@ -706,7 +706,7 @@ interface RealtimeSettings {
 | `heartbeat` | `number` | `25` | Seconds between heartbeats on open connections. |
 | `maxChannels` | `number` | `20` | Channels one connection may subscribe to. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L41)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L42)
 
 ### RealtimeTransport
 

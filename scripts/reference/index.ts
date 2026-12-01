@@ -47,7 +47,7 @@ const PAGES: PageSpec[] = [
   { slug: 'files', title: 'Files and storage', entries: ['./storage', './fields', './files-types'], guide: '../files.md', intro: 'File columns, uploads and storage drivers.' },
   { slug: 'cache', title: 'Cache', entries: ['./cache'], guide: '../utilities.md', intro: 'The cache behind `cached()` and `useCache()`.' },
   { slug: 'sitemaps-and-feeds', title: 'Sitemaps and feeds', entries: ['./sitemap', './feeds'], guide: '../sitemaps-and-feeds.md', intro: 'Sitemap sources and RSS/Atom feeds.' },
-  { slug: 'logging', title: 'Logging', entries: ['./logger'], guide: '../logging.md', intro: 'Knit\'s logger and its settings.' },
+  { slug: 'logging', title: 'Logging and telemetry', entries: ['./logger', './telemetry'], guide: '../observability.md', intro: 'Knit\'s logger, and OpenTelemetry tracing (`withSpan`).' },
   { slug: 'security', title: 'Security', entries: ['./security'], guide: '../security.md', intro: 'CSRF checks, security headers and Content-Security-Policy helpers.' },
   { slug: 'commands', title: 'Commands and seeds', entries: ['./commands'], guide: '../cli.md#custom-management-commands', intro: 'Custom `pnpm manage` commands and seed files.' },
   { slug: 'testing', title: 'Testing', entries: ['./testing'], guide: '../testing.md', intro: 'Test databases, factories and the HTTP test client.' },

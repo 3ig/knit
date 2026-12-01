@@ -25,6 +25,8 @@ export const knitTask = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     lockedBy: text('locked_by'),
+    /** W3C trace context of the request that enqueued it, so the run joins that trace (OpenTelemetry). */
+    traceContext: jsonb('trace_context').$type<Record<string, string>>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()

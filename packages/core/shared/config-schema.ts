@@ -50,10 +50,10 @@ export interface SettingSpec {
 }
 
 /** The docs section a setting is listed under. */
-export type SettingGroup = 'Database' | 'Site' | 'Logging' | 'Security' | 'Auth' | 'Email' | 'Tasks' | 'Cache' | 'Realtime' | 'Storage'
+export type SettingGroup = 'Database' | 'Site' | 'Logging' | 'Telemetry' | 'Security' | 'Auth' | 'Email' | 'Tasks' | 'Cache' | 'Realtime' | 'Storage'
 
 /** The setting groups, in the order docs/configuration.md lists them. */
-export const SETTING_GROUPS: readonly SettingGroup[] = ['Database', 'Site', 'Auth', 'Email', 'Security', 'Logging', 'Tasks', 'Cache', 'Realtime', 'Storage']
+export const SETTING_GROUPS: readonly SettingGroup[] = ['Database', 'Site', 'Auth', 'Email', 'Security', 'Logging', 'Telemetry', 'Tasks', 'Cache', 'Realtime', 'Storage']
 
 const string = { type: 'string' } as const
 const boolean = { type: 'boolean' } as const
@@ -119,6 +119,10 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.log.format', group: 'Logging', kind: { type: 'enum', choices: ['pretty', 'json', ''] }, default: '', description: 'Output format. Empty: `pretty` in development, `json` in production.', example: 'json' }),
   spec({ path: 'knit.log.requests', group: 'Logging', kind: boolean, default: true, description: 'Log one line per request.', example: 'false' }),
   spec({ path: 'knit.log.redact', group: 'Logging', kind: { type: 'list' }, default: '', description: 'More field paths to redact from logs, comma-separated.', example: 'body.cardNumber,headers.x-api-key' }),
+
+  // --- Telemetry ---
+  spec({ path: 'knit.telemetry.enabled', group: 'Telemetry', kind: boolean, default: false, description: 'Send OpenTelemetry traces for requests, queries, tasks, realtime, mail and cache. Needs the OpenTelemetry packages installed; the exporter is configured with the standard `OTEL_*` variables (docs/observability.md).', example: 'true' }),
+  spec({ path: 'knit.telemetry.serviceName', group: 'Telemetry', kind: string, default: 'knit', description: 'The service name on every span, unless `OTEL_SERVICE_NAME` is set.', example: 'acme-web' }),
 
   // --- Tasks ---
   spec({ path: 'knit.tasks.backend', group: 'Tasks', kind: { type: 'enum', choices: ['immediate', 'database'] }, default: 'immediate', description: '`immediate` runs a task in-process when it is enqueued; `database` queues it in `knit_task` for a worker (retries, schedules across processes).', example: 'database' }),
@@ -188,6 +192,10 @@ export function runtimeConfigDefaults() {
         redact: knit('log.redact') as string,
       },
       siteUrl: knit('siteUrl') as string,
+      telemetry: {
+        enabled: knit('telemetry.enabled') as boolean,
+        serviceName: knit('telemetry.serviceName') as string,
+      },
       security: {
         csrf: knit('security.csrf') as boolean,
         trustedOrigins: knit('security.trustedOrigins') as string,
@@ -273,6 +281,7 @@ export interface KnitConfig {
     allowSetup: Toggle
     log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] }
     siteUrl: string
+    telemetry: { enabled: boolean, serviceName: string }
     security: {
       csrf: boolean
       trustedOrigins: string[]

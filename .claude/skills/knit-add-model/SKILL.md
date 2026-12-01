@@ -21,7 +21,7 @@ description: Add or change a model (Drizzle table) in a Knit app, end to end - s
    - Then run `pnpm manage makemigrations --name <slug>`.
    - If it says drizzle-kit must ask about a rename, split the change: add the new column, migrate, then drop the old one.
 5. **Apply it** with `pnpm manage migrate`. This works while `pnpm dev` runs, and `pnpm dev` also applies migrations when it starts.
-6. **Admin:** register the table in `layers/<app>/admin.ts` with `registerAdminModel(table, { listDisplay, searchFields, listFilter, ordering, readonlyFields })`, using field *keys* (camelCase JS names). Restart `pnpm dev` if `admin.ts` is new.
+6. **Admin:** register the table in `layers/<app>/admin.ts` with `registerAdminModel(table, { listDisplay, searchFields, listFilter, ordering, readonlyFields })`, using field *keys* (camelCase JS names). A running `pnpm dev` picks up a new or changed `admin.ts` without a restart.
 7. **Verify.**
    - `pnpm -s manage check --json` (MCP: `knit_check`) has no errors. It catches unknown admin fields, missing prefixes and clashes.
    - `pnpm typecheck` and `pnpm lint` pass.

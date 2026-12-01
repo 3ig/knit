@@ -1,8 +1,15 @@
 name: Site
 
-# Builds the documentation site (apps/site) and deploys it to GitHub Pages:
-# https://3ig.github.io/knit/
+# Builds the documentation site (apps/site) and deploys it to GitHub Pages: https://3ig.github.io/knit/
+#
+# One build per docs version (apps/site/scripts/build-versions.mjs), merged into one Pages artifact:
+#   /knit/        the newest release (highest vX.Y.Z tag)
+#   /knit/next/   main, unreleased
+#   /knit/v0.4/   the newest tag of each older minor, from 0.4 on
+# Each is today's apps/site (from main) built against that version's docs/ and CHANGELOG.md.
 
+# A release rebuilds it too: the Release workflow starts this one on main once the packages are on
+# npm (the github-pages environment only deploys from main, so a tag-triggered run would be refused).
 on:
   push:
     branches: [main]
@@ -31,19 +38,37 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NUXT_APP_BASE_URL: /knit/
+      NUXT_PUBLIC_SITE_URL: https://3ig.github.io/knit
     steps:
+      # The site's code and `next` always come from main, also when a release tag triggers the run;
+      # the tags (all of them: fetch-depth 0) provide the released versions' docs.
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm site:build
-      - run: pnpm --filter site check-links
+      # Older versions' builds are cached by tag: a deploy rebuilds only next and the latest release.
+      # The key names the older tags; a new one restores the previous set (restore-keys) and builds
+      # just the version that is new. To rebuild them all after a site change, bump CACHE_FORMAT
+      # in build-versions.mjs.
+      - id: versions
+        run: echo "key=$(node apps/site/scripts/build-versions.mjs --cache-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: .site-cache
+          key: site-versions-${{ steps.versions.outputs.key }}
+          restore-keys: site-versions-
+      # Builds and link-checks every version (latest and next must pass; an older version that fails
+      # is skipped with a warning annotation), then merges them into .site-out.
+      - run: node apps/site/scripts/build-versions.mjs --out .site-out --cache .site-cache
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/site/.output/public
+          path: .site-out
 
   deploy:
     needs: build

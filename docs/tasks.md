@@ -2,7 +2,13 @@
 
 Define tasks, enqueue them, run a worker, schedule cron jobs.
 
-Define tasks in any layer's `server/tasks/*.ts`. The server, `manage worker` and `manage runtask` all discover them.
+Define tasks in any layer's `server/tasks/*.ts`. The server, `manage worker` and `manage runtask` all discover them. Start a new one with the generator:
+
+```bash
+pnpm manage generate task blog cleanup     # writes layers/blog/server/tasks/cleanup.ts: task `blog.cleanup`
+```
+
+A running `pnpm dev` picks up the new file by itself. `knit_describe` with `section: "tasks"` (or `pnpm -s manage runtask --json`) lists every task and its schedule.
 
 ```ts
 // layers/blog/server/tasks/blog.ts
@@ -56,7 +62,69 @@ type Payload = Knit.Tasks['blog.word-count']['payload']
 Results cross a JSON boundary, so dates arrive as strings. Inside a task, `ctx.enqueue` is not
 checked by name; pass the task object there (`ctx.enqueue(otherTask, payload)`).
 
+## Run a task by hand
+
+`pnpm manage runtask <name>` runs a task once, in its own process, and prints the result:
+
+```bash
+pnpm manage runtask                                              # list the tasks
+pnpm manage runtask blog.word-count --payload '{"postId":1}'     # run it now
+pnpm -s manage runtask blog.word-count --payload '{"postId":1}' --json   # { name, ms, ok, result } or { …, ok: false, error }
+```
+
+With `--json`, a failed task exits with code 1. `runtask` opens the database itself, so with the embedded PGlite database stop `pnpm dev` first ([KNIT_E1201](errors/KNIT_E1201.md)).
+
+## Check that a task ran
+
+- **Immediate backend** (the default): `enqueue()` returns when the task has finished; its `status` is `succeeded` or `failed`, with `result` or `error`. Task logs (`ctx.log`) and failures go to the server log under the `tasks` scope.
+- **Database backend**: every run is a row in `knit_task`. `getTaskResult(id)` reads it from server code. From a terminal, query the table (stop `pnpm dev` first on PGlite):
+
+  ```bash
+  pnpm manage dbshell -c "select id, name, status, attempts, error, finished_at from knit_task order by created_at desc limit 10"
+  ```
+
+  `status` is `pending`, `running`, `succeeded` or `failed`. A row stuck in `pending` means no worker is running: check `NUXT_KNIT_TASKS_SERVER_WORKER`, or start `pnpm manage worker --burst` to process the queue and exit.
+
+## Test a task
+
+Test a task in a unit test, against an in-memory database. Outside the server nothing sets up the task runtime, so call `configureTasks()` first ([KNIT_E1701](errors/KNIT_E1701.md)), and pass the task object, not its name:
+
+```ts
+// layers/blog/test/tasks.test.ts
+import * as coreSchema from '@knit-framework/core/schema'
+import { configureTasks, enqueue, executeTask, type QueueDatabase } from '@knit-framework/core/tasks'
+import { createTestDatabase, type TestDatabase } from '@knit-framework/core/testing'
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
+import * as blogSchema from '../server/database/schema'
+import { wordCount } from '../server/tasks/blog'
+
+const schema = { ...coreSchema, ...blogSchema }
+
+let t: TestDatabase<typeof schema>
+beforeAll(async () => {
+  t = await createTestDatabase({ schema })
+  configureTasks({ backend: 'immediate', db: () => t.db as unknown as QueueDatabase, maxAttempts: 1, retryDelay: 1, log: () => {} })
+})
+beforeEach(() => t.reset())
+afterAll(() => t.close())
+
+it('counts the words of a post', async () => {
+  const [row] = await t.db.insert(blogSchema.post).values({ title: 'Hi', slug: 'hi', body: 'one two three' }).returning()
+  const info = await enqueue(wordCount, { postId: row!.id })
+  expect(info.status).toBe('succeeded')
+  expect(info.result?.words).toBe(3)
+})
+
+it('fails for a missing post', async () => {
+  const outcome = await executeTask(wordCount, { postId: 999 }, { id: null, attempt: 1 })
+  expect(outcome).toMatchObject({ ok: false })
+})
+```
+
+`executeTask()` runs the task once and never throws: it returns `{ ok: true, result }` or `{ ok: false, error }`. `log: () => {}` keeps task logs out of the test output. The cast is needed because the queue only knows the database driver, not your schema. Run it with `pnpm manage test --unit`.
+
 ## See also
 
+- [Testing](testing.md)
 - [Deployment](deployment/index.md)
 - [`manage` CLI](cli.md)

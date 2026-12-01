@@ -4,6 +4,31 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-01
+
+Upgrades become one command, agents see what the running app is doing, and Knit can send traces.
+
+### Added
+
+- **`pnpm manage upgrade`.** Bumps the `@knit-framework/*` packages, runs the codemods for every release in between, replaces the template files Knit owns (agent skills, `llms.txt`, `CLAUDE.md`, MCP configs), saves the new copies of files you usually edit to `.knit/upgrade/<version>/` to compare, generates the migration for Knit's tables, and lists what's left to do by hand. Needs a clean git tree; `--dry-run` shows what it would do. New projects record their template version in `package.json` (`"knit": { "template": … }`), and `check` warns when it falls behind. [Upgrading](docs/upgrading.md)
+- **OpenTelemetry traces** for requests, database queries, tasks (a queued task joins the trace of the request that enqueued it), realtime publishes, mail and cache, with `traceId`/`spanId` on log lines and `X-Request-Id` on responses. Off by default and not loaded when off; turn it on with `NUXT_KNIT_TELEMETRY_ENABLED=true` and the standard `OTEL_*` variables. `withSpan()` for your own spans. [Observability](docs/observability.md)
+- **MCP tools that see the running app:** `knit_errors` (recent server errors with Knit's hint and error code), `knit_outbox` (emails from every mailer, with their links) and `knit_tasks` (task runs and the queue), read from `pnpm dev` over the local dev bridge. Every write tool takes `dryRun: true`.
+- **`--dry-run` on `generate` and `startapp`:** the files they would write, and with `--json` their contents.
+- **Skills for the common jobs:** add a permission, add a translation, add a background task, write an end-to-end test, deploy. `AGENTS.md` lists them for agents other than Claude Code.
+- **Versioned docs site:** the latest release at https://3ig.github.io/knit/, unreleased docs at `/next/`, older minors at `/v0.4/` and so on, with a version switcher. Docs inside the npm package link to GitHub at the release's tag. `knit_docs` says which version its guides describe.
+- `startapp` writes a locale file for every language Knit ships (English, German, Spanish).
+- The guides close the gaps the skills rely on: running, checking and testing a task (`docs/tasks.md`), a complete end-to-end test (`docs/testing.md`), keeping languages in step (`docs/i18n.md`), granting permissions in code and testing a denied request (`docs/auth.md`).
+- The docs sidebar collapses long sections (error codes, the API reference, deployment) unless you are in them.
+
+### Changed
+
+- **Upgrade note:** Knit's `knit_task` table has a new `trace_context` column. `pnpm manage upgrade` generates the migration; by hand, run `pnpm manage makemigrations --name knit_0_6_0` and `pnpm manage migrate`.
+- `@opentelemetry/api`, `@opentelemetry/sdk-node` and `@opentelemetry/exporter-trace-otlp-http` are optional peer dependencies of `@knit-framework/core`. Install them at the workspace root when you turn tracing on.
+
+### Fixed
+
+- The `knit-add-model` skill no longer says to restart `pnpm dev` after adding `admin.ts`.
+
 ## [0.5.0] - 2026-12-01
 
 Knit explains itself: every setting is checked at startup, every error has a code and a page, one command diagnoses the machine, and the API reference is generated from the source.
@@ -209,7 +234,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/3ig/knit/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/3ig/knit/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/3ig/knit/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/3ig/knit/compare/v0.3.2...v0.4.0

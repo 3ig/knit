@@ -29,6 +29,7 @@ export default defineCommand({
     name: { type: 'positional', description: 'App name, e.g. `shop` or `shop-orders`', required: true },
     install: { type: 'boolean', description: 'Add to the app\'s `extends` and run `pnpm install`', negativeDescription: 'Only create the files: don\'t touch `extends` or run `pnpm install`', default: true },
     minimal: { type: 'boolean', description: 'Only config, schema, admin and one command (no resource, page, seed, test, locale or README)', default: false },
+    'dry-run': { type: 'boolean', description: 'Write nothing: list the files (with --json, their contents too)', default: false },
     json: { type: 'boolean', description: 'Print `{ app, path, files }` as JSON instead of progress lines', default: false },
   },
   async run({ args }) {
@@ -55,6 +56,13 @@ export default defineCommand({
       else consola.log(line)
     }
     const files = layerFiles(names, { core, drizzleOrm, nuxt }, { minimal: args.minimal })
+    if (args['dry-run']) {
+      const path = relative(project.root, layerDir)
+      const listed = Object.keys(files)
+      if (args.json) console.log(JSON.stringify({ app: names.kebab, path, files: listed, contents: files, dryRun: true }, null, 2))
+      else consola.log(`Would create ${path}/ with:\n${listed.map(file => `  ${file}`).join('\n')}\nand add it to the app's extends.`)
+      return
+    }
     for (const [file, contents] of Object.entries(files)) {
       const target = join(layerDir, file)
       mkdirSync(dirname(target), { recursive: true })

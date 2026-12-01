@@ -16,7 +16,7 @@ async function closeDatabase(db: KnitClient): Promise<void>;
 
 `import { closeDatabase } from '@knit-framework/core/db'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L247)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L269)
 
 ### createDatabase
 
@@ -56,7 +56,7 @@ finally {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L205)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L223)
 
 ### CreateDatabaseOptions
 
@@ -82,7 +82,7 @@ interface CreateDatabaseOptions<TSchema extends Record<string, unknown>> {
 | `schema` | `TSchema` |  | The merged Drizzle schema (every layer's tables), used for relational queries. |
 | `logger?` | `boolean` | `false` | Logs every SQL statement with Drizzle's logger. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L82)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L100)
 
 ### DatabaseBackend
 
@@ -94,7 +94,7 @@ type DatabaseBackend = 'pglite' | 'postgres';
 
 `import { DatabaseBackend } from '@knit-framework/core/db'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L23)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L41)
 
 ### DatabaseLockedError
 
@@ -109,7 +109,7 @@ class DatabaseLockedError extends KnitError {
 
 `import { DatabaseLockedError } from '@knit-framework/core/db'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L105)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L123)
 
 ### DEFAULT_DATA_DIR
 
@@ -133,7 +133,7 @@ function describeDatabaseUrl(url: string): string;
 
 `import { describeDatabaseUrl } from '@knit-framework/core/db'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L140)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L158)
 
 ### isPostgresUrl
 
@@ -145,7 +145,7 @@ function isPostgresUrl(url: string | undefined): boolean;
 
 `import { isPostgresUrl } from '@knit-framework/core/db'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L122)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L140)
 
 ### KnitClient
 
@@ -164,7 +164,7 @@ type KnitClient = {
 
 `import { KnitClient } from '@knit-framework/core/db'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L40)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L58)
 
 ### KnitDatabase
 
@@ -176,7 +176,7 @@ type KnitDatabase<TSchema extends Record<string, unknown>> = PgDatabase<KnitQuer
 
 `import { KnitDatabase } from '@knit-framework/core/db'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L78)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L96)
 
 ### KnitQueryResult
 
@@ -195,7 +195,7 @@ interface KnitQueryResult<TRow> {
 | --- | --- | --- | --- |
 | `rows` | `TRow[]` |  | The returned rows. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L29)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L47)
 
 ### postgresClientConfig
 
@@ -207,7 +207,7 @@ function postgresClientConfig(url: string, options: PostgresOptions = {}): pg.Cl
 
 `import { postgresClientConfig } from '@knit-framework/core/db'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L67)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L85)
 
 ### PostgresOptions
 
@@ -233,7 +233,7 @@ interface PostgresOptions {
 | `ssl?` | `'' | 'require' | 'no-verify'` |  | `require` (verify the certificate), `no-verify`, or `''` (as the URL's sslmode says). |
 | `directUrl?` | `string` |  | A direct, non-pooled URL to the same database, for work that needs a session of its own (the migration lock). Set it when `url` goes through a transaction pooler. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L50)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L68)
 
 ### resolveDatabaseUrl
 
@@ -246,7 +246,7 @@ function resolveDatabaseUrl(env: Record<string, string | undefined> = process.en
 
 `import { resolveDatabaseUrl } from '@knit-framework/core/db'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L130)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L148)
 
 ## `@knit-framework/core/migrations`
 
@@ -548,7 +548,7 @@ const knitTaskSchedule: PgTable // knit_task_schedule: name, runAt, claimedBy, c
 
 `import { knitTaskSchedule } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L44)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L46)
 
 ### session
 

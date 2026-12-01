@@ -24,10 +24,10 @@ pnpm manage runtask blog.word-count --payload '{"postId":1}' --enqueue
 In a test or a standalone script, configure the runtime first:
 
 ```ts [layers/blog/test/tasks.test.ts]
-import { configureTasks, enqueue } from '@knit-framework/core/tasks'
+import { configureTasks, enqueue, type QueueDatabase } from '@knit-framework/core/tasks'
 import { wordCount } from '../server/tasks/blog'
 
-configureTasks({ backend: 'immediate', db: () => t.db, maxAttempts: 1, retryDelay: 1 })
+configureTasks({ backend: 'immediate', db: () => t.db as unknown as QueueDatabase, maxAttempts: 1, retryDelay: 1 })
 const info = await enqueue(wordCount, { postId: 1 })
 ```
 

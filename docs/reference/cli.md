@@ -137,7 +137,8 @@ pnpm manage generate <kind> <app> <name>
 | `<name>` | positional |  | File name without extension, e.g. `order-items` |
 | `--table` | string |  | For resource, test, page: the model's export name in the app's schema, e.g. `shopItem` (default: the app's only model) |
 | `--resource` | string |  | For page with --table: slug of the resource to read (default: the app's resource for that table) |
-| `--json` | boolean |  | Print `{ kind, app, files }` as JSON |
+| `--dry-run` | boolean |  | Write nothing; print the file and its contents |
+| `--json` | boolean |  | Print `{ kind, app, files }` as JSON (with --dry-run: `{ kind, app, files, contents }`) |
 
 ## inspectdb
 
@@ -333,6 +334,7 @@ pnpm manage startapp <name>
 | `<name>` | positional |  | App name, e.g. `shop` or `shop-orders` |
 | `--install` | boolean | `true` | Add to the app's `extends` and run `pnpm install` |
 | `--minimal` | boolean |  | Only config, schema, admin and one command (no resource, page, seed, test, locale or README) |
+| `--dry-run` | boolean |  | Write nothing: list the files (with --json, their contents too) |
 | `--json` | boolean |  | Print `{ app, path, files }` as JSON instead of progress lines |
 
 ## test
@@ -348,6 +350,23 @@ pnpm manage test
 | `--unit` | boolean |  | Only fast in-process tests (skip the e2e build) |
 | `--e2e` | boolean |  | Only end-to-end tests (builds the app) |
 | `--watch` | boolean |  | Re-run on file changes |
+
+## upgrade
+
+Upgrade Knit: bump the packages, run the codemods for breaking changes, update the template files Knit owns, generate the migration for Knit's tables, and list what is left to do by hand.
+
+```bash
+pnpm manage upgrade <version>
+```
+
+| Argument | Type | Default | Description |
+| --- | --- | --- | --- |
+| `<version>` | positional |  | Target version (default: the latest on npm) |
+| `--dry-run` | boolean |  | Change nothing; report what would happen |
+| `--from` | string |  | The version the project was on, when the packages were already bumped by hand (e.g. 0.4.1); default: package.json#knit.template, else the installed version |
+| `--force` | boolean |  | Run even with uncommitted changes |
+| `--json` | boolean |  | Print JSON: { from, to, codemods, template, migration, manual } |
+| `--resume-from` | string |  | Internal: continue an upgrade from this version with the new CLI |
 
 ## worker
 

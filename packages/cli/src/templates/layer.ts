@@ -38,6 +38,43 @@ export interface LayerDependencies {
   nuxt: string
 }
 
+/**
+ * The languages core ships (`i18n.locales` in packages/core/nuxt.config.ts). Keep in step with it:
+ * templates.test.ts fails when the two differ.
+ */
+export const LOCALES = ['en', 'de', 'es'] as const
+export type Locale = typeof LOCALES[number]
+
+/** The starter model's labels per language. Every language has the same keys. */
+const STARTER_LABELS: Record<Locale, { label: string, labelPlural: string, fields: Record<string, string>, help: Record<string, string> }> = {
+  en: {
+    label: 'Item',
+    labelPlural: 'Items',
+    fields: { name: 'Name', description: 'Description', createdAt: 'Created at', updatedAt: 'Updated at' },
+    help: { description: 'Optional details about this item.' },
+  },
+  de: {
+    label: 'Eintrag',
+    labelPlural: 'Einträge',
+    fields: { name: 'Name', description: 'Beschreibung', createdAt: 'Erstellt am', updatedAt: 'Geändert am' },
+    help: { description: 'Optionale Angaben zu diesem Eintrag.' },
+  },
+  es: {
+    label: 'Elemento',
+    labelPlural: 'Elementos',
+    fields: { name: 'Nombre', description: 'Descripción', createdAt: 'Creado el', updatedAt: 'Actualizado el' },
+    help: { description: 'Detalles opcionales sobre este elemento.' },
+  },
+}
+
+/** `i18n/locales/<code>.json` for every language: the app's group and the starter model's labels. */
+function localeFiles(n: LayerNames, tableName: string): Record<string, string> {
+  return Object.fromEntries(LOCALES.map(code => [
+    `i18n/locales/${code}.json`,
+    JSON.stringify({ knit: { groups: { [n.snake]: n.title }, models: { [tableName]: STARTER_LABELS[code] } } }, null, 2) + '\n',
+  ]))
+}
+
 export interface LayerOptions {
   /** Only the essentials: config, schema, admin and one command. */
   minimal?: boolean
@@ -166,7 +203,7 @@ A Knit app (a Nuxt layer), created with \`pnpm manage startapp ${n.kebab}\`.
 | \`server/database/seed.ts\` | Demo rows for \`pnpm manage seed\` |
 | \`commands/${n.kebab}-stats.ts\` | \`pnpm manage ${n.kebab}-stats\`, a custom command |
 | \`test/${n.kebab}.test.ts\` | A unit test on an in-memory database |
-| \`i18n/locales/en.json\` | Model and field labels (add \`de.json\`, \`es.json\`… to translate them) |
+| \`i18n/locales/{${LOCALES.join(',')}}.json\` | Model and field labels, one file per language with the same keys |
 
 ## Run it
 
@@ -211,22 +248,6 @@ export default defineSeed(async ({ db }) => {
 
     [`test/${n.kebab}.test.ts`]: testFile(n, model),
 
-    'i18n/locales/en.json': JSON.stringify(
-      {
-        knit: {
-          groups: { [n.snake]: n.title },
-          models: {
-            [model.tableName]: {
-              label: 'Item',
-              labelPlural: 'Items',
-              fields: { name: 'Name', description: 'Description', createdAt: 'Created at', updatedAt: 'Updated at' },
-              help: { description: 'Optional details about this item.' },
-            },
-          },
-        },
-      },
-      null,
-      2,
-    ) + '\n',
+    ...localeFiles(n, model.tableName),
   }
 }

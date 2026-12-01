@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineCollection, defineCollectionSource, defineContentConfig, z } from '@nuxt/content'
 
-const repo = fileURLToPath(new URL('../..', import.meta.url))
+/** The repository files being rendered: this checkout, or another version's (KNIT_DOCS_ROOT; see nuxt.config.ts). */
+const repo = resolve(process.env['KNIT_DOCS_ROOT'] ?? fileURLToPath(new URL('../..', import.meta.url))).replace(/\/?$/, '/')
 
 export default defineContentConfig({
   collections: {

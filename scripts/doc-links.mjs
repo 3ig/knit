@@ -11,6 +11,30 @@ export const REPO_RAW_URL = `${REPO_URL}/raw/main/`
 export const REPO_EDIT_URL = `${REPO_URL}/edit/main/`
 
 /**
+ * GitHub URL of a repository file at a git ref: the release tag (`v0.5.0`) for the docs of a release,
+ * `main` for unreleased docs.
+ * @param {'blob' | 'raw'} kind
+ * @param {string} ref e.g. `v0.5.0` or `main`
+ * @returns {string} with a trailing slash
+ */
+export function repoUrl(kind, ref = 'main') {
+  return `${REPO_URL}/${kind}/${ref}/`
+}
+
+/**
+ * A link written as an absolute GitHub URL at `main` (the generated reference does this), moved to `ref`.
+ * @param {string} target
+ * @param {string} ref
+ * @returns {string}
+ */
+function atRef(target, ref) {
+  if (ref === 'main') return target
+  if (target.startsWith(REPO_BLOB_URL)) return `${repoUrl('blob', ref)}${target.slice(REPO_BLOB_URL.length)}`
+  if (target.startsWith(REPO_RAW_URL)) return `${repoUrl('raw', ref)}${target.slice(REPO_RAW_URL.length)}`
+  return target
+}
+
+/**
  * Where a link target was found: a Markdown link or image (`](target)`), or an HTML attribute.
  * @typedef {'markdown' | 'src' | 'href'} LinkKind
  */
@@ -51,21 +75,23 @@ export function rewriteLinks(markdown, resolve, options = {}) {
 
 /**
  * Links for the guides bundled in the npm package: files outside `docs/` and the screenshots don't
- * exist there, so they point at GitHub. Links between guides stay relative.
+ * exist there, so they point at GitHub, at `ref`. Links between guides stay relative; absolute GitHub
+ * links written at `main` move to `ref` too.
  * @param {string} target
  * @param {LinkKind} kind
  * @param {string} [from] repo-relative path of the file containing the link (default: a top-level guide)
+ * @param {string} [ref] the git ref the GitHub links point at: the package's release tag (`v0.5.0`)
  * @returns {string}
  */
-export function packageLink(target, kind, from = 'docs/index.md') {
-  if (/^([a-z][a-z0-9+.-]*:|\/\/|#|\/)/i.test(target)) return target
+export function packageLink(target, kind, from = 'docs/index.md', ref = 'main') {
+  if (/^([a-z][a-z0-9+.-]*:|\/\/|#|\/)/i.test(target)) return atRef(target, ref)
   const cut = target.search(/[?#]/)
   const path = cut === -1 ? target : target.slice(0, cut)
   const suffix = cut === -1 ? '' : target.slice(cut)
   const repoPath = resolveRepoPath(from, path)
   if (repoPath === null) return target
-  if (kind !== 'href' && repoPath.startsWith('docs/screenshots/')) return `${REPO_RAW_URL}${repoPath}${suffix}`
-  if (kind === 'markdown' && repoPath !== 'docs' && !repoPath.startsWith('docs/')) return `${REPO_BLOB_URL}${repoPath}${suffix}`
+  if (kind !== 'href' && repoPath.startsWith('docs/screenshots/')) return `${repoUrl('raw', ref)}${repoPath}${suffix}`
+  if (kind === 'markdown' && repoPath !== 'docs' && !repoPath.startsWith('docs/')) return `${repoUrl('blob', ref)}${repoPath}${suffix}`
   return target
 }
 
@@ -133,7 +159,7 @@ export function guideFiles(slug) {
  * | `docs/README.md`                    | `/docs`                                   |
  * | `CHANGELOG.md`                      | `/changelog`                              |
  * | `docs/screenshots/x.png`            | `/screenshots/x.png` (copied at build)    |
- * | any other repo file (`../AGENTS.md`) | `https://github.com/3ig/knit/blob/main/…` |
+ * | any other repo file (`../AGENTS.md`) | `https://github.com/3ig/knit/blob/<ref>/…` |
  *
  * Site paths are root-relative (the renderer adds the app's base path) unless `origin` is given.
  *
@@ -142,10 +168,11 @@ export function guideFiles(slug) {
  * @param {string} options.from repo-relative path of the file containing the link, e.g. `docs/models.md`
  * @param {string} [options.origin] prefix for site paths, e.g. `https://3ig.github.io/knit` (no trailing slash)
  * @param {boolean} [options.markdown] link guides as `/docs/<slug>.md` (the raw Markdown), for llms.txt
+ * @param {string} [options.ref] the git ref GitHub links point at: the version's tag (`v0.5.0`), `main` for unreleased docs
  * @returns {string}
  */
-export function siteLink(target, { from, origin = '', markdown = false }) {
-  if (/^([a-z][a-z0-9+.-]*:|\/\/|#|\/)/i.test(target)) return target
+export function siteLink(target, { from, origin = '', markdown = false, ref = 'main' }) {
+  if (/^([a-z][a-z0-9+.-]*:|\/\/|#|\/)/i.test(target)) return atRef(target, ref)
   const cut = target.search(/[?#]/)
   const path = cut === -1 ? target : target.slice(0, cut)
   const suffix = cut === -1 ? '' : target.slice(cut)
@@ -157,13 +184,13 @@ export function siteLink(target, { from, origin = '', markdown = false }) {
   if (repoPath === 'docs/README.md' || repoPath === 'docs') return `${origin}/docs${suffix}`
   if (repoPath === 'CHANGELOG.md') return `${origin}/changelog${suffix}`
   if (repoPath.startsWith('docs/screenshots/')) return `${origin}/${repoPath.slice('docs/'.length)}${suffix}`
-  return `${REPO_BLOB_URL}${repoPath}${suffix}`
+  return `${repoUrl('blob', ref)}${repoPath}${suffix}`
 }
 
 /**
  * `rewriteLinks` with `siteLink`, skipping code blocks.
  * @param {string} markdown
- * @param {{ from: string, origin?: string, markdown?: boolean }} options
+ * @param {{ from: string, origin?: string, markdown?: boolean, ref?: string }} options
  * @returns {string}
  */
 export function rewriteForSite(markdown, options) {

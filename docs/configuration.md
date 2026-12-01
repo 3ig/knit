@@ -84,6 +84,13 @@ A `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` or `NUXT_MAIL_*` variable that matches no 
 | `NUXT_KNIT_LOG_REQUESTS` | `true` | Log one line per request. Example: `false`. |
 | `NUXT_KNIT_LOG_REDACT` | — | More field paths to redact from logs, comma-separated. Example: `body.cardNumber,headers.x-api-key`. |
 
+### Telemetry
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `NUXT_KNIT_TELEMETRY_ENABLED` | `false` | Send OpenTelemetry traces for requests, queries, tasks, realtime, mail and cache. Needs the OpenTelemetry packages installed; the exporter is configured with the standard `OTEL_*` variables (docs/observability.md). Example: `true`. |
+| `NUXT_KNIT_TELEMETRY_SERVICE_NAME` | `knit` | The service name on every span, unless `OTEL_SERVICE_NAME` is set. Example: `acme-web`. |
+
 ### Tasks
 
 | Variable | Default | What it does |

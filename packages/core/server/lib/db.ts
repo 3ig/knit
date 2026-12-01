@@ -16,6 +16,24 @@ import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { drizzle as drizzleNodePg } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
 import { KnitError, knitError } from '../../shared/errors'
+import { telemetryEnabled, withSpan } from './telemetry'
+
+/**
+ * Wraps `target.query` so each query is a span (when telemetry is on: one boolean check otherwise).
+ * The statement text is recorded without its parameters.
+ */
+function traceQueries(target: { query: (...args: never[]) => unknown }): void {
+  const original = target.query.bind(target) as (...args: unknown[]) => unknown
+  const traced = (...args: unknown[]): unknown => {
+    // pg's callback form returns nothing to wait for: leave it alone.
+    if (!telemetryEnabled() || typeof args.at(-1) === 'function') return original(...args)
+    const first = args[0]
+    const text = typeof first === 'string' ? first : (first as { text?: string } | undefined)?.text ?? ''
+    const operation = /^\s*(\w+)/.exec(text)?.[1]?.toUpperCase() ?? 'QUERY'
+    return withSpan(`db ${operation}`, { 'db.system.name': 'postgresql', 'db.operation.name': operation, 'db.query.text': text.length > 2000 ? `${text.slice(0, 2000)}…` : text }, () => original(...args), { kind: 'client' })
+  }
+  ;(target as { query: unknown }).query = traced
+}
 
 export { DEFAULT_DATA_DIR } from '../../kernel/constants'
 
@@ -215,6 +233,9 @@ export function createDatabase<TSchema extends Record<string, unknown>>(
       max: settings.poolMax ?? 10,
       idleTimeoutMillis: (settings.idleTimeout ?? 10) * 1000,
     })
+    traceQueries(client as unknown as { query: (...args: never[]) => unknown })
+    // Transactions run on a client checked out of the pool: trace those too.
+    client.on('connect', pooled => traceQueries(pooled as unknown as { query: (...args: never[]) => unknown }))
     const db = drizzleNodePg({ client, schema: options.schema, logger })
     const $direct = postgresClientConfig(settings.directUrl || options.url, settings)
     // Both drivers subclass PgDatabase; only the query-result HKT differs (see KnitQueryResultHKT).
@@ -239,6 +260,7 @@ export function createDatabase<TSchema extends Record<string, unknown>>(
     }
   }
   const client = new PGlite(options.dataDir)
+  traceQueries(client as unknown as { query: (...args: never[]) => unknown })
   const db = drizzlePglite({ client, schema: options.schema, logger })
   return Object.assign(db, { $backend: 'pglite' as const }) as unknown as KnitDatabase<TSchema>
 }

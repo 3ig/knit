@@ -6,6 +6,7 @@ import { createStorage, type Driver, type Storage } from 'unstorage'
 import fsDriver from 'unstorage/drivers/fs'
 import memoryDriver from 'unstorage/drivers/memory'
 import { knitError } from '../../../shared/errors'
+import { withSpan } from '../telemetry'
 
 /** The cache drivers: `memory` (one process), `fs` or `redis` (shared). */
 export type CacheDriverName = 'memory' | 'fs' | 'redis'
@@ -120,6 +121,26 @@ export function createCache(storage: Storage, defaultTtl: number): KnitCache {
     await storage.setItem(k(key), envelope as unknown as string, ttl > 0 ? { ttl } : undefined)
   }
 
+  const getOrSet = async <T>(key: string, compute: () => T | Promise<T>, options: CacheSetOptions | undefined, span: { setAttribute: (key: string, value: boolean) => unknown } | undefined): Promise<T> => {
+    const hit = await get<T>(key)
+    span?.setAttribute('knit.cache.hit', hit !== undefined)
+    if (hit !== undefined) return hit
+    const pending = inflight.get(key)
+    if (pending) return pending as Promise<T>
+    const run = (async () => {
+      try {
+        const value = await compute()
+        await set(key, value, options)
+        return value
+      }
+      finally {
+        inflight.delete(key)
+      }
+    })()
+    inflight.set(key, run)
+    return run
+  }
+
   return {
     get,
     set,
@@ -133,23 +154,8 @@ export function createCache(storage: Storage, defaultTtl: number): KnitCache {
       const keys = await storage.getKeys(CACHE_PREFIX)
       await Promise.all(keys.map(key => storage.removeItem(key)))
     },
-    async getOrSet<T>(key: string, compute: () => T | Promise<T>, options?: CacheSetOptions): Promise<T> {
-      const hit = await get<T>(key)
-      if (hit !== undefined) return hit
-      const pending = inflight.get(key)
-      if (pending) return pending as Promise<T>
-      const run = (async () => {
-        try {
-          const value = await compute()
-          await set(key, value, options)
-          return value
-        }
-        finally {
-          inflight.delete(key)
-        }
-      })()
-      inflight.set(key, run)
-      return run
+    getOrSet<T>(key: string, compute: () => T | Promise<T>, options?: CacheSetOptions): Promise<T> {
+      return withSpan('cache.get_or_set', { 'knit.cache.key': key }, span => getOrSet(key, compute, options, span))
     },
   }
 }
