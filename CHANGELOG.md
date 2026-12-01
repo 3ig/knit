@@ -4,6 +4,10 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- **Quieter builds and test runs.** The `addCustomTab is deprecated` warning is gone (`@nuxt/icon` 2.6.4), and Nitro no longer prints Rollup's "annotation that Rollup cannot interpret" warning, which two dependencies (Vue's runtime and zod) trigger on every build without affecting the output.
+
 ## [0.4.1] - 2026-12-01
 
 The first published release of the 0.4 line: 0.4.0 was tagged but never reached npm, because the release checks caught the bug below. Everything listed under 0.4.0 ships in this version.

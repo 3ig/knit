@@ -53,6 +53,21 @@ export default defineNuxtModule({
     nuxt.options.alias['#knit/sitemaps'] = sitemapsBarrel.dst
     nuxt.options.alias['#knit/channels'] = channelsBarrel.dst
 
+    // Rollup warns when an annotation comment sits where it can't apply, then drops the comment
+    // (the output is unaffected). Two dependencies trigger it on every build: Vue's
+    // `defineSSRCustomElement` (Vite's server build wraps the annotated arrow in parentheses) and a
+    // zod comment that mentions `@__PURE__` in prose. Hide only that warning; keep all others.
+    nuxt.hook('nitro:init', (nitro) => {
+      nitro.hooks.hook('rollup:before', (_nitro, rollupConfig) => {
+        const previous = rollupConfig.onwarn
+        rollupConfig.onwarn = (warning, warn) => {
+          if (warning.code === 'INVALID_ANNOTATION') return
+          if (previous) previous(warning, warn)
+          else warn(warning)
+        }
+      })
+    })
+
     nuxt.hook('nitro:config', (nitroConfig) => {
       nitroConfig.alias ||= {}
       nitroConfig.alias['#knit/tasks'] = tasksBarrel.dst
