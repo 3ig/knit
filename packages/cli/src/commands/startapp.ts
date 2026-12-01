@@ -82,7 +82,9 @@ export default defineCommand({
     }
 
     // pnpm's own output goes to stderr with --json.
-    const install = spawnSync('pnpm', ['install'], { cwd: project.root, stdio: args.json ? ['inherit', 2, 2] : 'inherit', shell: process.platform === 'win32' })
+    // A new app is a new workspace package, so the lockfile has to change: pnpm freezes it by
+    // default when CI=true, which would refuse the install.
+    const install = spawnSync('pnpm', ['install', '--no-frozen-lockfile'], { cwd: project.root, stdio: args.json ? ['inherit', 2, 2] : 'inherit', shell: process.platform === 'win32' })
     if (install.status !== 0) throw new Error('pnpm install failed.')
 
     if (args.json) {

@@ -22,6 +22,7 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 - **`startapp` writes a working app,** not only a model: schema, admin, a REST resource, a page, a seed, a command, a test, model translations and a README. `--minimal` keeps the small version; `--json` reports the files.
 - **New `pnpm manage generate <kind> <app> <name>`** (alias `g`) adds one file to an existing app: `resource`, `task`, `channel`, `command`, `test` or `page`. It follows the conventions, never overwrites, and with `--table <export>` builds the file around one of your models.
 - **`pnpm manage --version`** works (it crashed before).
+- **`startapp` works in CI.** pnpm freezes the lockfile when `CI=true`, which refused the install a new app needs.
 - **No hanging prompts.** Without a terminal, `flush`, `createsuperuser` and `changepassword` fail with the flag to pass instead of waiting or silently doing nothing. The flag is now `--no-input` (or `--yes`); `--noinput` still works. A cancelled prompt exits 1.
 - **Clearer errors.** The least helpful messages now say what to do: unknown filter or ordering fields list the valid ones, a table without a single primary key shows the fix, and task or migration setup problems name the command to run.
 - **`pnpm manage check`** also reports environment variables and `package.json` settings that still use pre-0.4 names.
