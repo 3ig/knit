@@ -4,7 +4,11 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-01
+## [0.6.1] - 2026-12-01
+
+The first published release of the 0.6 line: 0.6.0 was tagged but never reached npm, because a release check failed on a test-setup problem (the upgrade test needed a git identity, which CI machines don't have). Everything listed under 0.6.0 ships in this version.
+
+## [0.6.0] - 2026-12-01 (not published to npm; see 0.6.1)
 
 Upgrades become one command, agents see what the running app is doing, and Knit can send traces.
 
@@ -234,7 +238,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/3ig/knit/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/3ig/knit/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/3ig/knit/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/3ig/knit/compare/v0.4.0...v0.4.1

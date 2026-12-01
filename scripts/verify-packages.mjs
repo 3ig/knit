@@ -170,14 +170,17 @@ function verifyUpgrade() {
   const app = join(work, 'upgrade')
   run('pnpm', ['dlx', 'create-knit@0.4.1', app, '--no-examples'], work)
   writeFileSync(join(app, 'apps/web/.env.example'), `${readFileSync(join(app, 'apps/web/.env.example'), 'utf8')}NUXT_FRAMEWORK_AUTO_MIGRATE=dev\n`)
-  run('git', ['commit', '-qam', 'a pre-0.4 name'], app)
+  // CI machines have no git identity: commit as a test user.
+  const gitUser = { GIT_AUTHOR_NAME: 'Knit verify', GIT_AUTHOR_EMAIL: 'verify@example.com', GIT_COMMITTER_NAME: 'Knit verify', GIT_COMMITTER_EMAIL: 'verify@example.com' }
+  run('git', ['add', '-A'], app)
+  run('git', ['commit', '-qm', 'a pre-0.4 name'], app, gitUser)
   const tgz = name => join(tarballs, execFileSync('ls', [tarballs], { encoding: 'utf8' }).split('\n').find(f => f.startsWith(name)))
   // Overrides, not `pnpm up`: the CLI tarball depends on a core version that may not be on npm yet.
   const workspace = join(app, 'pnpm-workspace.yaml')
   writeFileSync(workspace, `${readFileSync(workspace, 'utf8').trimEnd()}\noverrides:\n  '@knit-framework/core': 'file:${tgz('knit-framework-core-')}'\n  '@knit-framework/cli': 'file:${tgz('knit-framework-cli-')}'\n`)
   run('pnpm', ['install', '--no-frozen-lockfile'], app)
   run('git', ['add', '-A'], app)
-  run('git', ['commit', '-qm', 'bump knit by hand'], app)
+  run('git', ['commit', '-qm', 'bump knit by hand'], app, gitUser)
   const report = manageJson(app, ['upgrade', '--from', '0.3.2', '--json'], { KNIT_UPGRADE_TARBALLS: tarballs })
   assert(report.codemods.some(c => c.files.includes('apps/web/.env.example')), 'upgrade did not run the 0.4 codemods')
   assert(readFileSync(join(app, 'apps/web/.env.example'), 'utf8').includes('NUXT_KNIT_AUTO_MIGRATE=dev'), 'upgrade did not rename NUXT_FRAMEWORK_AUTO_MIGRATE')
