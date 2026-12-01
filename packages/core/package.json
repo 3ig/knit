@@ -1,6 +1,6 @@
 {
   "name": "@knit-framework/core",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Knit: a Django-inspired, batteries-included TypeScript framework on Nuxt (the core layer: models, admin, auth, tasks, realtime).",
   "license": "MIT",
   "repository": {

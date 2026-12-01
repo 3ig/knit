@@ -29,7 +29,7 @@ node apps/web/.output/server/index.mjs     # listens on PORT (default 3000)
 
 Everything Docker lives in [`docker/`](../docker). The production image ([`docker/Dockerfile`](../docker/Dockerfile)) is a multi-stage build: it installs with pnpm, builds the server, and ships only the self-contained `.output` (about 400 MB, on `node:24-slim`). It:
 
-- runs as the non-root `node` user on port 3000, with a `HEALTHCHECK` on `/api/_framework/health`;
+- runs as the non-root `node` user on port 3000, with a `HEALTHCHECK` on `/api/_framework/health` (200 `{ "ok": true }` while the database answers, 503 otherwise; database version, layers and tables are shown only to signed-in staff and in development);
 - applies pending migrations on start (`NUXT_FRAMEWORK_AUTO_MIGRATE=always`; replicas on Postgres take turns);
 - keeps the embedded database, uploads and file cache in the `/data` volume;
 - logs JSON to stdout.

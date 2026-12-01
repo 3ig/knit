@@ -4,6 +4,12 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-01
+
+### Security
+
+- **The health endpoint no longer describes the deployment to anyone.** `/api/_framework/health` returns `{ "ok": true }` to anonymous visitors in production; the database version, layers and table names are shown only to signed-in staff and superusers, and under `nuxt dev`. It now answers 503 `{ "ok": false }` when the database is down, so load balancers and Docker's `HEALTHCHECK` see the outage.
+
 ## [0.3.0] - 2026-12-01
 
 ### Distribution
@@ -108,7 +114,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/3ig/knit/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/3ig/knit/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/3ig/knit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/3ig/knit/releases/tag/v0.1.0

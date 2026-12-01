@@ -1,6 +1,6 @@
 {
   "name": "create-knit",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Create a Knit project: `pnpm create knit my-app` (Django-inspired, batteries-included TypeScript framework on Nuxt).",
   "license": "MIT",
   "repository": {

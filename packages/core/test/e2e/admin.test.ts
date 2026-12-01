@@ -35,10 +35,10 @@ describe('first run → admin API', () => {
     admin = createTestClient(url('/'))
   })
 
-  it('boots with migrations applied and every layer discovered', async () => {
-    const res = await admin.get<{ ok: boolean, layers: string[] }>('/api/_framework/health')
+  it('answers the health check without revealing details to anonymous visitors', async () => {
+    const res = await admin.get<{ ok: boolean, layers?: string[] }>('/api/_framework/health')
     expect(res.status).toBe(200)
-    expect(res.data.layers).toEqual(expect.arrayContaining(['core', 'example-blog']))
+    expect(res.data).toEqual({ ok: true })
   })
 
   it('locks the admin API before sign-in', async () => {
@@ -54,6 +54,10 @@ describe('first run → admin API', () => {
 
   it('lists registered models after sign-in', async () => {
     await admin.signIn(ADMIN.email, ADMIN.password)
+    // Staff see the health details: migrations applied, every layer discovered.
+    const health = await admin.get<{ ok: boolean, layers: string[], tables: string[] }>('/api/_framework/health')
+    expect(health.data.layers).toEqual(expect.arrayContaining(['core', 'example-blog']))
+    expect(health.data.tables).toContain('blog_post')
     const res = await admin.get<{ groups: { name: string, models: { slug: string }[] }[] }>('/api/_admin')
     expect(res.status).toBe(200)
     const slugs = res.data.groups.flatMap(g => g.models.map(m => m.slug))
