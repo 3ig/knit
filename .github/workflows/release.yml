@@ -48,14 +48,15 @@ jobs:
       # (e.g. a hand-published first release).
       - name: Publish @knit-framework/core
         run: pnpm --filter @knit-framework/core publish --access public --no-git-checks --provenance
+      # npm can take several minutes before a new version is visible (0.6.1 core took over 5).
       - name: Wait for core on npm (the CLI requires it)
         run: |
           tag="${GITHUB_REF_NAME#v}"
-          for i in $(seq 1 30); do
+          for i in $(seq 1 90); do
             [ "$(npm view "@knit-framework/core@$tag" version 2>/dev/null)" = "$tag" ] && exit 0
             sleep 10
           done
-          echo "::error::@knit-framework/core@$tag is not on npm after 5 minutes (staged for approval?). The CLI was not published."
+          echo "::error::@knit-framework/core@$tag is not on npm after 15 minutes (staged for approval?). The CLI was not published."
           exit 1
       - name: Publish @knit-framework/cli and create-knit
         run: pnpm --filter @knit-framework/cli --filter create-knit publish --access public --no-git-checks --provenance
@@ -64,7 +65,7 @@ jobs:
       - name: Verify the release is on npm
         run: |
           tag="${GITHUB_REF_NAME#v}"
-          for i in $(seq 1 30); do
+          for i in $(seq 1 90); do
             missing=""
             for p in @knit-framework/core @knit-framework/cli create-knit; do
               [ "$(npm view "$p@$tag" version 2>/dev/null)" = "$tag" ] || missing="$missing $p"
@@ -72,7 +73,7 @@ jobs:
             [ -z "$missing" ] && { echo "All packages are on npm at $tag."; exit 0; }
             sleep 10
           done
-          echo "::error::Not on npm after 5 minutes:$missing. Check npmjs.com for a staged release awaiting approval."
+          echo "::error::Not on npm after 15 minutes:$missing. Check npmjs.com for a staged release awaiting approval."
           exit 1
       # The site's newest version is the newest tag: rebuild it now that the release exists.
       - name: Rebuild the documentation site
