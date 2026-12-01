@@ -8,7 +8,7 @@ import type { PgDatabase, PgQueryResultHKT, PgTable } from 'drizzle-orm/pg-core'
  */
 export type ModelDatabase = PgDatabase<PgQueryResultHKT, Record<string, unknown>, TablesRelationalConfig>
 
-/** A selected row (Django: a model instance). */
+/** A selected row. */
 export type Row<T extends PgTable> = InferSelectModel<T>
 /** Values accepted by an insert. */
 export type NewRow<T extends PgTable> = InferInsertModel<T>
@@ -18,7 +18,7 @@ export type FieldKey<T extends PgTable> = Extract<keyof Row<T>, string>
 export type PrimaryKeyValue = string | number | bigint
 
 /**
- * Filter: an SQL expression, a callback receiving the table's columns, or a Django-style
+ * Filter: an SQL expression, a callback receiving the table's columns, or a
  * `{ field: value }` object (`null` -> IS NULL, array -> IN (…)), combined with AND.
  */
 export type WhereInput<T extends PgTable> =
@@ -63,7 +63,7 @@ export interface WriteOptions {
 type MaybePromise<T> = T | Promise<T>
 
 /**
- * A field validator (Django: `validators=[…]`). Return an error message, or nothing when the
+ * A field validator. Return an error message, or nothing when the
  * value is valid. Throwing a `ValidationError` also works.
  */
 export type FieldValidator<T extends PgTable, K extends FieldKey<T>> = (
@@ -79,9 +79,9 @@ export interface CleanContext<T extends PgTable> {
 }
 
 export interface ModelMeta<T extends PgTable> {
-  /** Django: `verbose_name`. Default: the table name without its app prefix (`blog_post` -> `post`). */
+  /** Human-readable singular name. Default: the table name without its app prefix (`blog_post` -> `post`). */
   verboseName?: string
-  /** Django: `verbose_name_plural`. Default: `verboseName + 's'`. */
+  /** Human-readable plural name. Default: `verboseName + 's'`. */
   verboseNamePlural?: string
   /** Default order for `find`/`paginate`, e.g. `['-createdAt']`. */
   ordering?: readonly (FieldKey<T> | `-${FieldKey<T>}`)[]
@@ -90,7 +90,7 @@ export interface ModelMeta<T extends PgTable> {
   /** Per-field validators, run on create (every listed field) and update (changed fields). */
   validators?: { [K in FieldKey<T>]?: readonly FieldValidator<T, K>[] }
   /**
-   * Model-wide validation (Django: `Model.clean()`), run after field validation on every
+   * Model-wide validation, run after field validation on every
    * create/update. On update, `row` is the stored row merged with the changes. Throw a
    * `ValidationError` to reject, mutate `row` or return changes to normalise values.
    */
@@ -104,7 +104,7 @@ export interface ResolvedModelMeta<T extends PgTable> extends ModelMeta<T> {
 
 export interface PreSaveArgs<T extends PgTable> {
   table: T
-  /** The values about to be written. Handlers may modify them (Django `pre_save`). */
+  /** The values about to be written. Handlers may modify them. */
   instance: Partial<Row<T>>
   created: boolean
   /** The stored row, on update. */

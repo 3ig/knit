@@ -83,12 +83,10 @@ Don't cache pages that depend on the signed-in user.
 - **Security headers, CSP nonces and CSRF protection** apply to SPA shells and API calls as usual.
 - **New pages in a SPA layer** get their route rules on the next `pnpm dev` start (the rules are computed when Nuxt boots).
 
-## Django → Knit
-
-Django renders templates on the server, which is Knit's default. A Django project that bolts a JavaScript SPA onto one URL is Knit's `knit: { spa: true }` layer, but with shared components, auth and types.
-
 ## See also
 
 - [How Knit works](architecture.md)
 - [Resources & forms](resources.md)
 - [Security](security.md)
+
+Coming from Django? See the [mapping](coming-from-django.md#rendering).

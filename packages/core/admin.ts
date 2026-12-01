@@ -120,7 +120,7 @@ registerAdminModel(user, {
   ],
 })
 
-// Django's LogEntry admin: read-only, filterable history of every admin write.
+// Admin log: read-only, filterable history of every admin write.
 registerAdminModel(adminLogEntry, {
   slug: 'log-entries',
   icon: 'i-lucide-history',
@@ -136,7 +136,7 @@ registerAdminModel(adminLogEntry, {
   permissions: { create: false, update: false, delete: false },
 })
 
-// Django: django.contrib.auth.admin.GroupAdmin. Permissions are assigned at /admin/auth/groups.
+// Groups. Permissions are assigned at /admin/auth/groups.
 registerAdminModel(authGroup, {
   slug: 'groups',
   icon: 'i-lucide-users-round',
@@ -149,7 +149,7 @@ registerAdminModel(authGroup, {
   help: { name: 'Assign this group\'s permissions and members at /admin/auth/groups.' },
 })
 
-// Task queue monitor (Django 6.0 Tasks, database backend): inspect, retry or clean up jobs.
+// Task queue monitor: inspect, retry or clean up jobs.
 registerAdminModel(knitTask, {
   slug: 'tasks',
   icon: 'i-lucide-list-checks',

@@ -1,5 +1,5 @@
 /**
- * Groups & permissions (Django: `django.contrib.auth` backends). Framework-agnostic: every
+ * Groups & permissions. Framework-agnostic: every
  * function takes the Drizzle database, so Nitro and the `manage` CLI share it.
  */
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
@@ -102,8 +102,8 @@ export function permissionDefinitions(models: readonly RegisteredAdminModel[]): 
 }
 
 /**
- * Creates missing `auth_permission` rows for every registered admin model and refreshes names
- * (Django: the post_migrate `create_permissions` signal). Stale permissions are kept, like Django.
+ * Creates missing `auth_permission` rows for every registered admin model and refreshes names.
+ * Stale permissions are kept.
  */
 export async function syncPermissions<T extends Record<string, unknown>>(
   db: Db<T>,
@@ -158,8 +158,8 @@ export async function loadUserPermissions<T extends Record<string, unknown>>(db:
 }
 
 /**
- * The user's effective access (Django: `is_superuser`, `is_staff`, `get_all_permissions()`).
- * Banned users (Django: `is_active = False`) have no access at all.
+ * The user's effective access.
+ * Banned users have no access at all.
  */
 export async function resolveAccess<T extends Record<string, unknown>>(
   db: Db<T>,
@@ -174,7 +174,7 @@ export async function resolveAccess<T extends Record<string, unknown>>(
   return { isSuperuser, isStaff, permissions }
 }
 
-/** Django `user.has_perm(perm)`. */
+/** True if the user holds the permission. */
 export async function userHasPerm<T extends Record<string, unknown>>(
   db: Db<T>,
   subject: PermissionSubject | null | undefined,
@@ -186,7 +186,7 @@ export async function userHasPerm<T extends Record<string, unknown>>(
   return accessHasPerm(await resolveAccess(db, subject), perm)
 }
 
-/** Django `user.has_perms(perms)`. */
+/** True only if the user holds every permission. */
 export async function userHasPerms<T extends Record<string, unknown>>(
   db: Db<T>,
   subject: PermissionSubject | null | undefined,
@@ -215,7 +215,7 @@ export async function permissionIds<T extends Record<string, unknown>>(db: Db<T>
   return ids
 }
 
-/** Replaces a group's permissions (Django: `group.permissions.set(...)`). */
+/** Replaces a group's permissions. */
 export async function setGroupPermissions<T extends Record<string, unknown>>(
   db: Db<T>,
   groupId: number,
@@ -229,7 +229,7 @@ export async function setGroupPermissions<T extends Record<string, unknown>>(
   })
 }
 
-/** Replaces a user's direct permissions (Django: `user.user_permissions.set(...)`). */
+/** Replaces a user's direct permissions. */
 export async function setUserPermissions<T extends Record<string, unknown>>(
   db: Db<T>,
   userId: string,
@@ -243,7 +243,7 @@ export async function setUserPermissions<T extends Record<string, unknown>>(
   })
 }
 
-/** Replaces a user's groups (Django: `user.groups.set(...)`). */
+/** Replaces a user's groups. */
 export async function setUserGroups<T extends Record<string, unknown>>(
   db: Db<T>,
   userId: string,
@@ -257,12 +257,12 @@ export async function setUserGroups<T extends Record<string, unknown>>(
   })
 }
 
-/** Adds one group membership if missing (Django: `user.groups.add(group)`). */
+/** Adds one group membership if missing. */
 export async function addUserToGroup<T extends Record<string, unknown>>(db: Db<T>, userId: string, groupId: number): Promise<void> {
   await db.insert(authUserGroups).values({ userId, groupId }).onConflictDoNothing()
 }
 
-/** Removes one group membership (Django: `user.groups.remove(group)`). */
+/** Removes one group membership. */
 export async function removeUserFromGroup<T extends Record<string, unknown>>(db: Db<T>, userId: string, groupId: number): Promise<void> {
   await db.delete(authUserGroups).where(and(eq(authUserGroups.userId, userId), eq(authUserGroups.groupId, groupId)))
 }

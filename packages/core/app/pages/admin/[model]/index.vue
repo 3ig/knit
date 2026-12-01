@@ -8,7 +8,7 @@ import type {
   AdminListResponse,
   AdminModelMeta,
   AdminRow,
-} from '#framework/admin-types'
+} from '#knit/admin-types'
 import { AdminCellValue, AdminEditableCell, NuxtLink, UButton, UDropdownMenu } from '#components'
 
 // Resolved by name like the Nuxt UI table examples: the typed import trips `h()`'s overloads.
@@ -187,7 +187,7 @@ async function confirmDelete(): Promise<void> {
   }
 }
 
-// ── Admin actions (Django `actions`) ────────────────────────────────────────────────────────
+// ── Admin actions ────────────────────────────────────────────────────────
 const pendingAction = ref<{ action: AdminActionMeta, ids: (string | number)[] } | null>(null)
 const runningAction = ref(false)
 const actionOpen = computed({
@@ -300,7 +300,7 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
           })
         }
         const cell = h(AdminCellValue, { field, value, relationLabel: list.value?.labels[field.key]?.[String(value)] })
-        // Django-style: the first column links to the change form.
+        // The first column links to the change form.
         return index === 0
           ? h(NuxtLink, { to: editPath(row.original), class: 'font-medium text-highlighted hover:text-primary' }, () => cell)
           : cell

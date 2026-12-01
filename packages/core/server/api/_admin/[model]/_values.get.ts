@@ -4,7 +4,7 @@ import type { AdminChoice } from '../../../../shared/admin'
 const LIMIT = 100
 
 /**
- * Distinct values of a `values`-type list filter (Django: `AllValuesFieldListFilter`).
+ * Distinct values of a `values`-type list filter.
  * `GET /api/_admin/:model/_values?field=<key>`
  */
 export default defineEventHandler(async (event): Promise<AdminChoice[]> => {

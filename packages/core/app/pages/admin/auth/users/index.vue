@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ADMIN_ROLE, STAFF_ROLE, hasRole, type UserSummary } from '#framework/auth-types'
+import { ADMIN_ROLE, STAFF_ROLE, hasRole, type UserSummary } from '#knit/auth-types'
 
 definePageMeta({ layout: 'admin' })
 
@@ -13,7 +13,7 @@ watch(q, (value) => {
   clearTimeout(timer)
   timer = setTimeout(() => (query.value = value), 250)
 })
-const { data: users, error } = await useFetch<UserSummary[]>('/api/_framework/auth/users', { query: { q: query } })
+const { data: users, error } = await useFetch<UserSummary[]>('/api/_knit/auth/users', { query: { q: query } })
 
 function roleBadge(user: UserSummary): { label: string, color: 'primary' | 'info' | 'neutral' } {
   if (hasRole(user.role, ADMIN_ROLE)) return { label: t('knit.common.superuser'), color: 'primary' }

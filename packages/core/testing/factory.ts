@@ -1,5 +1,5 @@
 /**
- * Model factories (Django: factory_boy / model_bakery). Typed against the table.
+ * Model factories. Typed against the table.
  *
  * @example
  * const postFactory = defineFactory(post, n => ({ title: `Post ${n}`, slug: `post-${n}` }))

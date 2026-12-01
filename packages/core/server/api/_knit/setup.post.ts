@@ -10,11 +10,11 @@ const bodySchema = z.object({
 
 /**
  * Creates the first admin account. Only works while no admin exists and the wizard is allowed
- * (`NUXT_FRAMEWORK_ALLOW_SETUP`, default: dev only). Afterwards the endpoint is permanently inert.
+ * (`NUXT_KNIT_ALLOW_SETUP`, default: dev only). Afterwards the endpoint is permanently inert.
  */
 export default defineEventHandler(async (event) => {
-  const { framework } = useRuntimeConfig()
-  const state = await computeSetupState(useDB(), frameworkToggle(framework.allowSetup))
+  const { knit } = useRuntimeConfig()
+  const state = await computeSetupState(useDB(), knitToggle(knit.allowSetup))
   if (state !== 'needs-admin') {
     throw createError({ statusCode: 403, statusMessage: `Setup is not available (${state}).` })
   }

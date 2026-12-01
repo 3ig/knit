@@ -1,5 +1,5 @@
 /**
- * Django-style fixtures (`[{ model, pk, fields }]`) shared by `dumpdata` and `loaddata`.
+ * JSON fixtures (`[{ model, pk, fields }]`) shared by `dumpdata` and `loaddata`.
  * `model` is the SQL table name (e.g. `blog_post`); `fields` are keyed by Drizzle property name.
  */
 import { pathToFileURL } from 'node:url'
@@ -67,7 +67,7 @@ export async function selectTables(
   return sortByDependencies([...picked])
 }
 
-/** Resets serial/identity sequences after explicit primary keys were inserted (Django: `sqlsequencereset`). */
+/** Resets serial/identity sequences after explicit primary keys were inserted. */
 export function sequenceResetSql(table: PgTable): ReturnType<typeof sql.raw> | undefined {
   const { column } = primaryKeyOf(table)
   if (column.dataType !== 'number' && column.dataType !== 'bigint') return undefined

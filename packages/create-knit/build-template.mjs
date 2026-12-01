@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const repo = join(here, '../..')
 const out = join(here, 'template')
-const SKIP = new Set(['node_modules', '.nuxt', '.output', '.data', '.framework', '.inspectdb'])
+const SKIP = new Set(['node_modules', '.nuxt', '.output', '.data', '.knit', '.inspectdb'])
 
 rmSync(out, { recursive: true, force: true })
 
@@ -39,12 +39,38 @@ const forProject = text => text
     'Don\'t edit `node_modules/@knit-framework/*`: override instead (a page, component or translation with the same name in your app wins).',
   )
   .replace(/ Working inside `packages\/core` or `packages\/cli`\? Also read \[[^\]]+\]\([^)]+\)\./, '')
+  // llms.txt: files that exist only in the Knit repository.
+  .replaceAll('](node_modules/@knit-framework/core/AGENTS.md): for changing Knit itself', '](node_modules/@knit-framework/core/AGENTS.md): how Knit works inside')
+  .replaceAll('](CHANGELOG.md)', '](https://github.com/3ig/knit/blob/main/CHANGELOG.md)')
 
 // ── base: every project ─────────────────────────────────────────────────────
 copy('AGENTS.md', 'base/AGENTS.md', forProject)
 copy('CLAUDE.md', 'base/CLAUDE.md', forProject)
+copy('llms.txt', 'base/llms.txt', forProject)
 copy('.claude/skills', 'base/.claude/skills', forProject)
 for (const f of ['.mcp.json', '.cursor/mcp.json', '.vscode/mcp.json']) copy(f, `base/${f}`)
+
+// Editor setup: the repo's own when it has one, with ESLint added and monorepo paths rewritten.
+const readJson = (path, fallback) => existsSync(join(repo, path)) ? JSON.parse(readFileSync(join(repo, path), 'utf8')) : fallback
+const writeJson = (path, value) => {
+  mkdirSync(dirname(join(out, path)), { recursive: true })
+  writeFileSync(join(out, path), `${JSON.stringify(value, null, 2)}\n`)
+}
+const extensions = readJson('.vscode/extensions.json', { recommendations: [] })
+writeJson('base/.vscode/extensions.json', {
+  ...extensions,
+  recommendations: [...new Set([...extensions.recommendations, 'Vue.volar', 'dbaeumer.vscode-eslint', 'bradlc.vscode-tailwindcss'])],
+})
+const settings = readJson('.vscode/settings.json', { 'typescript.tsdk': 'node_modules/typescript/lib', 'files.associations': { '*.css': 'tailwindcss' } })
+// Tailwind's entry point lives in the core layer.
+if (settings['tailwindCSS.experimental.configFile']) {
+  settings['tailwindCSS.experimental.configFile'] = settings['tailwindCSS.experimental.configFile']
+    .replace(/^packages\/core\//, 'node_modules/@knit-framework/core/')
+}
+writeJson('base/.vscode/settings.json', { ...settings, 'editor.codeActionsOnSave': { 'source.fixAll.eslint': 'explicit' } })
+
+// Files written for projects only (CI workflow, ESLint and Renovate config, the e2e smoke test).
+copy('packages/create-knit/static', 'base')
 copy('docker', 'base/docker', (text, from) => from.endsWith('Dockerfile')
   ? text.split('\n').filter(line => !line.includes('packages/')).join('\n')
   : text)
@@ -79,6 +105,8 @@ const versions = {
   pg: cli.dependencies.pg,
   typesPg: root.devDependencies['@types/pg'],
   typesNode: root.devDependencies['@types/node'],
+  eslint: root.devDependencies.eslint,
+  nuxtEslint: root.devDependencies['@nuxt/eslint'],
   packageManager: root.packageManager,
 }
 writeFileSync(join(out, 'versions.json'), `${JSON.stringify(versions, null, 2)}\n`)

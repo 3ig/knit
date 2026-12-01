@@ -32,6 +32,18 @@ describe('describeProject (this repository)', () => {
     expect(d.tasks.map(t => t.name)).toContain('blog.stats')
     expect(d.channels.map(c => c.name)).toContain('comments:post:{id}')
     expect(d.routes.pages.map(p => p.path)).toContain('/blog/:slug')
+    expect(d.routes.resources.map(r => `${r.method} ${r.path}`)).toEqual(expect.arrayContaining([
+      'GET /api/r/openapi.json',
+      'GET /api/r/docs',
+      'GET /api/r/posts',
+      'POST /api/r/posts',
+      'PATCH /api/r/posts/:id',
+      'DELETE /api/r/posts/:id',
+      'GET /api/r/posts/_schema',
+      'GET /api/r/comments/_choices/:field',
+    ]))
+    expect(d.routes.resources.find(r => r.resource === 'comments' && r.action === 'create')?.permission).toBe('authenticated')
+    expect(d.commands.map(c => c.name)).toEqual(expect.arrayContaining(['routes', 'openapi']))
     expect(d.commands.map(c => c.name)).toEqual(expect.arrayContaining(['describe', 'mcp', 'migrate', 'removemigration']))
     expect(d.warnings).toEqual([])
   }, 60_000)

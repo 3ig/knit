@@ -1,5 +1,5 @@
 /**
- * Model signals (Django: `django.db.models.signals`). Receivers are connected per table and are
+ * Model signals. Receivers are connected per table and are
  * awaited in connection order by the model service, inside the write's transaction: a receiver
  * that throws rolls the write back. Use the `db` it receives for any query it makes.
  */

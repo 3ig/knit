@@ -1,6 +1,6 @@
 # AGENTS.md: building an app with Knit
 
-Knit is a Django-inspired TypeScript framework on Nuxt 4: **layers are apps**, **Drizzle tables are models**, the **admin is generated**, and **`pnpm manage`** is the CLI (Django's `manage.py`). Humans read [`README.md`](README.md) and the guides in [`docs/`](docs/README.md).
+Knit is a batteries-included full-stack TypeScript framework on Nuxt 4: **layers are apps**, **Drizzle tables are models**, the **admin is generated**, and **`pnpm manage`** is the CLI. Humans read [`README.md`](README.md) and the guides in [`docs/`](docs/README.md).
 
 Changing the framework itself (`packages/core`, `packages/cli`)? Also read [`packages/core/AGENTS.md`](packages/core/AGENTS.md).
 
@@ -8,20 +8,23 @@ Changing the framework itself (`packages/core`, `packages/cli`)? Also read [`pac
 
 Don't read files to find out what exists. Ask Knit:
 
-- **MCP:** the `knit` server (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`) has read-only tools:
-  - `knit_describe`: apps, models with columns, foreign keys and `with:` relations, admin, resources and their permission rules, tasks, channels, pages, API routes, commands, migrations. Pass `section` to get one part.
-  - `knit_model`: one model.
+- **MCP:** the `knit` server (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`) has read-only tools with structured output:
+  - `knit_describe`: apps, models with columns, foreign keys and `with:` relations, admin, resources and their permission rules, tasks, channels, routes, commands, migrations. Pass `section` to get one part.
+  - `knit_model`, `knit_resource`: one model; one resource with its endpoints and permission rules.
+  - `knit_routes`, `knit_openapi`: pages, API routes and resource endpoints; the resources' OpenAPI document.
   - `knit_check`: run after changes.
-  - `knit_migrations`, `knit_pending_migration_sql`, `knit_sqlmigrate`.
-  - `knit_docs`: the guides, e.g. `{ "topic": "models" }`.
-- **CLI:** `pnpm -s manage describe --json` (the same document), `pnpm -s manage check --json`, `pnpm -s manage showmigrations --json`, `pnpm -s manage runtask --json`. `-s` keeps pnpm's banner out of the JSON.
+  - `knit_migrations`, `knit_migration_plan`, `knit_pending_migration_sql`, `knit_sqlmigrate`.
+  - `knit_docs`: the guides, e.g. `{ "topic": "models" }`. Also as MCP resources: `knit://docs/{topic}`, `knit://describe`, `knit://agents`.
+  - Only when the server runs with `--allow-writes`: `knit_startapp`, `knit_generate`, `knit_makemigrations`, `knit_migrate`.
+- **CLI:** `pnpm -s manage describe --json` (the same document; `--section <name>` for one part), `routes --json`, `openapi`, `check --json`, `showmigrations --json`, `runtask --json`. Commands that change things take `--json` too (`startapp`, `generate`, `makemigrations`, `migrate`, …). `-s` keeps pnpm's banner out of the JSON.
 - **Library docs:** the `nuxt`, `nuxt-ui` and `better-auth` MCP servers. Use them instead of guessing APIs.
 
 ## 2. Where code goes
 
 | You want | Put it in |
 | --- | --- |
-| A new app | `pnpm manage startapp <name>` → `layers/<name>/` (adds it to `apps/web/nuxt.config.ts` `extends`) |
+| A new app | `pnpm manage startapp <name>` → `layers/<name>/` with a model, admin, API, page, seed, command and test (adds it to `apps/web/nuxt.config.ts` `extends`) |
+| One more file in an app | `pnpm manage generate <resource\|task\|channel\|command\|test\|page> <app> <name> [--table <export>]`: start from the generated file instead of writing it from scratch |
 | Models | `layers/<app>/server/database/schema.ts` (tables named `<app>_<model>`, `relations()` next to them) |
 | Admin | `layers/<app>/admin.ts` → `registerAdminModel(table, { listDisplay, searchFields, … })` |
 | A public REST API + forms | `layers/<app>/server/resources/<name>.ts` → `export default defineResource(table, { permissions, … })`; `<KnitModelForm resource="…">` in pages |
@@ -33,7 +36,7 @@ Don't read files to find out what exists. Ask Knit:
 | Translations | `layers/<app>/i18n/locales/{en,de,es}.json` |
 | Settings | `apps/web/nuxt.config.ts`, env vars in `apps/web/.env` (see `apps/web/.env.example`) |
 
-Don't edit `packages/core` or `packages/cli` to build an app. Never edit generated files: `.nuxt/**`, `apps/web/.framework/**`, and the migrations in `apps/web/server/database/migrations/**` (regenerate them instead).
+Don't edit `packages/core` or `packages/cli` to build an app. Never edit generated files: `.nuxt/**`, `apps/web/.knit/**`, and the migrations in `apps/web/server/database/migrations/**` (regenerate them instead).
 
 ## 3. Conventions
 
@@ -53,12 +56,14 @@ pnpm -s manage check --json              # schema, admin field names, layers, mi
 pnpm manage makemigrations --name <slug> # after a schema change; --dry-run to preview
 pnpm manage migrate                      # works while pnpm dev runs; pnpm dev also applies on start
 pnpm typecheck                           # must pass
+pnpm lint                                # ESLint (projects created with `pnpm create knit`)
 pnpm manage test --unit                  # fast; pnpm test runs e2e too (builds the app)
 ```
 
-- **Restart `pnpm dev`** after adding a new layer file it discovers: a schema, `admin.ts`, a resource, task, channel or locale file.
+- **No restart needed for new files:** a running `pnpm dev` picks up a new schema, `admin.ts`, resource, task or channel by itself, and applies new migrations when it reloads (or run `pnpm manage migrate`). Only a new locale file needs a `pnpm dev` restart.
 - **Without a terminal**, `makemigrations` can't answer drizzle-kit's "renamed or new?" question. Split the change: add the new column, migrate, then remove the old one.
 - **PGlite is single-process.** `migrate`, `showmigrations`, `removemigration` and `check` go through a running `pnpm dev`. `shell`, `createsuperuser`, `loaddata` and similar need it stopped.
+- **No terminal, no prompts.** `flush`, `createsuperuser` and `changepassword` fail instead of asking: pass `--no-input` (passwords come from `KNIT_SUPERUSER_PASSWORD` / `KNIT_NEW_PASSWORD`).
 - **Undo an unapplied `makemigrations`** with `pnpm manage removemigration`.
 - **Tests:** `createTestDatabase`, `defineFactory`, `createTestClient` from `@knit-framework/core/testing`; app tests in `layers/<app>/test/*.test.ts`. See `docs/testing.md`.
 - **Admin or API changes:** sign in at `/admin` and try list, create (including a validation error), edit and delete.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { AdminDateHierarchy } from '#framework/admin-types'
+import type { AdminDateHierarchy } from '#knit/admin-types'
 
-/** Django `date_hierarchy`: All dates › year › month › day drill-down with counts. */
+/** Date drill-down: All dates › year › month › day, with counts. */
 const props = defineProps<{ data: AdminDateHierarchy }>()
 // `undefined` parts clear that level (e.g. picking the selected day again deselects it).
 const emit = defineEmits<{ select: [{ year?: number | undefined, month?: number | undefined, day?: number | undefined }] }>()

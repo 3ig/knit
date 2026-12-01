@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fileUrl, type StoredFile } from '#framework/files-types'
+import { fileUrl, type StoredFile } from '#knit/files-types'
 
 useHead({ title: 'Platform services' })
 

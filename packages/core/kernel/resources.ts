@@ -1,6 +1,5 @@
 /**
- * Discovery of public resources (DRF: a `views.py` / router per app): every layer's
- * `server/resources/*.ts`. Pure, so it is unit-tested like the other discovery helpers.
+ * Discovery of public resources: every layer's `server/resources/*.ts`. Pure, so it is unit-tested like the other discovery helpers.
  */
 import { existsSync, readdirSync } from 'node:fs'
 import { basename, join, resolve } from 'pathe'
@@ -43,7 +42,7 @@ export function normalizeResourcePrefix(prefix: string): string {
   if (!cleaned.startsWith('/api/') || cleaned === '/api/') {
     throw new Error(`[knit:resources] prefix "${prefix}" must be below /api/ (so the CSRF guard and API error handling apply).`)
   }
-  if (cleaned.startsWith('/api/_admin') || cleaned.startsWith('/api/_framework') || cleaned.startsWith('/api/auth')) {
+  if (cleaned.startsWith('/api/_admin') || cleaned.startsWith('/api/_knit') || cleaned.startsWith('/api/auth')) {
     throw new Error(`[knit:resources] prefix "${prefix}" collides with a built-in API.`)
   }
   return cleaned

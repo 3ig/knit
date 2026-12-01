@@ -1,5 +1,5 @@
 /**
- * Sitemaps (Django `django.contrib.sitemaps`). Each layer's `server/sitemaps/*.ts` exports
+ * Sitemaps. Each layer's `server/sitemaps/*.ts` exports
  * `defineSitemap(...)`; `/sitemap.xml` merges them. Framework-agnostic rendering.
  */
 import type { H3Event } from 'h3'

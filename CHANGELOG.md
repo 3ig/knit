@@ -4,6 +4,55 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
+### Breaking
+
+- **One name everywhere: `knit`.** The leftover `framework` name is gone from everything you type: `#framework/*` imports are `#knit/*`, `Framework.Database` / `Framework.Schema` are `Knit.Database` / `Knit.Schema`, `NUXT_FRAMEWORK_*` variables are `NUXT_KNIT_*` (`runtimeConfig.framework` merged into `runtimeConfig.knit`), `FRAMEWORK_SUPERUSER_PASSWORD` / `FRAMEWORK_NEW_PASSWORD` are `KNIT_SUPERUSER_PASSWORD` / `KNIT_NEW_PASSWORD`, the `"framework"` block in `package.json` is `"knit"`, and `apps/web/.framework/` is `apps/web/.knit/`. **Upgrade note:** rename them in your project; [Upgrading](docs/upgrading.md) has the full table, and `pnpm manage check` reports old names it finds.
+- **Internal routes moved to `/api/_knit/*`** (were `/api/_framework/*`): the health check (`/api/_knit/health`), uploads and the setup API. **Upgrade note:** update container health checks and proxy rules.
+
+### Website
+
+- **Knit has a site:** https://3ig.github.io/knit/ with a landing page, every guide (search, table of contents, light and dark mode), the changelog and the roadmap. It is built from the same Markdown files as the repository, so the two can't drift.
+- **Docs for LLM tools:** `/llms.txt` (index), `/llms-full.txt` (every guide in one file) and each guide as raw Markdown at `/docs/<guide>.md`.
+
+### Developer experience
+
+- **`pnpm create knit` sets up more:** a CI workflow, ESLint (`pnpm lint`), editor settings, Renovate config, an end-to-end smoke test, `llms.txt`, and a first git commit (`--no-git` to skip). `pnpm test` passes in a project that has no tests yet.
+- **`startapp` writes a working app,** not only a model: schema, admin, a REST resource, a page, a seed, a command, a test, model translations and a README. `--minimal` keeps the small version; `--json` reports the files.
+- **New `pnpm manage generate <kind> <app> <name>`** (alias `g`) adds one file to an existing app: `resource`, `task`, `channel`, `command`, `test` or `page`. It follows the conventions, never overwrites, and with `--table <export>` builds the file around one of your models.
+- **`pnpm manage --version`** works (it crashed before).
+- **No hanging prompts.** Without a terminal, `flush`, `createsuperuser` and `changepassword` fail with the flag to pass instead of waiting or silently doing nothing. The flag is now `--no-input` (or `--yes`); `--noinput` still works. A cancelled prompt exits 1.
+- **Clearer errors.** The least helpful messages now say what to do: unknown filter or ordering fields list the valid ones, a table without a single primary key shows the fix, and task or migration setup problems name the command to run.
+- **`pnpm manage check`** also reports environment variables and `package.json` settings that still use pre-0.4 names.
+- **Troubleshooting** covers more cases (missing columns and relations, CSRF 403s, closed realtime channels, stale types, ignored `.env` settings), and every error that Knit logs a hint for is in the guide.
+- **No restart for new files.** A running `pnpm dev` already picked up new schema, `admin.ts`, resource, task and channel files; the guides and CLI hints said to restart. They now say what's true (only a new locale file needs a restart). The dev server also no longer regenerates the admin when an unrelated file named `…admin.ts` changes.
+
+### Agent experience
+
+- **`--json` on every command an agent runs:** `migrate` (and `--plan`), `makemigrations` (and `--check`, `--dry-run`), `sqlmigrate`, `removemigration`, `startapp`, `generate`, `seed`, `loaddata`, `flush`, `createsuperuser`, next to `describe`, `check`, `showmigrations` and `runtask`. One JSON document on stdout, everything else on stderr. The shapes are listed in [`manage` CLI](docs/cli.md#output-for-scripts-and-agents).
+- **`pnpm manage routes`** lists pages, API routes and every resource endpoint with its permission; **`pnpm manage openapi`** writes the resources' OpenAPI 3.1 document without a running server; `describe --section <name>` prints one part.
+- **MCP server:** structured output with a schema on every tool; new tools `knit_resource`, `knit_routes`, `knit_openapi` and `knit_migration_plan`; guides and the project document as MCP resources (`knit://docs/{topic}`, `knit://describe`, `knit://agents`); the project document is cached until a file changes; and opt-in write tools (`knit_startapp`, `knit_generate`, `knit_makemigrations`, `knit_migrate`) behind `--allow-writes`.
+- **`knit_docs` always serves Knit's guides.** A project's own `docs/` folder used to replace them.
+
+### Generated types
+
+Knit now types the names your project defines, the way it already typed the database. Regenerated on `pnpm install` and by `pnpm dev`.
+
+- **Permissions:** `Knit.Permission` lists every model permission (`blog.change_post`, …), and `requirePermission`, `hasPerm`, `useAuth().can`, resource rules and channel rules autocomplete them. Custom permissions still compile.
+- **Tasks:** `enqueue('blog.word-count', { postId })` checks the payload and types the result by task name; an unknown name is a compile error (`Knit.Tasks`).
+- **Channels:** `ctx.params` is typed from the pattern (`comments:post:{id}` → `{ id: string }`), and `publish` / `useRealtime` reject names that match no declared pattern (`Knit.Channels`).
+- **Resources:** `useResource('comments')` needs no generic: rows, inputs and filter keys come from the resource, and an unknown slug is a compile error (`Knit.Resources`). `<KnitModelForm resource>` autocompletes slugs.
+- **Upgrade note:** `enqueue('name')` without a payload no longer compiles when the task requires one, and tasks, channels and resources are now type-checked in the app context too (import `useModel` explicitly in them, as in API routes).
+
+### Positioning
+
+- **Knit is described on its own terms:** "the batteries-included full-stack framework for TypeScript". The README, package descriptions, CLI help, generated files, code comments and guides no longer explain features by analogy. People coming from Django get one complete mapping guide, [Coming from Django](docs/coming-from-django.md), which now holds every table that was spread across the other guides.
+
+### Roadmap
+
+- **[Roadmap](docs/roadmap.md):** what is proposed next and why, from a full tutorial and an API reference to agent evals in CI.
+
 ## [0.3.2] - 2026-12-01
 
 ### Fixed
@@ -122,7 +171,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/3ig/knit/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/3ig/knit/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/3ig/knit/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/3ig/knit/compare/v0.2.0...v0.3.0

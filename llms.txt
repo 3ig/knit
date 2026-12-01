@@ -1,6 +1,6 @@
 # Knit
 
-> Knit is a Django-inspired, batteries-included TypeScript framework on Nuxt 4: layers are apps, Drizzle tables are models, the admin is generated, BetterAuth handles accounts and permissions, and `pnpm manage` is the CLI. PGlite runs with zero setup; Postgres via DATABASE_URL.
+> Knit is a batteries-included full-stack TypeScript framework on Nuxt 4: layers are apps, Drizzle tables are models, the admin is generated, BetterAuth handles accounts and permissions, and `pnpm manage` is the CLI. PGlite runs with zero setup; Postgres via DATABASE_URL.
 
 Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server (`pnpm -s manage mcp`) or `pnpm -s manage describe --json` to learn the project before reading files.
 
@@ -14,7 +14,6 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 
 - [Development environment](docs/development.md): Native Node, or Docker Compose with Postgres and Mailpit
 - [Getting started](docs/getting-started.md): Install, project layout, your first app end to end
-- [Django → Knit](docs/django.md): Every Django feature and its Knit equivalent
 - [Models & data](docs/models.md): Tables, migrations, `useModel`, validators, `clean()`, signals, Postgres
 - [Resources & forms](docs/resources.md): `defineResource` REST APIs, permissions, scoping, OpenAPI, `useResource`, `<KnitModelForm>`
 - [Rendering modes](docs/rendering.md): SSR by default; SPA per route, per path or per layer; prerender and caching
@@ -30,13 +29,15 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 - [Logging](docs/logging.md): LogLayer: pretty dev output, JSON in production, request logs, redaction
 - [Security](docs/security.md): CSRF, security headers, CSP
 - [Testing](docs/testing.md): Test databases, factories, the HTTP client, `pnpm test`
-- [`manage` CLI](docs/cli.md): Every command, seeds, custom commands
+- [`manage` CLI](docs/cli.md): Every command, `startapp` and `generate`, JSON output for scripts and agents, seeds, custom commands
 - [Configuration](docs/configuration.md): Every environment variable and setting
 - [Deployment](docs/deployment.md): Production checklist, build and run
 - [Upgrading](docs/upgrading.md): updating the @knit-framework packages, migrating Knit's tables, removing the examples
 - [How Knit works](docs/architecture.md): Discovery, generated modules, request lifecycle
-- [Working with AI agents](docs/ai-agents.md): AGENTS.md, MCP servers, conventions
+- [Working with AI agents](docs/ai-agents.md): `AGENTS.md`, the `knit` MCP server (tools, resources, write tools), `describe`, `routes`, `openapi`, skills
 - [Troubleshooting](docs/troubleshooting.md): Common errors and fixes
+- [Roadmap](docs/roadmap.md): what's proposed next, and why
+- [Coming from Django](docs/coming-from-django.md): every Django concept and its Knit equivalent
 
 ## Optional
 

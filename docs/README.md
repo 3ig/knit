@@ -1,6 +1,6 @@
 # Knit documentation
 
-New to Knit? Read **[Getting started](getting-started.md)**. Coming from Django? **[Django → Knit](django.md)** maps every concept.
+New to Knit? Start with **[Getting started](getting-started.md)**: it installs Knit and walks you through your first app. The other guides each cover one feature and can be read in any order.
 
 ## Guides
 
@@ -8,7 +8,6 @@ New to Knit? Read **[Getting started](getting-started.md)**. Coming from Django?
 | --- | --- |
 | [Development environment](development.md) | Native Node, or Docker Compose with Postgres and Mailpit |
 | [Getting started](getting-started.md) | Install, project layout, your first app end to end |
-| [Django → Knit](django.md) | Every Django feature and its Knit equivalent |
 | [Models & data](models.md) | Tables, migrations, `useModel`, validators, `clean()`, signals, Postgres |
 | [Resources & forms](resources.md) | `defineResource` REST APIs, permissions, scoping, OpenAPI, `useResource`, `<KnitModelForm>` |
 | [Rendering modes](rendering.md) | SSR by default; SPA per route, per path or per layer; prerender and caching |
@@ -30,4 +29,6 @@ New to Knit? Read **[Getting started](getting-started.md)**. Coming from Django?
 | [Upgrading](upgrading.md) | `pnpm up "@knit-framework/*"`, migrating Knit's tables, removing the examples |
 | [How Knit works](architecture.md) | Discovery, generated modules, request lifecycle |
 | [Working with AI agents](ai-agents.md) | AGENTS.md, MCP servers, conventions |
+| [Coming from Django](coming-from-django.md) | Every Django concept and where it lives in Knit |
 | [Troubleshooting](troubleshooting.md) | Common errors and fixes |
+| [Roadmap](roadmap.md) | What's proposed next, and why |

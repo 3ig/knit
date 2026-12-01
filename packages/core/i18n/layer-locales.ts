@@ -5,7 +5,7 @@ import { defineNuxtModule } from '@nuxt/kit'
 const LOCALE_FILE = /\.(json|json5|ya?ml)$/
 
 /**
- * Zero-config locale files for every layer (Django: each app's `locale/` directory).
+ * Zero-config locale files for every layer.
  *
  * `@nuxtjs/i18n` only merges a layer's `i18n/locales/*` when that layer declares `i18n.locales`
  * in its own `nuxt.config.ts`. Knit layers usually don't, so before the i18n module reads the

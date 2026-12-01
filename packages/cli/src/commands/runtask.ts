@@ -22,7 +22,7 @@ export default defineCommand({
     name: { type: 'positional', description: 'Task name, e.g. blog.word-count (omit to list tasks)', required: false },
     payload: { type: 'string', description: 'JSON payload, e.g. \'{"postId":1}\'' },
     enqueue: { type: 'boolean', description: 'Insert into the database queue instead of running now', default: false },
-    json: { type: 'boolean', description: 'With no name: list tasks as JSON. With a name: print the outcome as JSON', default: false },
+    json: { type: 'boolean', description: 'With no name: list tasks as JSON. With a name: print the outcome as JSON ({ name, id, enqueued } with --enqueue)', default: false },
   },
   async run({ args }) {
     const env = await openTaskEnvironment({ backend: args.enqueue ? 'database' : 'immediate' })
@@ -47,7 +47,8 @@ export default defineCommand({
 
       if (args.enqueue) {
         const info = await enqueue(task, payload)
-        consola.success(`Enqueued ${info.name} (${info.id}). Run \`pnpm manage worker\` to process it.`)
+        if (args.json) console.log(JSON.stringify({ name: info.name, id: info.id, enqueued: true }, null, 2))
+        else consola.success(`Enqueued ${info.name} (${info.id}). Run \`pnpm manage worker\` to process it.`)
         return
       }
 

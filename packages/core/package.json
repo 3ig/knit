@@ -1,26 +1,27 @@
 {
   "name": "@knit-framework/core",
-  "version": "0.3.2",
-  "description": "Knit: a Django-inspired, batteries-included TypeScript framework on Nuxt (the core layer: models, admin, auth, tasks, realtime).",
+  "version": "0.4.0",
+  "description": "Knit, the batteries-included full-stack framework for TypeScript: the core layer (models, admin, auth, REST resources, tasks, realtime) on Nuxt.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/3ig/knit.git",
     "directory": "packages/core"
   },
-  "homepage": "https://github.com/3ig/knit#readme",
+  "homepage": "https://3ig.github.io/knit/",
   "bugs": "https://github.com/3ig/knit/issues",
   "keywords": [
     "knit",
     "nuxt",
     "nuxt-layer",
-    "django",
     "framework",
     "admin",
     "drizzle",
     "orm",
     "better-auth",
-    "typescript"
+    "typescript",
+    "full-stack",
+    "batteries-included"
   ],
   "type": "module",
   "main": "./nuxt.config.ts",

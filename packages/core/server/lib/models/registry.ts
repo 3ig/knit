@@ -25,7 +25,7 @@ export function modelRegistry(): ModelRegistry {
 }
 
 /**
- * Declares model options (Django: `class Meta` + `clean()` + field `validators`). Call it once
+ * Declares model options. Call it once
  * per table, next to the table (e.g. at the bottom of the layer's `server/database/schema.ts`,
  * which both the server and the CLI load). Returns the meta for convenience.
  */

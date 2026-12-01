@@ -1,5 +1,5 @@
 /**
- * Model field helpers (Django: `FileField`). Kept free of storage drivers so schema files,
+ * Model field helpers. Kept free of storage drivers so schema files,
  * drizzle-kit and the CLI can import them cheaply.
  */
 import { jsonb } from 'drizzle-orm/pg-core'

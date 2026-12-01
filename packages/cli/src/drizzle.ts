@@ -18,17 +18,17 @@ export function drizzleKitBin(): string {
 export interface DrizzleConfigOverrides {
   /** Output folder (default: the project's migrations folder). Used by `inspectdb`. */
   out?: string
-  /** Config file name inside `<app>/.framework/`. */
+  /** Config file name inside `<app>/.knit/`. */
   fileName?: string
 }
 
 /**
- * Writes `<app>/.framework/drizzle.config.ts` pointing at every layer's schema.
+ * Writes `<app>/.knit/drizzle.config.ts` pointing at every layer's schema.
  * PGlite uses drizzle-kit's `pglite` driver; with `DATABASE_URL` it connects with node-postgres.
  * The URL itself is read from the environment at run time, so no password lands on disk.
  */
 export function writeDrizzleConfig(project: LoadedProject, overrides: DrizzleConfigOverrides = {}): string {
-  const configDir = join(project.appDir, '.framework')
+  const configDir = join(project.appDir, '.knit')
   const configPath = join(configDir, overrides.fileName ?? 'drizzle.config.ts')
   mkdirSync(configDir, { recursive: true })
 

@@ -113,7 +113,7 @@ export async function adminActor(event: H3Event): Promise<AdminActionUser> {
   return { id: user.id, email: user.email, name: user.name, ...(user.role !== undefined ? { role: user.role } : {}) }
 }
 
-/** How a row is labelled in history and messages (Django: `str(obj)`). */
+/** How a row is labelled in history and messages. */
 /**
  * Trims a full row (e.g. from `useModel`) to the columns the admin shows, so `exclude`d
  * fields never leave the server.

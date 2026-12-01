@@ -1,7 +1,6 @@
 /**
- * `@knit-framework/core/realtime`: channels, the broker and model broadcasting (Django Channels:
- * consumers, the channel layer and `group_send`). Framework-agnostic: Nitro, tasks and `manage`
- * commands import it. The SSE/WebSocket endpoints live in Nitro (`server/api/_realtime/`).
+ * `@knit-framework/core/realtime`: channels, the broker and model broadcasting.
+ * Framework-agnostic: Nitro, tasks and `manage` commands import it. The SSE/WebSocket endpoints live in Nitro (`server/api/_realtime/`).
  */
 export {
   authorizeChannel,
@@ -46,6 +45,7 @@ export {
 } from './broker'
 export { broadcastModel, type BroadcastModelOptions } from './model'
 export { isTrustedOrigin } from './origin'
+export type { KnitChannelInput, KnitChannelName, KnitChannelParams, KnitChannelPattern, KnitChannels } from '../../../shared/knit-types'
 export {
   MODEL_EVENTS,
   REALTIME_BASE,

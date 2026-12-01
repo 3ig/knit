@@ -1,6 +1,5 @@
 /**
- * Static checks of an admin registration against its table (Django: the admin's `E1xx` system
- * checks). TypeScript catches these in typed code; the checks cover untyped edits, generated code
+ * Static checks of an admin registration against its table. TypeScript catches these in typed code; the checks cover untyped edits, generated code
  * and agents, and run in `registerAdminModel()` (a warning) and `pnpm manage check` (an error).
  */
 import { getTableColumns } from 'drizzle-orm'

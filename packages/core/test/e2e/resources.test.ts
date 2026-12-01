@@ -13,9 +13,9 @@ import { createTestClient, type TestClient } from '../../testing'
 import type { ResourcePage, ResourceSchema } from '../../shared/resources'
 
 Object.assign(process.env, {
-  NUXT_FRAMEWORK_DATA_DIR: 'memory://',
-  NUXT_FRAMEWORK_AUTO_MIGRATE: 'always',
-  NUXT_FRAMEWORK_ALLOW_SETUP: 'always',
+  NUXT_KNIT_DATA_DIR: 'memory://',
+  NUXT_KNIT_AUTO_MIGRATE: 'always',
+  NUXT_KNIT_ALLOW_SETUP: 'always',
   NUXT_BETTER_AUTH_SECRET: randomBytes(32).toString('base64'),
   NUXT_KNIT_STORAGE_DIR: mkdtempSync(join(tmpdir(), 'knit-e2e-uploads-')),
 })
@@ -52,7 +52,7 @@ describe('public resources (/api/r)', () => {
     anon = createTestClient(url('/'))
     ann = createTestClient(url('/'))
     bob = createTestClient(url('/'))
-    expect((await admin.post('/api/_framework/setup', { name: 'Ada', email: 'ada@example.com', password: 'correct-horse-battery' })).status).toBe(201)
+    expect((await admin.post('/api/_knit/setup', { name: 'Ada', email: 'ada@example.com', password: 'correct-horse-battery' })).status).toBe(201)
     await admin.signIn('ada@example.com', 'correct-horse-battery')
     postId = (await admin.post<{ id: number }>('/api/_admin/blog_post', { title: 'Open post', slug: 'open-post', body: 'Hi', published: true })).data.id
     draftId = (await admin.post<{ id: number }>('/api/_admin/blog_post', { title: 'Draft post', slug: 'draft-post' })).data.id

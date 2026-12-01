@@ -2,7 +2,7 @@
 
 Sending mail with `sendMail()`, the mailers, templates and the auth emails.
 
-Like Django's `django.core.mail` with the 6.1 `MAILERS` setting:
+Call `sendMail()` from any server code. It sends through the default mailer, or through the one you name:
 
 ```ts
 import { defineMailTemplate, sendMail } from '@knit-framework/core/mail'

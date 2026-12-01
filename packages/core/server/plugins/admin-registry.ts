@@ -1,9 +1,9 @@
 import { getTableName, sql } from 'drizzle-orm'
-import { adminLayers } from '#framework/admin'
+import { adminLayers } from '#knit/admin'
 import { getAdminModels } from '../lib/admin'
 
 /**
- * Loads every layer's admin.ts at startup (Django: admin.autodiscover()).
+ * Loads every layer's admin.ts at startup.
  * `adminLayers` must be used at runtime (not only in dev) so production bundling keeps the
  * generated barrel — and with it, the side-effect imports of each admin.ts.
  *
@@ -16,7 +16,7 @@ export default defineNitroPlugin(() => {
     useLogger('admin').info(`${count} model(s) registered from: ${adminLayers.join(', ') || '(none)'}`)
   }
   if (!import.meta.dev || count === 0) return
-  useFrameworkReady()
+  useKnitReady()
     .then(async () => {
       const names = getAdminModels().map(m => getTableName(m.table))
       const { rows } = await useDB().execute<{ name: string }>(

@@ -9,54 +9,56 @@ This file is for agents changing the framework (`packages/core`, `packages/cli`)
 3. **Use the MCP servers** (`nuxt`, `nuxt-ui`, `better-auth`) for library APIs instead of guessing.
 4. **Install with `pnpm add <pkg>@latest`.** Don't hand-edit versions. TypeScript stays on 6.x (vue-tsc/Volar don't support TypeScript 7 yet).
 5. Strict TypeScript, no `any`, no `// TODO` stubs. Ship complete, working code.
-6. **Core is shipped as TypeScript source**, and Nuxt type-checks it inside every project. It must compile under the strictest settings a project may use: `apps/web` turns on `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noUncheckedIndexedAccess` and `noImplicitOverride`, so `pnpm typecheck` catches it. Don't pass `undefined` to optional properties (spread them in conditionally), use `obj['key']` for index signatures, and narrow indexed access instead of asserting. `node scripts/verify-packages.mjs` checks the same in a project generated from packed tarballs (CI runs it).
-7. **Keep `pnpm install && pnpm dev`, then /admin** the whole first-run path. If you change setup, check it on a clean copy: rsync the repo without `node_modules`, `.nuxt` and `.data` into a scratch directory, `pnpm install && pnpm dev`; also `pnpm build` and `node apps/web/.output/server/index.mjs` with `NUXT_BETTER_AUTH_SECRET` set.
+6. **One name: `knit`.** Aliases are `#knit/*`, global types `Knit.*`, settings live under `runtimeConfig.knit` (`NUXT_KNIT_*`), internal routes under `/api/_knit/*`, the settings key in package.json is `"knit"`. Don't reintroduce `framework` in a name users type.
+7. **Describe Knit on its own terms.** No explaining by analogy to other frameworks in code comments, help text, generated files or guides. The one exception is `docs/coming-from-django.md`; `packages/cli/test/unit/positioning.test.ts` fails on a mention anywhere else.
+8. **Core is shipped as TypeScript source**, and Nuxt type-checks it inside every project. It must compile under the strictest settings a project may use: `apps/web` turns on `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noUncheckedIndexedAccess` and `noImplicitOverride`, so `pnpm typecheck` catches it. Don't pass `undefined` to optional properties (spread them in conditionally), use `obj['key']` for index signatures, and narrow indexed access instead of asserting. `node scripts/verify-packages.mjs` checks the same in a project generated from packed tarballs (CI runs it).
+9. **Keep `pnpm install && pnpm dev`, then /admin** the whole first-run path. If you change setup, check it on a clean copy: rsync the repo without `node_modules`, `.nuxt` and `.data` into a scratch directory, `pnpm install && pnpm dev`; also `pnpm build` and `node apps/web/.output/server/index.mjs` with `NUXT_BETTER_AUTH_SECRET` set.
 
 ## Map
 
 | Path | What it is |
 | --- | --- |
 | **Kernel** | |
-| `packages/core/nuxt.config.ts` | Core layer config: modules, `runtimeConfig` (`framework`, `betterAuth`, `mail`, `knit.*`), aliases |
-| `packages/core/kernel/schema-module.ts` | Discovers layer schemas and `admin.ts`, generates `#framework/schema` / `#framework/admin`, declares the global `Framework.*` types |
-| `packages/core/kernel/platform.ts` + `platform-module.ts` | Discovers `server/tasks/*.ts`, `server/sitemaps/*.ts` and `server/channels/*.ts`, generates `#framework/tasks` / `#framework/sitemaps` / `#framework/channels`, registers the `knit:scheduler` Nitro task |
-| `packages/core/kernel/discover.ts`, `kernel/settings.ts` | Pure discovery + barrel rendering (schema, admin, `#framework/apps` app labels), and `framework` settings from package.json (both shared with the CLI) |
+| `packages/core/nuxt.config.ts` | Core layer config: modules, `runtimeConfig` (`knit.*`, `betterAuth`, `mail`), aliases |
+| `packages/core/kernel/schema-module.ts` | Discovers layer schemas and `admin.ts`, generates `#knit/schema` / `#knit/admin`, declares the global `Framework.*` types |
+| `packages/core/kernel/platform.ts` + `platform-module.ts` | Discovers `server/tasks/*.ts`, `server/sitemaps/*.ts` and `server/channels/*.ts`, generates `#knit/tasks` / `#knit/sitemaps` / `#knit/channels`, registers the `knit:scheduler` Nitro task |
+| `packages/core/kernel/discover.ts`, `kernel/settings.ts` | Pure discovery + barrel rendering (schema, admin, `#knit/apps` app labels), and the `knit` settings from package.json (both shared with the CLI) |
 | `packages/core/kernel/schema-check.ts` | `checkLayerSchemas`: clashing exports/tables and app prefixes, run by the schema barrel and the CLI; registers the app labels |
 | `packages/core/server/utils/paths.ts` | `useAppRoot()` / `resolveAppPath()`: relative runtime paths resolve against the app folder (dev) or the folder holding `.output` |
 | `packages/core/kernel/rendering.ts` + `rendering-module.ts` | `knit: { spa: true }` layers → `ssr: false` route rules; enables `defineRouteRules` (inline route rules) |
 | **Data** | |
 | `packages/core/server/database/schema.ts` | Core tables: `auth_*` (BetterAuth + admin plugin), groups/permissions, `admin_log_entry`; re-exports `knit_task` |
-| `packages/core/server/lib/db.ts` | `createDatabase()` (PGlite, or node-postgres with `DATABASE_URL`), `FrameworkDatabase`, `closeDatabase()`, the PGlite-only process lock |
+| `packages/core/server/lib/db.ts` | `createDatabase()` (PGlite, or node-postgres with `DATABASE_URL`), `KnitDatabase`, `closeDatabase()`, the PGlite-only process lock |
 | `packages/core/server/lib/models/` | `@knit-framework/core/models`: `useModel`, `defineModelMeta`, `signals`, write validation, `ValidationError` / `DoesNotExistError` |
 | `packages/core/server/lib/storage/column.ts` | `@knit-framework/core/fields`: `fileColumn()` (marked so the admin infers the file widget) |
 | `packages/core/server/lib/migrations.ts` | `migrationStatus` / `applyMigrations` / `readMigrationSql` on both backends |
-| `packages/core/server/lib/setup.ts`, `server/utils/ready.ts`, `server/middleware/00.framework-ready.ts` | First-run state, and startup work (dev auto-migrate) every request waits for |
+| `packages/core/server/lib/setup.ts`, `server/utils/ready.ts`, `server/middleware/00.knit-ready.ts` | First-run state, and startup work (dev auto-migrate) every request waits for |
 | **Auth** | |
 | `packages/core/server/lib/auth.ts` | `createAuth()`: BetterAuth + drizzle adapter + `admin()` + `customSession` (`access`), reset/verification emails, rate limiting |
-| `packages/core/server/lib/permissions/`, `shared/auth.ts` | Groups & permissions (`syncPermissions`, `resolveAccess`, `userHasPerm(s)`, `set*`); pure rules (`#framework/auth-types`) |
+| `packages/core/server/lib/permissions/`, `shared/auth.ts` | Groups & permissions (`syncPermissions`, `resolveAccess`, `userHasPerm(s)`, `set*`); pure rules (`#knit/auth-types`) |
 | `packages/core/server/utils/{auth,permissions}.ts` | `requireAuth` / `requireStaff` / `requireSuperuser` / `requirePermission`, `hasPerm(s)`, `effectiveAdminPermissions`, `getAdminModelAccess` |
 | `packages/core/server/plugins/auth.ts` | Boot: configures mail, syncs permissions for registered models |
-| `packages/core/server/api/_framework/auth/`, `app/pages/admin/auth/**` | Group/user permission assignment |
+| `packages/core/server/api/_knit/auth/`, `app/pages/admin/auth/**` | Group/user permission assignment |
 | `packages/core/server/lib/logger/`, `server/utils/logger.ts`, `server/plugins/0.logger.ts` | LogLayer setup (pretty/JSON, redaction), `useLogger` / `useRequestLogger`, per-request context and request lines (the plugin is named `0.` so it loads before `00.*`) |
 | `packages/core/server/lib/mail/` | `sendMail`, `defineMailTemplate`, mailers `console` / `smtp` / `memory` / `custom`; auth email templates |
 | **Admin** | |
 | `packages/core/server/lib/admin/` | `registry.ts` (options, `tabularInline`, `manyToMany`, actions), `introspect.ts` (table → metadata), `filters.ts`, `related.ts` (inline/M2M saves), `log.ts` (history), `validation.ts` |
 | `packages/core/server/api/_admin/` | Admin REST endpoints. Writes go through `useModel` and log via `adminLog()`; `index`/`_meta` return per-user `access` |
 | `packages/core/server/middleware/admin-guard.ts` | `/api/_admin/*`: admin access plus the model permission for the HTTP method |
-| `packages/core/shared/admin.ts` | Metadata types shared by server and UI (`#framework/admin-types`) |
+| `packages/core/shared/admin.ts` | Metadata types shared by server and UI (`#knit/admin-types`) |
 | `packages/core/admin.ts` | Core registrations: users (set password, ban, sign out everywhere, impersonate), groups, log entries, tasks |
 | `packages/core/app/` | `layouts/admin.vue`, `pages/admin/**` (incl. `setup.vue`, `[model]/[id]/{index,history}.vue`), `components/admin/*`, `pages/accounts/**`, `composables/{useAuth,useAdmin,useFlash}.ts`, `middleware/admin-setup.global.ts` (runs first) + `admin.global.ts` + named `auth`/`guest` |
 | **Resources** | |
-| `packages/core/kernel/resources.ts` + `resources-module.ts` | Discovers `server/resources/*.ts`, generates `#framework/resources`, mounts the handler under `knitResources.prefix` (default `/api/r`), sets `#framework/resources-types` and `runtimeConfig.public.knitResources` |
+| `packages/core/kernel/resources.ts` + `resources-module.ts` | Discovers `server/resources/*.ts`, generates `#knit/resources`, mounts the handler under `knitResources.prefix` (default `/api/r`), sets `#knit/resources-types` and `runtimeConfig.public.knitResources` |
 | `packages/core/server/lib/resources/` | `@knit-framework/core/resources`: `defineResource`, permission rules (`checkRule`, `isOwner`, `allOf`), `resourceInfo` (reuses admin introspection), operations (`listResource`, `createResource`, …, `resourceSchema`, `resourceChoices`), `buildOpenApiDocument`, docs page |
 | `packages/core/server/handlers/resources.ts`, `server/utils/resources.ts` | The one Nitro handler routing `<prefix>/**`; registry loading and `createResourceContext()` |
 | `packages/core/shared/resources.ts` | Contract (`ResourceSchema`, `ResourcePage`), form value helpers, `resourceParseError`, component label defaults |
 | `packages/core/app/{composables/useResource.ts,components/KnitModelForm.vue,components/KnitFieldInput.vue}` | Typed client, ModelForm, generic field input (all admin widgets; relation options from a `choicesUrl`) |
-| `docs/resources.md` | Guide: DRF/ModelForm mapping, options, permission table, OpenAPI |
+| `docs/resources.md` | Guide: options, permission table, endpoints, OpenAPI, `useResource`, `<KnitModelForm>` |
 | **Platform** | |
 | `packages/core/server/lib/security/`, `server/middleware/00.security.ts`, `server/plugins/knit-security.ts`, `app/plugins/knit-csp.server.ts` | Security headers, CSRF guard for `/api/**`, nonce CSP |
 | `packages/core/server/lib/tasks/` | `defineTask`, `enqueue`, `knit_task` queue, worker, cron; wired by `server/plugins/00.knit-tasks.ts` |
-| `packages/core/server/lib/realtime/`, `server/api/_realtime/{sse.get,ws}.ts`, `server/utils/realtime.ts`, `server/plugins/knit-realtime.ts`, `app/composables/useRealtime.ts`, `shared/realtime.ts` | `@knit-framework/core/realtime`: `defineChannel` (discovered from `server/channels/*.ts` into `#framework/channels`), the broker (`publish`; memory or Postgres LISTEN/NOTIFY), `broadcastModel`, the SSE/WebSocket endpoints, `useRealtime` / `useRealtimeModel`. Guide: `docs/realtime.md` |
+| `packages/core/server/lib/realtime/`, `server/api/_realtime/{sse.get,ws}.ts`, `server/utils/realtime.ts`, `server/plugins/knit-realtime.ts`, `app/composables/useRealtime.ts`, `shared/realtime.ts` | `@knit-framework/core/realtime`: `defineChannel` (discovered from `server/channels/*.ts` into `#knit/channels`), the broker (`publish`; memory or Postgres LISTEN/NOTIFY), `broadcastModel`, the SSE/WebSocket endpoints, `useRealtime` / `useRealtimeModel`. Guide: `docs/realtime.md` |
 | `packages/core/server/lib/{cache,storage,sitemap,feeds}/` | Cache, file storage (fs/S3), sitemap/feed rendering; Nitro wrappers in `server/utils/*` |
 | `packages/core/shared/{files,flash}.ts`, `shared/utils/humanize.ts`, `app/components/KnitFileInput.vue` | File/flash contracts, humanize filters (auto-imported both sides), file input |
 | `packages/core/i18n/` (`locales/{en,de,es}.json`, `layer-locales.ts`, `i18n.config.ts`), `app/plugins/knit-i18n.ts`, `app/composables/{useAdminI18n,useKnitLocale}.ts`, `app/components/KnitLocaleSelect.vue` | UI translations (`@nuxtjs/i18n`, `no_prefix`, `knit_locale` cookie); per-layer locale discovery; `<html lang dir>` (Nuxt UI's locale follows i18n by itself); model-label lookups; language switcher. Guide: `docs/i18n.md` |
@@ -64,10 +66,14 @@ This file is for agents changing the framework (`packages/core`, `packages/cli`)
 | `packages/core/testing/` | `@knit-framework/core/testing`: `createTestDatabase`, `defineFactory`, `createTestClient` |
 | `vitest.config.ts`, `tsconfig.test.json`, `packages/*/test/` | Test projects (`unit`, `e2e`) and the typecheck config for test code |
 | **CLI & apps** | |
-| `packages/cli/src/` | `project.ts` (Nuxt config, layers, `.env`), `database.ts`, `drizzle.ts`, `fixtures.ts`, `auth.ts`, `custom-commands.ts`, `platform.ts`, `deploy-checks.ts`, `builtins.ts` (command list), `commands/*` |
-| `packages/cli/src/describe.ts`, `commands/{describe,mcp}.ts` | `manage describe [--json]` (the project as one JSON document) and `manage mcp` (stdio MCP server whose read-only tools run `manage … --json` in child processes). Keep the JSON stable: bump `DESCRIBE_FORMAT` on breaking changes |
+| `packages/cli/src/` | `project.ts` (Nuxt config, layers, `.env`), `database.ts`, `drizzle.ts`, `fixtures.ts`, `auth.ts`, `custom-commands.ts`, `platform.ts`, `deploy-checks.ts`, `builtins.ts` (command list), `commands/*`. Every command that agents run supports `--json` (one JSON document on stdout, humans on stderr) |
+| `packages/cli/src/templates/{layer,files,generate,model}.ts`, `commands/{startapp,generate}.ts` | What `startapp` writes (full app, or `--minimal`) and the single-file generators behind `generate <resource\|task\|channel\|command\|test\|page>`. Generated files must typecheck and lint in a real project: `scripts/verify-packages.mjs` runs both in generated projects |
+| `packages/cli/src/commands/{routes,openapi}.ts` | `manage routes` (pages, API routes, resource endpoints) and `manage openapi` (the resources' OpenAPI document, no server needed) |
+| `packages/cli/src/describe.ts`, `commands/{describe,mcp}.ts` | `manage describe [--json]` (the project as one JSON document) and `manage mcp` (stdio MCP server: tools run `manage … --json` in child processes and return structured content; resources `knit://describe`, `knit://docs/{topic}`, `knit://agents`; write tools only with `--allow-writes`; describe is cached by file fingerprint). Keep the JSON stable: bump `DESCRIBE_FORMAT` on breaking changes |
 | `packages/cli/src/dev-bridge.ts`, `migration-files.ts`, `shared/dev-bridge.ts`, `server/handlers/dev-migrations.ts` | Dev bridge (migration commands through the running `pnpm dev`, token in `<dataDir>.dev.json`, dev-only route) and migration-folder edits (`removemigration`) |
-| `packages/create-knit/` | `pnpm create knit`: `index.mjs` (no dependencies) writes a project from `template/`, which `build-template.mjs` assembles from this repo at pack time (rewriting monorepo paths). Test with packed tarballs: `KNIT_CREATE_TARBALLS=<dir>` (see CONTRIBUTING.md) |
+| `packages/create-knit/` | `pnpm create knit`: `index.mjs` (no dependencies) writes a project from `template/`, which `build-template.mjs` assembles from this repo at pack time (rewriting monorepo paths). Files that only exist in generated projects (CI workflow, `eslint.config.mjs`, `renovate.json`, `tsconfig.test.json`, the e2e smoke test) live in `static/`. Test with packed tarballs: `KNIT_CREATE_TARBALLS=<dir>` (see CONTRIBUTING.md) |
+| `apps/site/`, `scripts/doc-links.mjs`, `.github/workflows/site.yml` | The website (Nuxt + Nuxt UI + Nuxt Content, static, served from GitHub Pages under `/knit/`). It renders `docs/*.md` and `CHANGELOG.md` directly; `doc-links.mjs` holds the link-rewriting rules shared with `copy-docs.mjs`. `pnpm site:dev`, `pnpm site:build`; `apps/site/scripts/check-links.mjs` fails on broken links. Sidebar order: `apps/site/shared/utils/docs-nav.ts` |
+| `packages/cli/test/unit/positioning.test.ts` | Fails when a file other than `docs/coming-from-django.md` explains Knit by analogy to Django |
 | `scripts/set-version.mjs`, `scripts/copy-docs.mjs`, `.github/workflows/release.yml` | One version for all packages; guides copied into `@knit-framework/core` at pack time; tag-triggered npm publish |
 | `layers/example-blog/` | Reference app: schema with meta/signals/`fileColumn`, `admin.ts` showing every option, seed, custom command, tasks, sitemap, feeds, `server/resources/{posts,comments}.ts`, `/blog` pages with comments (`KnitModelForm`), a test |
 | `apps/web/` | The consuming project; extends core and the layers |
@@ -84,20 +90,23 @@ pnpm manage test --unit                   # fast loop while iterating
 pnpm --filter @knit-framework/core typecheck   # core alone (as a standalone layer)
 pnpm manage makemigrations --name <slug>  # after any schema change
 pnpm manage migrate
-pnpm manage startapp <name>
+pnpm manage startapp <name>              # a full app; --minimal for schema + admin + command only
+pnpm manage generate task <app> <name>   # also resource | channel | command | test | page
+pnpm manage routes                       # pages, API routes, resource endpoints
+pnpm -s manage openapi -o openapi.json
 pnpm manage showmigrations
 pnpm manage shell                         # REPL: db, tables, operators, useModel, signals; top-level await
 pnpm manage dbshell -c 'select 1'         # SQL shell (or interactive)
 pnpm manage seed                          # each layer's server/database/seed.ts
 pnpm -s manage dumpdata example-blog > f.json && pnpm manage loaddata f.json
-pnpm manage flush --noinput
+pnpm manage flush --no-input
 DATABASE_URL=postgres://… pnpm manage migrate   # Postgres instead of PGlite
 pnpm check                                # health check; start here when something is off
 pnpm manage check --deploy                # production settings checks
 pnpm manage runtask [name] [--payload '{…}'] [--enqueue]
 pnpm manage worker [--burst]              # database task queue + cron (server must be stopped: PGlite)
 pnpm manage clearcache
-FRAMEWORK_SUPERUSER_PASSWORD=… pnpm manage createsuperuser --noinput --email a@b.c
+KNIT_SUPERUSER_PASSWORD=… pnpm manage createsuperuser --no-input --email a@b.c
 pnpm manage changepassword a@b.c
 pnpm manage sendtestemail a@b.c         # console mailer unless NUXT_MAIL_URL is set
 ```
@@ -106,7 +115,7 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 
 ## Conventions
 
-- **A new app** is always `pnpm manage startapp <name>`. It writes `package.json` (with `@knit-framework/core` and the same `drizzle-orm` range as core), `nuxt.config.ts` (with `$meta.name`), `server/database/schema.ts`, `admin.ts` and `tsconfig.json`, then adds the layer to `apps/web` `extends`.
+- **A new app** is always `pnpm manage startapp <name>`. It writes `package.json` (with `@knit-framework/core` and the same `drizzle-orm` range as core), `nuxt.config.ts` (with `$meta.name` and `knit.app`), `tsconfig.json`, `server/database/schema.ts`, `admin.ts`, a resource, a page, a seed, a command, a test, `i18n/locales/en.json` and a README, then adds the layer to `apps/web` `extends`. More files in an existing app come from `pnpm manage generate`.
 - **Tables** are named `<app>_<model>` with explicit snake_case column names. Each table needs exactly one single-column primary key for the admin to work.
 - **Cross-app references** import the table directly, e.g. `import { user } from '@knit-framework/core/schema'`.
 - **Relations** are defined with `relations()` next to the tables, so that `useDB().query.x.findMany({ with })` works.
@@ -123,17 +132,17 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 ## Gotchas (each one has bitten us)
 
 - **Nitro tree-shaking:** Nitro treats modules as side-effect-free. `admin.ts` files exist only for their side effects, so the module adds them to `nitro.moduleSideEffects`. Any new side-effect-only import needs the same.
-- **pnpm strict layout:** generated `.d.ts` files in `apps/web/.nuxt` can't resolve packages that `apps/web` doesn't depend on, and an unresolved type import silently becomes `any`. Reference types through core's own files instead (see `Framework.Database` in `schema-module.ts`).
+- **pnpm strict layout:** generated `.d.ts` files in `apps/web/.nuxt` can't resolve packages that `apps/web` doesn't depend on, and an unresolved type import silently becomes `any`. Reference types through core's own files instead (see `Knit.Database` in `schema-module.ts`).
 - **drizzle-kit paths:** drizzle-kit wants paths relative to its working directory and won't create parent directories. `packages/cli/src/drizzle.ts` handles both.
 - **Typed `$fetch`:** for `/api/_admin/${a}/${b}`, the route matcher can't tell `[id]` from `_meta`. Widen the URL to `string` for non-GET calls.
 - **Layouts:** `apps/web/app/app.vue` must render `<UApp><NuxtLayout><NuxtPage /></NuxtLayout></UApp>`.
-- **New layer files** (a schema or `admin.ts`) are picked up on restart. Restart `pnpm dev` after adding one.
+- **New layer files are picked up live.** The kernel modules watch for added/removed schema, `admin.ts`, resource, task and channel files (`builder:watch` in `kernel/*-module.ts`) and regenerate the barrels; Nitro reloads. Only new locale files need a `pnpm dev` restart (`i18n/layer-locales.ts` has no watcher).
 - **Every layer runs `postinstall: nuxt prepare`.** A layer's `tsconfig.json` references its own `.nuxt/`, and Vite fails to transform the layer's files if that's missing. `startapp` adds the script and a `nuxt` devDependency.
 - **Generated barrels must be valid JavaScript** (no `as const` and no type syntax). In `nuxt build` the build dir moves to `node_modules/.cache/nuxt/.nuxt`, which Nitro neither transpiles nor treats as having side effects. Whatever imports a generated barrel must also *use* its export at runtime, or production drops it (see `server/plugins/admin-registry.ts`).
 - **Signal receivers and `clean()` must use the `db` they are given.** Model writes run in a transaction; on PGlite, querying the outer `useDB()` from inside it waits for the transaction to finish, which deadlocks.
 - **Model errors are h3 errors by duck typing.** `ValidationError` / `DoesNotExistError` set a static `__h3_error__` flag so Nitro returns their status and `data.issues` in production. A plain `Error` subclass would be masked as a 500 "Server Error".
 - **One drizzle-orm instance.** `pg` and `@types/pg` are root devDependencies so every workspace package resolves drizzle-orm with the same peer set. Without them, pnpm creates a second drizzle-orm copy and tables from one layer stop type-checking against another.
-- **Database types:** library code takes `PgDatabase<PgQueryResultHKT, S>` (or `FrameworkDatabase<S>`), never `PgliteDatabase`, so it works on both backends. Close with `closeDatabase(db)`, not `db.$client.close()`.
+- **Database types:** library code takes `PgDatabase<PgQueryResultHKT, S>` (or `KnitDatabase<S>`), never `PgliteDatabase`, so it works on both backends. Close with `closeDatabase(db)`, not `db.$client.close()`.
 - **`manage` discovers custom commands only for unknown names and `--help`** (it has to evaluate the Nuxt config). Built-in commands start without that cost.
 - **`inspectdb` writes to `<layer>/.inspectdb/`**, a dot-folder that TypeScript globs and Nuxt skip, because drizzle-kit sometimes emits code that doesn't compile.
 - **`assertAdminPermission` relies on the session the admin guard put in `event.context`** and on `useEvent()` (Nitro `experimental.asyncContext`, enabled in core). Pass the event explicitly outside `/api/_admin`.

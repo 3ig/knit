@@ -1,5 +1,5 @@
 /**
- * HTTP test client with a cookie jar (Django: `django.test.Client` + `force_login`).
+ * HTTP test client with a cookie jar.
  * Works against any running Knit server, e.g. the one `@nuxt/test-utils/e2e` starts.
  */
 

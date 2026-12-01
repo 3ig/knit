@@ -6,7 +6,7 @@ const config = useAdminConfig()
 const { isSuperuser, can } = useAuth()
 const { t } = useI18n()
 const { groupLabel, modelParams } = useAdminI18n()
-// Group & permission management (Django admin's Groups + user permissions screens).
+// Group & permission management.
 const canManagePermissions = computed(() => isSuperuser.value || can('auth.view_group'))
 const permissionsLink = computed(() => ({ label: t('knit.admin.nav.permissions'), icon: 'i-lucide-key-round', to: '/admin/auth' }))
 

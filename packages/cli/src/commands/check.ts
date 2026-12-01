@@ -20,10 +20,10 @@ const ICON: Record<Level, string> = { ok: '✔', warn: '⚠', error: '✖' }
 export default defineCommand({
   meta: {
     name: 'check',
-    description: 'Inspect the project for common problems (Django: `manage.py check`). --deploy adds production checks.',
+    description: 'Inspect the project for common problems. --deploy adds production checks.',
   },
   args: {
-    deploy: { type: 'boolean', description: 'Also check production settings (Django: `check --deploy`)', default: false },
+    deploy: { type: 'boolean', description: 'Also check production settings', default: false },
     json: { type: 'boolean', description: 'Print JSON: { results: [{ level, message, hint }], errors, warnings } (exit code unchanged)', default: false },
   },
   async run({ args }) {
@@ -50,6 +50,21 @@ export default defineCommand({
     for (const dir of stray) {
       const rel = relative(project.appDir, dir)
       report('warn', `${relative(project.root, dir)} is not in the app's extends`, `Add '${rel}' to extends in ${relative(project.root, join(project.appDir, 'nuxt.config.ts'))}, or delete the folder.`)
+    }
+
+    // Names from before 0.4 (see docs/upgrading.md): they are silently ignored now, so say so.
+    const legacyEnv = Object.keys(process.env).filter(k => /^NUXT_FRAMEWORK_|^FRAMEWORK_(SUPERUSER|NEW)_PASSWORD$/.test(k))
+    if (legacyEnv.length) {
+      report('error', `Environment variables with the pre-0.4 name are ignored: ${legacyEnv.join(', ')}`, 'Rename them: NUXT_FRAMEWORK_* → NUXT_KNIT_*, FRAMEWORK_*_PASSWORD → KNIT_*_PASSWORD (docs/upgrading.md).')
+    }
+    try {
+      const rootPkg = JSON.parse(readFileSync(join(project.root, 'package.json'), 'utf8')) as Record<string, unknown>
+      if ('framework' in rootPkg && !('knit' in rootPkg)) {
+        report('error', 'package.json still has a "framework" settings key', 'Rename it to "knit" (docs/upgrading.md).')
+      }
+    }
+    catch {
+      // No readable root package.json: nothing to check.
     }
 
     // One Knit version everywhere: the CLI, and @knit-framework/core as the app and each layer resolve it.

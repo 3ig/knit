@@ -1,0 +1,56 @@
+name: Site
+
+# Builds the documentation site (apps/site) and deploys it to GitHub Pages:
+# https://3ig.github.io/knit/
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - apps/site/**
+      - README.md
+      - CHANGELOG.md
+      - llms.txt
+      - scripts/doc-links.mjs
+      - packages/core/app/assets/css/theme.css
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NUXT_APP_BASE_URL: /knit/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm site:build
+      - run: pnpm --filter site check-links
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/site/.output/public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -12,7 +12,7 @@ export function setNitroTaskRunner(runner: (task: AnyTask, payload: unknown) => 
 }
 
 /**
- * Defines a task (Django 6.0 `@task`). Export it from a layer's `server/tasks/*.ts` and it is
+ * Defines a task. Export it from a layer's `server/tasks/*.ts` and it is
  * discovered by the server and by `manage worker` / `manage runtask`:
  *
  * ```ts
@@ -22,16 +22,19 @@ export function setNitroTaskRunner(runner: (task: AnyTask, payload: unknown) => 
  *   async run(payload: { postId: number }, ctx) { … },
  * })
  * ```
+ *
+ * The literal `name` and the payload / return types of `run` end up in `Knit.Tasks`, which types
+ * `enqueue('blog.word-count', { postId: 1 })`.
  */
-export function defineTask<P = unknown, R = unknown>(definition: TaskDefinition<P, R>): KnitTask<P, R> {
+export function defineTask<P = unknown, R = unknown, const N extends string = string>(definition: TaskDefinition<P, R, N>): KnitTask<P, R, N> {
   if (!definition.name) throw new TypeError('defineTask(): `name` is required.')
   if (typeof definition.run !== 'function') throw new TypeError(`defineTask(${definition.name}): \`run\` must be a function.`)
-  const task: KnitTask<P, R> = {
+  const task: KnitTask<P, R, N> = {
     kind: 'knit-task',
     definition,
     meta: { name: definition.name, description: definition.description },
     async run(event) {
-      if (!nitroRunner) throw new Error('Knit tasks are not configured in this process.')
+      if (!nitroRunner) throw new Error('[knit:tasks] Tasks are not set up in this process. Run this task with `pnpm manage runtask <name>` or from the running server.')
       return { result: await nitroRunner(task as unknown as AnyTask, event.payload ?? {}) }
     },
   }
@@ -47,7 +50,7 @@ export function registerTask(task: AnyTask): void {
 }
 
 /**
- * Registers every task exported by the given modules (the generated `#framework/tasks` barrel,
+ * Registers every task exported by the given modules (the generated `#knit/tasks` barrel,
  * or modules the CLI imported). Returns the number of tasks found.
  */
 export function registerTaskModules(modules: Record<string, Record<string, unknown>>): number {

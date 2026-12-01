@@ -1,7 +1,7 @@
 // Seeds a fresh Knit server with demo data and captures README screenshots.
 // Usage: pnpm screenshots   (or: node scripts/screenshots.mjs <baseURL> <outDir>)
 // Needs Google Chrome installed and a fresh server with no admin yet, started with
-// NUXT_FRAMEWORK_ALLOW_SETUP=always (the first shot is the setup wizard).
+// NUXT_KNIT_ALLOW_SETUP=always (the first shot is the setup wizard).
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -42,7 +42,7 @@ function client() {
 async function waitForServer() {
   for (let i = 0; i < 60; i++) {
     try {
-      const r = await fetch(new URL('/api/_framework/health', BASE))
+      const r = await fetch(new URL('/api/_knit/health', BASE))
       if (r.ok) return
     }
     catch { /* not up yet */ }
@@ -74,7 +74,7 @@ await shot('setup', '/admin/setup', { scheme: 'dark' })
 
 // 2. Admin + demo content through the real APIs.
 const admin = client()
-await admin.post('/api/_framework/setup', { name: 'Ada Lovelace', email: 'ada@example.com', password: 'screenshot-demo-password' })
+await admin.post('/api/_knit/setup', { name: 'Ada Lovelace', email: 'ada@example.com', password: 'screenshot-demo-password' })
 await admin.post('/api/auth/sign-in/email', { email: 'ada@example.com', password: 'screenshot-demo-password' })
 
 const categories = {}
@@ -84,15 +84,15 @@ for (const [name, slug, description] of [
   ['Announcements', 'announcements', 'News from the team.'],
 ]) categories[slug] = (await admin.post('/api/_admin/blog_category', { name, slug, description })).id
 
-for (const name of ['typescript', 'nuxt', 'django', 'release', 'postgres']) await admin.post('/api/_admin/blog_tag', { name })
+for (const name of ['typescript', 'nuxt', 'drizzle', 'release', 'postgres']) await admin.post('/api/_admin/blog_tag', { name })
 
 const day = 24 * 3600 * 1000
 const now = Date.now()
 const posts = [
-  ['Introducing Knit 0.1', 'announcements', 'Knit brings Django\'s batteries to TypeScript: apps, models, an auto-generated admin, auth with groups and permissions, background tasks and a manage CLI, all built on Nuxt.', 1],
+  ['Introducing Knit 0.1', 'announcements', 'Knit is a batteries-included full-stack framework for TypeScript: apps, models, an auto-generated admin, auth with groups and permissions, background tasks and a manage CLI, all built on Nuxt.', 1],
   ['Why we chose Drizzle for models', 'engineering', 'Plain TypeScript tables, real SQL migrations and fully typed relational queries across every app in the project.', 3],
   ['Designing the auto-admin', 'product', 'List filters, date drill-down, inlines, bulk actions and change history, generated from your tables without a single template.', 6],
-  ['Background tasks without Redis', 'engineering', 'Django 6 brought a tasks framework; Knit ships one too, with an immediate backend for development and a database queue with cron for production.', 9],
+  ['Background tasks without Redis', 'engineering', 'Knit ships a task queue with an immediate backend for development and a database queue with cron for production.', 9],
   ['Permissions that staff understand', 'product', 'Groups bundle view, add, change and delete rights per model. Staff only see what their groups allow.', 13],
   ['Postgres in WebAssembly', 'engineering', 'PGlite gives every clone a real Postgres database with zero setup. Switch to a server with one environment variable.', 18],
   ['Translating the admin', 'product', 'English, German and Spanish out of the box, and every app can translate its own models.', 24],
@@ -112,9 +112,9 @@ for (const [title, cat, body, ago] of posts) {
 // Commenters (regular users) comment through the public `comments` resource.
 const commentIds = []
 for (const [name, email, comments] of [
-  ['Grace Hopper', 'grace@example.com', ['This is exactly what I missed coming from Django. The admin alone is worth it.', 'Is there a guide for moving an existing Django model over?']],
+  ['Grace Hopper', 'grace@example.com', ['This is exactly what I was missing in TypeScript. The admin alone is worth it.', 'Is there a guide for moving an existing Postgres database over?']],
   ['Alan Turing', 'alan@example.com', ['Typed relational queries across apps are a delight.']],
-  ['Margaret Hamilton', 'margaret@example.com', ['Love the first-run wizard. Clone, install, dev, done.']],
+  ['Margaret Hamilton', 'margaret@example.com', ['Love the first-run wizard. Create, dev, done.']],
 ]) {
   const c = client()
   await c.post('/api/auth/sign-up/email', { name, email, password: 'screenshot-demo-password' })
@@ -123,9 +123,9 @@ for (const [name, email, comments] of [
 await admin.post('/api/_admin/blog_comment/_actions/approve', { ids: commentIds.slice(0, 3) })
 
 // A staff group for the permissions screen.
-const perms = await admin.get('/api/_framework/auth/permissions')
-const editors = await admin.post('/api/_framework/auth/groups', { name: 'Editors' })
-await admin.put(`/api/_framework/auth/groups/${editors.id}`, {
+const perms = await admin.get('/api/_knit/auth/permissions')
+const editors = await admin.post('/api/_knit/auth/groups', { name: 'Editors' })
+await admin.put(`/api/_knit/auth/groups/${editors.id}`, {
   permissionIds: perms.filter(p => ['blog.view_post', 'blog.add_post', 'blog.change_post', 'blog.view_category', 'blog.view_comment', 'blog.change_comment'].includes(p.perm)).map(p => p.id),
 })
 

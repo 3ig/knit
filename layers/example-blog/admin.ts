@@ -18,7 +18,7 @@ registerAdminModel(category, {
     slug: 'URL-friendly identifier. Filled in from the name while creating.',
     description: 'Optional. Shown on the category page.',
   },
-  // Django TabularInline: edit the category's posts on its change form.
+  // Inline: edit the category's posts on its change form.
   inlines: [
     tabularInline(post, { fkField: 'categoryId', fields: ['title', 'slug', 'published', 'publishedAt'], extra: 1 }),
   ],

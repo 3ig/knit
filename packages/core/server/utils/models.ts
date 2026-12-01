@@ -13,7 +13,7 @@ export {
   ValidationError,
 } from '../lib/models'
 
-/** The model service for `table` (Django: `Model.objects`), bound to `useDB()` unless `{ db }` is given. */
+/** The model service for `table`, bound to `useDB()` unless `{ db }` is given. */
 export function useModel<T extends PgTable>(table: T, options: UseModelOptions = {}): ModelService<T> {
   return createModelService(table, { db: options.db ?? useDB() })
 }

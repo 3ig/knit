@@ -14,8 +14,8 @@ function tokenMatches(given: string | undefined, expected: string): boolean {
 }
 
 export default defineEventHandler(async (event): Promise<DevBridgeStatus | DevBridgeMigrateResult> => {
-  const { framework } = useRuntimeConfig()
-  if (!tokenMatches(getRequestHeader(event, DEV_BRIDGE_TOKEN_HEADER), String(framework.devToken ?? ''))) {
+  const { knit } = useRuntimeConfig()
+  if (!tokenMatches(getRequestHeader(event, DEV_BRIDGE_TOKEN_HEADER), String(knit.devToken ?? ''))) {
     throw createError({ statusCode: 403, statusMessage: 'Invalid dev bridge token' })
   }
   const db = useDB()
@@ -24,7 +24,7 @@ export default defineEventHandler(async (event): Promise<DevBridgeStatus | DevBr
     if (applied.length) useLogger('db').info(`Applied ${applied.length} migration(s) for \`manage migrate\`: ${applied.join(', ')}`)
     return { applied }
   }
-  if (event.method !== 'GET') throw createError({ statusCode: 405 })
+  if (event.method !== 'GET') throw createError({ statusCode: 405, statusMessage: 'Use GET (status) or POST (apply migrations)' })
   return {
     migrations: await migrationStatus(db, useMigrationSource()),
     hasAdminUser: (await authTablesExist(db)) ? await hasAdminUser(db) : null,

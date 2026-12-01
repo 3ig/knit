@@ -1,4 +1,4 @@
-/** Built-in `manage` commands, loaded lazily (Django: `django/core/management/commands`). */
+/** Built-in `knit` commands, loaded lazily. */
 import type { ArgsDef, CommandDef } from 'citty'
 
 /** A lazily imported command module (each command has its own args type). */
@@ -6,6 +6,7 @@ export type CommandLoader = () => Promise<{ default: CommandDef<ArgsDef> }>
 
 const COMMANDS: Record<string, () => Promise<{ default: unknown }>> = {
   startapp: () => import('./commands/startapp'),
+  generate: () => import('./commands/generate'),
   makemigrations: () => import('./commands/makemigrations'),
   migrate: () => import('./commands/migrate'),
   showmigrations: () => import('./commands/showmigrations'),
@@ -23,6 +24,8 @@ const COMMANDS: Record<string, () => Promise<{ default: unknown }>> = {
   inspectdb: () => import('./commands/inspectdb'),
   check: () => import('./commands/check'),
   describe: () => import('./commands/describe'),
+  routes: () => import('./commands/routes'),
+  openapi: () => import('./commands/openapi'),
   mcp: () => import('./commands/mcp'),
   test: () => import('./commands/test'),
   worker: () => import('./commands/worker'),

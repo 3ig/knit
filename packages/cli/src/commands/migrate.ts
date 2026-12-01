@@ -7,6 +7,21 @@ import { describeProjectDatabase } from '../database'
 import { applyPendingMigrations, readMigrationState } from '../dev-bridge'
 import { loadProject } from '../project'
 
+/**
+ * Runs `run` with everything written to stdout sent to stderr instead, so a `--json` command can
+ * print exactly one JSON document afterwards (migrations, seeds and tasks may log on their own).
+ */
+export async function withStdoutOnStderr<T>(run: () => Promise<T>): Promise<T> {
+  const original = process.stdout.write
+  process.stdout.write = process.stderr.write.bind(process.stderr) as typeof process.stdout.write
+  try {
+    return await run()
+  }
+  finally {
+    process.stdout.write = original
+  }
+}
+
 export default defineCommand({
   meta: {
     name: 'migrate',
@@ -14,10 +29,31 @@ export default defineCommand({
   },
   args: {
     plan: { type: 'boolean', description: 'List the pending migrations and their statements; apply nothing', default: false },
+    json: { type: 'boolean', description: 'Print JSON: { applied, via }; with --plan: { pending: [{ name, statements }], via }', default: false },
   },
   async run({ args }) {
     const project = await loadProject()
-    if (!existsSync(join(project.migrationsDir, 'meta', '_journal.json'))) {
+    const hasMigrations = existsSync(join(project.migrationsDir, 'meta', '_journal.json'))
+    if (args.json) {
+      if (args.plan) {
+        if (!hasMigrations) {
+          console.log(JSON.stringify({ pending: [], via: 'database' }, null, 2))
+          return
+        }
+        const { result, via } = await withStdoutOnStderr(() => readMigrationState(project))
+        const pending = result.migrations.filter(m => !m.applied).map(m => readMigrationSql(project.migrationsDir, m.name))
+        console.log(JSON.stringify({ pending, via }, null, 2))
+        return
+      }
+      if (!hasMigrations) {
+        console.log(JSON.stringify({ applied: [], via: 'database' }, null, 2))
+        return
+      }
+      const { result, via } = await withStdoutOnStderr(() => applyPendingMigrations(project))
+      console.log(JSON.stringify({ applied: result.applied, via }, null, 2))
+      return
+    }
+    if (!hasMigrations) {
       consola.warn('No migrations found. Run `pnpm manage makemigrations` first.')
       return
     }

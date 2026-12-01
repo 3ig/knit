@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { AdminInlineFormRow, AdminInlineMeta } from '#framework/admin-types'
+import type { AdminInlineFormRow, AdminInlineMeta } from '#knit/admin-types'
 
-/** Django `TabularInline`: child rows edited on the parent's change form. */
+/** Inline table: child rows edited on the parent's change form. */
 const props = defineProps<{
   inline: AdminInlineMeta
   disabled?: boolean

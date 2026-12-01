@@ -1,5 +1,5 @@
 /**
- * Public, read-only posts API (DRF: a `ReadOnlyModelViewSet` with a queryset filter).
+ * Public, read-only posts API.
  * Visitors see published posts; editors with `blog.change_post` see drafts too and may write.
  * It also makes `postId` options (`/api/r/comments/_choices/postId`) available to forms.
  */

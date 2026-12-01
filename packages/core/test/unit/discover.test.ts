@@ -9,6 +9,7 @@ import {
   layerAppLabels,
   renderAdminBarrel,
   renderAppsModule,
+  renderLabelUnion,
   renderSchemaBarrel,
   toAppLabel,
   type LayerLike,
@@ -32,7 +33,7 @@ describe('discoverLayerSchemas', () => {
   const blog = makeLayer(root, 'blog', { schema: true, admin: true })
   const empty = makeLayer(root, 'empty', {})
 
-  it('orders like INSTALLED_APPS: extends first, the app last, skipping layers without a schema', () => {
+  it('orders layers in install order: extends first, the app last, skipping layers without a schema', () => {
     const found = discoverLayerSchemas([app, core, blog, empty])
     expect(found.map(s => s.layer)).toEqual(['core', 'blog', 'web'])
     expect(found[0]!.schemaPath).toBe(join(root, 'core/server/database/schema.ts'))
@@ -131,7 +132,7 @@ describe('generated barrels', () => {
     { layer: 'core', identifier: 'layer_0_core', rootDir: '/c', schemaPath: '/c/server/database/schema.ts', apps: ['auth', 'admin'] },
     { layer: 'example-blog', identifier: 'layer_1_example_blog', rootDir: '/b', schemaPath: '/b/server/database/schema.ts', apps: ['blog'] },
   ]
-  const paths = { apps: '/build/framework/apps.ts', schemaCheck: '/c/kernel/schema-check.ts' }
+  const paths = { apps: '/build/knit/apps.ts', schemaCheck: '/c/kernel/schema-check.ts' }
 
   it('merges every layer schema and strips the .ts extension', () => {
     const code = renderSchemaBarrel(schemas, paths)
@@ -143,9 +144,15 @@ describe('generated barrels', () => {
 
   it('registers app labels before any admin.ts is imported', () => {
     const code = renderAdminBarrel([{ layer: 'core', rootDir: '/c', adminPath: '/c/admin.ts' }], paths.apps)
-    expect(code.indexOf('"/build/framework/apps"')).toBeGreaterThan(-1)
-    expect(code.indexOf('"/build/framework/apps"')).toBeLessThan(code.indexOf('"/c/admin"'))
+    expect(code.indexOf('"/build/knit/apps"')).toBeGreaterThan(-1)
+    expect(code.indexOf('"/build/knit/apps"')).toBeLessThan(code.indexOf('"/c/admin"'))
     expect(renderAppsModule(['auth', 'blog'], '/c/shared/auth.ts')).toContain('setAppLabels(appLabels)')
+  })
+
+  it('renders the app labels as a type union for Knit.AppLabel', () => {
+    expect(renderLabelUnion(['auth', 'blog', 'auth'])).toBe('"auth" | "blog"')
+    // No labels: a permissive `string`, never `never`.
+    expect(renderLabelUnion([])).toBe('string')
   })
 
   // Regression: `nuxt build` puts the build dir under node_modules/.cache where Nitro

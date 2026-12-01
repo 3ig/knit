@@ -1,7 +1,7 @@
-# Public resources and ModelForms
+# Public resources and model forms
 
 Knit turns a Drizzle table into a public REST API with one declaration, and turns that API into a
-form with one component. Think Django REST Framework's `ModelViewSet` plus Django's `ModelForm`:
+form with one component. One declaration gives you a REST API with permissions; one component turns it into a form:
 
 ```ts
 // layers/example-blog/server/resources/comments.ts
@@ -32,33 +32,11 @@ That gives you `GET/POST /api/r/comments`, `GET/PATCH/DELETE /api/r/comments/:id
 foreign-key options and an OpenAPI 3.1 document. Every write goes through `useModel(table)`, so the
 model's validators, `clean()` and signals run exactly as they do for the admin and your own code.
 
-## Django / DRF → Knit
-
-| Django / DRF | Knit |
-| --- | --- |
-| `ModelViewSet` + `router.register('comments', …)` | `defineResource(table, { slug: 'comments' })` in `<layer>/server/resources/*.ts` |
-| `Serializer.Meta.fields` / `exclude` / `read_only_fields` | `fields` / `exclude` / `readonlyFields` |
-| `Serializer.to_representation()` | `serialize(row, ctx, prefetched)` |
-| `queryset.prefetch_related(...)` | `prefetch(rows, ctx)` (runs once per response, result passed to `serialize`) |
-| `get_queryset()` (row-level filtering) | `scope(ctx) => where` |
-| `perform_create()` / `perform_update()` | `beforeCreate(data, ctx)` / `beforeUpdate(data, ctx)` |
-| `permission_classes`, `has_object_permission()` | `permissions: { list, retrieve, create, update, delete }` (functions see `ctx.row`) |
-| `AllowAny` / `IsAuthenticated` / `IsAdminUser` / `DjangoModelPermissions` | `'public'` / `'authenticated'` / `'staff'` / `'blog.add_comment'` |
-| `SearchFilter.search_fields` | `searchFields` → `?q=` |
-| django-filter `filterset_fields` | `filterFields` → `?postId=3`, `?createdAt__gte=2026-01-01` |
-| `OrderingFilter.ordering_fields` / `ordering` | `orderingFields` / `ordering` → `?sort=-createdAt,id` |
-| `PageNumberPagination.page_size` / `max_page_size` | `perPage` / `maxPerPage` → `?page=2&perPage=50` |
-| drf-spectacular schema | `GET /api/r/openapi.json` (OpenAPI 3.1) and `GET /api/r/docs` |
-| `ModelForm` | `<KnitModelForm resource="…">` |
-| `forms.Field` widget | `<KnitFieldInput :field :choices-url>` |
-| `ModelChoiceField(queryset=…)` | `relation` widget, options from `_choices/<field>` through the target's resource |
-
 ## Where resources live
 
 Put each resource in **`<layer>/server/resources/<name>.ts`** and export it (default or named; a file
 may export several). Knit discovers these files at build time, the same way it finds `admin.ts` and
-`server/tasks/*.ts`, and bundles them through the generated `#framework/resources` barrel. Restart
-`pnpm dev` after adding a file. Files are imported by Nitro only (not by `manage`), so they can use
+`server/tasks/*.ts`, and bundles them through the generated `#knit/resources` barrel. A running `pnpm dev` picks up new files by itself. Files are imported by Nitro only (not by `manage`), so they can use
 `@knit-framework/core/*` imports; prefer explicit imports over auto-imports.
 
 ## Options
@@ -112,7 +90,7 @@ there for signed-in users.
 ## Endpoints
 
 The default prefix is **`/api/r`**: short, under `/api/` (so the CSRF guard and JSON errors apply),
-and clear of `/api/_admin`, `/api/_framework` and `/api/auth`. Change it in `nuxt.config.ts`:
+and clear of `/api/_admin`, `/api/_knit` and `/api/auth`. Change it in `nuxt.config.ts`:
 
 ```ts
 export default defineNuxtConfig({
@@ -157,9 +135,7 @@ lists the default fields and allows extra properties.
 ## Client: `useResource`
 
 ```ts
-import type { comment } from '../../server/database/schema'
-
-const comments = useResource<typeof comment, { author: { id: string, name: string } }>('comments')
+const comments = useResource('comments')   // typed from the slug: no generic, no schema import
 
 // Reactive list (useFetch): changing page/q/sort/filters refetches; SSR forwards cookies.
 const { items, total, pages, page, q, sort, pending, refresh } = comments.list({
@@ -175,9 +151,13 @@ await comments.schema()            // _schema
 await comments.choices('postId')   // _choices/postId
 ```
 
-Rows are typed from the table (`Date` becomes `string`); the second type argument adds fields your
-`serialize` puts on top. Errors are `$fetch` errors; `resourceParseError(e)` (from
-`#framework/resources-types`) returns `{ status, issues, message }`.
+The slug types the client. Rows are what the resource's `serialize()` returns (or the table row),
+as JSON (`Date` becomes `string`); `create`/`update` take the table's insert type; `filters` keys
+are limited to the resource's `filterFields`; an unknown slug (`useResource('nope')`) is a compile
+error. `Knit.Resources['comments']['row']` names the row type, and `<KnitModelForm resource="…">`
+autocompletes slugs. The explicit form `useResource<typeof table, Extra>('slug')` still works, for
+example with a slug held in a variable. Errors are `$fetch` errors; `resourceParseError(e)` (from
+`#knit/resources-types`) returns `{ status, issues, message }`.
 
 ## `<KnitModelForm>`
 
@@ -217,3 +197,5 @@ Unit-test resource logic without HTTP: `listResource`, `createResource`, `update
 `resourceSchema`, `resourceChoices` and `checkRule` take a `ResourceContext`, so build one with a
 test database (see `packages/core/test/unit/resources.test.ts`). Test HTTP behaviour with
 `createTestClient` (see `packages/core/test/e2e/resources.test.ts`).
+
+Coming from Django? See the [mapping](coming-from-django.md#apis-and-forms).

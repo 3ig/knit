@@ -9,11 +9,11 @@ export default defineAppConfig({
       siteUrl: '/',
     },
     accounts: {
-      /** Site account pages under /accounts (Django auth views). */
+      /** Site account pages under /accounts. */
       enabled: true,
-      /** Where sign-in and sign-up land (Django: LOGIN_REDIRECT_URL). */
+      /** Where sign-in and sign-up land. */
       loginRedirect: '/accounts/profile',
-      /** Where sign-out lands (Django: LOGOUT_REDIRECT_URL). */
+      /** Where sign-out lands. */
       logoutRedirect: '/',
       /** Allow self-service sign-up at /accounts/signup. */
       allowSignup: true,

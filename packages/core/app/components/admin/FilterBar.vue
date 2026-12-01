@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { AdminChoice, AdminFilterMeta, AdminModelMeta } from '#framework/admin-types'
+import type { AdminChoice, AdminFilterMeta, AdminModelMeta } from '#knit/admin-types'
 
 /**
- * Django `list_filter` bar: one control per filter plus removable chips for the active ones.
+ * List filter bar: one control per filter plus removable chips for the active ones.
  * The model is the list's `f.*` query params (`f.published`, `f.publishedAt__gte`, …).
  */
 const props = defineProps<{ meta: AdminModelMeta }>()

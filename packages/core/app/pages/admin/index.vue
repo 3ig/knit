@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminLogResponse } from '#framework/admin-types'
+import type { AdminLogResponse } from '#knit/admin-types'
 
 definePageMeta({ layout: 'admin' })
 
@@ -11,7 +11,7 @@ const { user } = useAuth()
 const config = useAdminConfig()
 const { modelLabel, modelParams, countOf } = useAdminI18n()
 
-// Django's "Recent actions" box.
+// The "Recent actions" box.
 const { data: recent } = await useFetch<AdminLogResponse>('/api/_admin/_log', { query: { limit: 10 } })
 const objectPath = (model: string, objectId: string): string => `/admin/${model}/${encodeURIComponent(objectId)}`
 

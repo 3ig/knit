@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * File field input: uploads to `/api/_framework/files` (signed-in users) and v-models the
+ * File field input: uploads to `/api/_knit/files` (signed-in users) and v-models the
  * resulting `StoredFile` — exactly what a `fileColumn()` stores.
  *
  * <KnitFileInput v-model="post.cover" accept="image/*" label="Cover image" />
  */
-import { FILES_ENDPOINT, fileUrl, type StoredFile, type UploadResponse } from '#framework/files-types'
+import { FILES_ENDPOINT, fileUrl, type StoredFile, type UploadResponse } from '#knit/files-types'
 
 const props = withDefaults(defineProps<{
   modelValue?: StoredFile | null

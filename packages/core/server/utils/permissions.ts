@@ -8,11 +8,11 @@ let _synced: Promise<void> | undefined
 
 /**
  * Resolves once `auth_permission` holds the permissions of every registered admin model
- * (started at boot by the auth plugin; Django: post_migrate `create_permissions`).
+ * (started at boot by the auth plugin).
  */
 export function usePermissionsSynced(): Promise<void> {
   _synced ??= (async () => {
-    await useFrameworkReady()
+    await useKnitReady()
     const { created } = await syncPermissions(useDB(), getAdminModels())
     if (created) useLogger('auth').info(`Created ${created} permission(s).`)
   })().catch((error: unknown) => {

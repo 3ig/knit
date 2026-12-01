@@ -19,37 +19,36 @@ The admin lives at `/admin`. It reads each registered table with `getTableConfig
 
 Field names are type-checked against the table, so an unknown field fails to compile.
 
-| Option | Django equivalent | Description |
+| Option | Default | Meaning |
 | --- | --- | --- |
-| `slug` | — | URL segment (`/admin/<slug>`). Default: the SQL table name. |
-| `label`, `labelPlural` | `verbose_name(_plural)` | Human names. Default: from the table name. |
-| `group` | app label | Sidebar section. Default: the app label (the table-name prefix). |
+| `slug` | The SQL table name | URL segment (`/admin/<slug>`). |
+| `label`, `labelPlural` | From the table name | Human names. |
+| `group` | The app label (the table-name prefix) | Sidebar section. |
 | `icon` | — | Iconify name, e.g. `i-lucide-file-text`. |
-| `listDisplay` | `list_display` | Columns in the list view. |
-| `searchFields` | `search_fields` | Fields matched case-insensitively by the search box. |
-| `ordering` | `ordering` | Default sort, e.g. `['-createdAt']`. |
-| `readonlyFields` | `readonly_fields` | Shown but never writable. Enforced on the server. |
-| `exclude` | `exclude` | Hidden from the list, forms and API. |
-| `displayField` | `__str__` | How a row is labelled, e.g. in foreign-key selects. |
-| `perPage` | `list_per_page` | Page size (default 25). |
-| `widgets` | `formfield_overrides` | Override the inferred widget per field. |
-| `help` | `help_text` | Help text under each form field. |
-| `prepopulatedFields` | `prepopulated_fields` | Slug autofill, e.g. `{ slug: 'title' }`. |
-| `permissions` | `has_*_permission` | `{ create, update, delete }`. All default to `true`. Turns an action off for everyone, superusers included. |
-| `customPermissions` | `Meta.permissions` | Extra permissions, e.g. `['publish_post', { codename: 'feature_post', name: 'Can feature posts' }]` → `blog.publish_post`. |
-| `permissions` | `has_*_permission` | `{ create, update, delete }`. All default to `true`. |
-| `fields` | `fields` | Form field order. Listed fields come first, the rest follow in table order. |
-| `fieldsets` | `fieldsets` | `[{ title, description?, fields, collapsible?, collapsed? }]`: form sections. Fields not listed are left out of the form. |
-| `listFilter` | `list_filter` | Filter bar for boolean, enum, foreign-key (options from `_choices`), text (distinct values) and date (presets or a custom range) fields. Active filters show as chips and live in the URL (`?f.published=true&f.publishedAt__gte=2026-01-01`). |
-| `dateHierarchy` | `date_hierarchy` | A date/timestamp field for the year → month → day drill-down bar (`?f.<field>__year=2026&…__month=11`). |
-| `listEditable` | `list_editable` | Boolean, text, number and enum columns edited in place in the list. Each change is saved immediately (`PATCH`). The first column stays a link. |
-| `actions` | `actions` | `[{ name, label, icon?, confirm?, color?, handler({ ids, db, user }) => ({ message? }) }]`: bulk actions in the list's **Actions** menu. Throw `AdminActionError` to show a message. |
-| `objectActions` | object tools | Buttons on the change form for one row: `{ name, label, icon?, color?, confirm?, inputs?, visible?(row), handler({ id, row, db, user, input, auth, headers, responseHeaders }) => ({ message?, redirect? }) }`. `inputs` are asked for in a modal. |
-| `inlines` | `inlines` (`TabularInline`) | `[tabularInline(childTable, { fkField, fields?, extra?, label? })]`: child rows edited on the parent's change form (add, edit, delete), validated before and saved after the parent. |
-| `manyToMany` | `ManyToManyField` + `filter_horizontal` | `[manyToMany(joinTable, { sourceField, targetField, target, label?, help? })]`: a searchable multi-select on the change form. `target` must be registered. |
-| `viewOnSite` | `view_on_site` | `(row) => url \| null`: adds **View on site** to the change form and the row menu. |
-| `rawIdFields` | `raw_id_fields` | Foreign keys edited as a plain id input with a lookup popover and the current row's label. |
-| `autocompleteFields` | `autocomplete_fields` | Foreign keys with a searchable select. This is already the default for every foreign key. |
+| `listDisplay` | — | Columns in the list view. |
+| `searchFields` | — | Fields matched case-insensitively by the search box. |
+| `ordering` | — | Default sort, e.g. `['-createdAt']`. |
+| `readonlyFields` | — | Shown but never writable. Enforced on the server. |
+| `exclude` | — | Hidden from the list, forms and API. |
+| `displayField` | — | How a row is labelled, e.g. in foreign-key selects. |
+| `perPage` | `25` | Page size. |
+| `widgets` | Inferred from the column | Override the inferred widget per field. |
+| `help` | — | Help text under each form field. |
+| `prepopulatedFields` | — | Slug autofill, e.g. `{ slug: 'title' }`. |
+| `permissions` | All `true` | `{ create, update, delete }`. Turns an action off for everyone, superusers included. |
+| `customPermissions` | — | Extra permissions, e.g. `['publish_post', { codename: 'feature_post', name: 'Can feature posts' }]` → `blog.publish_post`. |
+| `fields` | Table order | Form field order. Listed fields come first, the rest follow in table order. |
+| `fieldsets` | — | `[{ title, description?, fields, collapsible?, collapsed? }]`: form sections. Fields not listed are left out of the form. |
+| `listFilter` | — | Filter bar for boolean, enum, foreign-key (options from `_choices`), text (distinct values) and date (presets or a custom range) fields. Active filters show as chips and live in the URL (`?f.published=true&f.publishedAt__gte=2026-01-01`). |
+| `dateHierarchy` | — | A date/timestamp field for the year → month → day drill-down bar (`?f.<field>__year=2026&…__month=11`). |
+| `listEditable` | — | Boolean, text, number and enum columns edited in place in the list. Each change is saved immediately (`PATCH`). The first column stays a link. |
+| `actions` | — | `[{ name, label, icon?, confirm?, color?, handler({ ids, db, user }) => ({ message? }) }]`: bulk actions in the list's **Actions** menu. Throw `AdminActionError` to show a message. |
+| `objectActions` | — | Buttons on the change form for one row: `{ name, label, icon?, color?, confirm?, inputs?, visible?(row), handler({ id, row, db, user, input, auth, headers, responseHeaders }) => ({ message?, redirect? }) }`. `inputs` are asked for in a modal. |
+| `inlines` | — | `[tabularInline(childTable, { fkField, fields?, extra?, label? })]`: child rows edited on the parent's change form (add, edit, delete), validated before and saved after the parent. |
+| `manyToMany` | — | `[manyToMany(joinTable, { sourceField, targetField, target, label?, help? })]`: a searchable multi-select on the change form. `target` must be registered. |
+| `viewOnSite` | — | `(row) => url \| null`: adds **View on site** to the change form and the row menu. |
+| `rawIdFields` | — | Foreign keys edited as a plain id input with a lookup popover and the current row's label. |
+| `autocompleteFields` | Every foreign key | Foreign keys with a searchable select. This is already the default for every foreign key. |
 
 ```ts
 // layers/example-blog/admin.ts (excerpt)
@@ -79,7 +78,7 @@ registerAdminModel(category, {
 
 ## History
 
-Every admin write (create, change, delete, bulk delete, inline and many-to-many saves, actions) is recorded in `admin_log_entry` (Django's `LogEntry`): who, when, which object, and a JSON change message with the changed fields. The dashboard shows **Recent actions**, each change form links to its object's **History** page, and **Log entries** (under Administration) is a read-only, filterable list of all of it.
+Every admin write (create, change, delete, bulk delete, inline and many-to-many saves, actions) is recorded in `admin_log_entry`: who, when, which object, and a JSON change message with the changed fields. The dashboard shows **Recent actions**, each change form links to its object's **History** page, and **Log entries** (under Administration) is a read-only, filterable list of all of it.
 
 ## Users
 

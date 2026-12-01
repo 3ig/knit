@@ -40,7 +40,7 @@ export abstract class ModelError extends Error {
   }
 }
 
-/** Django: `django.core.exceptions.ValidationError`. */
+/** Thrown when a write fails validation; carries one issue per invalid field. */
 export class ValidationError extends ModelError {
   readonly statusCode = 422
   readonly statusMessage = 'Validation failed'
@@ -61,7 +61,7 @@ export class ValidationError extends ModelError {
     this.data = { issues }
   }
 
-  /** `{ field: [messages] }`, like Django's `error.message_dict`. */
+  /** The issues as `{ field: [messages] }`. */
   get fieldErrors(): Record<string, string[]> {
     const out: Record<string, string[]> = {}
     for (const issue of this.issues) (out[issue.path] ??= []).push(issue.message)
@@ -78,7 +78,7 @@ function normalizeIssues(input: ValidationErrorInput): FieldIssue[] {
   )
 }
 
-/** Django: `Model.DoesNotExist`. */
+/** Thrown when no row matches. */
 export class DoesNotExistError extends ModelError {
   readonly statusCode = 404
   readonly statusMessage: string
@@ -90,7 +90,7 @@ export class DoesNotExistError extends ModelError {
   }
 }
 
-/** Django: `Model.MultipleObjectsReturned`. */
+/** Thrown when `get()` matches more than one row. */
 export class MultipleObjectsReturnedError extends ModelError {
   readonly statusCode = 409
   readonly statusMessage: string

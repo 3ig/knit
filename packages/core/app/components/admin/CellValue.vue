@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { AdminFieldMeta } from '#framework/admin-types'
-import { fileUrl, isStoredFile } from '#framework/files-types'
+import type { AdminFieldMeta } from '#knit/admin-types'
+import { fileUrl, isStoredFile } from '#knit/files-types'
 
 const props = defineProps<{
   field: AdminFieldMeta

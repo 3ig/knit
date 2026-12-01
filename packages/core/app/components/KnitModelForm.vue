@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Django `ModelForm` for a public resource: loads `<prefix>/<resource>/_schema`, renders a
+ * Generated form for a public resource: loads `<prefix>/<resource>/_schema`, renders a
  * `<KnitFieldInput>` per field, POSTs (create) or PATCHes (`id` given), and maps the server's
  * 422 `data.issues` onto the fields.
  *
@@ -22,13 +22,14 @@ import {
   type ResourceFieldMeta,
   type ResourceSchema,
   type ResourceValidationIssue,
-} from '#framework/resources-types'
+} from '#knit/resources-types'
+import type { KnitResourceSlugInput } from '../../shared/knit-types'
 
 type FormRow = Record<string, unknown>
 
 const props = withDefaults(defineProps<{
-  /** Resource slug, e.g. `comments`. */
-  resource: string
+  /** Resource slug, e.g. `comments`: the project's slugs autocomplete, any string is accepted. */
+  resource: KnitResourceSlugInput
   /** Primary key of the row to edit; omit to create. */
   id?: string | number
   /** Initial values; keys not shown as fields are still sent (hidden fields). */

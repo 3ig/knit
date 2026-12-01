@@ -1,10 +1,10 @@
 /**
- * Nitro helpers for public resources: the registry (filled from the `#framework/resources`
+ * Nitro helpers for public resources: the registry (filled from the `#knit/resources`
  * barrel on first use) and the per-request `ResourceContext`.
  */
 import type { H3Event } from 'h3'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { resourceModules } from '#framework/resources'
+import { resourceModules } from '#knit/resources'
 import { accessHasPerm, NO_ACCESS } from '../../shared/auth'
 import { DEFAULT_RESOURCE_PREFIX, type ResourceAction } from '../../shared/resources'
 import type { ModelDatabase } from '../lib/models'
@@ -12,7 +12,7 @@ import { getResource, getResources, registerResourceModules, type ResourceContex
 
 let loaded = false
 
-/** Every registered resource (Django REST Framework: the router's registry). */
+/** Every registered resource. */
 export function useResourceRegistry(): ResourceDefinition[] {
   if (!loaded) {
     // `resourceModules` is used at runtime so production bundling keeps every resource file.

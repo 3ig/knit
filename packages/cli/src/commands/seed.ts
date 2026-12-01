@@ -6,6 +6,7 @@ import { consola } from 'consola'
 import { join, relative } from 'pathe'
 import { closeProjectDatabase, openProjectDatabase } from '../database'
 import { loadProject } from '../project'
+import { withStdoutOnStderr } from './migrate'
 
 export const SEED_RELATIVE_PATH = 'server/database/seed.ts'
 
@@ -16,6 +17,7 @@ export default defineCommand({
   },
   args: {
     layers: { type: 'positional', description: 'Only seed these layers (default: all)', required: false },
+    json: { type: 'boolean', description: 'Print JSON: { seeded: [<layer>, …] } (what the seeds print goes to stderr)', default: false },
   },
   async run({ args }) {
     const project = await loadProject()
@@ -30,24 +32,36 @@ export default defineCommand({
       .map(layer => ({ layer, path: join(layer.rootDir, SEED_RELATIVE_PATH) }))
       .filter(s => existsSync(s.path))
     if (!seeds.length) {
-      consola.info(`No seed files found (looked for <layer>/${SEED_RELATIVE_PATH}).`)
+      if (args.json) console.log(JSON.stringify({ seeded: [] }, null, 2))
+      else consola.info(`No seed files found (looked for <layer>/${SEED_RELATIVE_PATH}).`)
       return
     }
 
-    const { db, schema } = await openProjectDatabase(project)
-    try {
-      for (const { layer, path } of seeds) {
-        const module = await import(pathToFileURL(path).href) as { default?: unknown }
-        if (typeof module.default !== 'function') {
-          throw new Error(`${relative(project.root, path)} must default-export a function (use defineSeed from @knit-framework/core/commands).`)
+    const seedAll = async (): Promise<string[]> => {
+      const seeded: string[] = []
+      const { db, schema } = await openProjectDatabase(project)
+      try {
+        for (const { layer, path } of seeds) {
+          const module = await import(pathToFileURL(path).href) as { default?: unknown }
+          if (typeof module.default !== 'function') {
+            throw new Error(`${relative(project.root, path)} must default-export a function (use defineSeed from @knit-framework/core/commands).`)
+          }
+          consola.start(`Seeding ${layer.name}…`)
+          await (module.default as SeedFunction)({ db, schema, project, layer })
+          consola.success(`Seeded ${layer.name}`)
+          seeded.push(layer.name)
         }
-        consola.start(`Seeding ${layer.name}…`)
-        await (module.default as SeedFunction)({ db, schema, project, layer })
-        consola.success(`Seeded ${layer.name}`)
       }
+      finally {
+        await closeProjectDatabase(db)
+      }
+      return seeded
     }
-    finally {
-      await closeProjectDatabase(db)
+    if (!args.json) {
+      await seedAll()
+      return
     }
+    const seeded = await withStdoutOnStderr(seedAll)
+    console.log(JSON.stringify({ seeded }, null, 2))
   },
 })

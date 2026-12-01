@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { fileUrl } from '#framework/files-types'
-import { resourceParseError } from '#framework/resources-types'
-import type { comment } from '../../../server/database/schema'
+import { fileUrl } from '#knit/files-types'
+import { resourceParseError } from '#knit/resources-types'
 
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -16,7 +15,8 @@ useHead({ title: () => post.value?.title ?? t('blog.post') })
 const { user, loggedIn, ready, fetchSession } = useAuth()
 if (!ready.value) await fetchSession()
 
-const comments = useResource<typeof comment, { author: { id: string, name: string } }>('comments')
+// Typed from the slug: rows are what the resource's `serialize()` returns (with `author`).
+const comments = useResource('comments')
 const { items, total, refresh } = comments.list({
   key: `blog-comments:${slug.value}`,
   filters: () => ({ postId: post.value?.id }),
@@ -124,8 +124,8 @@ const loginUrl = computed(() => `/accounts/login?redirect=${encodeURIComponent(r
           </div>
           <KnitModelForm
             v-if="editing === c.id"
-            resource="comments"
             :id="c.id"
+            resource="comments"
             :fields="['body']"
             hide-labels
             cancelable

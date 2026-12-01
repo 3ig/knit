@@ -1,6 +1,6 @@
 /**
  * Edits drizzle-kit's migration folder: `<tag>.sql`, `meta/<NNNN>_snapshot.json` and
- * `meta/_journal.json`. Used by `removemigration` (Django has no equivalent; it's the undo for a
+ * `meta/_journal.json`. Used by `removemigration` (the undo for a
  * `makemigrations` you didn't mean to run).
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

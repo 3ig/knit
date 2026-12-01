@@ -23,7 +23,7 @@ export function useStorageSettings(): StorageSettings & { maxSize: number, allow
 }
 
 /**
- * The project's file storage (Django `default_storage`): fs at `.data/uploads` by default,
+ * The project's file storage: fs at `.data/uploads` by default,
  * S3-compatible with NUXT_KNIT_STORAGE_DRIVER=s3. Use with `saveFile` / `readFile` / `deleteFile`
  * from `@knit-framework/core/storage`.
  */

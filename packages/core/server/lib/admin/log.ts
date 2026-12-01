@@ -1,5 +1,5 @@
 /**
- * Admin history writer (Django: `LogEntry.objects.log_action`).
+ * Admin history writer.
  */
 import { and, desc, eq } from 'drizzle-orm'
 import { adminLogEntry, user } from '../../database/schema'

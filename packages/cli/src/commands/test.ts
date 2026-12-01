@@ -8,7 +8,7 @@ import { resolveProject } from '../project'
 export default defineCommand({
   meta: {
     name: 'test',
-    description: 'Run the test suite with Vitest (Django: `manage.py test`). Extra args go to Vitest.',
+    description: 'Run the test suite with Vitest. Extra args go to Vitest.',
   },
   args: {
     unit: { type: 'boolean', description: 'Only fast in-process tests (skip the e2e build)', default: false },

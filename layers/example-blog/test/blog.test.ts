@@ -1,5 +1,5 @@
 /**
- * Example app test (Django: `blog/tests.py`). Copy this pattern into your own layers:
+ * Example app test. Copy this pattern into your own layers:
  * a fresh in-memory database per file, typed factories, and plain Drizzle queries.
  */
 import * as coreSchema from '@knit-framework/core/schema'

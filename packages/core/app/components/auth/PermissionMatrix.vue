@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MODEL_ACTIONS, type ModelAction, type PermissionInfo } from '#framework/auth-types'
+import { MODEL_ACTIONS, type ModelAction, type PermissionInfo } from '#knit/auth-types'
 
 /**
  * Permission picker: one row per model with view/add/change/delete checkboxes plus any custom

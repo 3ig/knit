@@ -5,7 +5,7 @@ node_modules
 dist
 *.log
 .env
-.framework
+.knit
 .claude/worktrees
 
 # `manage inspectdb` output (review, then move into schema.ts)

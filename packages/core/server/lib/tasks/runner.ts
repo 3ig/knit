@@ -4,7 +4,7 @@
  */
 import { getTask, setNitroTaskRunner, type AnyTask } from './registry'
 import { insertTask, rowToResult } from './queue'
-import type { EnqueueOptions, KnitTask, QueueDatabase, TaskBackend, TaskContext, TaskDatabase, TaskResultInfo } from './types'
+import type { EnqueueArgs, EnqueueOptions, KnitDynamicString, KnitTask, KnitTaskName, KnitTaskPayload, KnitTaskResult, QueueDatabase, TaskBackend, TaskContext, TaskDatabase, TaskResultInfo } from './types'
 import { formatLogArgs, getLogger } from '../logger'
 
 const taskInfoLog = (...a: unknown[]): void => getLogger('tasks').info(formatLogArgs(a))
@@ -25,11 +25,11 @@ let runtime: TaskRuntimeOptions | undefined
 
 export function configureTasks(options: TaskRuntimeOptions): void {
   runtime = options
-  setNitroTaskRunner((task, payload) => enqueue(task, payload))
+  setNitroTaskRunner((task, payload) => enqueueAny(task, payload))
 }
 
 export function getTaskRuntime(): TaskRuntimeOptions {
-  if (!runtime) throw new Error('Knit tasks are not configured in this process (configureTasks() was not called).')
+  if (!runtime) throw new Error('[knit:tasks] Tasks are not set up in this process. Enqueue and run tasks from server code (requests, plugins), `pnpm manage runtask` or `pnpm manage worker`; a standalone script must call configureTasks() first.')
   return runtime
 }
 
@@ -44,7 +44,7 @@ function resolveTask(task: string | AnyTask): AnyTask {
   return found
 }
 
-/** Payloads and results cross a JSON boundary in every backend, as in Django. */
+/** Payloads and results cross a JSON boundary in every backend. */
 function jsonRoundTrip(value: unknown): unknown {
   return value === undefined ? null : JSON.parse(JSON.stringify(value)) as unknown
 }
@@ -74,7 +74,7 @@ export async function executeTask(
     get db() {
       return rt.db() as unknown as TaskDatabase
     },
-    enqueue: (next, nextPayload, options) => enqueue(next as string | AnyTask, nextPayload, options),
+    enqueue: (next, nextPayload, options) => enqueueAny(next as string | AnyTask, nextPayload, options),
     log: (...args) => (rt.log ?? taskInfoLog)(`[task ${name}]`, ...args),
   }
   try {
@@ -91,14 +91,26 @@ function maxAttemptsFor(task: AnyTask, options: EnqueueOptions | undefined, rt: 
 }
 
 /**
- * Enqueues a task (Django `task.enqueue()`).
+ * Enqueues a task.
  * - `immediate` backend: runs it now, in this process, once, and returns the outcome. A future
  *   `runAt` schedules an in-memory timer instead (not durable; use the database backend for that).
  * - `database` backend: inserts a `knit_task` row for a worker and returns it as `pending`.
+ *
+ * By name, the payload and the result are typed from the task's `defineTask()` and a string
+ * literal must be a registered name (inside a project; elsewhere, e.g. the CLI, names are plain
+ * strings). A task object, or a name computed at runtime (a non-literal `string`), works as well.
  */
-export async function enqueue<P>(task: string | KnitTask<P>, payload?: P, options?: EnqueueOptions): Promise<TaskResultInfo> {
+export function enqueue<const N extends KnitTaskName>(task: N, ...args: EnqueueArgs<KnitTaskPayload<N>>): Promise<TaskResultInfo<KnitTaskResult<N>, N>>
+export function enqueue<P, R, N extends string>(task: KnitTask<P, R, N>, payload?: P, options?: EnqueueOptions): Promise<TaskResultInfo<R, N>>
+export function enqueue<S extends string>(task: KnitDynamicString<S>, payload?: unknown, options?: EnqueueOptions): Promise<TaskResultInfo>
+export function enqueue(task: string | AnyTask, payload?: unknown, options?: EnqueueOptions): Promise<TaskResultInfo> {
+  return enqueueAny(task, payload, options)
+}
+
+/** `enqueue()` without the compile-time name check (the task context and the Nitro runner use it). */
+async function enqueueAny(task: string | AnyTask, payload?: unknown, options?: EnqueueOptions): Promise<TaskResultInfo> {
   const rt = getTaskRuntime()
-  const resolved = resolveTask(task as string | AnyTask)
+  const resolved = resolveTask(task)
   const name = resolved.definition.name
   const data = jsonRoundTrip(payload ?? {})
   const runAt = options?.runAt ?? new Date()

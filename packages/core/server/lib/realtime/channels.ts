@@ -1,13 +1,14 @@
 /**
- * Channel declarations and authorization (Django Channels: consumers + their `connect()` checks).
+ * Channel declarations and authorization.
  *
  *   // <layer>/server/channels/comments.ts
  *   export default defineChannel('comments:post:{id}', { authorize: 'public' })
  *
- * Every layer's `server/channels/*.ts` is discovered into `#framework/channels`; only exported
+ * Every layer's `server/channels/*.ts` is discovered into `#knit/channels`; only exported
  * definitions register. A subscription to a name that matches no declared channel is denied.
  */
 import { accessHasPerm, NO_ACCESS, type AuthAccess } from '../../../shared/auth'
+import type { KnitChannelParams, KnitPermissionInput, KnitPermissionRule } from '../../../shared/knit-types'
 import type { RealtimeEnvelope } from '../../../shared/realtime'
 import type { ResourceLevel } from '../../../shared/resources'
 import type { AuthSession } from '../auth'
@@ -27,18 +28,18 @@ export interface ChannelEvent {
   headers: Headers
 }
 
-/** What `authorize` rules and `filter` receive. */
-export interface ChannelContext {
+/** What `authorize` rules and `filter` receive. `Params` comes from the pattern's `{name}` segments. */
+export interface ChannelContext<Params = Record<string, string>> {
   /** The concrete channel name, e.g. `comments:post:3`. */
   channel: string
   /** Pattern parameters, e.g. `{ id: '3' }` for `comments:post:{id}`. */
-  params: Record<string, string>
+  params: Params
   /** `null` when signed out (banned users count as signed out). */
   session: AuthSession | null
   user: AuthSession['user'] | null
   access: AuthAccess
-  /** Django `user.has_perm(perm)`; superusers hold every permission. */
-  can: (perm: string) => boolean
+  /** True if the user holds the permission; superusers hold every permission. */
+  can: (perm: KnitPermissionInput) => boolean
   event: ChannelEvent
 }
 
@@ -47,11 +48,11 @@ export interface ChannelContext {
  * `'public' | 'authenticated' | 'staff' | 'superuser' | '<app>.<perm>' | (ctx) => boolean`,
  * or an array (allowed if any entry allows).
  */
-export type ChannelRule =
+export type ChannelRule<Params = Record<string, string>> =
   | ResourceLevel
-  | `${string}.${string}`
-  | ((ctx: ChannelContext) => MaybePromise<boolean>)
-  | readonly ChannelRule[]
+  | KnitPermissionRule
+  | ((ctx: ChannelContext<Params>) => MaybePromise<boolean>)
+  | readonly ChannelRule<Params>[]
 
 /**
  * Per-subscriber delivery decision: `true` delivers the message, `false`/`null`/`undefined` drops
@@ -59,25 +60,30 @@ export type ChannelRule =
  */
 export type ChannelFilterResult = boolean | null | undefined | { event?: string, data?: unknown }
 
-export interface ChannelOptions {
+export interface ChannelOptions<Params = Record<string, string>> {
   /** Who may subscribe. Default `'authenticated'`. */
-  authorize?: ChannelRule
+  authorize?: ChannelRule<Params>
   /** Runs for every message and subscriber; use it to hide data some subscribers may not see. */
-  filter?: (message: RealtimeMessage, ctx: ChannelContext) => MaybePromise<ChannelFilterResult>
+  filter?: (message: RealtimeMessage, ctx: ChannelContext<Params>) => MaybePromise<ChannelFilterResult>
   /** Shown in logs and docs. */
   description?: string
 }
 
-export interface ChannelDefinition {
+/** `Name` is the literal pattern (`'comments:post:{id}'`); it ends up as a key of `Knit.Channels`. */
+export interface ChannelDefinition<Name extends string = string> {
   readonly kind: 'knit-channel'
-  readonly name: string
+  readonly name: Name
   readonly pattern: ChannelPattern
   readonly options: ChannelOptions
 }
 
-/** Declares a channel (or a family of channels, with `*` / `{param}` segments). Export it. */
-export function defineChannel(name: string, options: ChannelOptions = {}): ChannelDefinition {
-  return { kind: 'knit-channel', name, pattern: compileChannelPattern(name), options }
+/**
+ * Declares a channel (or a family of channels, with `*` / `{param}` segments). Export it.
+ * `ctx.params` in `authorize` / `filter` is typed from the pattern's `{name}` segments.
+ */
+export function defineChannel<const Name extends string>(name: Name, options: ChannelOptions<KnitChannelParams<Name>> = {}): ChannelDefinition<Name> {
+  // At runtime the params are always a string record; the pattern only narrows their type.
+  return { kind: 'knit-channel', name, pattern: compileChannelPattern(name), options: options as ChannelOptions }
 }
 
 export function isChannel(value: unknown): value is ChannelDefinition {
@@ -97,7 +103,7 @@ export function registerChannel(definition: ChannelDefinition): void {
   registry().set(definition.name, definition)
 }
 
-/** Registers every channel exported by the given modules (the `#framework/channels` barrel). */
+/** Registers every channel exported by the given modules (the `#knit/channels` barrel). */
 export function registerChannelModules(modules: Record<string, Record<string, unknown>>): number {
   let count = 0
   for (const mod of Object.values(modules)) {

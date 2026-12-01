@@ -1,6 +1,6 @@
 /**
- * `@knit-framework/core/models`: the model layer (Django: managers, `save()`, `full_clean()`,
- * `class Meta`, signals). Framework-agnostic: used by Nitro (auto-imported) and the CLI.
+ * `@knit-framework/core/models`: the model layer (the model service, validation, model options,
+ * signals). Framework-agnostic: used by Nitro (auto-imported) and the CLI.
  * Only drizzle-orm / drizzle-zod (and the plain logger) are imported here, so layer schema files can import it too.
  */
 export {

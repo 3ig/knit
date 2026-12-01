@@ -1,5 +1,5 @@
 /**
- * Write validation (Django: `full_clean()`): drizzle-zod schemas generated from the table
+ * Write validation: drizzle-zod schemas generated from the table
  * (same approach as the admin's `lib/admin/validation.ts`), then per-field validators.
  */
 import { createSchemaFactory } from 'drizzle-zod'

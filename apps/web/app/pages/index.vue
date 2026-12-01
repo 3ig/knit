@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { data: health } = await useFetch('/api/_framework/health')
+const { data: health } = await useFetch('/api/_knit/health')
 const { user, isAdmin, fetchSession } = useAuth()
 await fetchSession()
 </script>

@@ -6,7 +6,7 @@ import { configNumber, listTasks, openTaskEnvironment } from '../platform'
 export default defineCommand({
   meta: {
     name: 'worker',
-    description: 'Process the database task queue and run scheduled tasks (Django 6.0 `db_worker`).',
+    description: 'Process the database task queue and run scheduled tasks.',
   },
   args: {
     concurrency: { type: 'string', description: 'Parallel task slots', default: '1' },

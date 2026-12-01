@@ -1,5 +1,5 @@
 /**
- * Messages framework (Django `django.contrib.messages`) contract: `flash(event, …)` on the server
+ * One-time messages contract: `flash(event, …)` on the server
  * stores messages in a cookie; the client plugin shows them as toasts on the next page and clears it.
  */
 

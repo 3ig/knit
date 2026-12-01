@@ -12,10 +12,10 @@ import { getAdminModels } from '@knit-framework/core/admin'
 import { modelIdentity } from '@knit-framework/core/auth/types'
 import { configureLogger } from '@knit-framework/core/logger'
 import { discoverLayerModules } from '@knit-framework/core/kernel/platform'
-import { discoverLayerResources } from '@knit-framework/core/kernel/resources'
+import { discoverLayerResources, normalizeResourcePrefix } from '@knit-framework/core/kernel/resources'
 import { getChannels, registerChannelModules } from '@knit-framework/core/realtime'
-import { describeRule, getResources, registerResourceModules } from '@knit-framework/core/resources'
-import { RESOURCE_ACTIONS } from '@knit-framework/core/resources/types'
+import { buildOpenApiDocument, describeRule, getResources, registerResourceModules, type OpenApiDocument } from '@knit-framework/core/resources'
+import { DEFAULT_RESOURCE_PREFIX, RESOURCE_ACTIONS, type ResourceAction } from '@knit-framework/core/resources/types'
 import { listTasks, registerTaskModules } from '@knit-framework/core/tasks'
 import type { ArgsDef, CommandDef } from 'citty'
 import { join, relative, resolve } from 'pathe'
@@ -59,6 +59,31 @@ export interface DescribedModel {
   admin?: string
 }
 
+/** One endpoint the resources handler serves. */
+export interface ResourceRoute {
+  method: string
+  /** Path with `:param` placeholders, under the configured prefix. */
+  path: string
+  /** Resource slug; absent on the endpoints shared by all resources (index, OpenAPI, docs). */
+  resource?: string
+  action: ResourceAction | 'schema' | 'choices' | 'index' | 'openapi' | 'docs'
+  /** The permission rule of a CRUD action, as in `resources[].permissions`. */
+  permission?: string
+}
+
+/** Parts of the description that `describe --section` and the MCP tool can return alone. */
+export const DESCRIBE_SECTIONS = ['apps', 'models', 'admin', 'resources', 'tasks', 'channels', 'routes', 'commands', 'migrations', 'settings', 'warnings'] as const
+export type DescribeSection = (typeof DESCRIBE_SECTIONS)[number]
+
+export function isDescribeSection(value: string): value is DescribeSection {
+  return (DESCRIBE_SECTIONS as readonly string[]).includes(value)
+}
+
+/** `{ <section>: … }`; `null` when the section is unavailable (migrations without a database). */
+export function selectSection(description: ProjectDescription, section: DescribeSection): Partial<Record<DescribeSection, unknown>> {
+  return { [section]: description[section] ?? null }
+}
+
 export interface ProjectDescription {
   format: typeof DESCRIBE_FORMAT
   knit: { version: string }
@@ -77,7 +102,12 @@ export interface ProjectDescription {
   resources: { slug: string, table: string, url: string, fields: string[], writable: string[], permissions: Record<string, string>, filterFields: string[], searchFields: string[] }[]
   tasks: { name: string, schedule?: string, description?: string }[]
   channels: { name: string, description?: string }[]
-  routes: { pages: { path: string, file: string, layer: string }[], api: { method: string, path: string, file: string, layer: string }[] }
+  routes: {
+    pages: { path: string, file: string, layer: string }[]
+    api: { method: string, path: string, file: string, layer: string }[]
+    /** Endpoints generated from `defineResource()`, plus the shared index, OpenAPI document and docs page. */
+    resources: ResourceRoute[]
+  }
   commands: { name: string, description: string, layer?: string }[]
   migrations?: { name: string, applied: boolean }[]
   /** Problems met while describing (a module that failed to import, an unreachable database). */
@@ -109,6 +139,94 @@ export function apiRoute(file: string, prefix: '/api' | ''): { method: string, p
   const method = methodMatch ? methodMatch[1]!.toUpperCase() : 'ANY'
   const route = pageRoute(withoutExt.replace(/\.(get|post|put|patch|delete|head|options)$/i, '') + '.vue')
   return { method, path: `${prefix}${route === '/' ? (prefix ? '' : '/') : route}` || '/' }
+}
+
+/**
+ * The REST endpoints of one resource. `permissions` (action → rule) annotates the CRUD routes;
+ * `choices` adds `_choices/:field` (served when a foreign key points at another resource's table).
+ */
+export function resourceEndpoints(
+  prefix: string,
+  slug: string,
+  options: { permissions?: Partial<Record<ResourceAction, string>>, choices?: boolean } = {},
+): ResourceRoute[] {
+  const base = `${prefix}/${slug}`
+  const crud = (method: string, path: string, action: ResourceAction): ResourceRoute => {
+    const permission = options.permissions?.[action]
+    return { method, path, resource: slug, action, ...(permission === undefined ? {} : { permission }) }
+  }
+  return [
+    crud('GET', base, 'list'),
+    crud('POST', base, 'create'),
+    crud('GET', `${base}/:id`, 'retrieve'),
+    crud('PATCH', `${base}/:id`, 'update'),
+    crud('DELETE', `${base}/:id`, 'delete'),
+    { method: 'GET', path: `${base}/_schema`, resource: slug, action: 'schema' },
+    ...(options.choices ? [{ method: 'GET', path: `${base}/_choices/:field`, resource: slug, action: 'choices' as const }] : []),
+  ]
+}
+
+/** The endpoints every project with resources has: the index, the OpenAPI document and (unless disabled) the docs page. */
+export function sharedResourceEndpoints(prefix: string, docs = true): ResourceRoute[] {
+  return [
+    { method: 'GET', path: prefix, action: 'index' },
+    { method: 'GET', path: `${prefix}/openapi.json`, action: 'openapi' },
+    ...(docs ? [{ method: 'GET', path: `${prefix}/docs`, action: 'docs' as const }] : []),
+  ]
+}
+
+export interface ResourceSettings {
+  /** URL prefix of the resource endpoints. */
+  prefix: string
+  /** `info.title` of the OpenAPI document, when configured. */
+  title?: string
+  /** Whether `<prefix>/docs` is served. */
+  docs: boolean
+}
+
+/**
+ * `knitResources` as the app sees it: the first layer that sets a key wins (the app comes first),
+ * then Nuxt's env override for the prefix, then the defaults.
+ */
+export function resourceSettings(loaded: Pick<ProjectConfig, 'layers' | 'runtimeConfig'>): ResourceSettings {
+  const configured: { prefix?: string, title?: string, docs?: boolean } = {}
+  for (const layer of loaded.layers) {
+    const options = (layer.config as { knitResources?: { prefix?: unknown, title?: unknown, docs?: unknown } }).knitResources
+    if (!options) continue
+    if (configured.prefix === undefined && typeof options.prefix === 'string' && options.prefix) configured.prefix = options.prefix
+    if (configured.title === undefined && typeof options.title === 'string' && options.title) configured.title = options.title
+    if (configured.docs === undefined && typeof options.docs === 'boolean') configured.docs = options.docs
+  }
+  const prefix = configured.prefix
+    || configString(loaded.runtimeConfig, 'public.knitResources.prefix', '')
+    || configString(loaded.runtimeConfig, 'knitResources.prefix', '')
+    || DEFAULT_RESOURCE_PREFIX
+  return {
+    prefix: normalizeResourcePrefix(prefix),
+    ...(configured.title === undefined ? {} : { title: configured.title }),
+    docs: configured.docs ?? true,
+  }
+}
+
+function openApiFor(settings: ResourceSettings): OpenApiDocument {
+  return buildOpenApiDocument(getResources(), {
+    prefix: settings.prefix,
+    ...(settings.title === undefined ? {} : { title: settings.title }),
+  })
+}
+
+/**
+ * The OpenAPI 3.1 document of the project's resources, as the server builds it for
+ * `<prefix>/openapi.json`, without a running server or a database.
+ */
+export async function projectOpenApi(): Promise<{ document: OpenApiDocument, warnings: string[] }> {
+  configureLogger({ level: 'error', format: 'json' })
+  const loaded = await loadProjectConfig()
+  const warnings: string[] = []
+  // Checks the merged schema like the server does, before resource modules import their tables.
+  await loadMergedSchema(loaded.project)
+  registerResourceModules(await importModules(discoverLayerResources(loaded.layers), warnings, loaded.project.root))
+  return { document: openApiFor(resourceSettings(loaded)), warnings }
 }
 
 async function importModules(paths: { id: string, path: string }[], warnings: string[], root: string): Promise<Record<string, Record<string, unknown>>> {
@@ -202,7 +320,16 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
   registerTaskModules(await importModules(taskFiles, warnings, project.root))
   registerChannelModules(await importModules(channelFiles, warnings, project.root))
   registerResourceModules(await importModules(resourceFiles, warnings, project.root))
-  const prefix = configString(runtimeConfig, 'knitResources.prefix', '') || '/api/r'
+  const resourceConfig = resourceSettings(loaded)
+  const prefix = resourceConfig.prefix
+  // `_choices/:field` exists where the OpenAPI document has it (a foreign key to another resource).
+  let openApiPaths: Record<string, unknown> = {}
+  try {
+    openApiPaths = getResources().length ? openApiFor(resourceConfig).paths : {}
+  }
+  catch (error) {
+    warnings.push(`Could not build the OpenAPI document: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`)
+  }
 
   // Routes: every layer's pages and server/api files.
   const pages: ProjectDescription['routes']['pages'] = []
@@ -239,6 +366,35 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
       warnings.push(`Migration status unavailable: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`)
     }
   }
+
+  const resources: ProjectDescription['resources'] = getResources().map((r) => {
+    const all = Object.keys(getTableColumns(r.table))
+    const excluded = new Set<string>(r.options.exclude ?? [])
+    const fields = (r.options.fields ? [...r.options.fields] : all).filter(f => !excluded.has(f))
+    const readonly = new Set<string>(r.options.readonlyFields ?? [])
+    return {
+      slug: r.slug,
+      table: getTableName(r.table),
+      url: `${prefix}/${r.slug}`,
+      fields,
+      writable: fields.filter(f => !readonly.has(f) && !getTableColumns(r.table)[f]?.primary),
+      permissions: Object.fromEntries(RESOURCE_ACTIONS.map((action) => {
+        const configured = r.options.permissions?.[action]
+        return [action, configured === undefined ? (action === 'list' || action === 'retrieve' ? 'public' : 'denied') : describeRule(configured)]
+      })),
+      filterFields: (r.options.filterFields ?? []).map(String),
+      searchFields: (r.options.searchFields ?? []).map(String),
+    }
+  })
+  const resourceRoutes: ResourceRoute[] = resources.length
+    ? [
+        ...sharedResourceEndpoints(prefix, resourceConfig.docs),
+        ...resources.flatMap(r => resourceEndpoints(prefix, r.slug, {
+          permissions: r.permissions,
+          choices: `${prefix}/${r.slug}/_choices/{field}` in openApiPaths,
+        })),
+      ]
+    : []
 
   const byLayer = <T extends { path: string }>(list: readonly (T & { layer?: string })[], rootDir: string): string[] =>
     list.filter(m => resolve(m.path).startsWith(`${resolve(rootDir)}/`)).map(m => rel(m.path))
@@ -302,32 +458,14 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
       listFilter: (m.config.listFilter ?? []).map(String),
       ordering: (m.config.ordering ?? []).map(String),
     })),
-    resources: getResources().map((r) => {
-      const all = Object.keys(getTableColumns(r.table))
-      const excluded = new Set<string>(r.options.exclude ?? [])
-      const fields = (r.options.fields ? [...r.options.fields] : all).filter(f => !excluded.has(f))
-      const readonly = new Set<string>(r.options.readonlyFields ?? [])
-      return {
-        slug: r.slug,
-        table: getTableName(r.table),
-        url: `${prefix}/${r.slug}`,
-        fields,
-        writable: fields.filter(f => !readonly.has(f) && !getTableColumns(r.table)[f]?.primary),
-        permissions: Object.fromEntries(RESOURCE_ACTIONS.map((action) => {
-          const configured = r.options.permissions?.[action]
-          return [action, configured === undefined ? (action === 'list' || action === 'retrieve' ? 'public' : 'denied') : describeRule(configured)]
-        })),
-        filterFields: (r.options.filterFields ?? []).map(String),
-        searchFields: (r.options.searchFields ?? []).map(String),
-      }
-    }),
+    resources,
     tasks: listTasks().map(t => ({
       name: t.definition.name,
       ...(t.definition.schedule ? { schedule: t.definition.schedule } : {}),
       ...(t.definition.description ? { description: t.definition.description } : {}),
     })),
     channels: getChannels().map(c => ({ name: c.name, ...(c.options.description ? { description: c.options.description } : {}) })),
-    routes: { pages, api },
+    routes: { pages, api, resources: resourceRoutes },
     commands,
     ...(migrations ? { migrations } : {}),
     warnings,

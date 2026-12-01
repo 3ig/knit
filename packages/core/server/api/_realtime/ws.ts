@@ -68,7 +68,7 @@ export default defineWebSocketHandler({
       log().warn(`Rejected cross-origin WebSocket from ${origin ?? 'unknown origin'}`)
       return new Response('Cross-origin WebSocket rejected', { status: 403, statusText: 'Forbidden' })
     }
-    await useFrameworkReady()
+    await useKnitReady()
     let session: AuthSession | null = null
     try {
       session = await getRealtimeSession(request.headers)

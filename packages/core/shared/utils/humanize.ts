@@ -1,5 +1,5 @@
 /**
- * Django `django.contrib.humanize` (plus a few built-in template filters), auto-imported in both
+ * Formatting helpers for people: numbers, dates, sizes and text, auto-imported in both
  * the app and the server. Output is English and locale-independent, so SSR and hydration agree.
  *
  * Time-relative helpers (`naturaltime`, `naturalday`) depend on "now": render them client-side
@@ -26,7 +26,7 @@ function plural(count: number, unit: string): string {
 }
 
 /**
- * Relative time, like Django's `naturaltime`: "now", "29 seconds ago", "a minute ago",
+ * Relative time: "now", "29 seconds ago", "a minute ago",
  * "an hour ago", "2 days, 3 hours ago", "3 minutes from now".
  */
 export function naturaltime(value: DateInput, now: DateInput = new Date()): string {
@@ -46,7 +46,7 @@ export function naturaltime(value: DateInput, now: DateInput = new Date()): stri
     const hours = Math.floor(seconds / 3600)
     return hours === 1 ? `an hour ${suffix}` : `${hours} hours ${suffix}`
   }
-  // Like Django's timesince: the two largest adjacent units.
+  // The two largest adjacent units.
   const index = TIME_UNITS.findIndex(([, size]) => seconds >= size)
   const [unit, size] = TIME_UNITS[index]!
   const count = Math.floor(seconds / size)
@@ -117,7 +117,7 @@ export function intword(value: number): string {
 
 const SIZE_UNITS = ['KB', 'MB', 'GB', 'TB', 'PB'] as const
 
-/** Human file size (1024-based, like Django): "0 bytes", "1 byte", "102 bytes", "13.0 KB", "4.1 MB". */
+/** Human file size (1024-based): "0 bytes", "1 byte", "102 bytes", "13.0 KB", "4.1 MB". */
 export function filesizeformat(bytes: number): string {
   if (!Number.isFinite(bytes)) return '0 bytes'
   const sign = bytes < 0 ? '-' : ''
@@ -133,7 +133,7 @@ export function filesizeformat(bytes: number): string {
 }
 
 /**
- * Plural suffix, like Django's `pluralize` filter: `vote${pluralize(n)}`, `class${pluralize(n, 'es')}`,
+ * Plural suffix: `vote${pluralize(n)}`, `class${pluralize(n, 'es')}`,
  * `cand${pluralize(n, 'y,ies')}`. Accepts a count or anything with a `length`.
  */
 export function pluralize(value: number | { length: number }, suffix = 's'): string {

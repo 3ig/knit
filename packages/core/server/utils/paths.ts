@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'pathe'
 let _appRoot: string | undefined
 
 /**
- * The app folder (Django: `BASE_DIR`), which relative paths in `runtimeConfig` resolve against.
+ * The app folder, which relative paths in `runtimeConfig` resolve against.
  * - `nuxt dev`: the app's rootDir.
  * - A built server started as `node <app>/.output/server/index.mjs`: `<app>`, wherever the build
  *   was copied to. Otherwise (a process manager, a custom entry): the working directory.
@@ -12,8 +12,8 @@ let _appRoot: string | undefined
  */
 export function useAppRoot(): string {
   if (_appRoot) return _appRoot
-  const { framework } = useRuntimeConfig()
-  if (import.meta.dev && framework.rootDir) return (_appRoot = framework.rootDir)
+  const { knit } = useRuntimeConfig()
+  if (import.meta.dev && knit.rootDir) return (_appRoot = knit.rootDir)
   const entry = process.argv[1]
   if (entry) {
     const serverDir = dirname(resolve(entry))

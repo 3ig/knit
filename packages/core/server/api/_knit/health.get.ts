@@ -1,6 +1,6 @@
 import { is, sql } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
-import { frameworkSchema, schemaLayers } from '#framework/schema'
+import { knitSchema, schemaLayers } from '#knit/schema'
 
 /**
  * Health check for load balancers, Docker's HEALTHCHECK and uptime monitors: 200 `{ ok: true }`
@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
     ok: true,
     database: version,
     layers: schemaLayers,
-    tables: Object.values(frameworkSchema as Record<string, unknown>)
+    tables: Object.values(knitSchema as Record<string, unknown>)
       .filter((value): value is PgTable => is(value, PgTable))
       .map(table => getTableConfig(table).name),
   }

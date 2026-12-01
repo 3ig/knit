@@ -3,7 +3,7 @@
  * Admin form input: the shared <KnitFieldInput> wired to the admin's `_choices` endpoints.
  * One component renders every widget for both the admin and public <KnitModelForm>s.
  */
-import type { AdminFieldMeta } from '#framework/admin-types'
+import type { AdminFieldMeta } from '#knit/admin-types'
 
 const props = defineProps<{
   field: AdminFieldMeta

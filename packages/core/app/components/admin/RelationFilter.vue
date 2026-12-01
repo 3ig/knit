@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminChoice, AdminFilterMeta } from '#framework/admin-types'
+import type { AdminChoice, AdminFilterMeta } from '#knit/admin-types'
 
 /** Foreign-key list filter: searchable options from the target model's `_choices`. */
 const props = defineProps<{ filter: AdminFilterMeta }>()

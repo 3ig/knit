@@ -1,6 +1,6 @@
 /**
  * @knit-framework/core schema — BetterAuth tables (incl. the `admin()` plugin fields) and the
- * Django-style groups & permissions tables (`django.contrib.auth`).
+ * groups & permissions tables.
  * Discovered automatically like any other layer's `server/database/schema.ts`.
  */
 import { boolean, index, integer, jsonb, pgTable, serial, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
@@ -79,10 +79,10 @@ export const verification = pgTable(
 )
 
 // ---------------------------------------------------------------------------
-// Groups & permissions (Django: django.contrib.auth Group / Permission)
+// Groups & permissions
 // ---------------------------------------------------------------------------
 
-/** A named set of permissions that users can belong to (Django: `Group`). */
+/** A named set of permissions that users can belong to. */
 export const authGroup = pgTable('auth_group', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 150 }).notNull().unique(),
@@ -90,7 +90,7 @@ export const authGroup = pgTable('auth_group', {
 })
 
 /**
- * One permission, addressed as `<app>.<codename>`, e.g. `blog.change_post` (Django: `Permission`).
+ * One permission, addressed as `<app>.<codename>`, e.g. `blog.change_post`.
  * Rows for registered admin models are created automatically at startup.
  */
 export const authPermission = pgTable(
@@ -162,7 +162,7 @@ export const authUserPermissions = pgTable(
 )
 
 /**
- * Admin history (Django: `django.contrib.admin.models.LogEntry`). Written by the admin's write
+ * Admin history. Written by the admin's write
  * endpoints and actions; read by the dashboard's "Recent actions" and each object's History page.
  */
 export const adminLogEntry = pgTable(
@@ -171,7 +171,7 @@ export const adminLogEntry = pgTable(
     id: serial('id').primaryKey(),
     actionTime: timestamp('action_time', { withTimezone: true }).notNull().defaultNow(),
     userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
-    /** Admin slug of the model (Django: `content_type`). */
+    /** Admin slug of the model. */
     model: varchar('model', { length: 100 }).notNull(),
     objectId: text('object_id').notNull(),
     objectRepr: varchar('object_repr', { length: 200 }).notNull(),

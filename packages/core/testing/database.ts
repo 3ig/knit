@@ -1,16 +1,15 @@
 /**
- * Test databases (Django: the test database `TestCase` creates for you).
- * Each call gets a fresh in-memory PGlite with the project's migrations applied.
+ * Test databases. Each call gets a fresh in-memory PGlite with the project's migrations applied.
  */
 import { getTableName, is, sql } from 'drizzle-orm'
 import { PgTable } from 'drizzle-orm/pg-core'
 import { appPaths, resolveSettings } from '../kernel/settings'
-import { closeDatabase, createDatabase, type FrameworkDatabase } from '../server/lib/db'
+import { closeDatabase, createDatabase, type KnitDatabase } from '../server/lib/db'
 import { applyMigrations } from '../server/lib/migrations'
 import { resolve } from 'pathe'
 
 export interface TestDatabase<TSchema extends Record<string, unknown>> {
-  db: FrameworkDatabase<TSchema>
+  db: KnitDatabase<TSchema>
   /** Truncates every table in `schema` (fast reset between tests). */
   reset(): Promise<void>
   close(): Promise<void>
@@ -19,7 +18,7 @@ export interface TestDatabase<TSchema extends Record<string, unknown>> {
 export interface CreateTestDatabaseOptions<TSchema extends Record<string, unknown>> {
   /** Merged schema (tables + relations), e.g. `{ ...coreSchema, ...blogSchema }`. */
   schema: TSchema
-  /** Migrations folder. Defaults to the project app's migrations (from package.json `framework`). */
+  /** Migrations folder. Defaults to the project app's migrations (from package.json `knit`). */
   migrationsDir?: string
   /** Directory to resolve project settings from. Defaults to `process.cwd()`. */
   cwd?: string

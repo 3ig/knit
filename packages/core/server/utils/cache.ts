@@ -22,7 +22,7 @@ export function mountKnitCache(): Promise<void> {
 
 let _cache: KnitCache | undefined
 
-/** Django-style cache: `get`, `set(key, value, { ttl })`, `has`, `delete`, `clear`, `getOrSet`. */
+/** The project's cache: `get`, `set(key, value, { ttl })`, `has`, `delete`, `clear`, `getOrSet`. */
 export function useCache(): KnitCache {
   if (_cache) return _cache
   const inner = (): KnitCache => createCache(useStorage('cache'), Number(useRuntimeConfig().knit.cache.ttl) || 0)

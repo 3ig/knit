@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { post } from '../../../server/database/schema'
-
 /**
  * Route-level opt-out: only this page skips server-side rendering. The rest of /blog stays
  * server-rendered. (Equivalent to `routeRules: { '/blog/stats': { ssr: false } }`.)
@@ -10,7 +8,7 @@ defineRouteRules({ ssr: false })
 const { t } = useI18n()
 useHead({ title: () => t('blog.stats.title') })
 
-const posts = useResource<typeof post>('posts').list({ perPage: 100, key: 'blog-stats' })
+const posts = useResource('posts').list({ perPage: 100, key: 'blog-stats' })
 const words = computed(() => posts.items.value.reduce((sum, p) => sum + String(p.body ?? '').split(/\s+/).filter(Boolean).length, 0))
 // Read from the browser: something the server could not know.
 const readingSpeed = ref(Number(localStorage.getItem('knit:wpm')) || 230)

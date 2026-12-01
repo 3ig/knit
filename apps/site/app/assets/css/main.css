@@ -1,0 +1,45 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* Knit's palette ("yarn"), the same file the framework's admin uses. */
+@import "../../../../../packages/core/app/assets/css/theme.css";
+
+@theme static {
+  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --ui-container: 80rem;
+  --ui-radius: 0.375rem;
+}
+
+body {
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+/* Headings in the display face, slightly tightened. */
+h1, h2, h3,
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+}
+
+/* A faint woven texture behind the hero, in the brand colour. */
+.weave {
+  background-image:
+    repeating-linear-gradient(45deg, color-mix(in oklab, var(--ui-primary) 7%, transparent) 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(-45deg, color-mix(in oklab, var(--ui-primary) 7%, transparent) 0 1px, transparent 1px 14px);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 30%, transparent 75%);
+}
+
+/* Screenshot frames. */
+.shot {
+  border-radius: calc(var(--ui-radius) * 2);
+  border: 1px solid var(--ui-border);
+  box-shadow: 0 30px 60px -30px color-mix(in oklab, var(--color-stone-950) 35%, transparent);
+  overflow: hidden;
+  background: var(--ui-bg);
+}

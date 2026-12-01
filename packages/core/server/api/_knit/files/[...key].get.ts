@@ -4,7 +4,7 @@ import { isValidFileKey, readFile } from '../../../lib/storage'
 const INLINE_TYPES = /^(?:image\/(?:png|jpeg|gif|webp|avif)|text\/plain|video\/|audio\/)/
 
 /**
- * Serves an uploaded file (Django MEDIA_URL) with its stored content type. Public, like media
+ * Serves an uploaded file with its stored content type. Public, like media
  * URLs; keys are unguessable UUID paths. Files are sandboxed so an upload can't run script on
  * this origin.
  */

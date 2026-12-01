@@ -2,7 +2,7 @@
  * Framework-agnostic database factory. Used by Nitro (`useDB()`) and by the `manage` CLI,
  * so both talk to the same database with the same merged schema.
  *
- * Backends (Django: `DATABASES['default']['ENGINE']`):
+ * Backends:
  * - **PGlite** (default): embedded Postgres in `dataDir`. Single-process, guarded by a lock file.
  * - **Postgres** via node-postgres when a `postgres://` / `postgresql://` URL is given
  *   (`DATABASE_URL`). No lock: a real server handles concurrent clients.
@@ -24,22 +24,22 @@ export type DatabaseBackend = 'pglite' | 'postgres'
  * Query-result shape shared by both drivers: PGlite's `Results` and node-postgres' `QueryResult`
  * both expose `rows`, so `db.execute<T>(sql).rows` is typed identically on either backend.
  */
-export interface FrameworkQueryResult<TRow> {
+export interface KnitQueryResult<TRow> {
   rows: TRow[]
 }
 
-export interface FrameworkQueryResultHKT extends PgQueryResultHKT {
-  type: FrameworkQueryResult<Assume<this['row'], Record<string, unknown>>>
+export interface KnitQueryResultHKT extends PgQueryResultHKT {
+  type: KnitQueryResult<Assume<this['row'], Record<string, unknown>>>
 }
 
 /** Driver-specific handle, discriminated by `$backend`. */
-export type FrameworkClient =
+export type KnitClient =
   | { $backend: 'pglite', $client: PGlite }
   | { $backend: 'postgres', $client: pg.Pool }
 
 /** The pg-core Drizzle database, independent of the driver behind it. */
-export type FrameworkDatabase<TSchema extends Record<string, unknown>> =
-  PgDatabase<FrameworkQueryResultHKT, TSchema> & FrameworkClient
+export type KnitDatabase<TSchema extends Record<string, unknown>> =
+  PgDatabase<KnitQueryResultHKT, TSchema> & KnitClient
 
 export interface CreateDatabaseOptions<TSchema extends Record<string, unknown>> {
   /** Directory for PGlite's on-disk storage. Use `memory://` for an in-memory database. */
@@ -137,15 +137,15 @@ function acquireLock(dataDir: string): void {
 
 export function createDatabase<TSchema extends Record<string, unknown>>(
   options: CreateDatabaseOptions<TSchema>,
-): FrameworkDatabase<TSchema> {
+): KnitDatabase<TSchema> {
   const logger = options.logger ?? false
 
   if (options.url) {
     if (!isPostgresUrl(options.url)) throw new Error('Database url must start with postgres:// or postgresql://.')
     const client = new pg.Pool({ connectionString: options.url })
     const db = drizzleNodePg({ client, schema: options.schema, logger })
-    // Both drivers subclass PgDatabase; only the query-result HKT differs (see FrameworkQueryResultHKT).
-    return Object.assign(db, { $backend: 'postgres' as const }) as unknown as FrameworkDatabase<TSchema>
+    // Both drivers subclass PgDatabase; only the query-result HKT differs (see KnitQueryResultHKT).
+    return Object.assign(db, { $backend: 'postgres' as const }) as unknown as KnitDatabase<TSchema>
   }
 
   if (!options.dataDir.includes('://')) {
@@ -154,11 +154,11 @@ export function createDatabase<TSchema extends Record<string, unknown>>(
   }
   const client = new PGlite(options.dataDir)
   const db = drizzlePglite({ client, schema: options.schema, logger })
-  return Object.assign(db, { $backend: 'pglite' as const }) as unknown as FrameworkDatabase<TSchema>
+  return Object.assign(db, { $backend: 'pglite' as const }) as unknown as KnitDatabase<TSchema>
 }
 
 /** Closes the underlying client (PGlite flush + close, or the pg pool). Safe to call twice. */
-export async function closeDatabase(db: FrameworkClient): Promise<void> {
+export async function closeDatabase(db: KnitClient): Promise<void> {
   if (db.$backend === 'pglite') {
     if (!db.$client.closed) await db.$client.close()
     return

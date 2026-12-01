@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { GroupSummary } from '#framework/auth-types'
+import type { GroupSummary } from '#knit/auth-types'
 
 definePageMeta({ layout: 'admin' })
 
@@ -8,7 +8,7 @@ useHead({ title: () => t('knit.auth.groups') })
 
 const toast = useToast()
 const { can } = useAuth()
-const { data: groups, refresh, error } = await useFetch<GroupSummary[]>('/api/_framework/auth/groups')
+const { data: groups, refresh, error } = await useFetch<GroupSummary[]>('/api/_knit/auth/groups')
 
 const newName = ref('')
 const creating = ref(false)
@@ -18,7 +18,7 @@ async function create(): Promise<void> {
   if (!name) return
   creating.value = true
   try {
-    const group = await $fetch<{ id: number, name: string }>('/api/_framework/auth/groups', { method: 'POST', body: { name } })
+    const group = await $fetch<{ id: number, name: string }>('/api/_knit/auth/groups', { method: 'POST', body: { name } })
     newName.value = ''
     await navigateTo(`/admin/auth/groups/${group.id}`)
   }

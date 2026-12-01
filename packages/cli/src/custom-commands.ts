@@ -1,5 +1,5 @@
 /**
- * Discovers per-layer management commands (Django: `<app>/management/commands/*.py`):
+ * Discovers per-layer management commands:
  * every `<layer>/commands/<name>.ts` that default-exports `defineManageCommand(…)`.
  */
 import { existsSync, readdirSync } from 'node:fs'
@@ -21,7 +21,7 @@ export interface DiscoveredCommand {
 
 const COMMAND_NAME_RE = /^[a-z][\w-]*$/i
 
-/** Lists command files in INSTALLED_APPS order; the first layer to define a name wins. */
+/** Lists command files in install order; the first layer to define a name wins. */
 export function discoverCommands(project: LoadedProject, reserved: ReadonlySet<string>): DiscoveredCommand[] {
   const found = new Map<string, DiscoveredCommand>()
   for (const layer of project.layers) {

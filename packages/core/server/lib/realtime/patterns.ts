@@ -1,5 +1,5 @@
 /**
- * Channel name patterns (Django Channels: group names, but with routing-style parameters).
+ * Channel name patterns, with routing-style parameters.
  *
  *   'site'                  exactly `site`
  *   'post:*'                `post:` + one segment (`post:1`, not `post:1:x`)

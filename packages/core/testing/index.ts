@@ -1,5 +1,5 @@
 /**
- * `@knit-framework/core/testing` — Django-style test helpers for Knit projects.
+ * `@knit-framework/core/testing` — test helpers for Knit projects.
  * - `createTestDatabase`: fresh in-memory PGlite with migrations applied.
  * - `defineFactory`: typed model factories.
  * - `createTestClient`: HTTP client with cookie jar and `signIn()`.

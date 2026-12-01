@@ -9,7 +9,7 @@ import type {
   AdminRelatedPayload,
   AdminRow,
   AdminValidationIssue,
-} from '#framework/admin-types'
+} from '#knit/admin-types'
 
 // Remount when moving between records (e.g. "Save and add another") so all state resets.
 definePageMeta({ layout: 'admin', key: route => route.fullPath })
@@ -104,7 +104,7 @@ const editableFields = computed(() => (meta.value?.fields ?? []).filter(f => !f.
 const readonlyFields = computed(() => (meta.value?.fields ?? []).filter(f => f.readonly))
 const fieldByKey = computed(() => new Map((meta.value?.fields ?? []).map(f => [f.key, f])))
 
-// Django `fieldsets`: titled (optionally collapsible) sections of editable fields.
+// Fieldsets: titled (optionally collapsible) sections of editable fields.
 const sections = computed(() => (meta.value?.fieldsets ?? [])
   .map((set, index) => ({
     ...set,
@@ -122,7 +122,7 @@ const objectActions = computed(() =>
 const form = useTemplateRef('form')
 const formKey = ref(0)
 
-// Django `prepopulated_fields`: slugify the source while creating, until the user edits the target.
+// Prepopulated fields: slugify the source while creating, until the user edits the target.
 for (const field of editableFields.value) {
   const source = field.prepopulateFrom
   if (!source || !isNew.value) continue

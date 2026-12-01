@@ -1,5 +1,5 @@
 /**
- * The resource operations behind the generated endpoints (DRF: `ModelViewSet` actions).
+ * The resource operations behind the generated endpoints.
  * Framework-agnostic: every function takes a `ResourceContext` (request, user, database), so the
  * Nitro handler stays thin and the logic is unit-tested against a real database.
  */
@@ -75,7 +75,7 @@ export function resourceOrderBy(info: ResourceInfo, sort: string | undefined): S
   return [...order, asc(info.primaryColumn)]
 }
 
-/** Parses a path id into the primary key's type; malformed ids are 404s (DRF behaviour). */
+/** Parses a path id into the primary key's type; malformed ids are 404s. */
 export function parseResourceId(info: ResourceInfo, raw: string): string | number {
   if (info.primaryColumn.dataType === 'number') {
     const id = Number(raw)
@@ -147,7 +147,7 @@ async function loadRow(ctx: ResourceContext, id: string | number): Promise<Row<P
 }
 
 /**
- * Permission + scope for one row (DRF: `has_permission`, `get_object`, `has_object_permission`).
+ * Permission + scope for one row.
  * Static rules are decided before the lookup (401/403 before 404); row-level rules after it.
  */
 async function authorizeRow(ctx: ResourceContext, rawId: string): Promise<ResourceContext> {

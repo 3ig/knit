@@ -13,21 +13,21 @@ import {
   type DiscoveredSchema,
   type LayerLike,
 } from '@knit-framework/core/kernel'
-import { appPaths, resolveSettings, type FrameworkSettings } from '@knit-framework/core/kernel/settings'
+import { appPaths, resolveSettings, type KnitSettings } from '@knit-framework/core/kernel/settings'
 import type { ManageLayer, ManageProject } from '@knit-framework/core/commands'
 import { resolveDatabaseUrl } from '@knit-framework/core/db'
 import { setAppLabels } from '@knit-framework/core/auth/types'
 import { join, resolve } from 'pathe'
 
-export type { FrameworkSettings }
+export type { KnitSettings }
 
 export interface Project {
   root: string
-  settings: FrameworkSettings
+  settings: KnitSettings
   appDir: string
   layersDir: string
   migrationsDir: string
-  /** PGlite data directory; mirrors `runtimeConfig.framework.dataDir` in the app. */
+  /** PGlite data directory; mirrors `runtimeConfig.knit.dataDir` in the app. */
   dataDir: string
   /** `DATABASE_URL` (postgres://…) when set; the project then runs on Postgres instead of PGlite. */
   databaseUrl?: string
@@ -36,7 +36,7 @@ export interface Project {
 export interface LoadedProject extends Project, ManageProject {
   schemas: DiscoveredSchema[]
   admins: DiscoveredAdmin[]
-  /** Every layer in INSTALLED_APPS order: core first, feature layers, the app last. */
+  /** Every layer in install order: core first, feature layers, the app last. */
   layers: ManageLayer[]
 }
 

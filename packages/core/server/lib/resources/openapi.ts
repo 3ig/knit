@@ -145,7 +145,7 @@ export function buildOpenApiDocument(resources: readonly ResourceDefinition[], o
   const schemas: Record<string, JsonSchema> = {
     StoredFile: {
       type: 'object',
-      description: 'An uploaded file (POST /api/_framework/files, signed in), stored by a file field.',
+      description: 'An uploaded file (POST /api/_knit/files, signed in), stored by a file field.',
       properties: { key: { type: 'string' }, name: { type: 'string' }, size: { type: 'integer' }, type: { type: 'string' } },
       required: ['key', 'name', 'size', 'type'],
     },

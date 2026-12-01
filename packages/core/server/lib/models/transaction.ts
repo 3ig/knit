@@ -1,5 +1,5 @@
 /**
- * Transaction hooks (Django: `transaction.atomic()` + `transaction.on_commit()`).
+ * Transaction hooks.
  *
  * Every model write runs inside `atomic()`. Code that runs inside it (signal receivers, `clean()`)
  * can defer work until the data is really committed with `onCommit(db, fn)`, using the `db` it was
@@ -48,8 +48,8 @@ export async function atomic<R>(db: ModelDatabase, work: (tx: ModelDatabase) => 
 }
 
 /**
- * Runs `callback` once the transaction `db` belongs to has committed (Django:
- * `transaction.on_commit`). Outside a model transaction it runs right away. Callbacks are awaited
+ * Runs `callback` once the transaction `db` belongs to has committed. Outside a model
+ * transaction it runs right away. Callbacks are awaited
  * in order before the write returns; errors are logged, never thrown.
  *
  * Only transactions opened by `atomic()` (every `useModel` write) are tracked: if you wrap writes

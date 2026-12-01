@@ -7,7 +7,7 @@ const querySchema = z.object({
   model: z.string().max(100).optional(),
 })
 
-/** Recent admin actions across every model (Django: the dashboard's "Recent actions"). */
+/** Recent admin actions across every model. */
 export default defineEventHandler(async (event): Promise<AdminLogResponse> => {
   const query = await getValidatedQuery(event, querySchema.parse)
   return { entries: await readAdminLog(useAdminDB(), query.model !== undefined ? { model: query.model } : {}, query.limit) }

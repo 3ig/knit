@@ -1,5 +1,5 @@
 /**
- * Checks the merged project schema, at server start (from the generated `#framework/schema`) and
+ * Checks the merged project schema, at server start (from the generated `#knit/schema`) and
  * in the `manage` CLI. Every layer's `schema.ts` is spread into one object for Drizzle, so a
  * clash would otherwise lose a table silently (the later layer wins, `export *` drops the name).
  */
@@ -67,7 +67,7 @@ export function layerSchemaProblems(layers: readonly LayerSchemaModule[]): strin
 
 /**
  * Throws with every problem listed, or registers the app labels and returns `schema` unchanged
- * (typed as passed, so `Framework.Schema` stays precise).
+ * (typed as passed, so `Knit.Schema` stays precise).
  */
 export function checkLayerSchemas<T>(layers: readonly LayerSchemaModule[], schema: T): T {
   const problems = layerSchemaProblems(layers)

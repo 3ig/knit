@@ -7,7 +7,7 @@ const bodySchema = z.object({
   ids: z.array(z.union([z.string(), z.number()])).min(1).max(500),
 })
 
-/** Bulk delete (Django: "Delete selected" action). Body: `{ ids: [...] }`. Signals run per row. */
+/** Bulk delete. Body: `{ ids: [...] }`. Signals run per row. */
 export default defineEventHandler(async (event): Promise<AdminBulkDeleteResponse> => {
   const { model, info } = resolveAdminModel(event)
   assertAdminPermission(info, 'delete')

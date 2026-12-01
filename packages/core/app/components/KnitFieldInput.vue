@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Generic form input for one field's metadata (Django: a form field's widget). Renders every
+ * Generic form input for one field's metadata. Renders every
  * widget the admin infers (text, textarea, number, boolean, datetime, date, select, relation,
  * rawId, json, file). Relation options come from `choicesUrl`, any endpoint answering
  * `?q=`, `?ids=` and `?limit=` with `{ value, label }[]` (a resource's `_choices/<field>` or the
@@ -8,9 +8,9 @@
  *
  * <KnitFieldInput v-model="state.postId" :field="field" :choices-url="field.choicesUrl" />
  */
-import type { AdminChoice, AdminFieldMeta } from '#framework/admin-types'
-import { isStoredFile, type StoredFile } from '#framework/files-types'
-import { KNIT_FIELD_INPUT_LABELS, type KnitFieldInputLabels } from '#framework/resources-types'
+import type { AdminChoice, AdminFieldMeta } from '#knit/admin-types'
+import { isStoredFile, type StoredFile } from '#knit/files-types'
+import { KNIT_FIELD_INPUT_LABELS, type KnitFieldInputLabels } from '#knit/resources-types'
 
 const props = defineProps<{
   field: AdminFieldMeta
@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
   clearTimeout(rawTimer)
 })
 
-// Django `raw_id_fields`: a plain id input, the current row's label, and a lookup popover.
+// Raw id widget: a plain id input, the current row's label, and a lookup popover.
 const rawText = computed<string>({
   get: () => (model.value === null || model.value === undefined ? '' : String(model.value)),
   set: (v) => {

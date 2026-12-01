@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "packageRules": [
+    {
+      "description": "Knit's packages are released together: update them in one pull request.",
+      "groupName": "Knit",
+      "matchPackageNames": ["@knit-framework/**"]
+    }
+  ]
+}

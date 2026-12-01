@@ -7,7 +7,7 @@ import { dirname, join, relative } from 'pathe'
 import { resolveProject } from '../project'
 import { layerFiles, layerNames } from '../templates/layer'
 
-/** Adds the layer to the app's `extends` array (Django: append to INSTALLED_APPS). */
+/** Adds the layer to the app's `extends` array (the list of installed apps). */
 function addToExtends(nuxtConfigPath: string, entry: string): boolean {
   const source = readFileSync(nuxtConfigPath, 'utf8')
   if (source.includes(`'${entry}'`) || source.includes(`"${entry}"`)) return true
@@ -27,6 +27,8 @@ export default defineCommand({
   args: {
     name: { type: 'positional', description: 'App name, e.g. `shop` or `shop-orders`', required: true },
     install: { type: 'boolean', description: 'Add to the app\'s `extends` and run `pnpm install`', negativeDescription: 'Only create the files: don\'t touch `extends` or run `pnpm install`', default: true },
+    minimal: { type: 'boolean', description: 'Only config, schema, admin and one command (no resource, page, seed, test, locale or README)', default: false },
+    json: { type: 'boolean', description: 'Print `{ app, path, files }` as JSON instead of progress lines', default: false },
   },
   async run({ args }) {
     const project = resolveProject()
@@ -45,33 +47,54 @@ export default defineCommand({
     if (!drizzleOrm || !nuxt) throw new Error('Could not read drizzle-orm/nuxt versions from @knit-framework/core.')
     const core = fromWorkspace ? 'workspace:*' : `^${corePkg.version}`
 
-    for (const [file, contents] of Object.entries(layerFiles(names, { core, drizzleOrm, nuxt }))) {
+    // With --json, stdout carries only the JSON document: progress goes to stderr.
+    const say = (line: string): void => {
+      if (args.json) process.stderr.write(`${line}\n`)
+      else consola.log(line)
+    }
+    const files = layerFiles(names, { core, drizzleOrm, nuxt }, { minimal: args.minimal })
+    for (const [file, contents] of Object.entries(files)) {
       const target = join(layerDir, file)
       mkdirSync(dirname(target), { recursive: true })
       writeFileSync(target, contents)
-      consola.log(`  created ${relative(project.root, target)}`)
+      say(`  created ${relative(project.root, target)}`)
     }
 
     const extendsEntry = relative(project.appDir, layerDir)
     const nuxtConfigPath = join(project.appDir, 'nuxt.config.ts')
+    const result = { app: names.kebab, path: relative(project.root, layerDir), files: Object.keys(files).sort() }
 
     if (!args.install) {
+      if (args.json) {
+        console.log(JSON.stringify({ ...result, installed: false }, null, 2))
+        return
+      }
       consola.success(`Created app "${names.kebab}".`)
       consola.info(`Add '${extendsEntry}' to \`extends\` in ${relative(project.root, nuxtConfigPath)}, then run \`pnpm install\`.`)
       return
     }
 
     if (addToExtends(nuxtConfigPath, extendsEntry)) {
-      consola.log(`  updated ${relative(project.root, nuxtConfigPath)} (extends += '${extendsEntry}')`)
+      say(`  updated ${relative(project.root, nuxtConfigPath)} (extends += '${extendsEntry}')`)
     }
     else {
       consola.warn(`Could not find \`extends\` in ${relative(project.root, nuxtConfigPath)}; add '${extendsEntry}' manually.`)
     }
 
-    const install = spawnSync('pnpm', ['install'], { cwd: project.root, stdio: 'inherit' })
+    // pnpm's own output goes to stderr with --json.
+    const install = spawnSync('pnpm', ['install'], { cwd: project.root, stdio: args.json ? ['inherit', 2, 2] : 'inherit', shell: process.platform === 'win32' })
     if (install.status !== 0) throw new Error('pnpm install failed.')
 
-    consola.success(`Created app "${names.kebab}".`)
-    consola.info('Next: edit its server/database/schema.ts, then `pnpm manage makemigrations && pnpm manage migrate`.')
+    if (args.json) {
+      console.log(JSON.stringify({ ...result, installed: true }, null, 2))
+      return
+    }
+    consola.success(`Created app "${names.kebab}"${args.minimal ? '' : ` (see ${relative(project.root, join(layerDir, 'README.md'))})`}.`)
+    consola.info([
+      'Next:',
+      `  pnpm manage makemigrations --name ${names.snake}_initial   # write the migration for its table`,
+      '  pnpm manage migrate                              # apply it; this also works while `pnpm dev` runs',
+      '  A running `pnpm dev` restarts itself and picks the app up; it applies pending migrations when it reloads.',
+    ].join('\n'))
   },
 })

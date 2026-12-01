@@ -19,20 +19,23 @@ const bold = text => color('1', text)
 const dim = text => color('2', text)
 
 function usage() {
-  return `Usage: pnpm create knit [dir] [--examples | --no-examples] [--no-install]
+  return `Usage: pnpm create knit [dir] [--examples | --no-examples] [--no-install] [--no-git]
 
   dir              Folder to create (default: asked, or "my-knit-app")
   --examples       Include the example blog and dashboard apps (default when asked: yes)
   --no-examples    Start empty: just the core layer, ready for \`pnpm manage startapp\`
-  --no-install     Only write the files (skip \`pnpm install\` and the initial migration)`
+  --no-install     Only write the files (skip \`pnpm install\` and the initial migration)
+  --no-git         Don't run \`git init\` and make the first commit (also skipped inside an
+                   existing repository, or when git is not installed)`
 }
 
 function parseArgs(argv) {
-  const opts = { dir: undefined, examples: undefined, install: true }
+  const opts = { dir: undefined, examples: undefined, install: true, git: true }
   for (const arg of argv) {
     if (arg === '--examples') opts.examples = true
     else if (arg === '--no-examples') opts.examples = false
     else if (arg === '--no-install') opts.install = false
+    else if (arg === '--no-git') opts.git = false
     else if (arg === '-h' || arg === '--help') {
       console.log(usage())
       process.exit(0)
@@ -87,7 +90,9 @@ function writeProject(target, name, examples) {
       manage: 'knit',
       dev: 'pnpm --filter web dev',
       build: 'pnpm --filter web build',
-      typecheck: 'pnpm -r typecheck',
+      // The app (and every layer it extends), then tests and commands, which run outside Nuxt.
+      typecheck: 'pnpm -r typecheck && tsc -p tsconfig.test.json',
+      lint: 'eslint .',
       check: 'knit check',
       test: 'knit test',
       services: 'docker compose up -d',
@@ -95,15 +100,18 @@ function writeProject(target, name, examples) {
     },
     devDependencies: {
       '@knit-framework/cli': cli,
+      // Also at the root, so `node_modules/@knit-framework/core/docs` (the guides) is there to read.
+      '@knit-framework/core': core,
       '@nuxt/test-utils': versions.testUtils,
       '@types/node': versions.typesNode,
       '@types/pg': versions.typesPg,
+      eslint: versions.eslint,
       pg: versions.pg,
       typescript: versions.typescript,
       vitest: versions.vitest,
     },
-    // Read by the `knit` CLI and the core layer (Django: settings).
-    framework: { app: 'apps/web', layersDir: 'layers', migrationsDir: 'server/database/migrations' },
+    // Project settings, read by the `knit` CLI and the core layer.
+    knit: { app: 'apps/web', layersDir: 'layers', migrationsDir: 'server/database/migrations' },
   }))
 
   writeFileSync(join(target, 'pnpm-workspace.yaml'), [
@@ -133,14 +141,19 @@ function writeProject(target, name, examples) {
       ...Object.fromEntries(exampleLayers.map(l => [l, 'workspace:*'])),
       nuxt: versions.nuxt,
     },
-    devDependencies: { typescript: versions.typescript, 'vue-tsc': versions.vueTsc },
+    devDependencies: { '@nuxt/eslint': versions.nuxtEslint, eslint: versions.eslint, typescript: versions.typescript, 'vue-tsc': versions.vueTsc },
   }))
   writeFileSync(join(target, 'apps/web/nuxt.config.ts'), [
+    "import { fileURLToPath } from 'node:url'",
+    '',
     'export default defineNuxtConfig({',
-    '  // Installed apps (Django: INSTALLED_APPS). `pnpm manage startapp <name>` adds new ones here.',
+    '  // Installed apps. `pnpm manage startapp <name>` adds new ones here.',
     `  extends: [${['@knit-framework/core', ...exampleLayers.map(l => `../../layers/${l}`)].map(e => `'${e}'`).join(', ')}],`,
+    "  modules: ['@nuxt/eslint'],",
     "  compatibilityDate: '2026-11-01',",
     '  devtools: { enabled: true },',
+    '  // `pnpm lint` runs from the workspace root (eslint.config.mjs there), so layers are linted too.',
+    "  eslint: { config: { rootDir: fileURLToPath(new URL('../..', import.meta.url)), autoInit: false } },",
     '})',
     '',
   ].join('\n'))
@@ -159,6 +172,8 @@ function writeProject(target, name, examples) {
     '// `pnpm test` (= `knit test`): unit tests of your apps, and e2e tests that build apps/web.',
     'export default defineConfig({',
     '  test: {',
+    '    // A project without tests yet is not a failure.',
+    '    passWithNoTests: true,',
     '    projects: [',
     "      { test: { name: 'unit', environment: 'node', include: ['layers/*/test/**/*.test.ts', 'apps/*/test/unit/**/*.test.ts'] } },",
     "      { test: { name: 'e2e', environment: 'node', include: ['apps/*/test/e2e/**/*.test.ts'], testTimeout: 60_000, hookTimeout: 300_000, fileParallelism: false } },",
@@ -178,11 +193,12 @@ function writeProject(target, name, examples) {
     'pnpm manage startapp shop          # a new app in layers/shop',
     'pnpm manage makemigrations && pnpm manage migrate',
     'pnpm manage describe               # everything this project contains',
+    'pnpm lint && pnpm typecheck && pnpm test   # what CI runs (.github/workflows/ci.yml)',
     '```',
     '',
-    '- Guides: `node_modules/@knit-framework/core/docs/` (start with `getting-started.md`), or online at https://github.com/3ig/knit/tree/main/docs',
+    '- Guides: `node_modules/@knit-framework/core/docs/` (start with `getting-started.md`), or online at https://3ig.github.io/knit/docs',
     '- Agents: see `AGENTS.md`; the `knit` MCP server is configured in `.mcp.json`.',
-    '- Upgrading Knit: https://github.com/3ig/knit/blob/main/docs/upgrading.md',
+    '- Upgrading Knit: https://3ig.github.io/knit/docs/upgrading',
     ...(examples
       ? [
           '',
@@ -197,6 +213,18 @@ function writeProject(target, name, examples) {
   ].join('\n'))
 }
 
+/**
+ * `git init` and a first commit, so the project starts with a clean history to diff against.
+ * Quietly does nothing without git, inside an existing repository, or when git can't commit
+ * (no user.name/user.email yet, a signing prompt…).
+ */
+function initGit(target) {
+  const git = (...args) => spawnSync('git', args, { cwd: target, stdio: 'ignore' }).status === 0
+  if (!git('--version') || git('rev-parse', '--is-inside-work-tree')) return false
+  if (!git('init', '--quiet')) return false
+  return git('add', '--all') && git('commit', '--quiet', '--message', 'Initial commit from create-knit')
+}
+
 function run(command, args, cwd) {
   console.log(dim(`$ ${command} ${args.join(' ')}`))
   const result = spawnSync(command, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' })
@@ -207,7 +235,7 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2))
   const interactive = process.stdin.isTTY && process.stdout.isTTY
   const rl = interactive ? createInterface({ input: process.stdin, output: process.stdout }) : undefined
-  console.log(`\n${bold('Knit')} ${dim(`v${versions.knit}`)}: the batteries-included TypeScript framework\n`)
+  console.log(`\n${bold('Knit')} ${dim(`v${versions.knit}`)}: the batteries-included full-stack framework for TypeScript\n`)
 
   try {
     const dir = opts.dir ?? await ask(rl, 'Project folder?', 'my-knit-app')
@@ -226,11 +254,15 @@ async function main() {
       if (!hasPnpm) {
         console.log(`\npnpm is required (Knit projects are pnpm workspaces): ${bold('npm install -g pnpm')} or ${bold('corepack enable')}, then:`)
         console.log(`  cd ${cd} && pnpm install && pnpm manage makemigrations --name initial`)
+        if (opts.git) initGit(target)
         return
       }
       if (!run('pnpm', ['install'], target)) throw new Error('pnpm install failed (see above).')
       if (!run('pnpm', ['manage', 'makemigrations', '--name', 'initial'], target)) throw new Error('Creating the initial migration failed (see above).')
     }
+
+    // Last, so the first commit holds the lockfile and the initial migration too.
+    if (opts.git && initGit(target)) console.log(dim('Initialized a git repository with the first commit.'))
 
     console.log(`\n${bold('Next:')}`)
     if (cd) console.log(`  cd ${cd}`)

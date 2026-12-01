@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { FLASH_COOKIE, FLASH_MAX_AGE, parseFlashMessages, type FlashMessage } from '../../shared/flash'
 
 /**
- * Queues a one-time message for the user (Django `messages.add_message`). It is stored in a
+ * Queues a one-time message for the user. It is stored in a
  * cookie and shown as a Nuxt UI toast on the next page load (or client navigation), then cleared:
  *
  * ```ts

@@ -1,9 +1,9 @@
 /**
  * Nitro helpers for realtime: settings from `runtimeConfig.knit.realtime`, the channel registry
- * (filled from the `#framework/channels` barrel) and session lookup for the transports.
+ * (filled from the `#knit/channels` barrel) and session lookup for the transports.
  * `publish`, `broadcastModel` and `defineChannel` are auto-imported from here.
  */
-import { channelModules } from '#framework/channels'
+import { channelModules } from '#knit/channels'
 import type { AuthSession } from '../lib/auth'
 import {
   getChannels,

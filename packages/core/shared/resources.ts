@@ -1,5 +1,5 @@
 /**
- * Public resource API contract (`#framework/resources-types`), shared by the server
+ * Public resource API contract (`#knit/resources-types`), shared by the server
  * (`defineResource`, `/api/r/**`) and the client (`useResource`, `<KnitModelForm>`).
  * Pure code only: form conversion helpers live here so both sides agree on value shapes.
  */
@@ -8,7 +8,7 @@ import type { AdminFieldMeta, AdminValidationIssue } from './admin'
 /** Default URL prefix of the generated endpoints (override with `knitResources.prefix`). */
 export const DEFAULT_RESOURCE_PREFIX = '/api/r'
 
-/** The five resource actions (DRF: `list`, `retrieve`, `create`, `partial_update`, `destroy`). */
+/** The five resource actions. */
 export const RESOURCE_ACTIONS = ['list', 'retrieve', 'create', 'update', 'delete'] as const
 export type ResourceAction = (typeof RESOURCE_ACTIONS)[number]
 
@@ -135,7 +135,7 @@ export const KNIT_MODEL_FORM_LABELS: KnitModelFormLabels = {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Form helpers (Django: `Form.initial`, `Form.cleaned_data`), used by <KnitModelForm>.
+// Form helpers, used by <KnitModelForm>.
 // ---------------------------------------------------------------------------------------------
 
 const pad = (n: number): string => String(n).padStart(2, '0')

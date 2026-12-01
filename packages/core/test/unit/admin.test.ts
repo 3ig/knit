@@ -36,7 +36,7 @@ describe('introspectModel', () => {
       publishedAt: 'datetime',
       categoryId: 'relation',
       authorId: 'relation',
-      cover: 'file', // fileColumn() is detected (Django: FileField/ImageField)
+      cover: 'file', // fileColumn() is detected
     })
     const category = meta.fields.find(f => f.key === 'categoryId')!
     expect(category.relation).toMatchObject({ model: 'blog_category', table: 'blog_category' })

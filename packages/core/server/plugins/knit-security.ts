@@ -1,7 +1,7 @@
 import { buildCsp, effectiveFrameOptions, injectNonce } from '../lib/security'
 
 /**
- * Content-Security-Policy with a per-request nonce (Django 6.0 CSP middleware).
+ * Content-Security-Policy with a per-request nonce.
  * Every `<script>`, `<style>` and script/style `<link>` in the rendered document gets the nonce:
  * Nuxt's entry and payload, the Nuxt UI color-mode script, island/teleport output, the dev badge.
  * The app plugin `knit-csp.server.ts` also stamps unhead tags, so streamed responses (where

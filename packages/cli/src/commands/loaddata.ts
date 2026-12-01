@@ -36,6 +36,7 @@ export default defineCommand({
   },
   args: {
     files: { type: 'positional', description: 'Fixture file(s)', required: true },
+    json: { type: 'boolean', description: 'Print JSON: { objects, tables, fixtures }', default: false },
   },
   async run({ args }) {
     const files = args._.map(f => resolve(process.cwd(), String(f)))
@@ -86,7 +87,8 @@ export default defineCommand({
           if (reset) await tx.execute(reset)
         }
       })
-      consola.success(`Installed ${records.length} object(s) into ${ordered.length} table(s) from ${files.length} fixture(s).`)
+      if (args.json) console.log(JSON.stringify({ objects: records.length, tables: ordered.length, fixtures: files.length }, null, 2))
+      else consola.success(`Installed ${records.length} object(s) into ${ordered.length} table(s) from ${files.length} fixture(s).`)
     }
     finally {
       await closeProjectDatabase(db)

@@ -1,10 +1,14 @@
 /**
- * Typed client for a public resource (`defineResource`), the counterpart of DRF's generated
- * API client. Pass the table type for typed rows:
+ * Typed client for a public resource (`defineResource`). The slug types everything
+ * (`Knit.Resources`): rows are what the resource serializes, bodies are the table's insert type
+ * and `filters` keys are the resource's `filterFields`.
  *
- *   const comments = useResource<typeof comment, { author: { id: string, name: string } }>('comments')
+ *   const comments = useResource('comments')
  *   const { items, total, page, refresh } = comments.list({ filters: () => ({ postId: post.value?.id }) })
  *   await comments.create({ postId: 3, body: 'Nice post!' })
+ *
+ * A slug that is not a string literal (or the explicit form
+ * `useResource<typeof comment, { author: … }>('comments')`) still works.
  *
  * `list()` uses `useFetch` (SSR + reactive query), so call it in `setup`. `get`/`create`/
  * `update`/`remove` are plain `$fetch` calls; errors keep the server's 422 `data.issues` shape
@@ -17,38 +21,26 @@ import {
   type ResourceChoice,
   type ResourcePage,
   type ResourceSchema,
-} from '#framework/resources-types'
+} from '#knit/resources-types'
+import type {
+  KnitDynamicString,
+  KnitResourceFilterField,
+  KnitResourceFilterKey,
+  KnitResourceInput,
+  KnitResourceRow,
+  KnitResourceSlug,
+  ResourceInput,
+  ResourceRow,
+  ResourceTableLike,
+} from '../../shared/knit-types'
 
-/** Anything with Drizzle's inferred row types (a `pgTable(...)`). */
-export interface ResourceTableLike {
-  $inferSelect: object
-  $inferInsert: object
-}
-
-/** JSON over the wire: dates arrive as ISO strings. */
-export type ResourceJson<V> = V extends Date
-  ? string
-  : V extends readonly (infer I)[]
-    ? ResourceJson<I>[]
-    : V extends object
-      ? { [K in keyof V]: ResourceJson<V[K]> }
-      : V
-
-/** A row as the resource returns it. `Extra` adds fields that `serialize()` puts on top. */
-export type ResourceRow<T extends ResourceTableLike, Extra extends object = Record<never, never>> = ResourceJson<T['$inferSelect']> & Extra
-
-/** Request body for create/update (dates may be ISO strings). */
-export type ResourceInput<T extends ResourceTableLike> = {
-  [K in keyof T['$inferInsert']]?: T['$inferInsert'][K] extends Date | null | undefined
-    ? T['$inferInsert'][K] | string
-    : T['$inferInsert'][K]
-}
+export type { ResourceInput, ResourceJson, ResourceRow, ResourceTableLike } from '../../shared/knit-types'
 
 export type ResourceFilterValue = string | number | boolean | null | undefined
 
-export interface ResourceListOptions {
+export interface ResourceListOptions<FilterKey extends string = string> {
   /** `?field=value` filters (only the resource's `filterFields` are honoured). `undefined` values are dropped. */
-  filters?: MaybeRefOrGetter<Record<string, ResourceFilterValue>>
+  filters?: MaybeRefOrGetter<Partial<Record<FilterKey, ResourceFilterValue>>>
   /** Initial page (1-based). */
   page?: number
   perPage?: number
@@ -65,8 +57,7 @@ export interface ResourceListOptions {
 
 type Id = string | number
 
-export function useResource<T extends ResourceTableLike, Extra extends object = Record<never, never>>(slug: string) {
-  type Row = ResourceRow<T, Extra>
+function createResourceClient<Row, Input extends object, FilterKey extends string>(slug: string) {
   const config = useRuntimeConfig()
   const prefix = (config.public as { knitResources?: { prefix?: string } }).knitResources?.prefix || DEFAULT_RESOURCE_PREFIX
   const base = resourceUrl(prefix, slug)
@@ -76,14 +67,14 @@ export function useResource<T extends ResourceTableLike, Extra extends object = 
     $fetch<R>(url, { ...options, ...(headers ? { headers } : {}) })
 
   /** Paginated, filterable, searchable list (reactive: changing `page`, `q`, `sort` or filters refetches). */
-  function list(options: ResourceListOptions = {}) {
+  function list(options: ResourceListOptions<FilterKey> = {}) {
     const page = ref(options.page ?? 1)
     const perPage = ref<number | undefined>(options.perPage)
     const q = ref(options.q ?? '')
     const sort = ref(options.sort ?? '')
     const query = computed(() => {
-      const filters = Object.fromEntries(
-        Object.entries(toValue(options.filters) ?? {}).filter(([, v]) => v !== undefined),
+      const filters: Record<string, ResourceFilterValue> = Object.fromEntries(
+        Object.entries<ResourceFilterValue>(toValue(options.filters) ?? {}).filter(([, v]) => v !== undefined),
       )
       return {
         ...filters,
@@ -127,10 +118,10 @@ export function useResource<T extends ResourceTableLike, Extra extends object = 
     /** One row (404 outside the resource's scope). */
     get: (id: Id): Promise<Row> => call<Row>(resourceUrl(prefix, slug, id)),
     /** One page without reactivity (scripts, event handlers). */
-    fetchPage: (query: Record<string, ResourceFilterValue> = {}): Promise<ResourcePage<Row>> =>
+    fetchPage: (query: Partial<Record<FilterKey | 'page' | 'perPage' | 'q' | 'sort', ResourceFilterValue>> = {}): Promise<ResourcePage<Row>> =>
       call<ResourcePage<Row>>(base, { query }),
-    create: (data: ResourceInput<T>): Promise<Row> => call<Row>(base, { method: 'POST', body: data }),
-    update: (id: Id, data: ResourceInput<T>): Promise<Row> => call<Row>(resourceUrl(prefix, slug, id), { method: 'PATCH', body: data }),
+    create: (data: Input): Promise<Row> => call<Row>(base, { method: 'POST', body: data }),
+    update: (id: Id, data: Input): Promise<Row> => call<Row>(resourceUrl(prefix, slug, id), { method: 'PATCH', body: data }),
     remove: (id: Id): Promise<void> => call<void>(resourceUrl(prefix, slug, id), { method: 'DELETE' }),
     /** Form metadata (`_schema`) for the current user. */
     schema: (): Promise<ResourceSchema> => call<ResourceSchema>(resourceUrl(prefix, slug, '_schema')),
@@ -138,4 +129,23 @@ export function useResource<T extends ResourceTableLike, Extra extends object = 
     choices: (field: string, query: { q?: string, ids?: string, limit?: number } = {}): Promise<ResourceChoice[]> =>
       call<ResourceChoice[]>(resourceUrl(prefix, slug, '_choices', field), { query }),
   }
+}
+
+/** What `useResource()` returns, for rows of type `Row`, bodies of type `Input` and the given filter keys. */
+export type ResourceClient<Row, Input extends object = Record<string, unknown>, FilterKey extends string = string>
+  = ReturnType<typeof createResourceClient<Row, Input, FilterKey>>
+
+/** By slug: everything is typed from the resource's `defineResource()` (`Knit.Resources`). */
+export function useResource<const Slug extends KnitResourceSlug>(
+  slug: Slug,
+): ResourceClient<KnitResourceRow<Slug>, KnitResourceInput<Slug>, KnitResourceFilterKey<KnitResourceFilterField<Slug>>>
+/** With an explicit table type (and the fields `serialize()` adds). */
+export function useResource<T extends ResourceTableLike = never, Extra extends object = Record<never, never>>(
+  slug: [T] extends [never] ? never : string,
+): ResourceClient<ResourceRow<T, Extra>, ResourceInput<T>>
+/** A slug computed at runtime (a non-literal `string`): rows are plain records. */
+export function useResource<S extends string>(slug: KnitDynamicString<S>): ResourceClient<Record<string, unknown>>
+// One implementation for every overload: the type parameters only exist at compile time.
+export function useResource(slug: string): unknown {
+  return createResourceClient<unknown, object, string>(slug)
 }

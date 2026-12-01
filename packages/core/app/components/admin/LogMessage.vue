@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { AdminLogEntry } from '#framework/admin-types'
+import type { AdminLogEntry } from '#knit/admin-types'
 
-/** Human summary of a history entry's `changeMessage` (Django: `LogEntry.get_change_message`). */
+/** Human summary of a history entry's `changeMessage`. */
 const props = defineProps<{ entry: AdminLogEntry }>()
 const { t, n, locale } = useI18n()
 const { fieldLabel } = useAdminI18n()

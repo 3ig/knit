@@ -1,5 +1,5 @@
 /**
- * The realtime broker (Django Channels: the channel layer). Framework-agnostic: Nitro, `manage`
+ * The realtime broker. Framework-agnostic: Nitro, `manage`
  * commands and tasks all publish through it.
  *
  *   await publish('comments:post:3', 'created', { id: 7 })
@@ -15,6 +15,7 @@
  */
 import { getLogger } from '../logger'
 import type { RealtimeMessage } from './channels'
+import type { KnitChannelInput } from '../../../shared/knit-types'
 import { isValidChannelName } from '../../../shared/realtime'
 
 export type RealtimeBackendName = 'memory' | 'postgres'
@@ -293,8 +294,11 @@ export async function closeRealtime(): Promise<void> {
 
 /**
  * Publishes an event to a channel from any server code: routes, signal receivers, tasks,
- * `manage` commands (Django Channels: `group_send`). Resolves with the delivered message.
+ * `manage` commands. Resolves with the delivered message.
+ *
+ * Inside a project a literal channel name has to match a declared channel (`Knit.Channels`); a
+ * non-literal `string` is not checked at compile time.
  */
-export async function publish<T>(channel: string, event: string, data: T): Promise<RealtimeMessage> {
+export async function publish<T, const C extends string = string>(channel: KnitChannelInput<C>, event: string, data: T): Promise<RealtimeMessage> {
   return (await getBroker()).publish(channel, event, data)
 }

@@ -1,14 +1,17 @@
 /**
  * Auth contract shared by the server, the `useAuth()` composable and the account/admin pages
- * (`#framework/auth-types`). Pure functions only, so both sides answer `can()` identically.
+ * (`#knit/auth-types`). Pure functions only, so both sides answer `can()` identically.
  */
+import type { KnitPermissionInput } from './knit-types'
+
+export type { KnitAppLabel, KnitPermission, KnitPermissionInput } from './knit-types'
 
 /** BetterAuth role that makes a user a superuser: every permission, full admin access. */
 export const ADMIN_ROLE = 'admin'
-/** BetterAuth role that lets a user enter the admin, limited by their permissions (Django: `is_staff`). */
+/** BetterAuth role that lets a user enter the admin, limited by their permissions. */
 export const STAFF_ROLE = 'staff'
 
-/** The four permissions Knit creates for every registered admin model (Django's defaults). */
+/** The four permissions Knit creates for every registered admin model. */
 export const MODEL_ACTIONS = ['view', 'add', 'change', 'delete'] as const
 export type ModelAction = (typeof MODEL_ACTIONS)[number]
 
@@ -36,14 +39,14 @@ export function withRole(role: string | null | undefined, name: string, enabled:
   return roles.length ? roles.join(',') : 'user'
 }
 
-/** Django `user.has_perm`: superusers hold every permission. */
-export function accessHasPerm(access: AuthAccess | null | undefined, perm: string): boolean {
+/** True if the permission is held; superusers hold every permission. */
+export function accessHasPerm(access: AuthAccess | null | undefined, perm: KnitPermissionInput): boolean {
   if (!access) return false
   return access.isSuperuser || access.permissions.includes(perm)
 }
 
-/** Django `user.has_perms`: true only if every permission is held. */
-export function accessHasPerms(access: AuthAccess | null | undefined, perms: readonly string[]): boolean {
+/** True only if every permission is held. */
+export function accessHasPerms(access: AuthAccess | null | undefined, perms: readonly KnitPermissionInput[]): boolean {
   return perms.every(perm => accessHasPerm(access, perm))
 }
 
@@ -65,7 +68,7 @@ const APP_LABELS = Symbol.for('knit.appLabels')
 type LabelStore = { [APP_LABELS]?: readonly string[] }
 
 /**
- * Registers the project's app labels (Django: `AppConfig.label`), one or more per layer, from
+ * Registers the project's app labels, one or more per layer, from
  * `knit: { app }` or the layer name. Done at startup on the server and in the browser; the build
  * checks that every table is named `<label>_<model>`.
  */
@@ -90,13 +93,13 @@ export function modelIdentity(tableName: string): { app: string, model: string }
   return rest.length ? { app: prefix!, model: rest.join('_') } : { app: 'general', model: tableName }
 }
 
-/** `('blog_post', 'change')` → `blog.change_post` (Django: `<app_label>.<action>_<model>`). */
+/** `('blog_post', 'change')` → `blog.change_post`. */
 export function modelPermission(tableName: string, action: ModelAction): string {
   const { app, model } = modelIdentity(tableName)
   return `${app}.${action}_${model}`
 }
 
-/** Django admin semantics: `change` implies `view`. */
+/** The user's access to one admin model; `change` implies `view`. */
 export function adminModelAccess(access: AuthAccess | null | undefined, tableName: string): AdminModelAccess {
   const has = (action: ModelAction): boolean => accessHasPerm(access, modelPermission(tableName, action))
   const change = has('change')

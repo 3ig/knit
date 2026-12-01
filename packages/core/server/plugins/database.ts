@@ -4,7 +4,7 @@
  * next start, which e.g. advances serial sequences by 32.
  */
 export default defineNitroPlugin((nitroApp) => {
-  useFrameworkReady().catch((error: unknown) => {
+  useKnitReady().catch((error: unknown) => {
     useLogger('db').withError(error).error('Database startup failed')
   })
   nitroApp.hooks.hook('close', async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { GroupDetail, PermissionInfo } from '#framework/auth-types'
+import type { GroupDetail, PermissionInfo } from '#knit/auth-types'
 
 definePageMeta({ layout: 'admin' })
 
@@ -10,8 +10,8 @@ const { can, fetchSession } = useAuth()
 const id = computed(() => String(route.params['id']))
 
 const [{ data: group, error, refresh }, { data: permissions }] = await Promise.all([
-  useFetch<GroupDetail>(() => `/api/_framework/auth/groups/${id.value}`),
-  useFetch<PermissionInfo[]>('/api/_framework/auth/permissions'),
+  useFetch<GroupDetail>(() => `/api/_knit/auth/groups/${id.value}`),
+  useFetch<PermissionInfo[]>('/api/_knit/auth/permissions'),
 ])
 useHead({ title: () => group.value?.name ?? t('knit.auth.group.fallbackTitle') })
 
@@ -34,7 +34,7 @@ const saving = ref(false)
 async function save(): Promise<void> {
   saving.value = true
   try {
-    await $fetch(`/api/_framework/auth/groups/${id.value}` as string, {
+    await $fetch(`/api/_knit/auth/groups/${id.value}` as string, {
       method: 'PUT',
       body: { name: name.value.trim(), permissionIds: selected.value },
     })

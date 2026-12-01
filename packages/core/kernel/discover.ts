@@ -25,7 +25,7 @@ export interface DiscoveredSchema {
   /** Absolute path to the layer's `server/database/schema.ts`. */
   schemaPath: string
   /**
-   * App label(s) (Django: `AppConfig.label`): table names start with `<label>_`, and permissions
+   * App label(s): table names start with `<label>_`, and permissions
    * are `<label>.<action>_<model>`. From `knit: { app }`, else the layer name in snake_case.
    */
   apps: string[]
@@ -75,8 +75,8 @@ function toIdentifier(name: string, index: number): string {
  * Scans Nuxt layers for `server/database/schema.ts`.
  *
  * Nuxt orders `_layers` as [app, ...extends (in declared order, each followed by its own
- * extends)]. We move the consuming app to the end so the result reads like Django's
- * INSTALLED_APPS: `@knit-framework/core` first, then feature layers, then the project itself.
+ * extends)]. We move the consuming app to the end so the result is in install
+ * order: `@knit-framework/core` first, then feature layers, then the project itself.
  */
 export function discoverLayerSchemas(layers: readonly LayerLike[]): DiscoveredSchema[] {
   const seen = new Set<string>()
@@ -95,7 +95,7 @@ export function discoverLayerSchemas(layers: readonly LayerLike[]): DiscoveredSc
     found.push({ layer: name, identifier: toIdentifier(name, found.length), rootDir, schemaPath, apps: layerAppLabels(layer) })
   }
 
-  // Two apps with one label would share permissions and admin groups (Django: duplicate labels).
+  // Two apps with one label would share permissions and admin groups.
   const owners = new Map<string, string>()
   for (const s of found) {
     for (const label of s.apps) {
@@ -112,13 +112,18 @@ export function discoverLayerSchemas(layers: readonly LayerLike[]): DiscoveredSc
   return found
 }
 
-/** Every app label of the project, in INSTALLED_APPS order. */
+/** Every app label of the project, in install order. */
 export function appLabelsOf(schemas: readonly DiscoveredSchema[]): string[] {
   return schemas.flatMap(s => s.apps)
 }
 
+/** The labels as a TypeScript union of string literals (`'auth' | 'blog'`); `string` without labels. */
+export function renderLabelUnion(labels: readonly string[]): string {
+  return labels.length ? [...new Set(labels)].map(label => JSON.stringify(label)).join(' | ') : 'string'
+}
+
 /**
- * The `#framework/apps` module: registers the app labels when it is evaluated. The schema and
+ * The `#knit/apps` module: registers the app labels when it is evaluated. The schema and
  * admin barrels import it first, so labels are known before any `admin.ts` registers a model.
  */
 export function renderAppsModule(labels: readonly string[], authTypesPath: string): string {
@@ -155,7 +160,7 @@ export function renderSchemaBarrel(
   lines.push('')
   for (const s of schemas) lines.push(`import * as ${s.identifier} from ${JSON.stringify(toImportPath(s.schemaPath))}`)
   lines.push('')
-  lines.push('/** Each layer\'s schema module, keyed by layer name (Django: app label -> models). */')
+  lines.push('/** Each layer\'s schema module, keyed by layer name. */')
   lines.push('export const schemasByLayer = {')
   for (const s of schemas) lines.push(`  ${JSON.stringify(s.layer)}: ${s.identifier},`)
   lines.push('}')
@@ -166,7 +171,7 @@ export function renderSchemaBarrel(
   lines.push(' * Flat merged schema (tables, relations, enums) — what Drizzle receives. `checkLayerSchemas`')
   lines.push(' * fails loudly when two layers export the same name or table, or a table lacks its app prefix.')
   lines.push(' */')
-  lines.push('export const frameworkSchema = checkLayerSchemas([')
+  lines.push('export const knitSchema = checkLayerSchemas([')
   for (const s of schemas) lines.push(`  { layer: ${JSON.stringify(s.layer)}, apps: ${JSON.stringify(s.apps)}, module: ${s.identifier} },`)
   lines.push('], {')
   for (const s of schemas) lines.push(`  ...${s.identifier},`)
@@ -183,7 +188,7 @@ export interface DiscoveredAdmin {
 
 export const ADMIN_FILENAME = 'admin.ts'
 
-/** Finds each layer's root-level `admin.ts` (Django: `<app>/admin.py`), in INSTALLED_APPS order. */
+/** Finds each layer's root-level `admin.ts`, in install order. */
 export function discoverLayerAdmins(layers: readonly LayerLike[]): DiscoveredAdmin[] {
   const ordered = layers.length > 1 ? [...layers.slice(1), layers[0]!] : [...layers]
   const seen = new Set<string>()

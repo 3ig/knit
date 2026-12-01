@@ -105,7 +105,7 @@ export interface WorkerOptions {
   concurrency?: number
   /** Also run the cron scheduler (default true). */
   schedule?: boolean
-  /** Exit once the queue is empty instead of polling (Django-style "burst" mode). */
+  /** Exit once the queue is empty instead of polling ("burst" mode). */
   burst?: boolean
   /** Abort to stop gracefully: running tasks finish, no new ones are claimed. */
   signal?: AbortSignal

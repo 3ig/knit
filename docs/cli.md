@@ -1,6 +1,6 @@
 # `manage` CLI
 
-Every `pnpm manage` command (Django's `manage.py`), seeds and custom per-app commands.
+Every `pnpm manage` command, seeds and custom per-app commands.
 
 ## Scripts
 
@@ -8,42 +8,67 @@ Every `pnpm manage` command (Django's `manage.py`), seeds and custom per-app com
 pnpm dev          # dev server for apps/web (applies migrations, prints the admin URL)
 pnpm build        # production build
 pnpm typecheck    # typecheck every package (and the tests)
+pnpm lint         # ESLint across the project (set up by `pnpm create knit`)
 pnpm test         # unit + e2e tests
 pnpm check        # project health check
-pnpm manage …     # management commands
+pnpm manage …     # management commands (the `knit` command; `pnpm manage --version` prints its version)
 ```
+
+## Apps and files
 
 | Command | Description |
 | --- | --- |
-| `pnpm manage startapp <name> [--no-install]` | Scaffold a new layer and add it to `extends` |
+| `pnpm manage startapp <name> [--minimal] [--no-install] [--json]` | Scaffold a new app in `layers/<name>/` and add it to `extends`. See [what it writes](#what-startapp-writes) |
+| `pnpm manage generate <kind> <app> <name> [--table <export>] [--resource <slug>] [--json]` (alias `g`) | Add one file to an existing app. See [generate](#generate) |
+
+## Migrations
+
+| Command | Description |
+| --- | --- |
 | `pnpm manage makemigrations [--name <n>] [--empty]` | Compare all layer schemas with existing migrations and write new SQL (drizzle-kit generate). Refuses schemas the server would reject |
 | `pnpm manage makemigrations --check` | Write nothing; exit 1 if the schema has changes without a migration. Put it in CI |
 | `pnpm manage makemigrations --dry-run` | Write nothing; print the SQL that would be generated |
 | `pnpm manage migrate` | Apply pending migrations in one transaction (locked on Postgres, so it can't race a starting server). With PGlite and `pnpm dev` running, the dev server applies them |
 | `pnpm manage migrate --plan` | List pending migrations and their statements; apply nothing |
 | `pnpm manage showmigrations` | List migrations: `[X]` applied, `[ ]` pending (works while `pnpm dev` runs) |
-| `pnpm manage removemigration [name] [--force]` | Delete the newest migration (SQL, snapshot, journal entry) if it isn't applied: the undo for `makemigrations`. Migrations only go forward once applied |
-| `pnpm manage createsuperuser [--email] [--name] [--noinput]` | Create an admin user. With `--noinput`, the password comes from `FRAMEWORK_SUPERUSER_PASSWORD` |
-| `pnpm manage changepassword <email> [--noinput]` | Set a user's password and sign them out everywhere. With `--noinput`, the password comes from `FRAMEWORK_NEW_PASSWORD` |
-| `pnpm manage sendtestemail <to>[,<to>…] [--mailer]` | Send a test email through the configured mailer |
-| `pnpm manage shell` | A REPL with `db`, every table and the Drizzle operators preloaded. Top-level `await` works |
-| `pnpm manage test [--unit\|--e2e\|--watch] [vitest args]` (or `pnpm test`) | Run the test suite with Vitest |
 | `pnpm manage sqlmigrate <name>` | Print a migration's SQL (`0000_initial` or just `0000`) |
+| `pnpm manage removemigration [name] [--force]` | Delete the newest migration (SQL, snapshot, journal entry) if it isn't applied: the undo for `makemigrations`. Migrations only go forward once applied |
+| `pnpm manage inspectdb <layer> [--out dir]` | Introspect the database into Drizzle code (drizzle-kit pull), written to `<layer>/.inspectdb/` for you to review and move into `schema.ts` |
+
+## Data and users
+
+| Command | Description |
+| --- | --- |
 | `pnpm manage shell` | A REPL with `db`, every table, the Drizzle operators and `useModel` / `signals` / `ValidationError` preloaded. Top-level `await` works |
 | `pnpm manage dbshell [-c <sql>]` | SQL shell for the project database (PGlite or Postgres): `\dt`, `\d <table>`, `\q` |
-| `pnpm manage dumpdata [table…] [-o file] [--indent n]` | Dump rows as a Django-style fixture `[{ model, pk, fields }]`. Select by layer (`example-blog`), SQL name (`blog_post`) or export name (`post`); default: everything |
-| `pnpm manage loaddata <file…>` | Load fixtures: upsert by primary key, tables in foreign-key order, one transaction, sequences reset. Signals and validation are skipped (like Django's raw save) |
-| `pnpm manage flush [--noinput]` | Delete all rows from every table (`TRUNCATE … RESTART IDENTITY CASCADE`). Keeps the schema and migration history |
 | `pnpm manage seed [layer…]` | Run each layer's `server/database/seed.ts`, in layer order |
-| `pnpm manage inspectdb <layer> [--out dir]` | Introspect the database into Drizzle code (drizzle-kit pull), written to `<layer>/.inspectdb/` for you to review and move into `schema.ts` |
-| `pnpm manage <custom>` | Commands from every layer's `commands/*.ts` (see below). They show up in `pnpm manage --help` |
-| `pnpm manage describe [--json]` | The whole project: apps and labels, models (columns, foreign keys, relations), admin, resources and permissions, tasks, channels, pages, API routes, commands, migrations. `--json` for tools and agents (use `pnpm -s` to keep pnpm's banner out) |
-| `pnpm -s manage mcp` | MCP server (stdio) for coding agents: `knit_describe`, `knit_model`, `knit_check`, `knit_migrations`, `knit_pending_migration_sql`, `knit_sqlmigrate`, `knit_docs`. See [Working with AI agents](ai-agents.md) |
-| `pnpm manage check` (or `pnpm check`) | Health check (`--json` for tools): Node version, layers (and folders in `layers/` missing from `extends`), schema clashes and app prefixes, admin field names (with "did you mean"), `app.vue`, secret, pending migrations, admin user |
+| `pnpm manage dumpdata [table…] [-o file] [--indent n]` | Dump rows as a JSON fixture `[{ model, pk, fields }]`. Select by layer (`example-blog`), SQL name (`blog_post`) or export name (`post`); default: everything |
+| `pnpm manage loaddata <file…>` | Load fixtures: upsert by primary key, tables in foreign-key order, one transaction, sequences reset. Signals and validation are skipped: rows are written as they are in the file |
+| `pnpm manage flush [--no-input]` | Delete all rows from every table (`TRUNCATE … RESTART IDENTITY CASCADE`), after asking. Keeps the schema and migration history |
+| `pnpm manage createsuperuser [--email] [--name] [--no-input]` | Create an admin user. With `--no-input`, the password comes from `KNIT_SUPERUSER_PASSWORD` |
+| `pnpm manage changepassword <email> [--no-input]` | Set a user's password and sign them out everywhere. With `--no-input`, the password comes from `KNIT_NEW_PASSWORD` |
+| `pnpm manage sendtestemail <to>[,<to>…] [--mailer]` | Send a test email through the configured mailer |
+
+## Inspecting the project
+
+| Command | Description |
+| --- | --- |
+| `pnpm manage check` (or `pnpm check`) | Health check: Node version, layers (and folders in `layers/` missing from `extends`), schema clashes and app prefixes, admin field names (with "did you mean"), Knit package versions, names left over from before 0.4, `app.vue`, secret, pending migrations, admin user |
 | `pnpm manage check --deploy` | Adds production checks: secret, HTTPS URL, CSP/CSRF/HSTS, setup wizard, auto-migrate, mail, tasks, storage |
+| `pnpm manage describe [--section <name>] [--no-migrations]` | The whole project: apps and labels, models (columns, foreign keys, relations), admin, resources and permissions, tasks, channels, routes, commands, migrations. Sections: `apps`, `models`, `admin`, `resources`, `tasks`, `channels`, `routes`, `commands`, `migrations`, `settings`, `warnings` |
+| `pnpm manage routes [--kind pages\|api\|resources]` | Pages, server API routes and every resource endpoint with its permission |
+| `pnpm manage openapi [-o <file>]` | The OpenAPI 3.1 document of the project's resources, without a running server |
+| `pnpm -s manage mcp [--allow-writes]` | MCP server (stdio) for coding agents. See [Working with AI agents](ai-agents.md) |
+
+## Tasks, cache, tests
+
+| Command | Description |
+| --- | --- |
 | `pnpm manage worker [--concurrency n] [--burst] [--no-schedule]` | Process the database task queue and run scheduled tasks |
 | `pnpm manage runtask [name] [--payload json] [--enqueue]` | Run a task now (or queue it). Without a name, it lists the tasks |
 | `pnpm manage clearcache` | Empty the fs or redis cache |
+| `pnpm manage test [--unit\|--e2e\|--watch] [vitest args]` (or `pnpm test`) | Run the test suite with Vitest |
+| `pnpm manage <custom>` | Commands from every layer's `commands/*.ts` (see below). They show up in `pnpm manage --help` |
 
 Errors print as one readable line. Set `DEBUG=1` to see the stack trace. The CLI loads `apps/web/.env` just like `pnpm dev` does.
 
@@ -54,6 +79,67 @@ knit> await db.select().from(user).where(eq(user.role, 'admin'))
 ```
 
 When piping output (e.g. `dumpdata`), use `pnpm -s manage …` or `--output`, so pnpm's own banner stays out of the file.
+
+## What `startapp` writes
+
+`pnpm manage startapp shop` creates a working app in `layers/shop/`:
+
+| File | What it is |
+| --- | --- |
+| `package.json`, `nuxt.config.ts`, `tsconfig.json` | The layer, with its app label (`knit: { app: 'shop' }`) |
+| `server/database/schema.ts` | A starter model, `shopItem` (table `shop_item`) |
+| `admin.ts` | Its admin screen |
+| `server/resources/shop-items.ts` | A REST API for it: public reads, writes for users with the model's permissions |
+| `app/pages/shop/index.vue` | A page that lists items through that API |
+| `server/database/seed.ts` | Demo rows for `pnpm manage seed` |
+| `commands/shop-stats.ts` | A custom command, `pnpm manage shop-stats` |
+| `test/shop.test.ts` | A test with a test database and a factory |
+| `i18n/locales/en.json` | Model names for the admin |
+| `README.md` | What's in the app and the commands to run |
+
+`--minimal` writes only the config, schema, admin and command. `--no-install` skips adding the app to `extends` and `pnpm install`. Afterwards, run `pnpm manage makemigrations --name shop_initial` and `pnpm manage migrate`; the generated test passes once that migration exists.
+
+## `generate`
+
+`pnpm manage generate <kind> <app> <name>` adds one file to an existing app and never overwrites.
+
+| Kind | Example | Writes |
+| --- | --- | --- |
+| `resource` | `pnpm manage generate resource shop orders --table shopOrder` | `server/resources/orders.ts`: a REST API for that model |
+| `task` | `pnpm manage generate task shop cleanup` | `server/tasks/cleanup.ts`: task `shop.cleanup` |
+| `channel` | `pnpm manage generate channel shop updates` | `server/channels/updates.ts`: channel `shop:updates`, signed-in users only |
+| `command` | `pnpm manage generate command shop shop-report` | `commands/shop-report.ts`: `pnpm manage shop-report` |
+| `test` | `pnpm manage generate test shop orders --table shopOrder` | `test/orders.test.ts` |
+| `page` | `pnpm manage generate page shop orders --table shopOrder` | `app/pages/shop/orders.vue`: lists the model through its resource (`--resource <slug>` picks one). Without `--table`, a plain page |
+
+Names are lowercase letters, digits and single hyphens, starting with a letter. `--table` takes the model's export name in the app's `schema.ts`; for `resource` and `test` it defaults to the app's only model. A wrong name or table fails with the valid choices.
+
+## Output for scripts and agents
+
+Add `--json` and a command prints exactly one JSON document on stdout; anything for humans goes to stderr. Run it as `pnpm -s manage …` so pnpm's banner stays out. Commands exit 0 on success and 1 on failure.
+
+| Command | Output |
+| --- | --- |
+| `describe --json [--section <name>]` | The project document, or `{ <section>: … }`. `format` changes only on breaking changes |
+| `routes --json [--kind <kind>]` | `{ pages, api, resources }`, or only the chosen key |
+| `openapi` | The OpenAPI 3.1 document (always JSON) |
+| `check --json` | `{ results: [{ level, message, hint }], errors, warnings }`; exits 1 when there are errors |
+| `showmigrations --json` | `{ migrations: [{ name, when, applied }], via }`, `via` is `database` or `dev server` |
+| `migrate --json` | `{ applied: [name], via }` |
+| `migrate --plan --json` | `{ pending: [{ name, statements }], via }` |
+| `makemigrations --json` | `{ created, sql }`; `created` is the new file (relative to the repository root) or `null` |
+| `makemigrations --check --json` | `{ changes, sql? }`; exits 1 when there are changes |
+| `makemigrations --dry-run --json` | `{ changes, files: [{ file, sql }] }` |
+| `sqlmigrate <name> --json` | `{ name, statements }` |
+| `removemigration --json` | `{ removed, files }`; `removed` is `null` when there are no migrations |
+| `startapp <name> --json` | `{ app, path, files, installed }` |
+| `generate … --json` | `{ kind, app, files }` |
+| `seed --json` | `{ seeded: [layer] }` |
+| `loaddata <file…> --json` | `{ objects, tables, fixtures }` |
+| `runtask --json` | Without a name: the task list. With a name: the outcome; with `--enqueue`: `{ name, id, enqueued }` |
+| `flush --json`, `createsuperuser --json` | The result as one object. Both need `--no-input` |
+
+**No terminal?** Commands that would ask a question (`flush`, `createsuperuser`, `changepassword`) fail with a message instead of waiting when there is no terminal, for example in CI or under a coding agent. Pass `--no-input` (or `--yes`; `--noinput` still works) and provide passwords through `KNIT_SUPERUSER_PASSWORD` / `KNIT_NEW_PASSWORD`. `makemigrations` fails the same way when drizzle-kit needs to ask whether something was renamed: split the change in two steps.
 
 ## Seeds
 
@@ -72,8 +158,8 @@ export default defineSeed(async ({ db, project, layer }) => {
 
 ## Custom management commands
 
-Every `<layer>/commands/<name>.ts` becomes `pnpm manage <name>` (Django: `management/commands`). `startapp`
-scaffolds one, and `layers/example-blog/commands/publishpost.ts` is a working example.
+Every `<layer>/commands/<name>.ts` becomes `pnpm manage <name>`. `startapp` and `pnpm manage generate command <app> <name>`
+scaffold one, and `layers/example-blog/commands/publishpost.ts` is a working example.
 
 ```ts
 // layers/shop/commands/restock.ts → pnpm manage restock mug
@@ -95,7 +181,7 @@ export default defineManageCommand({
 ```
 
 The command name is the file name. Built-in names can't be overridden. When two layers define the same name, the first
-layer in INSTALLED_APPS order (core, feature layers, the app) wins. Files starting with `_` are ignored.
+layer in `extends` order (core, feature layers, the app) wins. Files starting with `_` are ignored.
 
 Migrations for the whole project live in one folder, `apps/web/server/database/migrations`, because tables in one layer reference tables in another. Commit them.
 

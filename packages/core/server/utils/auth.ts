@@ -1,13 +1,13 @@
 import type { H3Event } from 'h3'
-import { accessCanEnterAdmin, accessHasPerm, accessHasPerms, NO_ACCESS, type AuthAccess } from '../../shared/auth'
+import { accessCanEnterAdmin, accessHasPerm, accessHasPerms, NO_ACCESS, type AuthAccess, type KnitPermissionInput } from '../../shared/auth'
 import { ADMIN_ROLE, createAuth, hasRole, type AuthSession } from '../lib/auth'
 import { userHasPerm, userHasPerms, type PermissionSubject } from '../lib/permissions'
 
-type ServerAuth = ReturnType<typeof createAuth<Framework.Schema>>
+type ServerAuth = ReturnType<typeof createAuth<Knit.Schema>>
 
 let _auth: ServerAuth | undefined
 
-const DEV_SECRET = 'framework-insecure-dev-secret-change-me-0123456789'
+const DEV_SECRET = 'knit-insecure-dev-secret-change-me-0123456789'
 
 /** Singleton BetterAuth instance bound to `useDB()`. */
 export function useServerAuth(): ServerAuth {
@@ -79,10 +79,10 @@ export async function requireAdmin(event: H3Event): Promise<AuthSession> {
   return session
 }
 
-/** Alias of `requireAdmin` (Django: `user.is_superuser`). */
+/** Alias of `requireAdmin`. */
 export const requireSuperuser = requireAdmin
 
-/** Throws 401/403 unless the user is staff or a superuser (Django: `@staff_member_required`). */
+/** Throws 401/403 unless the user is staff or a superuser. */
 export async function requireStaff(event: H3Event): Promise<AuthSession> {
   const session = await requireAuth(event)
   if (!session.access.isStaff) throw createError({ statusCode: 403, statusMessage: 'Staff access required' })
@@ -99,11 +99,11 @@ export async function requireAdminAccess(event: H3Event): Promise<AuthSession> {
 }
 
 /**
- * Throws 401/403 unless the signed-in user holds every given permission
- * (Django: `@permission_required`). Superusers always pass.
+ * Throws 401/403 unless the signed-in user holds every given permission. Superusers always pass.
+ * Model permissions autocomplete (`Knit.Permission`); custom permissions are accepted as strings.
  * @example await requirePermission(event, 'blog.publish_post')
  */
-export async function requirePermission(event: H3Event, perm: string | readonly string[]): Promise<AuthSession> {
+export async function requirePermission(event: H3Event, perm: KnitPermissionInput | readonly KnitPermissionInput[]): Promise<AuthSession> {
   const session = await requireAuth(event)
   const perms = typeof perm === 'string' ? [perm] : perm
   if (!accessHasPerms(session.access, perms)) {
@@ -113,7 +113,7 @@ export async function requirePermission(event: H3Event, perm: string | readonly 
 }
 
 /** For admin-only endpoints: `requireAdminAccess` plus `requirePermission`. */
-export async function requireAdminPermission(event: H3Event, perm: string | readonly string[]): Promise<AuthSession> {
+export async function requireAdminPermission(event: H3Event, perm: KnitPermissionInput | readonly KnitPermissionInput[]): Promise<AuthSession> {
   await requireAdminAccess(event)
   return requirePermission(event, perm)
 }
@@ -125,17 +125,17 @@ function isSession(target: PermissionTarget): target is Pick<AuthSession, 'user'
 }
 
 /**
- * Django `user.has_perm(perm)`. Pass a session (no query; uses `session.access`) or any user row.
+ * True if the user holds the permission. Pass a session (no query; uses `session.access`) or any user row.
  * @example if (await hasPerm(session, 'blog.change_post')) { … }
  */
-export async function hasPerm(target: PermissionTarget | null | undefined, perm: string): Promise<boolean> {
+export async function hasPerm(target: PermissionTarget | null | undefined, perm: KnitPermissionInput): Promise<boolean> {
   if (!target) return false
   if (isSession(target)) return accessHasPerm(target.access, perm)
   return userHasPerm(useDB(), target, perm)
 }
 
-/** Django `user.has_perms(perms)`: every permission must be held. */
-export async function hasPerms(target: PermissionTarget | null | undefined, perms: readonly string[]): Promise<boolean> {
+/** True only if the user holds every permission. */
+export async function hasPerms(target: PermissionTarget | null | undefined, perms: readonly KnitPermissionInput[]): Promise<boolean> {
   if (!target) return false
   if (isSession(target)) return accessHasPerms(target.access, perms)
   return userHasPerms(useDB(), target, perms)

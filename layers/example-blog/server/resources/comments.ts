@@ -1,6 +1,5 @@
 /**
- * Public comments API (DRF: `ModelViewSet` + `IsAuthenticatedOrReadOnly` + an "is owner"
- * object permission + `perform_create`), served at `/api/r/comments`.
+ * Public comments API, served at `/api/r/comments`.
  *
  * - Anyone lists approved comments: `GET /api/r/comments?postId=3`.
  * - Signed-in users comment; the author comes from the session and `approved` is read-only.
@@ -55,7 +54,7 @@ export default defineResource(comment, {
     return data
   },
 
-  // One query for every author on the page (Django: `prefetch_related('author')`).
+  // One query for every author on the page.
   async prefetch(rows, ctx) {
     const ids = [...new Set(rows.map(r => r.authorId))]
     if (!ids.length) return new Map<string, string>()

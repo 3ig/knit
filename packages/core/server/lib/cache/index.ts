@@ -1,5 +1,5 @@
 /**
- * Cache framework (Django `django.core.cache`) over unstorage. Framework-agnostic: Nitro mounts the
+ * Cache framework over unstorage. Framework-agnostic: Nitro mounts the
  * driver at `useStorage('cache')`; `manage clearcache` opens the same driver directly.
  */
 import { createStorage, type Driver, type Storage } from 'unstorage'
@@ -64,11 +64,11 @@ export interface KnitCache {
   delete: (key: string) => Promise<void>
   /** Removes every `useCache()` entry (Nitro's own cache entries are left alone). */
   clear: () => Promise<void>
-  /** Returns the cached value, or computes, stores and returns it (Django `get_or_set`). */
+  /** Returns the cached value, or computes, stores and returns it. */
   getOrSet: <T>(key: string, compute: () => T | Promise<T>, options?: CacheSetOptions) => Promise<T>
 }
 
-/** A Django-style cache API over an unstorage instance. Concurrent misses for a key share one computation. */
+/** A cache API over an unstorage instance. Concurrent misses for a key share one computation. */
 export function createCache(storage: Storage, defaultTtl: number): KnitCache {
   const inflight = new Map<string, Promise<unknown>>()
   const k = (key: string): string => `${CACHE_PREFIX}:${key}`

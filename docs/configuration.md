@@ -11,10 +11,10 @@ Put them in **`apps/web/.env`**: start from the template with `cp apps/web/.env.
 | `NUXT_BETTER_AUTH_SECRET` | insecure dev secret | **Required in production.** At least 32 random characters. |
 | `NUXT_BETTER_AUTH_URL` | from the request | Public base URL, e.g. `https://example.com` |
 | `DATABASE_URL` | — | `postgres://user:pass@host:5432/db` switches from PGlite to a Postgres server (node-postgres), for the app and `manage` |
-| `NUXT_FRAMEWORK_DATA_DIR` | `.data/pglite` | PGlite data directory. Relative paths resolve against the app folder (`apps/web`, or the folder holding a deployed `.output`), for the server and `manage` alike |
-| `NUXT_FRAMEWORK_MIGRATIONS_DIR` | — | Read migrations from this folder at startup instead of the copy bundled into the build |
-| `NUXT_FRAMEWORK_AUTO_MIGRATE` | `dev` | Apply pending migrations at startup: `dev` · `always` · `never` |
-| `NUXT_FRAMEWORK_ALLOW_SETUP` | `dev` | First-admin wizard at `/admin/setup`: `dev` · `always` · `never` |
+| `NUXT_KNIT_DATA_DIR` | `.data/pglite` | PGlite data directory. Relative paths resolve against the app folder (`apps/web`, or the folder holding a deployed `.output`), for the server and `manage` alike |
+| `NUXT_KNIT_MIGRATIONS_DIR` | — | Read migrations from this folder at startup instead of the copy bundled into the build |
+| `NUXT_KNIT_AUTO_MIGRATE` | `dev` | Apply pending migrations at startup: `dev` · `always` · `never` |
+| `NUXT_KNIT_ALLOW_SETUP` | `dev` | First-admin wizard at `/admin/setup`: `dev` · `always` · `never` |
 | `NUXT_BETTER_AUTH_APP_NAME` | `Knit` | Site name in auth emails |
 | `NUXT_BETTER_AUTH_REQUIRE_EMAIL_VERIFICATION` | `false` | Block sign-in until the email is verified |
 | `NUXT_BETTER_AUTH_RATE_LIMIT` | `true` | BetterAuth rate limiting (keyed on the client IP) |
@@ -22,8 +22,8 @@ Put them in **`apps/web/.env`**: start from the template with `cp apps/web/.env.
 | `NUXT_MAIL_MAILER` | `console` (or `smtp` if a URL is set) | `console` · `smtp` · `memory` |
 | `NUXT_MAIL_URL` | — | SMTP connection URL |
 | `NUXT_MAIL_FROM` | `Knit <webmaster@localhost>` | Default sender |
-| `FRAMEWORK_SUPERUSER_PASSWORD` | — | Password for `createsuperuser --noinput` |
-| `FRAMEWORK_NEW_PASSWORD` | — | New password for `changepassword --noinput` |
+| `KNIT_SUPERUSER_PASSWORD` | — | Password for `createsuperuser --noinput` |
+| `KNIT_NEW_PASSWORD` | — | New password for `changepassword --noinput` |
 
 ### Platform
 
@@ -53,14 +53,14 @@ Put them in **`apps/web/.env`**: start from the template with `cp apps/web/.env.
 | `NUXT_KNIT_STORAGE_MAX_SIZE` / `_ALLOWED_TYPES` | 10 MiB / images, PDF, text, CSV, zip | Upload limits (`type/*` wildcards work) |
 | `NUXT_KNIT_STORAGE_S3_ENDPOINT` / `_REGION` / `_BUCKET` / `_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` | — | S3 connection |
 
-Each `NUXT_*` variable maps to a `runtimeConfig` key in `packages/core/nuxt.config.ts` (`NUXT_KNIT_CACHE_TTL` → `runtimeConfig.knit.cache.ttl`), so you can also set defaults in your app's `nuxt.config.ts`.
+Each `NUXT_*` variable maps to a `runtimeConfig` key defined by `@knit-framework/core` (`NUXT_KNIT_CACHE_TTL` → `runtimeConfig.knit.cache.ttl`, `NUXT_KNIT_DATA_DIR` → `runtimeConfig.knit.dataDir`), so you can also set defaults in your app's `nuxt.config.ts`. All of Knit's own settings live under `runtimeConfig.knit`.
 
 ### Project settings
 
 The CLI and the kernel read one block in the root `package.json`:
 
 ```json
-"framework": { "app": "apps/web", "layersDir": "layers", "migrationsDir": "server/database/migrations" }
+"knit": { "app": "apps/web", "layersDir": "layers", "migrationsDir": "server/database/migrations" }
 ```
 
 ### Branding

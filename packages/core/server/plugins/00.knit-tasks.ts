@@ -1,4 +1,4 @@
-import { taskModules } from '#framework/tasks'
+import { taskModules } from '#knit/tasks'
 import {
   configureTasks,
   listTasks,
@@ -41,9 +41,9 @@ export default defineNitroPlugin((nitroApp) => {
     if (tasks.length) tasksLog.info(`${tasks.length} task(s) (${backend} backend): ${tasks.map(t => t.definition.name).join(', ')}`)
   }
 
-  if (backend !== 'database' || !frameworkToggle(config.serverWorker)) return
+  if (backend !== 'database' || !knitToggle(config.serverWorker)) return
   const controller = new AbortController()
-  const worker = useFrameworkReady()
+  const worker = useKnitReady()
     .then(async () => {
       const requeued = await requeueRunningTasks(db())
       if (requeued) tasksLog.info(`Requeued ${requeued} interrupted task(s).`)

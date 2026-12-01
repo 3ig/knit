@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { AdminFieldMeta, AdminRow } from '#framework/admin-types'
+import type { AdminFieldMeta, AdminRow } from '#knit/admin-types'
 
-/** Django `list_editable`: a cell that saves itself with `PATCH /api/_admin/:model/:id`. */
+/** List-editable cell: saves itself with `PATCH /api/_admin/:model/:id`. */
 const props = defineProps<{
   field: AdminFieldMeta
   value: unknown

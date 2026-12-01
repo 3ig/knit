@@ -1,8 +1,9 @@
 #!/usr/bin/env -S npx tsx
 /**
- * `manage` — the framework's equivalent of Django's manage.py.
+ * `knit` — the project's command line (run in projects as `pnpm manage <command>`).
  * Usage: pnpm manage <command> [options]
  */
+import { readFileSync } from 'node:fs'
 import { defineCommand, runMain, type ArgsDef, type CommandDef, type Resolvable, type SubCommandsDef } from 'citty'
 import { consola } from 'consola'
 import { usePrettyTransport } from '@knit-framework/core/logger'
@@ -69,10 +70,18 @@ async function withCustomCommands(): Promise<SubCommandsDef> {
   }
 }
 
+/** The CLI's own version (`knit --version`), read from its package.json. */
+function cliVersion(): string {
+  const pkg: unknown = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  if (typeof pkg === 'object' && pkg !== null && 'version' in pkg && typeof pkg.version === 'string') return pkg.version
+  throw new Error('Could not read the version from @knit-framework/cli\'s package.json.')
+}
+
 const main = defineCommand({
   meta: {
-    name: 'manage',
-    description: 'Knit management commands (Django manage.py equivalent).',
+    name: 'knit',
+    version: cliVersion(),
+    description: 'Knit\'s command line: migrations, apps, checks, data, tasks and tools for coding agents.',
   },
   subCommands: await withCustomCommands(),
 })

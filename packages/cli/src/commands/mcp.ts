@@ -1,25 +1,192 @@
 /**
  * `manage mcp`: a Model Context Protocol server (stdio) that lets coding agents ask the project
- * about itself: models, resources, routes, checks, migrations and Knit's own guides.
+ * about itself: models, resources, routes, the OpenAPI document, checks, migrations and Knit's
+ * own guides.
  *
- * Every tool is read-only and runs the matching `manage … --json` command in a child process, so
- * tools never share module state and nothing but JSON-RPC reaches stdout. Register it with
- * `{ "command": "pnpm", "args": ["-s", "manage", "mcp"] }` (`-s` keeps pnpm's banner off stdout).
+ * - Tools run the matching `manage … --json` command in a child process, so they never share
+ *   module state and nothing but JSON-RPC reaches stdout. Each declares an `outputSchema` and
+ *   returns `structuredContent` next to the same JSON as text.
+ * - The describe document is kept in memory and rebuilt when a file it is made from changes
+ *   (see `describeCacheKey`). Migration status is read fresh every time.
+ * - Resources: `knit://describe`, `knit://docs/{topic}` (every guide) and `knit://agents`
+ *   (the project's AGENTS.md).
+ * - Tools are read-only by default. `manage mcp --allow-writes` adds `knit_makemigrations`,
+ *   `knit_migrate`, `knit_generate` and `knit_startapp`.
+ *
+ * Register it with `{ "command": "pnpm", "args": ["-s", "manage", "mcp"] }` (`-s` keeps pnpm's
+ * banner off stdout).
  */
 import { spawn } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { resolveSettings } from '@knit-framework/core/kernel/settings'
+import { appPaths, resolveSettings } from '@knit-framework/core/kernel/settings'
 import { defineCommand } from 'citty'
-import { basename, dirname, join } from 'pathe'
+import { basename, dirname, join, resolve } from 'pathe'
 import { z } from 'zod'
 
 /** The `knit` bin: it registers tsx itself, so children need no loader flags. */
 const CLI_BIN = fileURLToPath(new URL('../../bin/knit.mjs', import.meta.url))
+// Kept in step with DESCRIBE_SECTIONS and ROUTE_KINDS; importing those modules would load the
+// whole describe machinery into the server process, which only ever runs it in children.
 const SECTIONS = ['apps', 'models', 'admin', 'resources', 'tasks', 'channels', 'routes', 'commands', 'migrations', 'settings', 'warnings'] as const
+const ROUTE_KINDS = ['pages', 'api', 'resources'] as const
+const GENERATE_KINDS = ['resource', 'task', 'channel', 'command', 'test', 'page'] as const
+
+export const READ_TOOLS = [
+  'knit_describe',
+  'knit_model',
+  'knit_resource',
+  'knit_routes',
+  'knit_openapi',
+  'knit_check',
+  'knit_migrations',
+  'knit_migration_plan',
+  'knit_pending_migration_sql',
+  'knit_sqlmigrate',
+  'knit_docs',
+] as const
+export const WRITE_TOOLS = ['knit_makemigrations', 'knit_migrate', 'knit_generate', 'knit_startapp'] as const
+
+type Json = Record<string, unknown>
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** The CLI's own version (the MCP server's version). */
+export function cliVersion(): string {
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version?: string }
+  return pkg.version ?? '0.0.0'
+}
+
+// --- Guides ---------------------------------------------------------------------------------
+
+function coreDocsDir(root: string): string | undefined {
+  try {
+    return join(dirname(createRequire(join(root, 'package.json')).resolve('@knit-framework/core/package.json')), 'docs')
+  }
+  catch {
+    return undefined
+  }
+}
+
+/**
+ * Where Knit's guides are. In the Knit repository they are the sources in `<root>/docs`
+ * (`packages/core/docs` is a copy made when packing). In a project they ship inside
+ * `@knit-framework/core`; the project's own `docs/` folder is never used.
+ */
+export function guidesDir(root: string): string | undefined {
+  const repoDocs = join(root, 'docs')
+  if (existsSync(join(root, 'packages', 'core', 'package.json')) && existsSync(repoDocs)) return repoDocs
+  const core = coreDocsDir(root)
+  return core && existsSync(core) ? core : undefined
+}
+
+/** Guide names (file names without `.md`), sorted. */
+export function listGuides(dir: string | undefined): string[] {
+  if (!dir || !existsSync(dir)) return []
+  return readdirSync(dir).filter(f => f.endsWith('.md')).map(f => basename(f, '.md')).sort()
+}
+
+/** The guide's first heading, or its name. */
+function guideTitle(dir: string, name: string): string {
+  const heading = readFileSync(join(dir, `${name}.md`), 'utf8').split('\n').find(line => line.startsWith('# '))
+  return heading ? heading.slice(2).trim() : name
+}
+
+// --- Describe cache -------------------------------------------------------------------------
+
+const SKIPPED_DIRS = new Set(['node_modules', '.nuxt', '.output', '.data', '.knit', '.git', 'dist'])
+
+export interface DescribeCachePaths {
+  appDir: string
+  layersDir: string
+  migrationsDir: string
+  /** More layer folders (e.g. local layers outside `layersDir`, known from a previous describe). */
+  layerDirs?: readonly string[]
+}
+
+/**
+ * A fingerprint of the files `describe` is built from: the newest modification time and the
+ * number of entries among each layer's `server/**`, `admin.ts`, `nuxt.config.ts`, `commands/**`
+ * and `app/pages/**`, the sibling apps' `nuxt.config.ts`, the app's `.env`, the root
+ * `package.json` and the migrations folder. Folders are counted too, so removing or adding a
+ * file changes it. `node_modules` and build output are skipped.
+ */
+export function describeCacheKey(root: string, paths: DescribeCachePaths): string {
+  let newest = 0
+  let count = 0
+  const seen = new Set<string>()
+  const visit = (path: string, recursive: boolean): void => {
+    if (seen.has(path)) return
+    seen.add(path)
+    const stat = statSync(path, { throwIfNoEntry: false })
+    if (!stat) return
+    count++
+    if (stat.mtimeMs > newest) newest = stat.mtimeMs
+    if (!recursive || !stat.isDirectory()) return
+    for (const entry of readdirSync(path)) {
+      if (!SKIPPED_DIRS.has(entry)) visit(join(path, entry), true)
+    }
+  }
+  const subdirs = (dir: string): string[] => existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory() && !SKIPPED_DIRS.has(e.name)).map(e => join(dir, e.name))
+    : []
+
+  const layerDirs = new Set([paths.appDir, ...subdirs(paths.layersDir), ...(paths.layerDirs ?? [])].map(d => resolve(d)))
+  visit(paths.layersDir, false)
+  for (const dir of layerDirs) {
+    visit(dir, false)
+    visit(join(dir, 'app'), false)
+    visit(join(dir, 'nuxt.config.ts'), false)
+    visit(join(dir, 'admin.ts'), false)
+    visit(join(dir, 'server'), true)
+    visit(join(dir, 'commands'), true)
+    visit(join(dir, 'app', 'pages'), true)
+  }
+  for (const sibling of subdirs(dirname(paths.appDir))) visit(join(sibling, 'nuxt.config.ts'), false)
+  visit(join(paths.appDir, '.env'), false)
+  visit(join(root, 'package.json'), false)
+  visit(paths.migrationsDir, true)
+  return `${newest}:${count}`
+}
+
+/**
+ * Keeps the last loaded value while `key` stays the same. `key` receives the cached value (it
+ * may know more places to look than the first, blind key did).
+ */
+export class KeyedCache<T> {
+  private hit: { key: string, value: T } | undefined
+  private pending: Promise<T> | undefined
+
+  constructor(private readonly key: (value: T | undefined) => string, private readonly load: () => Promise<T>) {}
+
+  get(): Promise<T> {
+    const previous = this.hit
+    const before = this.key(previous?.value)
+    if (previous && previous.key === before) return Promise.resolve(previous.value)
+    this.pending ??= this.load()
+      .then((value) => {
+        // A change while loading may or may not be in `value`: don't keep it past this call.
+        const changedMeanwhile = this.key(previous?.value) !== before
+        this.hit = { key: changedMeanwhile ? '' : this.key(value), value }
+        return value
+      })
+      .finally(() => {
+        this.pending = undefined
+      })
+    return this.pending
+  }
+
+  invalidate(): void {
+    this.hit = undefined
+  }
+}
+
+// --- Running the CLI ------------------------------------------------------------------------
 
 /** Runs `knit <args>` in a child process. */
 function runManage(args: string[], cwd: string): Promise<{ code: number, stdout: string, stderr: string }> {
@@ -44,36 +211,413 @@ function parseJson(stdout: string): unknown {
   return JSON.parse(start >= 0 ? stdout.slice(start) : stdout)
 }
 
-function coreDocsDir(root: string): string | undefined {
+/** A command that did not produce its JSON document. */
+class ManageError extends Error {}
+
+/**
+ * Runs a `--json` command and returns its document. A non-zero exit is an error unless
+ * `allowFailure` (for `check`, whose exit code reports the project's problems, not its own).
+ */
+async function manageJson(args: string[], cwd: string, allowFailure = false): Promise<Json> {
+  const { code, stdout, stderr } = await runManage(args, cwd)
+  const failed = (): ManageError => new ManageError(`pnpm manage ${args.join(' ')} failed (exit ${code}):\n${(stderr || stdout).trim()}`)
+  if (code !== 0 && !allowFailure) throw failed()
+  let value: unknown
   try {
-    return join(dirname(createRequire(join(root, 'package.json')).resolve('@knit-framework/core/package.json')), 'docs')
+    value = parseJson(stdout)
   }
   catch {
-    return undefined
+    throw failed()
   }
+  if (!isRecord(value)) throw failed()
+  return value
 }
 
-type ToolResult = { content: { type: 'text', text: string }[], isError?: boolean }
+type ToolResult = { content: { type: 'text', text: string }[], structuredContent?: Json, isError?: boolean }
 
-const text = (value: unknown): ToolResult => ({
-  content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
+/** Structured content plus the same document as text (for clients that ignore structured output). */
+const ok = (value: Json, text: string = JSON.stringify(value, null, 2)): ToolResult => ({
+  content: [{ type: 'text', text }],
+  structuredContent: value,
 })
 
-async function manageJson(args: string[], cwd: string, allowFailure = false): Promise<ToolResult> {
-  const { code, stdout, stderr } = await runManage(args, cwd)
+const fail = (message: string): ToolResult => ({ content: [{ type: 'text', text: message }], isError: true })
+
+/** Turns a thrown error into an `isError` result, so the agent can read what went wrong. */
+async function attempt(run: () => Promise<ToolResult>): Promise<ToolResult> {
   try {
-    const result = text(parseJson(stdout))
-    return code === 0 || allowFailure ? result : { ...result, isError: true }
+    return await run()
   }
-  catch {
-    return { ...text(`pnpm manage ${args.join(' ')} failed (exit ${code}):\n${(stderr || stdout).trim()}`), isError: true }
+  catch (error) {
+    return fail(error instanceof Error ? error.message : String(error))
   }
 }
 
-async function manageText(args: string[], cwd: string): Promise<ToolResult> {
-  const { code, stdout, stderr } = await runManage(args, cwd)
-  const output = `${stdout}${stderr ? `\n${stderr}` : ''}`.trim()
-  return code === 0 ? text(output) : { ...text(output || `exit ${code}`), isError: true }
+// --- Output schemas (honest about the top level, open below it) -------------------------------
+
+const open = z.looseObject({})
+const openList = z.array(open)
+const names = z.array(z.string())
+
+const modelOutput = z.looseObject({
+  table: z.string(),
+  export: z.string(),
+  layer: z.string(),
+  app: z.string(),
+  model: z.string(),
+  permissions: names,
+  columns: openList,
+  relations: openList,
+  admin: z.string().optional(),
+})
+const routesOutput = z.looseObject({ pages: openList.optional(), api: openList.optional(), resources: openList.optional() })
+const describeOutput = z.looseObject({
+  format: z.number().optional(),
+  knit: open.optional(),
+  paths: open.optional(),
+  database: open.optional(),
+  settings: z.record(z.string(), z.string()).optional(),
+  apps: openList.optional(),
+  models: z.array(modelOutput).optional(),
+  admin: openList.optional(),
+  resources: openList.optional(),
+  tasks: openList.optional(),
+  channels: openList.optional(),
+  routes: routesOutput.optional(),
+  commands: openList.optional(),
+  migrations: openList.nullable().optional().describe('null when the database (or the dev server) cannot be reached'),
+  warnings: names.optional(),
+})
+const resourceOutput = z.looseObject({
+  slug: z.string(),
+  table: z.string(),
+  url: z.string(),
+  fields: names,
+  writable: names,
+  permissions: z.record(z.string(), z.string()),
+  filterFields: names,
+  searchFields: names,
+  endpoints: z.array(z.looseObject({ method: z.string(), path: z.string(), action: z.string(), permission: z.string().optional() })),
+})
+const openApiOutput = z.looseObject({ openapi: z.string(), info: open, paths: z.record(z.string(), z.unknown()) })
+const checkOutput = z.looseObject({
+  results: z.array(z.looseObject({ level: z.enum(['ok', 'warn', 'error']), message: z.string(), hint: z.string().optional() })),
+  errors: z.number(),
+  warnings: z.number(),
+})
+const migrationsOutput = z.looseObject({ migrations: z.array(z.looseObject({ name: z.string(), applied: z.boolean() })), via: z.string() })
+const migrationSqlOutput = z.looseObject({ name: z.string(), statements: names })
+const migrationPlanOutput = z.looseObject({ pending: z.array(migrationSqlOutput), via: z.string() })
+const pendingSqlOutput = z.looseObject({ changes: z.boolean(), files: z.array(z.looseObject({ file: z.string(), sql: z.string() })) })
+const docsOutput = z.looseObject({
+  guides: names.optional(),
+  hint: z.string().optional(),
+  topic: z.string().optional(),
+  markdown: z.string().optional(),
+})
+const makemigrationsOutput = z.looseObject({ created: z.string().nullable(), sql: z.string().nullable() })
+const migrateOutput = z.looseObject({ applied: names, via: z.string() })
+
+/** A name passed to a child command as one argument: never a flag. */
+const argument = (description: string): z.ZodString => z.string().regex(/^[\w.][\w.-]*$/, 'letters, digits, "_", "-" and "." only; must not start with "-"').describe(description)
+/** Like `argument`, for names that may be nested (`reports/monthly`). */
+const pathArgument = (description: string): z.ZodString => z.string().regex(/^[\w.[][\w.[\]/-]*$/, 'a name or nested/name; must not start with "-" or "/"').describe(description)
+
+// --- The server -----------------------------------------------------------------------------
+
+export interface McpOptions {
+  /** Register the tools that change the project (`knit_makemigrations`, `knit_migrate`, `knit_generate`, `knit_startapp`). */
+  allowWrites: boolean
+}
+
+export function createKnitMcpServer(root: string, options: McpOptions): McpServer {
+  const settings = resolveSettings(root)
+  if (!settings) throw new Error('Run `manage mcp` inside a Knit project.')
+  const appDir = resolve(root, settings.settings.app)
+  const layersDir = resolve(root, settings.settings.layersDir)
+  const { migrationsDir } = appPaths(appDir, settings.settings)
+
+  const docsDir = guidesDir(root)
+  const guides = listGuides(docsDir)
+  const readGuide = (topic: string): { name: string, markdown: string } | undefined => {
+    const wanted = topic.replace(/\.md$/, '').toLowerCase()
+    const name = guides.find(g => g.toLowerCase() === wanted)
+    return name && docsDir ? { name, markdown: readFileSync(join(docsDir, `${name}.md`), 'utf8') } : undefined
+  }
+
+  /** Local layer folders named by a describe document (installed layers are named by package). */
+  const layerDirsOf = (doc: Json | undefined): string[] => {
+    const apps = Array.isArray(doc?.['apps']) ? doc['apps'] as unknown[] : []
+    return apps
+      .map(app => (isRecord(app) && typeof app['path'] === 'string' ? resolve(root, app['path']) : ''))
+      .filter(dir => dir && existsSync(join(dir, 'nuxt.config.ts')))
+  }
+  const cacheKey = (doc: Json | undefined): string => describeCacheKey(root, { appDir, layersDir, migrationsDir, layerDirs: layerDirsOf(doc) })
+  // Everything but migration status, which changes without any file changing.
+  const describeCache = new KeyedCache<Json>(cacheKey, () => manageJson(['describe', '--json', '--no-migrations'], root))
+  const openApiCache = new KeyedCache<Json>(() => cacheKey(undefined), () => manageJson(['openapi'], root))
+
+  /** The describe document; `migrations` adds the current status (or a warning, like `describe`). */
+  async function describe(migrations: boolean): Promise<Json> {
+    const base = await describeCache.get()
+    if (!migrations) return base
+    const { warnings, ...rest } = base
+    const known = Array.isArray(warnings) ? warnings as unknown[] : []
+    try {
+      const status = await manageJson(['showmigrations', '--json'], root)
+      const list = Array.isArray(status['migrations']) ? status['migrations'] as unknown[] : []
+      return {
+        ...rest,
+        migrations: list.filter(isRecord).map(m => ({ name: m['name'], applied: m['applied'] })),
+        warnings: known,
+      }
+    }
+    catch (error) {
+      const reason = (error instanceof Error ? error.message : String(error)).split('\n').filter(Boolean).at(-1) ?? ''
+      return { ...rest, warnings: [...known, `Migration status unavailable: ${reason}`] }
+    }
+  }
+
+  const list = (doc: Json, key: string): Json[] => (Array.isArray(doc[key]) ? (doc[key] as unknown[]).filter(isRecord) : [])
+
+  const server = new McpServer(
+    { name: 'knit', version: cliVersion() },
+    {
+      instructions: [
+        'Knit is a batteries-included full-stack TypeScript framework on Nuxt: layers are apps, Drizzle tables are models,',
+        'the admin is generated, `pnpm manage` is the CLI. Start with knit_describe to learn the project',
+        '(models with columns and relations, resources with permissions, routes, tasks); knit_model, knit_resource and',
+        'knit_routes return one part of it, knit_openapi the REST contract. knit_docs has the how-to guides (also',
+        'readable as knit://docs/{topic}), knit://agents the project\'s AGENTS.md. Run knit_check after changes, and',
+        'knit_migration_plan to see what `migrate` would apply.',
+        options.allowWrites
+          ? 'Write tools are enabled: knit_generate and knit_startapp scaffold files, knit_makemigrations writes a migration'
+          + ' for the current schema and knit_migrate applies pending migrations. Edit everything else with your editor.'
+          : 'All tools are read-only; make changes with your editor and the CLI (`pnpm manage makemigrations`,'
+            + ' `pnpm manage migrate`). Starting the server with `pnpm manage mcp --allow-writes` adds write tools.',
+      ].join(' '),
+    },
+  )
+  const readOnly = { readOnlyHint: true, openWorldHint: false }
+  const writes = { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+
+  // --- Read tools ---
+
+  server.registerTool('knit_describe', {
+    title: 'Describe the project',
+    description: 'Apps (layers) with app labels, models (tables, columns, foreign keys, relations usable in `with`), admin registrations, '
+      + 'resources (REST URLs, fields, permission rules), tasks, realtime channels, pages, API routes and resource endpoints, manage commands and migration status. '
+      + 'Pass `section` to get one part only.',
+    inputSchema: { section: z.enum(SECTIONS).optional().describe('Return only this part of the description') },
+    outputSchema: describeOutput,
+    annotations: readOnly,
+  }, ({ section }) => attempt(async () => {
+    const full = await describe(section === undefined || section === 'migrations' || section === 'warnings')
+    return ok(section ? { [section]: full[section] ?? null } : full)
+  }))
+
+  server.registerTool('knit_model', {
+    title: 'One model',
+    description: 'Columns, foreign keys, relations, permissions and admin slug of one model, by export name (`post`), table (`blog_post`) or admin slug.',
+    inputSchema: { name: z.string().describe('Export name, SQL table name or admin slug') },
+    outputSchema: modelOutput,
+    annotations: readOnly,
+  }, ({ name }) => attempt(async () => {
+    const models = list(await describe(false), 'models')
+    const model = models.find(m => m['export'] === name || m['table'] === name || m['admin'] === name)
+    return model ? ok(model) : fail(`No model "${name}". Known: ${models.map(m => String(m['export'])).join(', ')}`)
+  }))
+
+  server.registerTool('knit_resource', {
+    title: 'One resource',
+    description: 'One REST resource (`defineResource`) by slug or table: visible fields, writable fields, the permission rule of each action, '
+      + 'filter and search fields, and its endpoints with methods.',
+    inputSchema: { slug: z.string().describe('Resource slug (`posts`) or SQL table name (`blog_post`)') },
+    outputSchema: resourceOutput,
+    annotations: readOnly,
+  }, ({ slug }) => attempt(async () => {
+    const doc = await describe(false)
+    const resources = list(doc, 'resources')
+    const resource = resources.find(r => r['slug'] === slug) ?? resources.find(r => r['table'] === slug)
+    if (!resource) return fail(`No resource "${slug}". Known: ${resources.map(r => String(r['slug'])).join(', ') || '(none)'}`)
+    const routes = isRecord(doc['routes']) ? list(doc['routes'], 'resources') : []
+    const endpoints = routes
+      .filter(r => r['resource'] === resource['slug'])
+      .map(({ resource: _slug, ...endpoint }) => endpoint)
+    return ok({ ...resource, endpoints })
+  }))
+
+  server.registerTool('knit_routes', {
+    title: 'Routes',
+    description: 'Pages (path, file, layer), server API routes (method, path, file) and resource endpoints (method, path, action, permission). '
+      + 'Pass `kind` to get one list.',
+    inputSchema: { kind: z.enum(ROUTE_KINDS).optional().describe('Only pages, api or resources') },
+    outputSchema: routesOutput,
+    annotations: readOnly,
+  }, ({ kind }) => attempt(async () => {
+    const doc = await describe(false)
+    const routes = isRecord(doc['routes']) ? doc['routes'] : {}
+    return ok(kind ? { [kind]: routes[kind] ?? [] } : routes)
+  }))
+
+  server.registerTool('knit_openapi', {
+    title: 'OpenAPI document',
+    description: 'The OpenAPI 3.1 document of the project\'s resources (what `<prefix>/openapi.json` serves): paths, parameters, '
+      + 'request and response schemas, and each operation\'s permission in `x-knit-permission`. No running server needed.',
+    outputSchema: openApiOutput,
+    annotations: readOnly,
+  }, () => attempt(async () => ok(await openApiCache.get())))
+
+  server.registerTool('knit_check', {
+    title: 'Check the project',
+    description: 'Runs `pnpm manage check`: schema clashes and app prefixes, admin field names, layers missing from extends, '
+      + 'pending migrations, admin user. `deploy: true` adds production settings checks. Run it after changes.',
+    inputSchema: { deploy: z.boolean().optional().describe('Also check production settings') },
+    outputSchema: checkOutput,
+    annotations: readOnly,
+  }, ({ deploy }) => attempt(async () => ok(await manageJson(['check', '--json', ...(deploy ? ['--deploy'] : [])], root, true))))
+
+  server.registerTool('knit_migrations', {
+    title: 'Migration status',
+    description: 'Every migration and whether it is applied (works while `pnpm dev` runs).',
+    outputSchema: migrationsOutput,
+    annotations: readOnly,
+  }, () => attempt(async () => ok(await manageJson(['showmigrations', '--json'], root))))
+
+  server.registerTool('knit_migration_plan', {
+    title: 'Pending migrations',
+    description: 'The migrations `pnpm manage migrate` would apply, in order, each with its SQL statements. Applies nothing.',
+    outputSchema: migrationPlanOutput,
+    annotations: readOnly,
+  }, () => attempt(async () => ok(await manageJson(['migrate', '--plan', '--json'], root))))
+
+  server.registerTool('knit_pending_migration_sql', {
+    title: 'Preview makemigrations',
+    description: 'The SQL `pnpm manage makemigrations` would generate for the current schema, without writing anything. '
+      + '`changes` is false (and `files` empty) when the migrations match the schema.',
+    outputSchema: pendingSqlOutput,
+    annotations: readOnly,
+  }, () => attempt(async () => ok(await manageJson(['makemigrations', '--dry-run', '--json'], root))))
+
+  server.registerTool('knit_sqlmigrate', {
+    title: 'SQL of a migration',
+    description: 'The SQL statements of one migration, by name or number (`0003`).',
+    inputSchema: { name: argument('Migration name or number, e.g. 0003') },
+    outputSchema: migrationSqlOutput,
+    annotations: readOnly,
+  }, ({ name }) => attempt(async () => ok(await manageJson(['sqlmigrate', name, '--json'], root))))
+
+  server.registerTool('knit_docs', {
+    title: 'Knit guides',
+    description: `Knit's guides (Markdown). Without \`topic\`, lists them. Topics: ${guides.join(', ')}.`,
+    inputSchema: { topic: z.string().optional().describe('Guide name, e.g. models, admin, resources, testing') },
+    outputSchema: docsOutput,
+    annotations: readOnly,
+  }, ({ topic }) => attempt(async () => {
+    if (!topic) return ok({ guides, hint: 'Call knit_docs with a topic, e.g. { "topic": "models" }.' })
+    const guide = readGuide(topic)
+    if (!guide) return fail(`No guide "${topic}". Guides: ${guides.join(', ')}`)
+    // The text is the guide itself: Markdown reads better than Markdown inside a JSON string.
+    return ok({ topic: guide.name, markdown: guide.markdown }, guide.markdown)
+  }))
+
+  // --- Write tools (opt-in) ---
+
+  if (options.allowWrites) {
+    const afterWrite = async (run: () => Promise<Json>): Promise<ToolResult> => attempt(async () => {
+      try {
+        return ok(await run())
+      }
+      finally {
+        describeCache.invalidate()
+        openApiCache.invalidate()
+      }
+    })
+
+    server.registerTool('knit_makemigrations', {
+      title: 'Write a migration',
+      description: 'Runs `pnpm manage makemigrations`: writes one migration for the difference between the schema and the existing migrations. '
+        + '`created` is null when there is nothing to do. Preview first with knit_pending_migration_sql; undo an unapplied one with `pnpm manage removemigration`. '
+        + 'A renamed column or table cannot be answered here: split the change (add, migrate, then remove).',
+      inputSchema: { name: argument('Migration name, e.g. add_post_tags').optional() },
+      outputSchema: makemigrationsOutput,
+      annotations: writes,
+    }, ({ name }) => afterWrite(() => manageJson(['makemigrations', ...(name ? ['--name', name] : []), '--json'], root)))
+
+    server.registerTool('knit_migrate', {
+      title: 'Apply migrations',
+      description: 'Runs `pnpm manage migrate`: applies the pending migrations in one transaction (through `pnpm dev` when it is running). '
+        + 'See what would run with knit_migration_plan.',
+      outputSchema: migrateOutput,
+      annotations: writes,
+    }, () => afterWrite(() => manageJson(['migrate', '--json'], root)))
+
+    server.registerTool('knit_generate', {
+      title: 'Generate a file',
+      description: 'Runs `pnpm manage generate <kind> <app> <name>`: scaffolds a resource, task, channel, command, test or page in an app (layer). '
+        + 'Never overwrites existing files. A running `pnpm dev` picks the new file up by itself.',
+      inputSchema: {
+        kind: z.enum(GENERATE_KINDS).describe('What to scaffold'),
+        app: argument('The app (layer folder name), e.g. blog'),
+        name: pathArgument('Name of the new resource, task, channel, command, test or page'),
+        table: argument('For a resource: the export name of its table in the app\'s schema.ts').optional(),
+      },
+      outputSchema: open,
+      annotations: writes,
+    }, ({ kind, app, name, table }) => afterWrite(() => manageJson(['generate', kind, app, name, ...(table ? ['--table', table] : []), '--json'], root)))
+
+    server.registerTool('knit_startapp', {
+      title: 'Create an app',
+      description: 'Runs `pnpm manage startapp <name>`: scaffolds a new app (layer) and adds it to the app\'s `extends`. A running `pnpm dev` restarts itself and picks it up.',
+      inputSchema: { name: argument('App name, e.g. shop') },
+      outputSchema: open,
+      annotations: writes,
+    }, ({ name }) => afterWrite(() => manageJson(['startapp', name, '--json'], root)))
+  }
+
+  // --- Resources ---
+
+  server.registerResource('describe', 'knit://describe', {
+    title: 'Project description',
+    description: 'The full `pnpm manage describe --json` document: apps, models, admin, resources, tasks, channels, routes, commands, migrations.',
+    mimeType: 'application/json',
+  }, async uri => ({
+    contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(await describe(true), null, 2) }],
+  }))
+
+  server.registerResource('docs', new ResourceTemplate('knit://docs/{topic}', {
+    list: () => ({
+      resources: guides.map(name => ({
+        uri: `knit://docs/${name}`,
+        name: `docs/${name}`,
+        title: docsDir ? guideTitle(docsDir, name) : name,
+        mimeType: 'text/markdown',
+      })),
+    }),
+    complete: { topic: value => guides.filter(g => g.startsWith(value.toLowerCase())) },
+  }), {
+    title: 'Knit guides',
+    description: 'One of Knit\'s guides, by name (the same text knit_docs returns).',
+    mimeType: 'text/markdown',
+  }, (uri, variables) => {
+    const topic = variables['topic']
+    const guide = readGuide(decodeURIComponent(Array.isArray(topic) ? (topic[0] ?? '') : (topic ?? '')))
+    if (!guide) throw new Error(`No guide at ${uri.href}. Guides: ${guides.join(', ')}`)
+    return { contents: [{ uri: uri.href, mimeType: 'text/markdown', text: guide.markdown }] }
+  })
+
+  const agentsFile = join(root, 'AGENTS.md')
+  if (existsSync(agentsFile)) {
+    server.registerResource('agents', 'knit://agents', {
+      title: 'AGENTS.md',
+      description: 'The project\'s own instructions for coding agents (AGENTS.md at the project root).',
+      mimeType: 'text/markdown',
+    }, uri => ({
+      contents: [{ uri: uri.href, mimeType: 'text/markdown', text: readFileSync(agentsFile, 'utf8') }],
+    }))
+  }
+
+  return server
 }
 
 export default defineCommand({
@@ -81,98 +625,17 @@ export default defineCommand({
     name: 'mcp',
     description: 'Run a Model Context Protocol server (stdio) that describes this project to coding agents.',
   },
-  async run() {
+  args: {
+    'allow-writes': {
+      type: 'boolean',
+      description: 'Also offer tools that change the project: knit_makemigrations, knit_migrate, knit_generate, knit_startapp',
+      default: false,
+    },
+  },
+  async run({ args }) {
     const settings = resolveSettings(process.cwd())
     if (!settings) throw new Error('Run `manage mcp` inside a Knit project.')
-    const root = settings.root
-    // The Knit repo has docs/ at its root; projects get the guides inside @knit-framework/core.
-    const docsDir = [join(root, 'docs'), coreDocsDir(root)].find(d => d && existsSync(d)) ?? join(root, 'docs')
-    const guides = existsSync(docsDir) ? readdirSync(docsDir).filter(f => f.endsWith('.md')).map(f => basename(f, '.md')).sort() : []
-
-    const server = new McpServer(
-      { name: 'knit', version: '1.0.0' },
-      {
-        instructions: [
-          'Knit is a Django-inspired TypeScript framework on Nuxt: layers are apps, Drizzle tables are models,',
-          'the admin is generated, `pnpm manage` is the CLI. Start with knit_describe to learn the project',
-          '(models with columns and relations, resources with permissions, routes, tasks), knit_docs for',
-          'how-to guides, and knit_check after changes. All tools are read-only; make changes with your',
-          'editor and the CLI (`pnpm manage makemigrations`, `pnpm manage migrate`).',
-        ].join(' '),
-      },
-    )
-    const readOnly = { readOnlyHint: true, openWorldHint: false }
-
-    server.registerTool('knit_describe', {
-      title: 'Describe the project',
-      description: 'Apps (layers) with app labels, models (tables, columns, foreign keys, relations usable in `with`), admin registrations, '
-        + 'resources (REST URLs, fields, permission rules), tasks, realtime channels, pages and API routes, manage commands and migration status. '
-        + 'Pass `section` to get one part only.',
-      inputSchema: { section: z.enum(SECTIONS).optional().describe('Return only this part of the description') },
-      annotations: readOnly,
-    }, async ({ section }) => {
-      const result = await manageJson(['describe', '--json'], root)
-      if (!section || result.isError) return result
-      const full = JSON.parse(result.content[0]!.text) as Record<string, unknown>
-      return text({ [section]: full[section] ?? null })
-    })
-
-    server.registerTool('knit_model', {
-      title: 'One model',
-      description: 'Columns, foreign keys, relations, permissions and admin slug of one model, by export name (`post`), table (`blog_post`) or admin slug.',
-      inputSchema: { name: z.string().describe('Export name, SQL table name or admin slug') },
-      annotations: readOnly,
-    }, async ({ name }) => {
-      const result = await manageJson(['describe', '--json', '--no-migrations'], root)
-      if (result.isError) return result
-      const { models } = JSON.parse(result.content[0]!.text) as { models: { export: string, table: string, admin?: string }[] }
-      const model = models.find(m => m.export === name || m.table === name || m.admin === name)
-      return model
-        ? text(model)
-        : { ...text(`No model "${name}". Known: ${models.map(m => m.export).join(', ')}`), isError: true }
-    })
-
-    server.registerTool('knit_check', {
-      title: 'Check the project',
-      description: 'Runs `pnpm manage check`: schema clashes and app prefixes, admin field names, layers missing from extends, '
-        + 'pending migrations, admin user. `deploy: true` adds production settings checks. Run it after changes.',
-      inputSchema: { deploy: z.boolean().optional().describe('Also check production settings') },
-      annotations: readOnly,
-    }, async ({ deploy }) => manageJson(['check', '--json', ...(deploy ? ['--deploy'] : [])], root, true))
-
-    server.registerTool('knit_migrations', {
-      title: 'Migration status',
-      description: 'Every migration and whether it is applied (works while `pnpm dev` runs).',
-      annotations: readOnly,
-    }, async () => manageJson(['showmigrations', '--json'], root))
-
-    server.registerTool('knit_pending_migration_sql', {
-      title: 'Preview makemigrations',
-      description: 'The SQL `pnpm manage makemigrations` would generate for the current schema, without writing anything. '
-        + 'Empty when the migrations match the schema.',
-      annotations: readOnly,
-    }, async () => manageText(['makemigrations', '--dry-run'], root))
-
-    server.registerTool('knit_sqlmigrate', {
-      title: 'SQL of a migration',
-      description: 'The SQL of one migration, by name or number (`0003`).',
-      inputSchema: { name: z.string().describe('Migration name or number, e.g. 0003') },
-      annotations: readOnly,
-    }, async ({ name }) => manageText(['sqlmigrate', name], root))
-
-    server.registerTool('knit_docs', {
-      title: 'Knit guides',
-      description: `Knit's guides (Markdown). Without \`topic\`, lists them. Topics: ${guides.join(', ')}.`,
-      inputSchema: { topic: z.string().optional().describe('Guide name, e.g. models, admin, resources, testing') },
-      annotations: readOnly,
-    }, async ({ topic }) => {
-      if (!topic) return text({ guides, hint: 'Call knit_docs with a topic, e.g. { "topic": "models" }.' })
-      const wanted = topic.replace(/\.md$/, '').toLowerCase()
-      const name = guides.find(g => g.toLowerCase() === wanted)
-      if (!name) return { ...text(`No guide "${topic}". Guides: ${guides.join(', ')}`), isError: true }
-      return text(readFileSync(join(docsDir, `${name}.md`), 'utf8'))
-    })
-
+    const server = createKnitMcpServer(settings.root, { allowWrites: args['allow-writes'] })
     await server.connect(new StdioServerTransport())
     // Keep running until the client closes stdin.
     await new Promise<void>(resolvePromise => process.stdin.once('close', resolvePromise))

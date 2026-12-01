@@ -1,7 +1,6 @@
 /**
- * Security primitives (Django SecurityMiddleware, CsrfViewMiddleware, XFrameOptionsMiddleware and
- * the 6.0 CSP middleware). Framework-agnostic: the Nitro middleware/plugin and `manage check
- * --deploy` both use these.
+ * Security primitives: security headers, origin-based CSRF protection and the Content-Security-Policy.
+ * Framework-agnostic: the Nitro middleware/plugin and `manage check --deploy` both use these.
  */
 
 export interface SecuritySettings {
@@ -66,8 +65,7 @@ export interface CsrfOptions {
 export type CsrfVerdict = { ok: true } | { ok: false, reason: string }
 
 /**
- * Origin-based CSRF protection (the modern equivalent of Django's CSRF token check, as in
- * Django 5.x's Origin verification and Go 1.25's CrossOriginProtection):
+ * Origin-based CSRF protection (an Origin / Sec-Fetch-Site check, which replaces CSRF tokens):
  * - safe methods, non-`/api/` paths, BetterAuth's `/api/auth/` (it has its own origin check)
  *   and exempt prefixes pass;
  * - requests without cookies carry no ambient credentials, so they pass;

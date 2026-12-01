@@ -1,5 +1,5 @@
 /**
- * Syndication feeds (Django `django.contrib.syndication`): RSS 2.0 and Atom 1.0 rendering.
+ * Syndication feeds: RSS 2.0 and Atom 1.0 rendering.
  * Framework-agnostic; `defineFeed()` (server/utils/feeds.ts) turns a feed into a route handler.
  */
 import { absoluteUrl, escapeXml } from '../sitemap'

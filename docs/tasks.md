@@ -1,8 +1,8 @@
 # Background tasks
 
-Django 6's Tasks framework: define tasks, enqueue them, run a worker, schedule cron jobs.
+Define tasks, enqueue them, run a worker, schedule cron jobs.
 
-Background tasks follow the Django 6.0 Tasks framework. Define them in any layer's `server/tasks/*.ts`. The server, `manage worker` and `manage runtask` all discover them.
+Define tasks in any layer's `server/tasks/*.ts`. The server, `manage worker` and `manage runtask` all discover them.
 
 ```ts
 // layers/blog/server/tasks/blog.ts
@@ -40,6 +40,21 @@ Task files run inside Nitro and inside the CLI. Use `ctx.db`, which is typed wit
 | `database` | `enqueue()` inserts a row in `knit_task` (status, attempts, result, error, runAt). Failures retry with exponential backoff (`maxAttempts`, `retryDelay`). |
 
 With the database backend, the running server processes the queue itself (`NUXT_KNIT_TASKS_SERVER_WORKER=always`), because PGlite is single-process. When the server is stopped, run `pnpm manage worker [--concurrency 2] [--burst] [--no-schedule]`. Ctrl+C stops it gracefully: running tasks finish first. Scheduled tasks are enqueued by Nitro's `scheduledTasks` while the server runs, and by the worker otherwise. Each process runs the schedule, and each due run is first claimed in `knit_task_schedule` (task name + due time), so with several server instances, or a server plus `manage worker`, a scheduled task still runs once. `pnpm manage runtask <name> --payload '{"postId":1}'` runs a task right away. Add `--enqueue` to queue it instead, or omit the name to list all tasks.
+
+## Typed tasks
+
+`defineTask` records the task's name, payload and result, so enqueueing by name is checked:
+
+```ts
+const info = await enqueue('blog.word-count', { postId: 1 })   // payload checked against the task
+info.result?.words                                             // typed; null until it has succeeded
+await enqueue('blog.stats')                                    // payload optional when the task takes none
+await enqueue('nope.task')                                     // compile error
+type Payload = Knit.Tasks['blog.word-count']['payload']
+```
+
+Results cross a JSON boundary, so dates arrive as strings. Inside a task, `ctx.enqueue` is not
+checked by name; pass the task object there (`ctx.enqueue(otherTask, payload)`).
 
 ## See also
 

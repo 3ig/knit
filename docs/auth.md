@@ -6,13 +6,13 @@ BetterAuth is mounted at `/api/auth/*` with email/password sign-in, email verifi
 
 ## Users, staff and superusers
 
-| Role (`auth_user.role`) | Django | Can do |
+| Role (`auth_user.role`) | Known as | Can do |
 | --- | --- | --- |
-| `admin` | `is_superuser` | Everything. Implicitly holds every permission. |
-| `staff` | `is_staff` | Enter `/admin`, limited to their permissions (needs at least one). |
-| anything else (`user`) | — | Use the site; permissions still apply to your own checks. |
+| `admin` | Superuser | Everything. Implicitly holds every permission. |
+| `staff` | Staff | Enter `/admin`, limited to their permissions (needs at least one). |
+| anything else (`user`) | User | Use the site; permissions still apply to your own checks. |
 
-Banned users (Django: `is_active = False`) have no permissions at all. Set staff/superuser status, groups and per-user permissions at **`/admin/auth/users`**.
+Banned users have no permissions at all. Set staff/superuser status, groups and per-user permissions at **`/admin/auth/users`**.
 
 **Server** (auto-imported in any layer's `server/`):
 
@@ -49,11 +49,11 @@ await fetchSession()
 
 `client` is the full BetterAuth Vue client, including `client.admin.*`. `isAdmin` means superuser. `can()` is for the UI only; the server always enforces.
 
-**Route middleware:** `definePageMeta({ middleware: 'auth' })` sends signed-out visitors to `/accounts/login?redirect=…` (Django: `@login_required`); `middleware: 'guest'` sends signed-in users away from pages such as login.
+**Route middleware:** `definePageMeta({ middleware: 'auth' })` sends signed-out visitors to `/accounts/login?redirect=…`; `middleware: 'guest'` sends signed-in users away from pages such as login.
 
 ## Groups & permissions
 
-Like `django.contrib.auth`, permissions are addressed as `<app>.<codename>`, where the app is the layer's app label and the table name is `<label>_<model>` (`blog_post` → app `blog`, model `post`, so `blog.change_post`). The label is the layer name in snake_case, or `knit: { app: 'blog' }` in the layer's `nuxt.config.ts`; labels may contain `_` (`shop_orders_item` → `shop_orders.change_item`). At startup, Knit creates `view`, `add`, `change` and `delete` permissions for every registered admin model, plus each model's `customPermissions` (Django's post_migrate `create_permissions`). Permissions are granted to **groups** (`auth_group`, `auth_group_permissions`), groups to users (`auth_user_groups`), or directly to users (`auth_user_permissions`).
+Permissions are addressed as `<app>.<codename>`, where the app is the layer's app label and the table name is `<label>_<model>` (`blog_post` → app `blog`, model `post`, so `blog.change_post`). The label is the layer name in snake_case, or `knit: { app: 'blog' }` in the layer's `nuxt.config.ts`; labels may contain `_` (`shop_orders_item` → `shop_orders.change_item`). At startup, Knit creates `view`, `add`, `change` and `delete` permissions for every registered admin model, plus each model's `customPermissions`. Permissions are granted to **groups** (`auth_group`, `auth_group_permissions`), groups to users (`auth_user_groups`), or directly to users (`auth_user_permissions`).
 
 Manage them at **`/admin/auth`**: a permission matrix per group (`/admin/auth/groups/:id`) and per user (`/admin/auth/users/:id`). Groups are also a regular admin model. Non-superusers can only grant permissions they hold themselves, and only superusers can change superusers.
 
@@ -74,9 +74,25 @@ await hasPerms(user, ['blog.view_post', 'blog.change_post'])
 
 Framework-agnostic helpers (for scripts and the CLI) live in `@knit-framework/core/permissions`: `syncPermissions`, `resolveAccess`, `userHasPerm`, `userHasPerms`, `setGroupPermissions`, `setUserGroups`, `setUserPermissions`, `addUserToGroup`, `removeUserFromGroup`, `permissionIds`.
 
+### Typed permission names
+
+Every place that takes a permission autocompletes the model permissions of your project, derived
+from your tables and app labels:
+
+```ts
+await requirePermission(event, 'blog.change_post')    // autocompletes
+const { can } = useAuth()
+can(['blog.add_comment', 'blog.delete_comment'])
+type Permission = Knit.Permission                     // 'blog.view_post' | 'blog.add_post' | …
+type App = Knit.AppLabel                              // 'auth' | 'admin' | 'knit' | 'blog'
+```
+
+Custom permissions (`customPermissions` in the admin registration) are created at runtime, so any
+other `app.codename` string still compiles.
+
 ## Account pages
 
-With `knit.accounts.enabled` (the default), Knit serves Django's auth views, built with `UAuthForm`:
+With `knit.accounts.enabled` (the default), Knit serves the account pages, built with `UAuthForm`:
 
 | Page | Purpose |
 | --- | --- |

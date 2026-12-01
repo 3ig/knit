@@ -1,5 +1,5 @@
 /**
- * Knit's logger (Django: the `logging` setup), built on LogLayer (https://loglayer.dev).
+ * Knit's logger, built on LogLayer (https://loglayer.dev).
  * - **pretty** (dev default): colourful, readable lines via the Simple Pretty Terminal transport.
  * - **json** (production default): one JSON object per line on stdout, ready for any log shipper.
  * Secrets (passwords, tokens, cookies, authorization headers) are always redacted.

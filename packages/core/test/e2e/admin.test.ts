@@ -12,9 +12,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createTestClient, type TestClient } from '../../testing'
 
 Object.assign(process.env, {
-  NUXT_FRAMEWORK_DATA_DIR: 'memory://',
-  NUXT_FRAMEWORK_AUTO_MIGRATE: 'always',
-  NUXT_FRAMEWORK_ALLOW_SETUP: 'always',
+  NUXT_KNIT_DATA_DIR: 'memory://',
+  NUXT_KNIT_AUTO_MIGRATE: 'always',
+  NUXT_KNIT_ALLOW_SETUP: 'always',
   NUXT_BETTER_AUTH_SECRET: randomBytes(32).toString('base64'),
   // Keep uploads out of the app's real .data/uploads.
   NUXT_KNIT_STORAGE_DIR: mkdtempSync(join(tmpdir(), 'knit-e2e-uploads-')),
@@ -36,7 +36,7 @@ describe('first run → admin API', () => {
   })
 
   it('answers the health check without revealing details to anonymous visitors', async () => {
-    const res = await admin.get<{ ok: boolean, layers?: string[] }>('/api/_framework/health')
+    const res = await admin.get<{ ok: boolean, layers?: string[] }>('/api/_knit/health')
     expect(res.status).toBe(200)
     expect(res.data).toEqual({ ok: true })
   })
@@ -46,16 +46,16 @@ describe('first run → admin API', () => {
   })
 
   it('creates the first admin through the setup wizard exactly once', async () => {
-    expect((await admin.get<{ state: string }>('/api/_framework/setup')).data.state).toBe('needs-admin')
-    expect((await admin.post('/api/_framework/setup', ADMIN)).status).toBe(201)
-    expect((await admin.get<{ state: string }>('/api/_framework/setup')).data.state).toBe('ready')
-    expect((await admin.post('/api/_framework/setup', { ...ADMIN, email: 'eve@example.com' })).status).toBe(403)
+    expect((await admin.get<{ state: string }>('/api/_knit/setup')).data.state).toBe('needs-admin')
+    expect((await admin.post('/api/_knit/setup', ADMIN)).status).toBe(201)
+    expect((await admin.get<{ state: string }>('/api/_knit/setup')).data.state).toBe('ready')
+    expect((await admin.post('/api/_knit/setup', { ...ADMIN, email: 'eve@example.com' })).status).toBe(403)
   })
 
   it('lists registered models after sign-in', async () => {
     await admin.signIn(ADMIN.email, ADMIN.password)
     // Staff see the health details: migrations applied, every layer discovered.
-    const health = await admin.get<{ ok: boolean, layers: string[], tables: string[] }>('/api/_framework/health')
+    const health = await admin.get<{ ok: boolean, layers: string[], tables: string[] }>('/api/_knit/health')
     expect(health.data.layers).toEqual(expect.arrayContaining(['core', 'example-blog']))
     expect(health.data.tables).toContain('blog_post')
     const res = await admin.get<{ groups: { name: string, models: { slug: string }[] }[] }>('/api/_admin')
@@ -134,7 +134,7 @@ describe('first run → admin API', () => {
   it('uploads a file and stores it on a fileColumn through the admin', async () => {
     const form = new FormData()
     form.append('file', new Blob(['%PNG-fake'], { type: 'image/png' }), 'cover.png')
-    const upload = await fetch(url('/api/_framework/files'), {
+    const upload = await fetch(url('/api/_knit/files'), {
       method: 'POST',
       headers: { cookie: admin.cookies, origin: new URL(url('/')).origin },
       body: form,
@@ -147,7 +147,7 @@ describe('first run → admin API', () => {
     expect(post.status).toBe(201)
     expect(post.data.cover?.key).toBe(files[0]!.key)
 
-    const served = await fetch(url(`/api/_framework/files/${files[0]!.key}`))
+    const served = await fetch(url(`/api/_knit/files/${files[0]!.key}`))
     expect(served.status).toBe(200)
     expect(await served.text()).toBe('%PNG-fake')
   })
@@ -163,18 +163,18 @@ describe('first run → admin API', () => {
     expect((await regular.get('/api/_admin')).status).toBe(403)
   })
 
-  it('limits staff to the permissions of their groups (Django: is_staff + Group)', async () => {
+  it('limits staff to the permissions of their groups', async () => {
     const staff = createTestClient(url('/'))
     expect((await staff.post('/api/auth/sign-up/email', { name: 'Ed', email: 'editor@example.com', password: 'editor-password-1' })).status).toBe(200)
 
-    const [found] = (await admin.get<{ id: string }[]>('/api/_framework/auth/users?q=editor@example.com')).data
-    const perms = (await admin.get<{ id: number, perm: string }[]>('/api/_framework/auth/permissions')).data
+    const [found] = (await admin.get<{ id: string }[]>('/api/_knit/auth/users?q=editor@example.com')).data
+    const perms = (await admin.get<{ id: number, perm: string }[]>('/api/_knit/auth/permissions')).data
     const ids = perms.filter(p => ['blog.view_post', 'blog.change_post'].includes(p.perm)).map(p => p.id)
     expect(ids).toHaveLength(2)
 
-    const group = await admin.post<{ id: number }>('/api/_framework/auth/groups', { name: 'Editors' })
-    expect((await admin.put(`/api/_framework/auth/groups/${group.data.id}`, { permissionIds: ids })).status).toBe(200)
-    expect((await admin.put(`/api/_framework/auth/users/${found!.id}`, { staff: true, groupIds: [group.data.id] })).status).toBe(200)
+    const group = await admin.post<{ id: number }>('/api/_knit/auth/groups', { name: 'Editors' })
+    expect((await admin.put(`/api/_knit/auth/groups/${group.data.id}`, { permissionIds: ids })).status).toBe(200)
+    expect((await admin.put(`/api/_knit/auth/users/${found!.id}`, { staff: true, groupIds: [group.data.id] })).status).toBe(200)
 
     await staff.signIn('editor@example.com', 'editor-password-1')
     const index = await staff.get<{ groups: { models: { slug: string, access: Record<string, boolean> }[] }[] }>('/api/_admin')

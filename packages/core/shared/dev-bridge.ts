@@ -5,7 +5,7 @@
  */
 import type { MigrationEntry } from '../server/lib/migrations'
 
-export const DEV_BRIDGE_ROUTE = '/api/_framework/dev/migrations'
+export const DEV_BRIDGE_ROUTE = '/api/_knit/dev/migrations'
 export const DEV_BRIDGE_TOKEN_HEADER = 'x-knit-dev-token'
 
 /** `<dataDir>.dev.json`, next to PGlite's `<dataDir>.lock`. */

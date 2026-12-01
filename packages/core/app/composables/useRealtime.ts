@@ -10,8 +10,13 @@
  * Client-only: during SSR it returns inert refs (`status: 'idle'`). It connects on mount (or right
  * away outside a component), reconnects with exponential backoff, follows reactive channel names
  * and closes when the component or effect scope is disposed.
+ *
+ * Channel names written as literals or templates are checked against the project's declared
+ * channels (`Knit.Channels`); a non-literal `string` is not. Naming the event data type
+ * (`useRealtime<MyEvent>(…)`) turns that check off, as TypeScript then stops inferring the name.
  */
 import type { MaybeRefOrGetter, Ref } from 'vue'
+import type { KnitChannelInput } from '../../shared/knit-types'
 import {
   parseEnvelope,
   parseServerMessage,
@@ -24,7 +29,7 @@ import {
 
 export type { RealtimeEnvelope, RealtimeStatus, RealtimeTransport } from '../../shared/realtime'
 
-type ChannelInput = string | readonly string[] | null | undefined
+type ChannelInput<Name extends string = string> = Name | readonly Name[] | null | undefined
 
 export interface UseRealtimeOptions<T = unknown> {
   /** `sse` (default; plain HTTP, auto-resumes) or `ws` (one socket, per-channel subscribe). */
@@ -56,9 +61,27 @@ function normalizeChannels(value: ChannelInput): string[] {
   return [...new Set(list.filter(Boolean))].sort()
 }
 
-export function useRealtime<T = unknown>(
+/**
+ * Channel name(s) written in place (`C`), a ref (not checked against the declared channels) or
+ * a getter (`G`). Two type parameters, so TypeScript infers a getter's names from what it returns.
+ */
+type ChannelSource<C extends string, G extends string>
+  = | ChannelInput<KnitChannelInput<C>>
+    | Ref<ChannelInput>
+    | (() => ChannelInput<KnitChannelInput<G>>)
+
+/** With the event data type named (`useRealtime<MyEvent>(…)`): channel names are not checked. */
+type ExplicitDataSource<T> = [T] extends [never] ? never : MaybeRefOrGetter<ChannelInput>
+
+export function useRealtime<const C extends string, const G extends string>(channels: ChannelSource<C, G>, options?: UseRealtimeOptions): RealtimeHandle
+export function useRealtime<T = never>(channels: ExplicitDataSource<T>, options?: UseRealtimeOptions<T>): RealtimeHandle<T>
+export function useRealtime<T = unknown>(channels: MaybeRefOrGetter<ChannelInput>, options: UseRealtimeOptions<T> = {}): RealtimeHandle<T> {
+  return connectRealtime(channels, options)
+}
+
+function connectRealtime<T>(
   channels: MaybeRefOrGetter<ChannelInput>,
-  options: UseRealtimeOptions<T> = {},
+  options: UseRealtimeOptions<T>,
 ): RealtimeHandle<T> {
   const status = ref<RealtimeStatus>('idle')
   const lastEvent = shallowRef<RealtimeEnvelope<T> | null>(null)
@@ -226,22 +249,30 @@ export function useRealtime<T = unknown>(
   return { status, lastEvent, error, on, open, close }
 }
 
+interface RealtimeModelList {
+  refresh: () => Promise<unknown> | unknown
+}
+
+export type UseRealtimeModelOptions<T = unknown> = UseRealtimeOptions<T> & { events?: readonly string[], debounce?: number }
+
 /**
  * Keeps a list fresh: refreshes it (debounced) whenever a model event arrives on the channels.
  * Pair it with `broadcastModel()` on the server; the list re-reads through its own API, so
  * scoping and permissions stay exactly as for the first load.
  *
- *   const { items, refresh } = useResource<typeof comment>('comments').list({ … })
+ *   const { items, refresh } = useResource('comments').list({ … })
  *   useRealtimeModel({ refresh }, () => `comments:post:${post.value?.id}`)
  */
+export function useRealtimeModel<const C extends string, const G extends string>(list: RealtimeModelList, channels: ChannelSource<C, G>, options?: UseRealtimeModelOptions): RealtimeHandle
+export function useRealtimeModel<T = never>(list: RealtimeModelList, channels: ExplicitDataSource<T>, options?: UseRealtimeModelOptions<T>): RealtimeHandle<T>
 export function useRealtimeModel<T = unknown>(
-  list: { refresh: () => Promise<unknown> | unknown },
+  list: RealtimeModelList,
   channels: MaybeRefOrGetter<ChannelInput>,
-  options: UseRealtimeOptions<T> & { events?: readonly string[], debounce?: number } = {},
+  options: UseRealtimeModelOptions<T> = {},
 ): RealtimeHandle<T> {
   const events = new Set(options.events ?? ['created', 'updated', 'deleted'])
   let timer: ReturnType<typeof setTimeout> | null = null
-  const realtime = useRealtime<T>(channels, {
+  const realtime = connectRealtime<T>(channels, {
     ...options,
     onEvent: (event) => {
       options.onEvent?.(event)

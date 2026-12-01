@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BreadcrumbItem } from '@nuxt/ui'
-import type { AdminLogResponse, AdminModelMeta, AdminRow } from '#framework/admin-types'
+import type { AdminLogResponse, AdminModelMeta, AdminRow } from '#knit/admin-types'
 
 definePageMeta({ layout: 'admin' })
 

@@ -6,14 +6,15 @@ import {
   accessHasPerms,
   NO_ACCESS,
   type AuthAccess,
-} from '#framework/auth-types'
-import type { FrameworkAuth } from '../../server/lib/auth'
+  type KnitPermissionInput,
+} from '#knit/auth-types'
+import type { KnitAuth } from '../../server/lib/auth'
 
 function makeClient(baseURL: string, headers?: Record<string, string>) {
   return createAuthClient({
     baseURL,
     basePath: '/api/auth',
-    plugins: [adminClient(), customSessionClient<FrameworkAuth>()],
+    plugins: [adminClient(), customSessionClient<KnitAuth>()],
     fetchOptions: headers ? { headers } : undefined,
   })
 }
@@ -37,10 +38,10 @@ export function useAuth() {
   // to our own server through BetterAuth's client.
   const requestFetch = import.meta.server ? useRequestFetch() : undefined
 
-  const session = useState<SessionData['session'] | null>('framework:auth:session', () => null)
-  const user = useState<SessionData['user'] | null>('framework:auth:user', () => null)
-  const access = useState<AuthAccess>('framework:auth:access', () => NO_ACCESS)
-  const ready = useState<boolean>('framework:auth:ready', () => false)
+  const session = useState<SessionData['session'] | null>('knit:auth:session', () => null)
+  const user = useState<SessionData['user'] | null>('knit:auth:user', () => null)
+  const access = useState<AuthAccess>('knit:auth:access', () => NO_ACCESS)
+  const ready = useState<boolean>('knit:auth:ready', () => false)
 
   const loggedIn = computed(() => !!user.value)
   /** Superuser (role `admin`). */
@@ -54,10 +55,11 @@ export function useAuth() {
   const permissions = computed(() => access.value.permissions)
 
   /**
-   * Django's `user.has_perm` / `has_perms` on the client (for UI only; the server enforces).
+   * True if the user holds the permission, or every permission of an array (for UI only; the
+   * server enforces).
    * @example v-if="can('blog.publish_post')"
    */
-  function can(perm: string | readonly string[]): boolean {
+  function can(perm: KnitPermissionInput | readonly KnitPermissionInput[]): boolean {
     return typeof perm === 'string' ? accessHasPerm(access.value, perm) : accessHasPerms(access.value, perm)
   }
 

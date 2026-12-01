@@ -23,7 +23,7 @@ export function registerResource<T extends PgTable>(resource: ResourceDefinition
 }
 
 /**
- * Registers every resource exported by the given modules (the generated `#framework/resources`
+ * Registers every resource exported by the given modules (the generated `#knit/resources`
  * barrel). Returns the number of resources found.
  */
 export function registerResourceModules(modules: Record<string, Record<string, unknown>>): number {

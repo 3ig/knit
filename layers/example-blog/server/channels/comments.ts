@@ -1,5 +1,5 @@
 /**
- * Live comments for one post (Django Channels: a consumer joined to a group per post).
+ * Live comments for one post.
  * `server/database/schema.ts` broadcasts comment writes here with `broadcastModel`.
  *
  * Anyone may listen, but moderation still applies to what each subscriber receives:
@@ -26,7 +26,8 @@ function isCommentEvent(value: unknown): value is CommentEvent {
 
 export const postComments = defineChannel('comments:post:{id}', {
   description: 'Comment created/updated/deleted events for one post',
-  authorize: ctx => /^\d+$/.test(ctx.params['id'] ?? ''),
+  // `ctx.params` is typed from the pattern: `{ id: string }`.
+  authorize: ctx => /^\d+$/.test(ctx.params.id),
   filter(message, ctx) {
     if (ctx.can(MODERATE)) return true
     if (!isCommentEvent(message.data)) return false

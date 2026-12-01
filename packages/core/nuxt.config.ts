@@ -7,7 +7,7 @@ export default defineNuxtConfig({
     name: 'core',
   },
 
-  // Core's app labels (Django: contrib.auth, contrib.admin, plus Knit's own tables).
+  // Core's app labels: auth, the admin, and Knit's own tables.
   knit: {
     app: ['auth', 'admin', 'knit'],
   },
@@ -33,7 +33,7 @@ export default defineNuxtConfig({
   ],
 
   /**
-   * UI translations (Django: `LANGUAGES` + `LocaleMiddleware`). No URL prefixes: the language comes
+   * UI translations. No URL prefixes: the language comes
    * from the `knit_locale` cookie, then `Accept-Language`, then English. Messages live in each
    * layer's `i18n/locales/<code>.json` and are lazy-loaded per language; see docs/i18n.md.
    */
@@ -58,11 +58,11 @@ export default defineNuxtConfig({
   css: [resolveLocal('./app/assets/css/main.css')],
 
   alias: {
-    '#framework/admin-types': resolveLocal('./shared/admin.ts'),
-    '#framework/setup-types': resolveLocal('./shared/setup.ts'),
-    '#framework/auth-types': resolveLocal('./shared/auth.ts'),
-    '#framework/files-types': resolveLocal('./shared/files.ts'),
-    '#framework/flash-types': resolveLocal('./shared/flash.ts'),
+    '#knit/admin-types': resolveLocal('./shared/admin.ts'),
+    '#knit/setup-types': resolveLocal('./shared/setup.ts'),
+    '#knit/auth-types': resolveLocal('./shared/auth.ts'),
+    '#knit/files-types': resolveLocal('./shared/files.ts'),
+    '#knit/flash-types': resolveLocal('./shared/flash.ts'),
     // Nuxt UI's per-language messages, globbed lazily by `app/plugins/knit-i18n.ts`.
   },
 
@@ -71,8 +71,9 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
-    framework: {
-      /** PGlite data directory; relative paths resolve against the app folder. NUXT_FRAMEWORK_DATA_DIR. */
+    /** Knit's settings (database, migrations, setup, logging, security, tasks, cache, storage, realtime). Every key maps to NUXT_KNIT_<PATH>. */
+    knit: {
+      /** PGlite data directory; relative paths resolve against the app folder. NUXT_KNIT_DATA_DIR. */
       dataDir: '',
       /** The app folder at build time; used for relative paths under `nuxt dev` only. Set by the kernel module. */
       rootDir: '',
@@ -80,16 +81,13 @@ export default defineNuxtConfig({
       devToken: '',
       /**
        * Read migrations from this folder instead of the copy bundled into the build.
-       * Relative paths resolve against the app folder. NUXT_FRAMEWORK_MIGRATIONS_DIR.
+       * Relative paths resolve against the app folder. NUXT_KNIT_MIGRATIONS_DIR.
        */
       migrationsDir: '',
-      /** Apply pending migrations at startup: 'dev' | 'always' | 'never'. NUXT_FRAMEWORK_AUTO_MIGRATE. */
+      /** Apply pending migrations at startup: 'dev' | 'always' | 'never'. NUXT_KNIT_AUTO_MIGRATE. */
       autoMigrate: 'dev',
-      /** Allow the first-admin setup wizard at /admin/setup: 'dev' | 'always' | 'never'. NUXT_FRAMEWORK_ALLOW_SETUP. */
+      /** Allow the first-admin setup wizard at /admin/setup: 'dev' | 'always' | 'never'. NUXT_KNIT_ALLOW_SETUP. */
       allowSetup: 'dev',
-    },
-    /** Platform services (security, tasks, cache, storage, sitemaps). Every key maps to NUXT_KNIT_<PATH>. */
-    knit: {
       /**
        * Logging (LogLayer). NUXT_KNIT_LOG_LEVEL: trace | debug | info | warn | error | fatal
        * (default debug in dev, info in production). NUXT_KNIT_LOG_FORMAT: pretty | json (default
@@ -209,7 +207,7 @@ export default defineNuxtConfig({
       mailer: '',
       /** SMTP connection URL, e.g. smtp://user:pass@smtp.example.com:587. NUXT_MAIL_URL. */
       url: '',
-      /** Default sender (Django: DEFAULT_FROM_EMAIL). NUXT_MAIL_FROM. */
+      /** Default sender. NUXT_MAIL_FROM. */
       from: 'Knit <webmaster@localhost>',
     },
   },

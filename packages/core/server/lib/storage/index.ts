@@ -1,5 +1,5 @@
 /**
- * File storage (Django `default_storage` + `FileField`) over unstorage: local filesystem by
+ * File storage over unstorage: local filesystem by
  * default, any S3-compatible bucket via env. Framework-agnostic.
  */
 import { createStorage, type Storage } from 'unstorage'

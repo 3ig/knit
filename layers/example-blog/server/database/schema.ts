@@ -20,7 +20,7 @@ export const post = pgTable(
     title: varchar('title', { length: 200 }).notNull(),
     slug: varchar('slug', { length: 220 }).notNull().unique(),
     body: text('body').notNull().default(''),
-    /** Optional cover image (Django: `ImageField`); the admin shows an upload widget. */
+    /** Optional cover image; the admin shows an upload widget. */
     cover: fileColumn('cover'),
     published: boolean('published').notNull().default(false),
     publishedAt: timestamp('published_at', { withTimezone: true }),
@@ -52,7 +52,7 @@ export const postTag = pgTable(
 )
 
 /**
- * Reader comments (Django: a `Comment` model with `ForeignKey`s to the post and the user).
+ * Reader comments, linked to the post and the user.
  * Exposed publicly by `server/resources/comments.ts`; moderated in the admin.
  */
 export const comment = pgTable(
@@ -97,7 +97,7 @@ export const postRelations = relations(post, ({ one, many }) => ({
   author: one(user, { fields: [post.authorId], references: [user.id] }),
 }))
 
-// Model options and validation (Django: `class Meta`, field validators, `Model.clean()`).
+// Model options and validation.
 // They live next to the tables because both the server and `pnpm manage` load this file.
 // Enforced by `useModel(table)` on every create/update.
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -137,7 +137,7 @@ defineModelMeta(comment, {
   },
 })
 
-// Signals (Django: pre_save). Receivers run inside the write's transaction.
+// Signals (before save). Receivers run inside the write's transaction.
 signals.preSave.connect(post, ({ instance }) => {
   if (typeof instance.title === 'string') instance.title = instance.title.trim()
 })
@@ -145,8 +145,7 @@ signals.preSave.connect(comment, ({ instance }) => {
   if (typeof instance.body === 'string') instance.body = instance.body.trim()
 })
 
-// Realtime (Django Channels: a post_save receiver calling `group_send`): every comment write
-// through useModel (the site, the admin's "Approve selected", tasks) is published, after commit,
+// Realtime: every comment write through useModel (the site, the admin's "Approve selected", tasks) is published, after commit,
 // on `comments:post:<id>`. Who receives what is decided by `server/channels/comments.ts`.
 broadcastModel(comment, {
   channel: row => `comments:post:${row.postId}`,

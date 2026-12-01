@@ -5,7 +5,7 @@ import { introspectModel } from '../../lib/admin/introspect'
 import { errorHint, isMissingTableError } from '../../lib/logger/hints'
 
 /**
- * Registered models grouped by app label, with row counts (Django admin index).
+ * Registered models grouped by app label, with row counts.
  * Only models the user may view are listed, each with their effective permissions.
  */
 export default defineEventHandler(async (event): Promise<AdminIndexResponse> => {

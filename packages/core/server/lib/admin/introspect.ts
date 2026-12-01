@@ -224,7 +224,7 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
   const prepopulated = (config.prepopulatedFields ?? {}) as Partial<Record<string, string>>
 
   const rawId = new Set<string>(config.rawIdFields ?? [])
-  // Django `fields`: listed fields first, in that order, then the rest in table order.
+  // `fields`: listed fields first, in that order, then the rest in table order.
   const order = (config.fields ?? []).filter(k => k in allColumns)
   const orderedEntries = [
     ...order.map(k => [k, allColumns[k]!] as const),

@@ -4,7 +4,7 @@ Knit logs through [LogLayer](https://loglayer.dev): colourful, readable lines wh
 
 ```text
 19:29:01 ▶ INFO [knit:tasks] 2 task(s) (immediate backend): blog.stats, blog.word-count
-19:29:01 ▶ INFO [knit:db] Applied 3 migration(s): 0000_initial, 0001_django_parity, 0002_blog_comments
+19:29:01 ▶ INFO [knit:db] Applied 3 migration(s): 0000_initial, 0001_auth_groups, 0002_blog_comments
 19:31:04 ▶ INFO GET /blog 200 226ms requestId=29483868 method=GET path=/blog status=200 ms=226
 19:30:24 ▶ WARN GET /api/_admin 401 17ms requestId=e79fbd07 method=GET path=/api/_admin status=401 ms=17
 ```
@@ -16,12 +16,12 @@ Knit logs through [LogLayer](https://loglayer.dev): colourful, readable lines wh
 
 Requests that authenticate (API calls, `requireAuth`) also carry `userId`.
 
-| Django | Knit |
+| You want | Use |
 | --- | --- |
-| `logging.getLogger(__name__)` | `useLogger('billing')` (server) / `getLogger('billing')` (anywhere, incl. CLI and tasks) |
-| `LOGGING` dict (handlers, formatters, levels) | `NUXT_KNIT_LOG_LEVEL` / `NUXT_KNIT_LOG_FORMAT` (or `runtimeConfig.knit.log`) |
-| `request` in log records | `useRequestLogger(event)`: every line carries `requestId`, `method`, `path`, `userId` |
-| `django.request` logger | One line per request (status, duration) and every unhandled 5xx with its stack |
+| A logger with a scope | `useLogger('billing')` (server) / `getLogger('billing')` (anywhere, incl. CLI and tasks) |
+| To set the level and format | `NUXT_KNIT_LOG_LEVEL` / `NUXT_KNIT_LOG_FORMAT` (or `runtimeConfig.knit.log`) |
+| Request context on every line | `useRequestLogger(event)`: every line carries `requestId`, `method`, `path`, `userId` |
+| Request logs | Built in: one line per request (status, duration) and every unhandled 5xx with its stack |
 
 ## Usage
 

@@ -2,7 +2,7 @@ import type { EventHandler, EventHandlerRequest, H3Event } from 'h3'
 import { feedFormatForPath, renderAtom, renderRss, type FeedFormat, type FeedItem, type FeedMeta } from '../lib/feeds'
 
 export interface FeedDefinition extends FeedMeta {
-  /** The items, newest first (Django `items()` + `item_*()`). */
+  /** The items, newest first. */
   items: FeedItem[] | ((event: H3Event) => FeedItem[] | Promise<FeedItem[]>)
   /** Force a format; by default `…/atom.xml` / `….atom` paths serve Atom and anything else RSS 2.0. */
   format?: FeedFormat
@@ -11,7 +11,7 @@ export interface FeedDefinition extends FeedMeta {
 }
 
 /**
- * Serves an RSS 2.0 or Atom feed from a route file (Django `Feed`):
+ * Serves an RSS 2.0 or Atom feed from a route file:
  * ```ts
  * // server/routes/blog/feed.xml.ts (RSS) and server/routes/blog/atom.xml.ts (Atom)
  * export default defineFeed({ title: 'Blog', link: '/blog', items: async () => [...] })

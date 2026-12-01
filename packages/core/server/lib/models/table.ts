@@ -16,7 +16,7 @@ export function primaryKeyOf(table: PgTable): PrimaryKey {
   const columns = getTableColumns(table) as Record<string, PgColumn>
   const primaries = Object.entries(columns).filter(([, c]) => c.primary)
   if (primaries.length !== 1 || getTableConfig(table).primaryKeys.length) {
-    throw new Error(`Table "${getTableName(table)}" needs exactly one single-column primary key.`)
+    throw new Error(`[knit:models] Table "${getTableName(table)}" needs exactly one single-column primary key, e.g. \`id: serial('id').primaryKey()\`. Composite keys are not supported: add an id column and a unique index instead.`)
   }
   const [key, column] = primaries[0]!
   const pk = { key, column }

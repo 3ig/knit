@@ -1,4 +1,4 @@
-import { sitemapModules } from '#framework/sitemaps'
+import { sitemapModules } from '#knit/sitemaps'
 import { collectSitemaps, renderSitemap, type SitemapEntry } from '../lib/sitemap'
 
 /** `/sitemap.xml`: every layer's `server/sitemaps/*.ts` merged into one urlset. */

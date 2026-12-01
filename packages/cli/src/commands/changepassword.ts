@@ -3,7 +3,7 @@ import { closeDatabase, createDatabase } from '@knit-framework/core/db'
 import * as coreSchema from '@knit-framework/core/schema'
 import { defineCommand } from 'citty'
 import { eq } from 'drizzle-orm'
-import { assertAuthTables, createCliAuth, MIN_PASSWORD, promptNewPassword } from '../auth'
+import { assertAuthTables, createCliAuth, MIN_PASSWORD, NO_INPUT_ARGS, promptNewPassword, requireTerminal, wantsInput } from '../auth'
 import { loadProject } from '../project'
 
 const CANCELLED = 'Password change cancelled.'
@@ -11,20 +11,18 @@ const CANCELLED = 'Password change cancelled.'
 export default defineCommand({
   meta: {
     name: 'changepassword',
-    description: 'Change a user\'s password (Django: `changepassword`).',
+    description: 'Change a user\'s password and sign them out everywhere.',
   },
   args: {
     email: { type: 'positional', description: 'Email address of the user', required: true },
-    noinput: {
-      type: 'boolean',
-      description: 'Do not prompt; the new password is read from FRAMEWORK_NEW_PASSWORD',
-      default: false,
-    },
+    ...NO_INPUT_ARGS,
+    input: { ...NO_INPUT_ARGS.input, negativeDescription: 'Do not prompt: the new password is read from KNIT_NEW_PASSWORD' },
   },
   async run({ args }) {
+    const interactive = wantsInput(args)
+    if (interactive) requireTerminal('changepassword', 'Pass --no-input and set KNIT_NEW_PASSWORD.')
     const project = await loadProject()
     const email = args.email.trim()
-    const interactive = !args.noinput
 
     const db = createDatabase({ dataDir: project.dataDir, url: project.databaseUrl, schema: coreSchema })
     try {
@@ -38,8 +36,8 @@ export default defineCommand({
         password = await promptNewPassword(CANCELLED)
       }
       else {
-        password = process.env.FRAMEWORK_NEW_PASSWORD ?? ''
-        if (!password) throw new Error('FRAMEWORK_NEW_PASSWORD must be set with --noinput.')
+        password = process.env.KNIT_NEW_PASSWORD ?? ''
+        if (!password) throw new Error('KNIT_NEW_PASSWORD must be set with --no-input.')
       }
       if (password.length < MIN_PASSWORD) throw new Error(`Password must be at least ${MIN_PASSWORD} characters.`)
 
@@ -55,7 +53,7 @@ export default defineCommand({
         await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: 'credential', accountId: user.id, password: hash })
       }
 
-      // Like Django's `update_session_auth_hash` inverse: a new password ends every existing session.
+      // A new password ends every existing session.
       const sessions = await ctx.internalAdapter.listSessions(user.id)
       if (sessions.length) await ctx.internalAdapter.deleteSessions(sessions.map(s => s.token))
 

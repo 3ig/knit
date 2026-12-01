@@ -3,7 +3,7 @@ import type {
   AdminIndexModel,
   AdminIndexResponse,
   AdminModelMeta,
-} from '#framework/admin-types'
+} from '#knit/admin-types'
 
 /**
  * Message key for a free-text config value (a group name or fieldset title):

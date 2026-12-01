@@ -1,6 +1,5 @@
 /**
- * Framework-agnostic email, shared by Nitro and the `manage` CLI (Django: `django.core.mail`
- * with the 6.1 `MAILERS` setting).
+ * Framework-agnostic email, shared by Nitro and the `manage` CLI.
  *
  * Named mailers map to a backend:
  * - `console`: pretty-prints every message to the terminal (the development default)
@@ -51,9 +50,9 @@ export type MailerConfig =
 export type MailBackend = MailerConfig['backend']
 
 export interface MailSettings {
-  /** Sender used when a message has no `from` (Django: `DEFAULT_FROM_EMAIL`). */
+  /** Sender used when a message has no `from`. */
   defaultFrom: MailAddress
-  /** Named mailers (Django 6.1: `MAILERS`). `default` is used unless `sendMail(…, { using })` says otherwise. */
+  /** Named mailers. `default` is used unless `sendMail(…, { using })` says otherwise. */
   mailers: Record<string, MailerConfig> & { default: MailerConfig }
 }
 
@@ -70,7 +69,7 @@ interface MailState {
 
 export const DEFAULT_FROM = 'Knit <webmaster@localhost>'
 
-const STATE_KEY = Symbol.for('framework.mail.state')
+const STATE_KEY = Symbol.for('knit.mail.state')
 
 /** Stored on globalThis so duplicated module instances (HMR, multiple bundles) share one outbox. */
 function state(): MailState {
@@ -96,7 +95,7 @@ export function getMailSettings(): MailSettings {
   return state().settings
 }
 
-/** Messages sent through `memory` mailers, oldest first (Django: `mail.outbox`). */
+/** Messages sent through `memory` mailers, oldest first. */
 export function getOutbox(): readonly SentMail[] {
   return state().outbox
 }
@@ -182,7 +181,7 @@ async function smtpTransport(name: string, url: string): Promise<Transporter> {
 }
 
 /**
- * Sends one email through a configured mailer (Django: `send_mail`).
+ * Sends one email through a configured mailer.
  * @example await sendMail({ to: 'ada@example.com', subject: 'Hi', text: 'Hello!' })
  */
 export async function sendMail(message: MailMessage, options: SendMailOptions = {}): Promise<SentMail> {

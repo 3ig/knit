@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sql, type SQL } from 'drizzle-orm'
 import { drizzle as drizzleNodePg } from 'drizzle-orm/node-postgres'
-import type { FrameworkDatabase } from './db'
+import type { KnitDatabase } from './db'
 
 export const MIGRATIONS_TABLE = '__drizzle_migrations'
 export const MIGRATIONS_SCHEMA = 'drizzle'
@@ -70,7 +70,7 @@ function readJournal(migrationsDir: string): MigrationJournal | undefined {
   return JSON.parse(readFileSync(file, 'utf8')) as MigrationJournal
 }
 
-/** Reads `<migrationsDir>/<tag>.sql` split into statements (Django: `sqlmigrate`). */
+/** Reads `<migrationsDir>/<tag>.sql` split into statements. */
 export function readMigrationSql(migrationsDir: string, name: string): { name: string, statements: string[] } {
   const journal = readJournal(migrationsDir)
   const entries = journal?.entries ?? []
@@ -104,9 +104,9 @@ async function lastAppliedAt(db: Executor): Promise<number> {
   return last === null || last === undefined ? Number.NEGATIVE_INFINITY : Number(last)
 }
 
-/** Every migration in the source, marked applied/pending (Django: `showmigrations`). */
+/** Every migration in the source, marked applied/pending. */
 export async function migrationStatus<T extends Record<string, unknown>>(
-  db: FrameworkDatabase<T>,
+  db: KnitDatabase<T>,
   migrations: MigrationsInput,
 ): Promise<MigrationEntry[]> {
   const journal = await toSource(migrations).journal()
@@ -148,7 +148,7 @@ async function migrateWith(db: Executor, source: MigrationSource, journal: Migra
  * concurrent callers wait for each other instead of applying the same migration twice.
  */
 export async function applyMigrations<T extends Record<string, unknown>>(
-  db: FrameworkDatabase<T>,
+  db: KnitDatabase<T>,
   migrations: MigrationsInput,
 ): Promise<string[]> {
   const source = toSource(migrations)

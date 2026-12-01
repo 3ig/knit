@@ -28,7 +28,7 @@ pnpm check          # project health check
 
 ## Screenshots
 
-`pnpm screenshots` regenerates `docs/screenshots/` (needs Google Chrome). Start a fresh server with no admin yet first, for example a production build run with `NUXT_FRAMEWORK_ALLOW_SETUP=always NUXT_FRAMEWORK_AUTO_MIGRATE=always`.
+`pnpm screenshots` regenerates `docs/screenshots/` (needs Google Chrome). Start a fresh server with no admin yet first, for example a production build run with `NUXT_KNIT_ALLOW_SETUP=always NUXT_KNIT_AUTO_MIGRATE=always`.
 
 ## Reporting bugs
 

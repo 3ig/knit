@@ -2,7 +2,7 @@
 
 Push events to browsers over Server-Sent Events or WebSockets: channels with permissions, a broker that works across processes, and model writes broadcast automatically.
 
-Knit's realtime support covers the parts of Django Channels most apps use (groups, `group_send`, consumers that check the user), without ASGI, Redis or consumer classes. Declare channels, publish to them from server code, and subscribe from Vue with `useRealtime()`.
+Declare channels, publish to them from server code, and subscribe from Vue with `useRealtime()`. Channels are named groups of subscribers, and each channel decides who may listen. There are no consumer classes to write and no Redis to run.
 
 ```ts
 // layers/blog/server/channels/comments.ts: who may listen
@@ -17,26 +17,12 @@ broadcastModel(comment, { channel: row => `comments:post:${row.postId}` })
 ```vue
 <!-- any page: keep a list fresh -->
 <script setup lang="ts">
-const { items, refresh } = useResource<typeof comment>('comments').list({ filters: () => ({ postId: post.value?.id }) })
+const { items, refresh } = useResource('comments').list({ filters: () => ({ postId: post.value?.id }) })
 useRealtimeModel({ refresh }, () => `comments:post:${post.value?.id}`)
 </script>
 ```
 
 The example blog does exactly this: on `/blog/<slug>`, new comments appear without a reload, and approving a comment in the admin ("Approve selected") makes it appear for every visitor.
-
-## Django Channels → Knit
-
-| Django Channels | Knit |
-| --- | --- |
-| `routing.py` + a consumer per URL | One endpoint per transport (`/api/_realtime/sse`, `/api/_realtime/ws`); channels declared in `<layer>/server/channels/*.ts` |
-| Groups (`group_add`, `group_discard`) | Channel names, e.g. `comments:post:3`; clients subscribe by name |
-| `channel_layer.group_send(group, message)` | `publish(channel, event, data)`, from any server code, tasks and `manage` commands |
-| `AuthMiddlewareStack`, checks in `connect()` | `defineChannel(name, { authorize })`, with the same rules as resource permissions |
-| Per-consumer filtering in `group_*` handlers | `defineChannel(name, { filter })`, run per subscriber and message |
-| `post_save` receiver that calls `group_send` | `broadcastModel(table, { channel })` |
-| `transaction.on_commit` | `onCommit(db, fn)` from `@knit-framework/core/models` (used by `broadcastModel`) |
-| Channel layers: in-memory, Redis | `NUXT_KNIT_REALTIME_BACKEND=memory` (default) or `postgres` (LISTEN/NOTIFY) |
-| `AllowedHostsOriginValidator` | Built in: the WebSocket `Origin` must be a trusted origin |
 
 ## SSE or WebSocket?
 
@@ -52,7 +38,7 @@ useRealtime(['inbox:42', 'site'], { transport: 'ws' })      // WebSocket
 
 ## Channels
 
-Each layer's `server/channels/*.ts` is discovered at build time, like tasks. Only **exported** `defineChannel()` results register. A new file needs a dev-server restart.
+Each layer's `server/channels/*.ts` is discovered at build time, like tasks. Only **exported** `defineChannel()` results register. A running `pnpm dev` picks up new files by itself.
 
 ```ts
 import { defineChannel } from '@knit-framework/core/realtime'
@@ -95,6 +81,23 @@ export const postComments = defineChannel('comments:post:{id}', {
 })
 ```
 
+### Typed channels
+
+Channel names and params are checked at compile time from the patterns you declare:
+
+```ts
+export const postComments = defineChannel('comments:post:{id}', {
+  authorize: ctx => /^\d+$/.test(ctx.params.id),              // ctx.params is { id: string }
+})
+
+await publish(`comments:post:${post.id}`, 'created', data)     // ok: matches a declared pattern
+await publish('comments:nope:1', 'created', data)              // compile error
+useRealtime(() => `comments:post:${post.value.id}`, onMessage) // checked the same way
+```
+
+A name held in a plain `string` variable isn't checked, and `useRealtime<MyEvent>(…)` with an explicit
+type argument skips the name check. `Knit.Channels` maps each pattern to its params.
+
 ## Publishing
 
 ```ts
@@ -121,7 +124,7 @@ broadcastModel(comment, {
 
 **Transactions.** Events are published **after the write commits**, through `onCommit()`. A write that fails validation, or whose signal receiver throws, publishes nothing. `serialize` runs inside the transaction, so query with the `db` it receives. Writes nested inside another model write (made with `{ db: tx }` from a receiver) publish when the outermost write commits. If you wrap model writes in your own `db.transaction(...)`, Knit can't see that outer transaction: events go out when each inner write's savepoint is released, so they still go out if your transaction later rolls back. Use `atomic(db, tx => …)` from `@knit-framework/core/models` instead of `db.transaction` to get the deferred behaviour.
 
-Only `useModel()` writes fire signals: the admin, resources, admin actions such as "Approve selected", seeds and your own code. Raw `useDB()` inserts, updates and deletes don't broadcast. `onCommit(db, fn)` is also available on its own (Django's `transaction.on_commit`). Its callbacks run in order before the write returns. Errors are logged, never thrown, because the data is already committed.
+Only `useModel()` writes fire signals: the admin, resources, admin actions such as "Approve selected", seeds and your own code. Raw `useDB()` inserts, updates and deletes don't broadcast. `onCommit(db, fn)` is also available on its own. Its callbacks run in order before the write returns. Errors are logged, never thrown, because the data is already committed.
 
 ## Client: `useRealtime`
 
@@ -223,3 +226,5 @@ location /api/_realtime/ {
 - [Background tasks](tasks.md): publishing from a worker
 - [Security](security.md): trusted origins
 - [Configuration](configuration.md): every `NUXT_KNIT_REALTIME_*` variable
+
+Coming from Django? See the [mapping](coming-from-django.md#realtime).

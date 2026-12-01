@@ -49,9 +49,9 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
     # Apply pending migrations on start (set to `never` to run them as a separate release step).
-    NUXT_FRAMEWORK_AUTO_MIGRATE=always \
+    NUXT_KNIT_AUTO_MIGRATE=always \
     # Persistent data when using the embedded PGlite database and local file storage.
-    NUXT_FRAMEWORK_DATA_DIR=/data/pglite \
+    NUXT_KNIT_DATA_DIR=/data/pglite \
     NUXT_KNIT_STORAGE_DIR=/data/uploads \
     NUXT_KNIT_CACHE_BASE=/data/cache
 WORKDIR /app
@@ -62,5 +62,5 @@ USER node
 VOLUME ["/data"]
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/_framework/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/_knit/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "apps/web/.output/server/index.mjs"]

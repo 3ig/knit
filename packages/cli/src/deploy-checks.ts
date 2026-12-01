@@ -1,5 +1,5 @@
 /**
- * `manage check --deploy` (Django `check --deploy`): production settings checks.
+ * `manage check --deploy`: production settings checks.
  * Values come from the app's nuxt.config `runtimeConfig`, overridden by NUXT_* env vars
  * (the same precedence the server uses), with `<app>/.env` loaded.
  */
@@ -21,7 +21,7 @@ export function runDeployChecks(config: ProjectConfig['runtimeConfig'], report: 
   else if (secret.length < MIN_SECRET_LENGTH || new Set(secret).size < MIN_SECRET_UNIQUE) {
     report('error', `NUXT_BETTER_AUTH_SECRET is weak (${secret.length} chars)`, `Use at least ${MIN_SECRET_LENGTH} random characters: openssl rand -base64 32`)
   }
-  else if (secret.startsWith('framework-insecure')) {
+  else if (secret.startsWith('knit-insecure')) {
     report('error', 'NUXT_BETTER_AUTH_SECRET is the insecure development secret', 'Generate one: openssl rand -base64 32')
   }
   else {
@@ -60,12 +60,12 @@ export function runDeployChecks(config: ProjectConfig['runtimeConfig'], report: 
     report('warn', 'NUXT_KNIT_SECURITY_TRUST_PROXY is off', 'Behind a TLS-terminating proxy, set it to true so HTTPS (HSTS, secure cookies) is detected.')
   }
 
-  const setup = configString(config, 'framework.allowSetup', 'dev')
-  if (setup === 'always') report('error', 'The setup wizard is enabled in production (NUXT_FRAMEWORK_ALLOW_SETUP=always)', 'Use `dev` (default) or `never`; create admins with `pnpm manage createsuperuser`.')
+  const setup = configString(config, 'knit.allowSetup', 'dev')
+  if (setup === 'always') report('error', 'The setup wizard is enabled in production (NUXT_KNIT_ALLOW_SETUP=always)', 'Use `dev` (default) or `never`; create admins with `pnpm manage createsuperuser`.')
   else report('ok', `Setup wizard: ${setup} (off in production)`)
 
-  const migrate = configString(config, 'framework.autoMigrate', 'dev')
-  if (migrate === 'always') report('warn', 'Migrations are applied at server start (NUXT_FRAMEWORK_AUTO_MIGRATE=always)', 'Fine for a single instance; otherwise run `pnpm manage migrate` during deploy.')
+  const migrate = configString(config, 'knit.autoMigrate', 'dev')
+  if (migrate === 'always') report('warn', 'Migrations are applied at server start (NUXT_KNIT_AUTO_MIGRATE=always)', 'Fine for a single instance; otherwise run `pnpm manage migrate` during deploy.')
   else report('ok', `Auto-migrate: ${migrate} (run \`pnpm manage migrate\` during deploy)`)
 
   // Same resolution as `mailSettingsFrom` (core server/lib/mail): an explicit mailer wins,

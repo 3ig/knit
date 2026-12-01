@@ -1,6 +1,6 @@
 /**
- * `@knit-framework/core/resources`: public REST resources (Django REST Framework: `ModelViewSet`,
- * permission classes, `get_queryset`, serializers) with generated OpenAPI 3.1.
+ * `@knit-framework/core/resources`: public REST resources (permission rules, row-level scoping,
+ * serializers) with generated OpenAPI 3.1.
  */
 export { defineResource, isResource } from './define'
 export { allOf, anyOf, checkRule, defaultRule, describePermissions, isOwner, ResourcePermissionError, ResourceRequestError, ruleFor, ruleIsDynamic } from './permissions'
@@ -23,6 +23,7 @@ export {
 } from './service'
 export { buildOpenApiDocument, describeRule, type JsonSchema, type OpenApiDocument, type OpenApiOptions } from './openapi'
 export { renderResourceDocs } from './docs'
+export type { KnitResourceSlug, KnitResourceSlugInput, KnitResources } from '../../../shared/knit-types'
 export type {
   ResourceAction,
   ResourceContext,

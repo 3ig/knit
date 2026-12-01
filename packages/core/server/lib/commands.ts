@@ -1,6 +1,5 @@
 /**
- * `@knit-framework/core/commands`: custom management commands and seed scripts for layers
- * (Django: `<app>/management/commands/<name>.py`).
+ * `@knit-framework/core/commands`: custom management commands and seed scripts for layers.
  *
  *   // layers/blog/commands/publishpost.ts  ->  pnpm manage publishpost <slug>
  *   export default defineManageCommand({
@@ -10,11 +9,11 @@
  *   })
  */
 import type { ArgsDef, ParsedArgs } from 'citty'
-import type { FrameworkDatabase } from './db'
+import type { KnitDatabase } from './db'
 
 export type { ArgsDef, ParsedArgs }
 
-/** A layer of the project (Django: an installed app). */
+/** A layer of the project. */
 export interface ManageLayer {
   name: string
   rootDir: string
@@ -22,7 +21,7 @@ export interface ManageLayer {
 
 /** What `manage` knows about the project. */
 export interface ManageProject {
-  /** Workspace root (the directory holding the `framework` settings). */
+  /** Workspace root (the directory holding the `knit` settings). */
   root: string
   appDir: string
   layersDir: string
@@ -31,11 +30,11 @@ export interface ManageProject {
   dataDir: string
   /** `DATABASE_URL`, when the project runs on Postgres. */
   databaseUrl?: string
-  /** Every layer, in INSTALLED_APPS order (core first, the app last). */
+  /** Every layer, in install order (core first, the app last). */
   layers: ManageLayer[]
 }
 
-export type ManageDatabase = FrameworkDatabase<Record<string, unknown>>
+export type ManageDatabase = KnitDatabase<Record<string, unknown>>
 
 export interface ManageCommandContext<T extends ArgsDef> {
   args: ParsedArgs<T>

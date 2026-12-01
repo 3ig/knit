@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { SetupStatusResponse } from '#framework/setup-types'
-import { SETUP_MIN_PASSWORD } from '#framework/setup-types'
+import type { SetupStatusResponse } from '#knit/setup-types'
+import { SETUP_MIN_PASSWORD } from '#knit/setup-types'
 
 definePageMeta({ layout: false })
 
@@ -8,7 +8,7 @@ const config = useAdminConfig()
 const { t } = useI18n()
 useHead({ title: () => `${t('knit.setup.title')} · ${config.value.title}` })
 const { signIn } = useAuth()
-const setupState = useState<SetupStatusResponse['state'] | null>('framework:setup-state')
+const setupState = useState<SetupStatusResponse['state'] | null>('knit:setup-state')
 
 const state = reactive({ name: '', email: '', password: '', confirm: '' })
 const form = useTemplateRef('form')
@@ -29,7 +29,7 @@ async function onSubmit(): Promise<void> {
   errorMessage.value = ''
   loading.value = true
   try {
-    await $fetch('/api/_framework/setup', {
+    await $fetch('/api/_knit/setup', {
       method: 'POST',
       body: { name: state.name, email: state.email, password: state.password },
     })

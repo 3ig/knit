@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminActionInput, AdminActionResponse, AdminColor, AdminObjectActionMeta } from '#framework/admin-types'
+import type { AdminActionInput, AdminActionResponse, AdminColor, AdminObjectActionMeta } from '#knit/admin-types'
 
 /** Change-form buttons for `objectActions`, with an input/confirmation modal when needed. */
 const props = defineProps<{

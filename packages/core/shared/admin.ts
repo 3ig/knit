@@ -109,7 +109,7 @@ export interface AdminInlineMeta {
   fkField: string
   /** Editable child fields, in display order (the FK and primary key are omitted). */
   fields: AdminFieldMeta[]
-  /** Blank rows offered for new children (Django: `extra`). */
+  /** Blank rows offered for new children. */
   extra: number
   displayField: string
 }
@@ -128,7 +128,7 @@ export interface AdminPermissions {
   delete: boolean
 }
 
-/** The current user's effective permissions on a model (Django: has_view/add/change/delete_permission). */
+/** The current user's effective permissions on a model. */
 export type { AdminModelAccess } from './auth'
 
 export interface AdminModelMeta {

@@ -1,12 +1,12 @@
 /**
- * Django-style admin registry. Layers call `registerAdminModel()` from their `admin.ts`;
+ * The admin registry. Layers call `registerAdminModel()` from their `admin.ts`;
  * the auto-admin engine reads the registry to build list/edit views and REST endpoints.
  */
 import { getTableName } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT, PgTable } from 'drizzle-orm/pg-core'
 import type { AdminActionInput, AdminColor, AdminPermissions, AdminWidget } from '../../../shared/admin'
 import { modelIdentity } from '../../../shared/auth'
-import type { FrameworkAuth } from '../auth'
+import type { KnitAuth } from '../auth'
 import { getLogger } from '../logger'
 import { adminConfigProblems } from './checks'
 
@@ -45,7 +45,7 @@ export interface AdminActionContext {
   user: AdminActionUser
 }
 
-/** A list-view action for the selected rows (Django: `ModelAdmin.actions`). */
+/** A list-view action for the selected rows. */
 export interface AdminAction {
   /** URL-safe identifier: `POST /api/_admin/:model/_actions/:name`. */
   name: string
@@ -65,7 +65,7 @@ export interface AdminObjectActionContext<T extends PgTable = PgTable> {
   /** Values from the action's `inputs` (strings, numbers or booleans). */
   input: Record<string, unknown>
   /** BetterAuth server instance (`useServerAuth()`), e.g. for `auth.api.banUser`. */
-  auth: FrameworkAuth
+  auth: KnitAuth
   /** Incoming request headers (forward them to `auth.api.*` calls). */
   headers: Headers
   /** Headers to add to the response, e.g. `set-cookie` from `returnHeaders: true`. */
@@ -77,7 +77,7 @@ export interface AdminObjectActionResult extends AdminActionResult {
   redirect?: string
 }
 
-/** A button on the change form acting on one row (Django: object tools / change-form actions). */
+/** A button on the change form acting on one row. */
 export interface AdminObjectAction<T extends PgTable = PgTable> {
   name: string
   label: string
@@ -91,19 +91,19 @@ export interface AdminObjectAction<T extends PgTable = PgTable> {
   handler: (context: AdminObjectActionContext<T>) => AdminObjectActionResult | void | Promise<AdminObjectActionResult | void>
 }
 
-/** A change-form section (Django: `fieldsets`). */
+/** A change-form section. */
 export interface AdminFieldset<T extends PgTable = PgTable> {
   title: string
   description?: string
   fields: AdminField<T>[]
-  /** Render as a collapsible section (Django's `collapse` class). */
+  /** Render as a collapsible section. */
   collapsible?: boolean
   /** Start collapsed; implies `collapsible`. */
   collapsed?: boolean
 }
 
 /**
- * Child rows edited on the parent's change form (Django: `TabularInline`).
+ * Child rows edited on the parent's change form.
  * Use `tabularInline(table, { ... })` to type-check `fkField`/`fields` against the child table.
  */
 export interface AdminInline<C extends PgTable = PgTable> {
@@ -112,7 +112,7 @@ export interface AdminInline<C extends PgTable = PgTable> {
   fkField: AdminField<C>
   /** Child fields to edit, in order. Default: every writable field except the FK. */
   fields?: AdminField<C>[]
-  /** Blank rows to offer (Django: `extra`). Default 1. */
+  /** Blank rows to offer. Default 1. */
   extra?: number
   /** Section title. Default: the child's plural label. */
   label?: string
@@ -120,7 +120,7 @@ export interface AdminInline<C extends PgTable = PgTable> {
   name?: string
 }
 
-/** Many-to-many through an explicit join table (Django: `ManyToManyField` + `filter_horizontal`). */
+/** Many-to-many through an explicit join table. */
 export interface AdminManyToMany<J extends PgTable = PgTable> {
   /** The join table. */
   through: J
@@ -152,62 +152,62 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
   label?: string
   /** Plural human label. Defaults to `label + "s"`. */
   labelPlural?: string
-  /** Sidebar group (Django: app label). Defaults to the table-name prefix before `_`. */
+  /** Sidebar group. Defaults to the table-name prefix before `_`. */
   group?: string
-  /** Columns shown in the list view (Django: `list_display`). Defaults to all non-excluded fields. */
+  /** Columns shown in the list view. Defaults to all non-excluded fields. */
   listDisplay?: AdminField<T>[]
-  /** Fields matched with ILIKE by the list view search box (Django: `search_fields`). */
+  /** Fields matched with ILIKE by the list view search box. */
   searchFields?: AdminField<T>[]
-  /** Default ordering; prefix with `-` for descending (Django: `ordering`). */
+  /** Default ordering; prefix with `-` for descending. */
   ordering?: AdminOrdering<T>[]
-  /** Shown but not editable in forms (Django: `readonly_fields`). */
+  /** Shown but not editable in forms. */
   readonlyFields?: AdminField<T>[]
-  /** Hidden from list and forms entirely (Django: `exclude`). */
+  /** Hidden from list and forms entirely. */
   exclude?: AdminField<T>[]
-  /** Field used to represent a row, e.g. in foreign-key selects (Django: `__str__`). */
+  /** Field used to represent a row, e.g. in foreign-key selects. */
   displayField?: AdminField<T>
-  /** Page size for the list view (Django: `list_per_page`). */
+  /** Page size for the list view. */
   perPage?: number
   /** Iconify icon for navigation, e.g. `i-lucide-file-text`. Defaults to `i-lucide-table-2`. */
   icon?: string
-  /** Help text rendered under each form field (Django: `help_text`). */
+  /** Help text rendered under each form field. */
   help?: Partial<Record<AdminField<T>, string>>
   /**
-   * Fill a field from another while creating, slugified (Django: `prepopulated_fields`).
+   * Fill a field from another while creating, slugified.
    * @example { slug: 'title' }
    */
   prepopulatedFields?: Partial<Record<AdminField<T>, AdminField<T>>>
-  /** Override the form widget inferred from the column type (Django: `formfield_overrides`). */
+  /** Override the form widget inferred from the column type. */
   widgets?: Partial<Record<AdminField<T>, AdminWidget>>
-  /** Disable create/update/delete for this model (Django: `has_*_permission`). All default to `true`. */
+  /** Disable create/update/delete for this model. All default to `true`. */
   permissions?: Partial<AdminPermissions>
   /**
-   * Extra permissions created for this model at startup (Django: `Meta.permissions`), checked with
+   * Extra permissions created for this model at startup, checked with
    * `hasPerm(user, '<app>.<codename>')`.
    * @example ['publish_post', { codename: 'feature_post', name: 'Can feature posts' }]
    */
   customPermissions?: AdminCustomPermission[]
-  /** Sidebar filters for boolean, enum, foreign-key, text and date fields (Django: `list_filter`). */
+  /** Sidebar filters for boolean, enum, foreign-key, text and date fields. */
   listFilter?: AdminField<T>[]
-  /** Date/timestamp field for the year → month → day drill-down (Django: `date_hierarchy`). */
+  /** Date/timestamp field for the year → month → day drill-down. */
   dateHierarchy?: AdminField<T>
-  /** Bulk actions for the selected rows (Django: `actions`). */
+  /** Bulk actions for the selected rows. */
   actions?: AdminAction[]
   /** Buttons on the change form acting on one row. */
   objectActions?: AdminObjectAction<T>[]
-  /** Form field order (Django: `fields`). Fields not listed follow in table order. */
+  /** Form field order. Fields not listed follow in table order. */
   fields?: AdminField<T>[]
-  /** Group form fields into sections (Django: `fieldsets`). */
+  /** Group form fields into sections. */
   fieldsets?: AdminFieldset<T>[]
-  /** Child rows edited on this model's change form (Django: `inlines`). */
+  /** Child rows edited on this model's change form. */
   inlines?: AdminInline[]
-  /** Boolean, text and number columns editable directly in the list (Django: `list_editable`). */
+  /** Boolean, text and number columns editable directly in the list. */
   listEditable?: AdminField<T>[]
-  /** Public URL of a row; adds "View on site" buttons (Django: `get_absolute_url` / `view_on_site`). */
+  /** Public URL of a row; adds "View on site" buttons. */
   viewOnSite?: (row: T['$inferSelect']) => string | null | undefined
-  /** Foreign keys edited with a searchable select (Django: `autocomplete_fields`). This is the default. */
+  /** Foreign keys edited with a searchable select. This is the default. */
   autocompleteFields?: AdminField<T>[]
-  /** Foreign keys edited as a plain id input with a lookup link (Django: `raw_id_fields`). */
+  /** Foreign keys edited as a plain id input with a lookup link. */
   rawIdFields?: AdminField<T>[]
   /** Many-to-many relations through join tables, edited with a multi-select. */
   manyToMany?: AdminManyToMany[]
@@ -221,7 +221,7 @@ export interface RegisteredAdminModel<T extends PgTable = PgTable> {
     Omit<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon' | 'slug'>
 }
 
-const REGISTRY_KEY = Symbol.for('framework.admin.registry')
+const REGISTRY_KEY = Symbol.for('knit.admin.registry')
 
 type Registry = Map<string, RegisteredAdminModel>
 

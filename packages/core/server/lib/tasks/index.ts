@@ -1,5 +1,5 @@
 /**
- * Knit Tasks (Django 6.0 Tasks framework). Import from `@knit-framework/core/tasks`.
+ * Knit Tasks. Import from `@knit-framework/core/tasks`.
  * Framework-agnostic: used by Nitro and by `manage worker` / `manage runtask`.
  */
 export { knitTask, knitTaskSchedule, TASK_STATUSES, type KnitTaskRow } from './schema'

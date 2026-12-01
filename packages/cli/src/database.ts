@@ -1,12 +1,12 @@
 /** Opens the project's database for CLI commands (PGlite with the dev-server lock, or Postgres). */
 import { pathToFileURL } from 'node:url'
-import { closeDatabase, createDatabase, describeDatabaseUrl, type FrameworkDatabase } from '@knit-framework/core/db'
+import { closeDatabase, createDatabase, describeDatabaseUrl, type KnitDatabase } from '@knit-framework/core/db'
 import { setModelDatabase } from '@knit-framework/core/models'
 import { checkLayerSchemas, layerSchemaProblems } from '@knit-framework/core/kernel/schema-check'
 import { relative } from 'pathe'
 import type { LoadedProject, Project } from './project'
 
-export type ProjectDatabase = FrameworkDatabase<Record<string, unknown>>
+export type ProjectDatabase = KnitDatabase<Record<string, unknown>>
 
 /**
  * Imports every layer's schema module (tsx handles the TypeScript) and merges them, with the same

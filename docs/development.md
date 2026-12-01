@@ -87,9 +87,11 @@ docker compose exec app pnpm manage test --unit --maxWorkers=2   # cap workers n
 
 The database is chosen by one variable: no `DATABASE_URL` means PGlite, `postgres://…` means Postgres. Migrations are the same SQL for both. To copy data across, run `pnpm manage dumpdata --output data.json` against one and `pnpm manage loaddata data.json` against the other.
 
-## Tests
+## Tests and checks
 
 Tests never touch your development database: `pnpm test` runs against in-memory PGlite and a throwaway build, whichever option you use. See [Testing](testing.md).
+
+Before pushing, run what CI runs: `pnpm lint`, `pnpm typecheck`, `pnpm check` and `pnpm test`.
 
 ## Troubleshooting
 

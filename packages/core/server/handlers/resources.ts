@@ -1,6 +1,6 @@
 /**
- * The one handler behind `<prefix>/**` (default `/api/r`), mounted by `kernel/resources-module.ts`
- * (DRF: `DefaultRouter`). It routes to the framework-agnostic operations in `lib/resources`.
+ * The one handler behind `<prefix>/**` (default `/api/r`), mounted by `kernel/resources-module.ts`.
+ * It routes to the framework-agnostic operations in `lib/resources`.
  *
  *   GET    <prefix>                          index
  *   GET    <prefix>/openapi.json             OpenAPI 3.1

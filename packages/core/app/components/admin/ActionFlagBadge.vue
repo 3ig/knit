@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminActionFlag } from '#framework/admin-types'
+import type { AdminActionFlag } from '#knit/admin-types'
 
 const props = defineProps<{ flag: AdminActionFlag }>()
 

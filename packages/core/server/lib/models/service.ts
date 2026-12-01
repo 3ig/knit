@@ -1,5 +1,5 @@
 /**
- * The model service (Django: the default manager + `Model.save()` / `delete()` / `full_clean()`).
+ * The model service.
  *
  *   const posts = useModel(tables.post)
  *   await posts.create({ title: 'Hi', slug: 'hi' })      // validated, signals fired
@@ -50,7 +50,7 @@ export interface ModelService<T extends PgTable> {
   first(query?: FindOptions<T>): Promise<Row<T> | undefined>
   /** Matching rows. */
   find(query?: FindOptions<T>): Promise<Row<T>[]>
-  /** Alias of `find` (Django: `objects.filter()`). */
+  /** Alias of `find`. */
   filter(query?: FindOptions<T>): Promise<Row<T>[]>
   count(where?: WhereInput<T>): Promise<number>
   exists(where?: WhereInput<T>): Promise<boolean>
@@ -94,7 +94,7 @@ export function buildWhere<T extends PgTable>(table: T, where: WhereInput<T> | u
   for (const [key, value] of Object.entries(where as AnyRow)) {
     if (value === undefined) continue
     const column = columns[key]
-    if (!column) throw new Error(`Unknown field "${key}" in filter for ${getModelMeta(table).verboseName}.`)
+    if (!column) throw new Error(`[knit:models] Unknown field "${key}" in filter for ${getModelMeta(table).verboseName}. Fields: ${Object.keys(columns).join(', ')}.`)
     if (value === null) parts.push(isNull(column))
     else if (Array.isArray(value)) parts.push(value.length ? inArray(column, value) : sql`false`)
     else parts.push(eq(column, value))
@@ -116,12 +116,12 @@ function buildOrderBy<T extends PgTable>(
     const descending = item.startsWith('-')
     const key = descending ? item.slice(1) : item
     const column = columns[key]
-    if (!column) throw new Error(`Unknown field "${key}" in ordering for ${getModelMeta(table).verboseName}.`)
+    if (!column) throw new Error(`[knit:models] Unknown field "${key}" in ordering for ${getModelMeta(table).verboseName}. Fields: ${Object.keys(columns).join(', ')} (prefix with - for descending).`)
     return descending ? desc(column) : asc(column)
   })
 }
 
-/** Returns the model service for `table` (Django: `Model.objects`). */
+/** Returns the model service for `table`. */
 export function useModel<T extends PgTable>(table: T, options: UseModelOptions = {}): ModelService<T> {
   const db = options.db ?? resolveModelDatabase()
   const meta = getModelMeta(table)
@@ -164,7 +164,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
   }
 
   const insert = (values: unknown, fields?: readonly string[]): Promise<Row<T>> => {
-    // Typed callers are validated too (Django: full_clean() before save()).
+    // Typed callers are validated too.
     const data = parseWrite(t, 'insert', values, fields)
     return run(async (tx) => {
       const issues = await runFieldValidators(rawMeta, data, Object.keys(rawMeta.validators ?? {}))

@@ -3,7 +3,7 @@ import { closeDatabase, createDatabase } from '@knit-framework/core/db'
 import * as coreSchema from '@knit-framework/core/schema'
 import { defineCommand } from 'citty'
 import { eq } from 'drizzle-orm'
-import { assertAuthTables, createCliAuth, EMAIL_RE, MIN_PASSWORD, promptNewPassword, unwrapPrompt } from '../auth'
+import { assertAuthTables, createCliAuth, EMAIL_RE, MIN_PASSWORD, NO_INPUT_ARGS, promptNewPassword, requireTerminal, unwrapPrompt, wantsInput } from '../auth'
 import { loadProject } from '../project'
 
 const CANCELLED = 'Superuser creation cancelled.'
@@ -22,14 +22,14 @@ async function collectInput(
   args: { email?: string, name?: string },
   interactive: boolean,
 ): Promise<SuperuserInput> {
-  const envPassword = process.env.FRAMEWORK_SUPERUSER_PASSWORD
+  const envPassword = process.env.KNIT_SUPERUSER_PASSWORD
   let email = args.email?.trim()
   let name = args.name?.trim()
   let password = envPassword
 
   if (!interactive) {
-    if (!email || !EMAIL_RE.test(email)) throw new Error('--email is required and must be valid with --noinput.')
-    if (!password) throw new Error('FRAMEWORK_SUPERUSER_PASSWORD must be set with --noinput.')
+    if (!email || !EMAIL_RE.test(email)) throw new Error('--email is required and must be valid with --no-input.')
+    if (!password) throw new Error('KNIT_SUPERUSER_PASSWORD must be set with --no-input.')
   }
   else {
     if (!email) {
@@ -60,15 +60,17 @@ export default defineCommand({
   args: {
     email: { type: 'string', description: 'Email address' },
     name: { type: 'string', description: 'Display name' },
-    noinput: {
-      type: 'boolean',
-      description: 'Do not prompt; password is read from FRAMEWORK_SUPERUSER_PASSWORD',
-      default: false,
-    },
+    ...NO_INPUT_ARGS,
+    input: { ...NO_INPUT_ARGS.input, negativeDescription: 'Do not prompt: needs --email, and the password in KNIT_SUPERUSER_PASSWORD' },
+    json: { type: 'boolean', description: 'Print the created user as JSON (needs --no-input)', default: false },
   },
   async run({ args }) {
+    const interactive = wantsInput(args)
+    if (interactive) {
+      if (args.json) throw new Error('--json prints only JSON, so it cannot prompt. Add --no-input, --email and KNIT_SUPERUSER_PASSWORD.')
+      requireTerminal('createsuperuser', 'Pass --no-input with --email <address>, and set KNIT_SUPERUSER_PASSWORD.')
+    }
     const project = await loadProject()
-    const interactive = !args.noinput
 
     if (interactive) p.intro('Create superuser')
 
@@ -84,7 +86,8 @@ export default defineCommand({
       const auth = createCliAuth(db)
       const { user } = await auth.api.createUser({ body: { email, password, name, role: 'admin', data: { emailVerified: true } } })
 
-      if (interactive) p.outro(`Superuser created: ${user.email} (${user.id})`)
+      if (args.json) console.log(JSON.stringify({ created: true, user: { id: user.id, email: user.email, name: user.name, role: 'admin' } }, null, 2))
+      else if (interactive) p.outro(`Superuser created: ${user.email} (${user.id})`)
       else console.log(`Superuser created: ${user.email} (${user.id})`)
     }
     finally {

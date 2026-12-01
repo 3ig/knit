@@ -8,7 +8,7 @@ description: Add or change a model (Drizzle table) in a Knit app, end to end - s
 1. **Look first.** Call the `knit` MCP tool `knit_describe` with `section: "models"` (or run `pnpm -s manage describe --json`). Note the app's label and the existing tables, and that relations are named for `with:`.
 2. **Pick the app.**
    - The layer is `layers/<app>/`.
-   - No suitable app yet: run `pnpm manage startapp <name>`, then restart `pnpm dev`.
+   - No suitable app yet: run `pnpm manage startapp <name>` (it writes a starter model with admin, API, page, seed and test to copy from); a running `pnpm dev` restarts itself and picks it up.
    - The table name must be `<label>_<model>`, the label being `knit.app` in the layer's `nuxt.config.ts` or the layer name in snake_case.
 3. **Edit `layers/<app>/server/database/schema.ts`.**
    - Use explicit snake_case column names, e.g. `createdAt: timestamp('created_at', …)`.
@@ -24,7 +24,8 @@ description: Add or change a model (Drizzle table) in a Knit app, end to end - s
 6. **Admin:** register the table in `layers/<app>/admin.ts` with `registerAdminModel(table, { listDisplay, searchFields, listFilter, ordering, readonlyFields })`, using field *keys* (camelCase JS names). Restart `pnpm dev` if `admin.ts` is new.
 7. **Verify.**
    - `pnpm -s manage check --json` (MCP: `knit_check`) has no errors. It catches unknown admin fields, missing prefixes and clashes.
-   - `pnpm typecheck` passes.
+   - `pnpm typecheck` and `pnpm lint` pass.
+   - Add a test: `pnpm manage generate test <app> <name> --table <export>`, then `pnpm manage test --unit`.
    - Then open `/admin` and create a record, including one that fails validation.
 8. **Writes in code** go through `useModel(table)`, not raw `useDB().insert`, so validators and signals run.
 

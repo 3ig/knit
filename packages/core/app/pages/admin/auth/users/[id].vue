@@ -7,7 +7,7 @@ import {
   type PermissionInfo,
   type UserAccessDetail,
   type UserAccessUpdate,
-} from '#framework/auth-types'
+} from '#knit/auth-types'
 
 definePageMeta({ layout: 'admin' })
 
@@ -18,9 +18,9 @@ const { can, isSuperuser, user: me, fetchSession } = useAuth()
 const id = computed(() => String(route.params['id']))
 
 const [{ data: detail, error, refresh }, { data: permissions }, { data: groups }] = await Promise.all([
-  useFetch<UserAccessDetail>(() => `/api/_framework/auth/users/${encodeURIComponent(id.value)}`),
-  useFetch<PermissionInfo[]>('/api/_framework/auth/permissions'),
-  useFetch<GroupSummary[]>('/api/_framework/auth/groups'),
+  useFetch<UserAccessDetail>(() => `/api/_knit/auth/users/${encodeURIComponent(id.value)}`),
+  useFetch<PermissionInfo[]>('/api/_knit/auth/permissions'),
+  useFetch<GroupSummary[]>('/api/_knit/auth/groups'),
 ])
 useHead({ title: () => detail.value?.user.email ?? t('knit.auth.user.fallbackTitle') })
 
@@ -66,7 +66,7 @@ async function save(): Promise<void> {
   if (!Object.keys(body).length) return
   saving.value = true
   try {
-    await $fetch(`/api/_framework/auth/users/${encodeURIComponent(id.value)}` as string, { method: 'PUT', body })
+    await $fetch(`/api/_knit/auth/users/${encodeURIComponent(id.value)}` as string, { method: 'PUT', body })
     toast.add({ title: t('knit.auth.user.saved'), color: 'success', icon: 'i-lucide-check' })
     await refresh()
     if (isSelf.value) await fetchSession()

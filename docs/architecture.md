@@ -4,28 +4,28 @@ What happens at build time and at runtime. For a file-by-file map, see [AGENTS.m
 
 ## Layers are apps
 
-Every Django app is a Nuxt layer (`layers/<app>`), and your project (`apps/web`) lists them in `extends`, in `INSTALLED_APPS` order. A layer can contribute pages, components, API routes, server middleware and plugins (all plain Nuxt). It can also provide these Knit conventions, which the kernel discovers:
+Every app is a Nuxt layer (`layers/<app>`), and your project (`apps/web`) lists them in `extends`. The order matters: it is the order in which layers are discovered and merged. A layer can contribute pages, components, API routes, server middleware and plugins (all plain Nuxt). It can also provide these Knit conventions, which the kernel discovers:
 
 | File in a layer | Discovered by | Becomes |
 | --- | --- | --- |
-| `server/database/schema.ts` | `kernel/schema-module.ts` | Part of the merged schema: `#framework/schema`, `useDB()`, migrations |
-| `admin.ts` | `kernel/schema-module.ts` | Imported at startup (Django's `admin.autodiscover()`) |
-| `server/tasks/*.ts` | `kernel/platform-module.ts` | `#framework/tasks` (worker, `runtask`, cron) |
-| `server/sitemaps/*.ts` | `kernel/platform-module.ts` | `#framework/sitemaps` → `/sitemap.xml` |
-| `server/channels/*.ts` | `kernel/platform-module.ts` | `#framework/channels` → realtime channels ([Realtime](realtime.md)) |
+| `server/database/schema.ts` | `kernel/schema-module.ts` | Part of the merged schema: `#knit/schema`, `useDB()`, migrations |
+| `admin.ts` | `kernel/schema-module.ts` | Imported at startup, which registers the app's admin models |
+| `server/tasks/*.ts` | `kernel/platform-module.ts` | `#knit/tasks` (worker, `runtask`, cron) |
+| `server/sitemaps/*.ts` | `kernel/platform-module.ts` | `#knit/sitemaps` → `/sitemap.xml` |
+| `server/channels/*.ts` | `kernel/platform-module.ts` | `#knit/channels` → realtime channels ([Realtime](realtime.md)) |
 | `knit: { spa: true }` in `nuxt.config.ts` | `kernel/rendering-module.ts` | `ssr: false` route rules for the layer's pages ([Rendering modes](rendering.md)) |
 | `commands/*.ts` | the CLI | `pnpm manage <name>` |
 | `server/database/seed.ts` | the CLI | `pnpm manage seed` |
 
 ## Build time
 
-1. The kernel modules scan `nuxt.options._layers` and generate plain-JavaScript barrels in `.nuxt/framework/`, aliased as `#framework/schema`, `#framework/admin`, `#framework/tasks` and `#framework/sitemaps`.
-2. A generated `.d.ts` declares the global `Framework.Schema` / `Framework.Database` types, so `useDB()` and `tables` are typed with every layer's tables.
+1. The kernel modules scan `nuxt.options._layers` and generate plain-JavaScript barrels in `.nuxt/knit/`, aliased as `#knit/schema`, `#knit/admin`, `#knit/tasks` and `#knit/sitemaps`.
+2. A generated `.d.ts` declares the global `Knit.Schema` / `Knit.Database` types, so `useDB()` and `tables` are typed with every layer's tables.
 3. `admin.ts` files exist only for their side effects, so the kernel marks them (and their barrel) as side-effectful for Nitro. Otherwise tree-shaking would drop them from production builds.
 
 ## Request lifecycle (server)
 
-1. `server/middleware/00.framework-ready.ts` waits for startup work (dev auto-migrate).
+1. `server/middleware/00.knit-ready.ts` waits for startup work (dev auto-migrate).
 2. `server/middleware/00.security.ts` sets the security headers and rejects cross-site cookie-authenticated writes (CSRF).
 3. `server/middleware/admin-guard.ts` requires admin access, plus the model permission for the HTTP method, on `/api/_admin/**`.
 4. Your route runs. Writes through `useModel` validate, call `clean()`, fire signals, and commit in one transaction.

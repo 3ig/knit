@@ -1,6 +1,6 @@
 # Models & data
 
-Tables, migrations, the `useModel` service (Django's model layer), validation, signals and database backends.
+Tables, migrations, the `useModel` service, validation, signals and database backends.
 
 ## Model service
 
@@ -55,7 +55,7 @@ await products.delete(id); await products.bulkDelete([1, 2, 3]); await products.
 | `{ fields: [...] }` | Write option: only these keys may be written (others are dropped), like the admin's readonly handling |
 | `useModel(table, { db: tx })` | Run inside your own transaction |
 | Signals | `preSave` (`instance` = values about to be written, mutable), `postSave` (the stored row), `preDelete`, `postDelete`. Each gets `{ table, instance, created, db }`; `connect()` returns a disconnect function |
-| `onCommit(db, fn)`, `atomic(db, fn)` | Django `transaction.on_commit` / `atomic`: from a receiver, `onCommit(db, …)` defers work until the outermost model write commits (dropped on rollback); see [Realtime](realtime.md#broadcasting-model-writes) |
+| `onCommit(db, fn)`, `atomic(db, fn)` | Transaction helpers. `atomic(db, fn)` runs `fn` in a transaction that model writes join. From a receiver, `onCommit(db, …)` defers work until the outermost model write commits (dropped on rollback); see [Realtime](realtime.md#broadcasting-model-writes) |
 
 On update, field validators run for the fields being changed and `clean()` sees the whole merged row. Outside Nitro
 (seeds, custom commands, `manage shell`), import from `@knit-framework/core/models`. `manage` binds its database, so
@@ -78,7 +78,7 @@ environment, so the password is never written to disk.
 The project app is configured in the root `package.json`:
 
 ```json
-"framework": { "app": "apps/web", "layersDir": "layers", "migrationsDir": "server/database/migrations" }
+"knit": { "app": "apps/web", "layersDir": "layers", "migrationsDir": "server/database/migrations" }
 ```
 
 ## Fixtures, seeds and shells

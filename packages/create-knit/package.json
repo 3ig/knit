@@ -1,22 +1,23 @@
 {
   "name": "create-knit",
-  "version": "0.3.2",
-  "description": "Create a Knit project: `pnpm create knit my-app` (Django-inspired, batteries-included TypeScript framework on Nuxt).",
+  "version": "0.4.0",
+  "description": "Create a Knit project: `pnpm create knit my-app`. Knit is the batteries-included full-stack framework for TypeScript, on Nuxt.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/3ig/knit.git",
     "directory": "packages/create-knit"
   },
-  "homepage": "https://github.com/3ig/knit#readme",
+  "homepage": "https://3ig.github.io/knit/",
   "bugs": "https://github.com/3ig/knit/issues",
   "keywords": [
     "knit",
     "create",
     "scaffold",
     "nuxt",
-    "django",
-    "framework"
+    "framework",
+    "full-stack",
+    "batteries-included"
   ],
   "type": "module",
   "bin": {

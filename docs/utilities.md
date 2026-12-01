@@ -1,6 +1,6 @@
 # Cache, messages & humanize
 
-Smaller batteries: the cache framework, flash messages and template-style formatting helpers.
+Smaller batteries: the cache, flash messages and formatting helpers for numbers, dates and sizes.
 
 ## Cache
 
@@ -22,7 +22,7 @@ The message is stored in a cookie and appears as a Nuxt UI toast on the next pag
 
 ## Humanize
 
-`shared/utils/humanize.ts` is auto-imported in components and on the server. It matches `django.contrib.humanize`:
+`shared/utils/humanize.ts` is auto-imported in components and on the server. It turns raw values into text people read:
 
 | Function | Example |
 | --- | --- |

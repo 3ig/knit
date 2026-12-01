@@ -1,6 +1,6 @@
 /**
- * Discovery for platform services (Django: autodiscovery of `tasks.py`, `sitemaps.py`, and
- * Django Channels' routing modules for `server/channels/*.ts`).
+ * Discovery for platform services: every layer's `server/tasks/*.ts`, `server/sitemaps/*.ts`
+ * and `server/channels/*.ts`.
  * Pure functions shared by the Nuxt module (`platform-module.ts`) and the `manage` CLI.
  */
 import { existsSync, readdirSync } from 'node:fs'
@@ -26,7 +26,7 @@ export interface DiscoveredModule {
 }
 
 function orderedLayers(layers: readonly LayerLike[]): LayerLike[] {
-  // Same INSTALLED_APPS order as schema discovery: core first, the project itself last.
+  // Same order as schema discovery: core first, the project itself last.
   return layers.length > 1 ? [...layers.slice(1), layers[0]!] : [...layers]
 }
 

@@ -14,7 +14,7 @@ import { resolveAccess } from './permissions'
 export const CLIENT_IP_HEADER = 'x-knit-client-ip'
 
 export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
-  /** Any pg-core database: PGlite or node-postgres (see `FrameworkDatabase`). */
+  /** Any pg-core database: PGlite or node-postgres (see `KnitDatabase`). */
   db: PgDatabase<PgQueryResultHKT, TSchema>
   secret: string
   baseURL?: string
@@ -89,7 +89,7 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
   })
 }
 
-export type FrameworkAuth = ReturnType<typeof createAuth<Record<string, unknown>>>
-export type AuthSession = FrameworkAuth['$Infer']['Session']
+export type KnitAuth = ReturnType<typeof createAuth<Record<string, unknown>>>
+export type AuthSession = KnitAuth['$Infer']['Session']
 
 export { ADMIN_ROLE, STAFF_ROLE, hasRole }

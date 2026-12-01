@@ -1,5 +1,5 @@
 /**
- * Permission resolution for resources (DRF: permission classes). Pure: everything comes from
+ * Permission resolution for resources. Pure: everything comes from
  * the context, so it is unit-tested without a server.
  */
 import type { PgTable } from 'drizzle-orm/pg-core'
@@ -55,7 +55,7 @@ export async function checkRule<T extends PgTable>(rule: ResourceRule<T> | null,
   }
 }
 
-/** Allowed only if every rule allows (Django: `permission_classes = [A, B]`). */
+/** Allowed only if every rule allows. */
 export function allOf<T extends PgTable>(...rules: ResourceRule<T>[]): (ctx: ResourceContext<T>) => Promise<boolean> {
   return async (ctx) => {
     for (const rule of rules) {

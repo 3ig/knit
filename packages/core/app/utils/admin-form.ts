@@ -1,4 +1,4 @@
-import type { AdminFieldMeta, AdminModelMeta, AdminRow, AdminValidationIssue } from '#framework/admin-types'
+import type { AdminFieldMeta, AdminModelMeta, AdminRow, AdminValidationIssue } from '#knit/admin-types'
 
 const pad = (n: number): string => String(n).padStart(2, '0')
 

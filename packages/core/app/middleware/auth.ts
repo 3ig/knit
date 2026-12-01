@@ -1,5 +1,5 @@
 /**
- * Requires a signed-in user (Django: `@login_required`). Use with
+ * Requires a signed-in user. Use with
  * `definePageMeta({ middleware: 'auth' })`; signed-out visitors go to `/accounts/login`.
  */
 export default defineNuxtRouteMiddleware(async (to) => {

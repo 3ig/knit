@@ -1,0 +1,4 @@
+# Copied from docs/ and packages/core at build time (modules/repo-assets.ts): one source of truth.
+public/screenshots
+public/favicon.svg
+public/logo.svg

@@ -1,4 +1,4 @@
-/** `knit_task`: the database task queue (Django 6.0 Tasks, DatabaseBackend). */
+/** `knit_task`: the database task queue. */
 import { index, integer, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 
 export const TASK_STATUSES = ['pending', 'running', 'succeeded', 'failed'] as const

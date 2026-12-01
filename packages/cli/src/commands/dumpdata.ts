@@ -11,7 +11,7 @@ import { loadProject } from '../project'
 export default defineCommand({
   meta: {
     name: 'dumpdata',
-    description: 'Write table rows as a Django-style JSON fixture ([{ model, pk, fields }]).',
+    description: 'Write table rows as a JSON fixture ([{ model, pk, fields }]) that `loaddata` can read.',
   },
   args: {
     tables: {

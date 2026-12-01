@@ -1,31 +1,34 @@
-/** File templates for `manage startapp <name>`. */
+/** File templates for `knit startapp <name>`: a whole app, built from the single-file templates. */
+import { namesOf, pageFile, resourceFile, statsCommandFile, testFile, type AppNames } from './files'
+import type { ModelInfo } from './model'
 
-export interface LayerNames {
-  /** kebab-case directory / layer name, e.g. `shop-orders` */
-  kebab: string
-  /** snake_case SQL prefix, e.g. `shop_orders` */
-  snake: string
-  /** camelCase identifier, e.g. `shopOrders` */
-  camel: string
-  /** Human title, e.g. `Shop Orders` */
-  title: string
-}
+export type LayerNames = AppNames
 
 export function layerNames(input: string): LayerNames {
-  const words = input
-    .trim()
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .split(/[^a-zA-Z0-9]+/)
-    .filter(Boolean)
-    .map(w => w.toLowerCase())
-  if (words.length === 0) throw new Error(`Invalid app name "${input}".`)
+  const names = namesOf(input)
+  if (!names) throw new Error(`Invalid app name "${input}": use letters and digits, e.g. \`shop\` or \`shop-orders\`.`)
+  return names
+}
+
+/** The model every new app starts with: `<app>_item`, exported as `<app>Item`. */
+export function starterModel(n: LayerNames): ModelInfo {
   return {
-    kebab: words.join('-'),
-    snake: words.join('_'),
-    camel: words[0]! + words.slice(1).map(w => w[0]!.toUpperCase() + w.slice(1)).join(''),
-    title: words.map(w => w[0]!.toUpperCase() + w.slice(1)).join(' '),
+    exportName: `${n.camel}Item`,
+    tableName: `${n.snake}_item`,
+    label: n.snake,
+    model: 'item',
+    columns: [
+      { key: 'id', kind: 'number', required: false, primary: true, reference: false },
+      { key: 'name', kind: 'string', required: true, primary: false, reference: false, length: 200 },
+      { key: 'description', kind: 'string', required: false, primary: false, reference: false },
+      { key: 'createdAt', kind: 'date', required: false, primary: false, reference: false },
+      { key: 'updatedAt', kind: 'date', required: false, primary: false, reference: false },
+    ],
   }
 }
+
+/** Slug of the starter resource: `/api/r/<app>-items`. */
+export const starterResourceSlug = (n: LayerNames): string => `${n.kebab}-items`
 
 export interface LayerDependencies {
   core: string
@@ -34,8 +37,16 @@ export interface LayerDependencies {
   nuxt: string
 }
 
-export function layerFiles(n: LayerNames, deps: LayerDependencies): Record<string, string> {
-  return {
+export interface LayerOptions {
+  /** Only the essentials: config, schema, admin and one command. */
+  minimal?: boolean
+}
+
+/** Every file of a new app, keyed by its path inside `layers/<app>/`. */
+export function layerFiles(n: LayerNames, deps: LayerDependencies, options: LayerOptions = {}): Record<string, string> {
+  const model = starterModel(n)
+  const slug = starterResourceSlug(n)
+  const essentials: Record<string, string> = {
     'package.json': JSON.stringify(
       {
         name: `${n.kebab}`,
@@ -64,7 +75,7 @@ export function layerFiles(n: LayerNames, deps: LayerDependencies): Record<strin
   $meta: {
     name: '${n.kebab}',
   },
-  // App label (Django: AppConfig.label): tables are \`${n.snake}_<model>\`, permissions \`${n.snake}.<action>_<model>\`.
+  // App label: tables are \`${n.snake}_<model>\`, permissions \`${n.snake}.<action>_<model>\`.
   knit: {
     app: '${n.snake}',
   },
@@ -86,8 +97,9 @@ export function layerFiles(n: LayerNames, deps: LayerDependencies): Record<strin
     ) + '\n',
 
     'server/database/schema.ts': `/**
- * ${n.title} models. Tables are prefixed with \`${n.snake}_\` (Django: \`<app_label>_<model>\`).
- * After editing, run \`pnpm manage makemigrations && pnpm manage migrate\`.
+ * ${n.title} models. Tables are named \`${n.snake}_<model>\` (the app label is the prefix).
+ * After editing, run \`pnpm manage makemigrations --name <what_changed>\`, then \`pnpm manage migrate\`
+ * (a running \`pnpm dev\` applies new migrations when it restarts).
  */
 import { pgTable, serial, text, timestamp, varchar } from 'drizzle-orm/pg-core'
 
@@ -105,29 +117,7 @@ export const ${n.camel}Item = pgTable('${n.snake}_item', {
 export type ${n.title.replace(/ /g, '')}Item = typeof ${n.camel}Item.$inferSelect
 `,
 
-    [`commands/${n.kebab}-stats.ts`]: `/**
- * \`pnpm manage ${n.kebab}-stats\`: a custom management command (Django: management/commands).
- * Every \`commands/*.ts\` in a layer becomes a \`pnpm manage <file name>\` command.
- */
-import { defineManageCommand } from '@knit-framework/core/commands'
-import { useModel } from '@knit-framework/core/models'
-import { ${n.camel}Item } from '../server/database/schema'
-
-export default defineManageCommand({
-  meta: { description: 'Show ${n.title} item counts' },
-  args: {
-    recent: { type: 'string', description: 'Also list this many recent items', default: '0' },
-  },
-  async run({ args, db }) {
-    const items = useModel(${n.camel}Item, { db })
-    console.log(\`${n.title} items: \${await items.count()}\`)
-    const recent = Number.parseInt(args.recent, 10) || 0
-    if (recent > 0) {
-      for (const item of await items.find({ orderBy: '-createdAt', limit: recent })) console.log(\`  #\${item.id} \${item.name}\`)
-    }
-  },
-})
-`,
+    [`commands/${n.kebab}-stats.ts`]: statsCommandFile(n, model),
 
     'admin.ts': `import { registerAdminModel } from '@knit-framework/core/admin'
 import { ${n.camel}Item } from './server/database/schema'
@@ -146,5 +136,96 @@ registerAdminModel(${n.camel}Item, {
   },
 })
 `,
+  }
+  if (options.minimal) return essentials
+
+  const steps: [command: string, comment: string][] = [
+    [`pnpm manage makemigrations --name ${n.snake}_initial`, 'write the migration for the new table'],
+    ['pnpm manage migrate', 'apply it (a running `pnpm dev` also applies it when it reloads)'],
+    ['pnpm manage seed', 'optional: demo rows (stop `pnpm dev` first on PGlite)'],
+    ['pnpm manage test --unit', 'run the tests'],
+  ]
+  const width = Math.max(...steps.map(([command]) => command.length))
+  const runSteps = steps.map(([command, comment]) => `${command.padEnd(width)}   # ${comment}`).join('\n')
+
+  return {
+    ...essentials,
+
+    'README.md': `# ${n.title}
+
+A Knit app (a Nuxt layer), created with \`pnpm manage startapp ${n.kebab}\`.
+
+| File | What it is |
+| --- | --- |
+| \`nuxt.config.ts\` | The app label \`${n.snake}\`: tables are \`${n.snake}_<model>\`, permissions \`${n.snake}.<action>_<model>\` |
+| \`server/database/schema.ts\` | Models (Drizzle tables). Starts with \`${model.exportName}\` |
+| \`admin.ts\` | What the admin shows for each model |
+| \`server/resources/${slug}.ts\` | Public REST API at \`/api/r/${slug}\`: anyone reads, writes need permissions |
+| \`app/pages/${n.kebab}/index.vue\` | The page at \`/${n.kebab}\`, listing items through the API |
+| \`server/database/seed.ts\` | Demo rows for \`pnpm manage seed\` |
+| \`commands/${n.kebab}-stats.ts\` | \`pnpm manage ${n.kebab}-stats\`, a custom command |
+| \`test/${n.kebab}.test.ts\` | A unit test on an in-memory database |
+| \`i18n/locales/en.json\` | Model and field labels (add \`de.json\`, \`es.json\`… to translate them) |
+
+## Run it
+
+\`\`\`bash
+${runSteps}
+\`\`\`
+
+Then open \`/admin\` to edit items and \`/${n.kebab}\` to see them. A running \`pnpm dev\` picks up new
+files by itself (a schema, \`admin.ts\`, a resource, task or channel); only a new locale file needs a restart.
+
+Add more with \`pnpm manage generate <resource|task|channel|command|test|page> ${n.kebab} <name>\`.
+`,
+
+    [`server/resources/${slug}.ts`]: resourceFile({ slug, model }),
+
+    [`app/pages/${n.kebab}/index.vue`]: pageFile({
+      title: `${n.title} items`,
+      key: `${n.kebab}-index`,
+      list: { model, resource: slug, search: true },
+    }),
+
+    'server/database/seed.ts': `/**
+ * Demo content for \`pnpm manage seed\`. Idempotent: rows that already exist are left alone.
+ */
+import { defineSeed } from '@knit-framework/core/commands'
+import { useModel } from '@knit-framework/core/models'
+import { ${model.exportName} } from './schema'
+
+export default defineSeed(async ({ db }) => {
+  const items = useModel(${model.exportName}, { db })
+  const demo = [
+    { name: 'First item', description: 'Created by the seed.' },
+    { name: 'Second item', description: 'Edit or delete it in the admin.' },
+  ]
+  for (const row of demo) {
+    if (await items.exists({ name: row.name })) continue
+    await items.create(row)
+  }
+  console.log(\`  \${await items.count()} ${n.title} item(s)\`)
+})
+`,
+
+    [`test/${n.kebab}.test.ts`]: testFile(n, model),
+
+    'i18n/locales/en.json': JSON.stringify(
+      {
+        knit: {
+          groups: { [n.snake]: n.title },
+          models: {
+            [model.tableName]: {
+              label: 'Item',
+              labelPlural: 'Items',
+              fields: { name: 'Name', description: 'Description', createdAt: 'Created at', updatedAt: 'Updated at' },
+              help: { description: 'Optional details about this item.' },
+            },
+          },
+        },
+      },
+      null,
+      2,
+    ) + '\n',
   }
 }

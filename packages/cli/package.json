@@ -1,19 +1,18 @@
 {
   "name": "@knit-framework/cli",
-  "version": "0.3.2",
-  "description": "The Knit CLI (`knit`, Django's manage.py): migrations, startapp, shell, check, describe, an MCP server and more.",
+  "version": "0.4.0",
+  "description": "The Knit CLI (`knit`): migrations, startapp, shell, check, describe, an MCP server and more.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/3ig/knit.git",
     "directory": "packages/cli"
   },
-  "homepage": "https://github.com/3ig/knit#readme",
+  "homepage": "https://3ig.github.io/knit/",
   "bugs": "https://github.com/3ig/knit/issues",
   "keywords": [
     "knit",
     "cli",
-    "django",
     "manage",
     "migrations",
     "mcp"

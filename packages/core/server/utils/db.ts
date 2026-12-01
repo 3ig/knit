@@ -1,18 +1,18 @@
-import { frameworkSchema } from '#framework/schema'
+import { knitSchema } from '#knit/schema'
 import { closeDatabase, createDatabase, resolveDatabaseUrl } from '../lib/db'
 
-let _db: Framework.Database | undefined
+let _db: Knit.Database | undefined
 
 /**
  * The project-wide Drizzle instance, typed with every layer's merged schema.
- * Backed by PGlite (zero-config embedded Postgres) at `runtimeConfig.framework.dataDir`,
+ * Backed by PGlite (zero-config embedded Postgres) at `runtimeConfig.knit.dataDir`,
  * or by Postgres (node-postgres) when `DATABASE_URL=postgres://…` is set.
  */
-export function useDB(): Framework.Database {
+export function useDB(): Knit.Database {
   if (!_db) {
-    const { framework } = useRuntimeConfig()
+    const { knit } = useRuntimeConfig()
     const url = resolveDatabaseUrl()
-    _db = createDatabase({ dataDir: resolveAppPath(framework.dataDir), schema: frameworkSchema, ...(url !== undefined ? { url } : {}) })
+    _db = createDatabase({ dataDir: resolveAppPath(knit.dataDir), schema: knitSchema, ...(url !== undefined ? { url } : {}) })
   }
   return _db
 }

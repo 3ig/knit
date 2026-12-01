@@ -1,8 +1,7 @@
 import { checkCsrf, securityHeaders } from '../lib/security'
 
 /**
- * Django SecurityMiddleware + CsrfViewMiddleware + XFrameOptionsMiddleware:
- * security headers on every response, and origin-based CSRF protection for `/api/**`.
+ * Security middleware: security headers on every response, and origin-based CSRF protection for `/api/**`.
  * Configure with `runtimeConfig.knit.security` (NUXT_KNIT_SECURITY_*).
  */
 export default defineEventHandler((event) => {

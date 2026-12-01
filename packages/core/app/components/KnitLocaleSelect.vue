@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Language switcher (Django: the `set_language` view). Switches without a reload and remembers
+ * Language switcher. Switches without a reload and remembers
  * the choice in the `knit_locale` cookie. Lists every locale the app and its layers ship.
  *
  * <KnitLocaleSelect size="sm" variant="ghost" />

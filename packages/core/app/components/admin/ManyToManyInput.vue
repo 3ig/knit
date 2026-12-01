@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { AdminChoice, AdminManyToManyMeta } from '#framework/admin-types'
+import type { AdminChoice, AdminManyToManyMeta } from '#knit/admin-types'
 
-/** Many-to-many picker (Django: `filter_horizontal`): searchable multi-select over the target's `_choices`. */
+/** Many-to-many picker: searchable multi-select over the target's `_choices`. */
 const props = defineProps<{
   relation: AdminManyToManyMeta
   disabled?: boolean

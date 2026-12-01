@@ -1,6 +1,6 @@
 /**
- * File storage contract shared by the server (`fileColumn`, `/api/_framework/files`) and the UI
- * (`<KnitFileInput>`). Import via `#framework/files-types` (or `@knit-framework/core/files-types`).
+ * File storage contract shared by the server (`fileColumn`, `/api/_knit/files`) and the UI
+ * (`<KnitFileInput>`). Import via `#knit/files-types` (or `@knit-framework/core/files-types`).
  */
 
 /** What a `fileColumn()` stores (jsonb): enough to serve and describe the file. */
@@ -20,7 +20,7 @@ export const FILE_WIDGET = 'file' as const
 export type FileWidget = typeof FILE_WIDGET
 
 /** Base URL that uploads are posted to and served from. */
-export const FILES_ENDPOINT = '/api/_framework/files'
+export const FILES_ENDPOINT = '/api/_knit/files'
 
 export interface UploadResponse {
   files: StoredFile[]

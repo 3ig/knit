@@ -13,6 +13,7 @@
  * broadcast either.
  */
 import type { PgTable } from 'drizzle-orm/pg-core'
+import type { KnitChannelInput } from '../../../shared/knit-types'
 import { MODEL_EVENTS, type ModelEvent } from '../../../shared/realtime'
 import { getLogger } from '../logger'
 import { onCommit, signals, type ModelDatabase, type Row } from '../models'
@@ -20,9 +21,12 @@ import { publish } from './broker'
 
 type MaybePromise<T> = T | Promise<T>
 
-export interface BroadcastModelOptions<T extends PgTable> {
-  /** The channel(s) a row's events go to. Return `null` or `[]` to skip the row. */
-  channel: (row: Row<T>, event: ModelEvent) => string | readonly string[] | null | undefined
+export interface BroadcastModelOptions<T extends PgTable, C extends string = string> {
+  /**
+   * The channel(s) a row's events go to. Return `null` or `[]` to skip the row. Inside a project,
+   * a literal or template name has to match a declared channel (`Knit.Channels`).
+   */
+  channel: (row: Row<T>, event: ModelEvent) => KnitChannelInput<C> | readonly KnitChannelInput<C>[] | null | undefined
   /** Which events to publish. Default: all three. */
   events?: readonly ModelEvent[]
   /**
@@ -39,7 +43,7 @@ function channelsOf(value: string | readonly string[] | null | undefined): strin
 }
 
 /** Connects signal receivers that broadcast the table's writes. Returns a disconnect function. */
-export function broadcastModel<T extends PgTable>(table: T, options: BroadcastModelOptions<T>): () => void {
+export function broadcastModel<T extends PgTable, const C extends string>(table: T, options: BroadcastModelOptions<T, C>): () => void {
   const events = new Set<ModelEvent>(options.events ?? MODEL_EVENTS)
 
   const broadcast = async (row: Row<T>, event: ModelEvent, db: ModelDatabase): Promise<void> => {

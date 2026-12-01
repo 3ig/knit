@@ -13,7 +13,7 @@ const querySchema = z.looseObject({
   sort: z.string().optional(),
 })
 
-/** Paginated, searchable, sortable, filterable list (Django changelist). */
+/** Paginated, searchable, sortable, filterable list. */
 export default defineEventHandler(async (event): Promise<AdminListResponse> => {
   const { model, info } = resolveAdminModel(event)
   const query = await getValidatedQuery(event, querySchema.parse)

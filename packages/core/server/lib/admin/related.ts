@@ -1,6 +1,5 @@
 /**
- * Saving inline child rows (Django: `TabularInline` formsets) and many-to-many selections
- * for one parent row.
+ * Saving inline child rows and many-to-many selections for one parent row.
  */
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
@@ -64,7 +63,7 @@ export function planRelated(info: IntrospectedModel, payload: AdminRelatedPayloa
 
     input.rows.forEach((row, index) => {
       const values = Object.fromEntries(Object.entries(row.values).filter(([k]) => allowed.has(k)))
-      // Untouched "extra" rows are ignored, like Django's empty extra forms.
+      // Untouched "extra" rows are ignored.
       if (row.pk === undefined && Object.values(values).every(v => isBlank(v) || v === false)) return
       const parsed = (row.pk === undefined ? insert : update).safeParse(values)
       if (!parsed.success) {
