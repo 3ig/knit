@@ -4,7 +4,15 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-01
+## [0.4.1] - 2026-12-01
+
+The first published release of the 0.4 line: 0.4.0 was tagged but never reached npm, because the release checks caught the bug below. Everything listed under 0.4.0 ships in this version.
+
+### Fixed
+
+- **`startapp` works in CI.** pnpm freezes the lockfile when `CI=true`, which refused the install a new app needs.
+
+## [0.4.0] - 2026-12-01 (not published to npm; see 0.4.1)
 
 ### Breaking
 
@@ -22,7 +30,6 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 - **`startapp` writes a working app,** not only a model: schema, admin, a REST resource, a page, a seed, a command, a test, model translations and a README. `--minimal` keeps the small version; `--json` reports the files.
 - **New `pnpm manage generate <kind> <app> <name>`** (alias `g`) adds one file to an existing app: `resource`, `task`, `channel`, `command`, `test` or `page`. It follows the conventions, never overwrites, and with `--table <export>` builds the file around one of your models.
 - **`pnpm manage --version`** works (it crashed before).
-- **`startapp` works in CI.** pnpm freezes the lockfile when `CI=true`, which refused the install a new app needs.
 - **No hanging prompts.** Without a terminal, `flush`, `createsuperuser` and `changepassword` fail with the flag to pass instead of waiting or silently doing nothing. The flag is now `--no-input` (or `--yes`); `--noinput` still works. A cancelled prompt exits 1.
 - **Clearer errors.** The least helpful messages now say what to do: unknown filter or ordering fields list the valid ones, a table without a single primary key shows the fix, and task or migration setup problems name the command to run.
 - **`pnpm manage check`** also reports environment variables and `package.json` settings that still use pre-0.4 names.
@@ -172,7 +179,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/3ig/knit/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/3ig/knit/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/3ig/knit/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/3ig/knit/compare/v0.3.0...v0.3.1

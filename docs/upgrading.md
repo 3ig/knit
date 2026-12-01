@@ -7,7 +7,7 @@ Knit is three npm packages released together with one version number: `@knit-fra
 ```bash
 pnpm up "@knit-framework/*" --latest                    # @knit-framework/core in apps/web and your layers, @knit-framework/cli at the root
 pnpm manage makemigrations --check            # did Knit's own tables change?
-pnpm manage makemigrations --name knit_0_4_0  # only if the check said so
+pnpm manage makemigrations --name knit_0_4_1  # only if the check said so
 pnpm manage migrate                           # (or restart pnpm dev, which applies pending migrations)
 pnpm manage check
 pnpm typecheck && pnpm test
