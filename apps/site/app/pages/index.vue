@@ -39,6 +39,19 @@ const features = [
   { icon: 'i-lucide-book-open', title: 'An API reference', description: 'Every function, type, component, setting and command, generated from the source, for the version you run.' },
 ]
 
+/**
+ * Whether a release (`0.7`) is newer than the Knit these docs were built from: when main moves ahead
+ * of the latest tag, the latest release's site is rebuilt with today's landing page, but its docs
+ * don't have the new release's guides yet. Those items are not linked (a link to a missing guide
+ * fails the prerender), and the card says the release is coming.
+ */
+function isUnreleased(release: string): boolean {
+  const [major = 0, minor = 0] = release.split('.').map(Number)
+  const built = /^(\d+)\.(\d+)/.exec(version)
+  if (!built) return false
+  return major > Number(built[1]) || (major === Number(built[1]) && minor > Number(built[2]))
+}
+
 /** The last three releases, newest first: what each added. */
 const releases = [
   {
@@ -194,15 +207,20 @@ const stack = ['Nuxt 4', 'Nitro', 'Vue 3', 'Nuxt UI 4', 'Tailwind CSS 4', 'Drizz
 
         <div class="mt-12 grid gap-6 lg:grid-cols-3">
           <article v-for="release in releases" :key="release.version" class="flex flex-col rounded-xl border border-default bg-default p-6 sm:p-7">
-            <p class="font-mono text-sm font-medium text-primary">
+            <p class="flex items-center gap-2 font-mono text-sm font-medium text-primary">
               v{{ release.version }}
+              <UBadge v-if="isUnreleased(release.version)" label="Unreleased" color="neutral" variant="subtle" size="sm" class="font-sans" />
             </p>
             <h3 class="mt-3 text-xl font-semibold text-balance text-highlighted">
               {{ release.title }}
             </h3>
             <ul class="mt-4 space-y-2.5">
               <li v-for="item in release.items" :key="item.text">
-                <NuxtLink :to="item.to" class="group flex gap-2 text-pretty text-muted hover:text-highlighted">
+                <span v-if="isUnreleased(release.version)" class="flex gap-2 text-pretty text-muted">
+                  <UIcon name="i-lucide-check" class="mt-1 size-4 shrink-0 text-primary" />
+                  <span>{{ item.text }}</span>
+                </span>
+                <NuxtLink v-else :to="item.to" class="group flex gap-2 text-pretty text-muted hover:text-highlighted">
                   <UIcon name="i-lucide-check" class="mt-1 size-4 shrink-0 text-primary" />
                   <span class="group-hover:underline">{{ item.text }}</span>
                 </NuxtLink>
