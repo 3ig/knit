@@ -1,6 +1,6 @@
 /**
  * File storage contract shared by the server (`fileColumn`, `/api/_framework/files`) and the UI
- * (`<KnitFileInput>`). Import via `#framework/files-types` (or `@framework/core/files-types`).
+ * (`<KnitFileInput>`). Import via `#framework/files-types` (or `@knit-framework/core/files-types`).
  */
 
 /** What a `fileColumn()` stores (jsonb): enough to serve and describe the file. */

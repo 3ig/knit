@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { DatabaseLockedError } from '@framework/core/db'
+import { DatabaseLockedError } from '@knit-framework/core/db'
 
 /**
  * drizzle-kit opens PGlite in its own process, bypassing `createDatabase()`'s lock,

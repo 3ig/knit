@@ -76,6 +76,7 @@
         "summary": "{models} in {apps} · {records}",
         "noModels": "Keine Modelle registriert",
         "noModelsDescription": "Rufe registerAdminModel() in der admin.ts eines Layers auf und starte dann den Dev-Server neu.",
+        "unmigrated": "Tabelle fehlt: makemigrations und migrate ausführen",
         "recentActions": "Letzte Aktionen",
         "viewAll": "Alle anzeigen",
         "historyOf": "Verlauf von {name}",

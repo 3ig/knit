@@ -1,6 +1,6 @@
 import { inArray, sql } from 'drizzle-orm'
-import { manyToMany, registerAdminModel, tabularInline } from '@framework/core/admin'
-import { useModel, type ModelDatabase } from '@framework/core/models'
+import { manyToMany, registerAdminModel, tabularInline } from '@knit-framework/core/admin'
+import { useModel, type ModelDatabase } from '@knit-framework/core/models'
 import { category, comment, post, postTag, tag } from './server/database/schema'
 
 registerAdminModel(category, {

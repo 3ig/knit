@@ -9,7 +9,7 @@ Tables, migrations, the `useModel` service (Django's model layer), validation, s
 
 ```ts
 // layers/shop/server/database/schema.ts (below the tables; the server and `manage` both load this file)
-import { defineModelMeta, signals, ValidationError } from '@framework/core/models'
+import { defineModelMeta, signals, ValidationError } from '@knit-framework/core/models'
 
 defineModelMeta(product, {
   verboseName: 'product',            // default: table name without the app prefix
@@ -58,7 +58,7 @@ await products.delete(id); await products.bulkDelete([1, 2, 3]); await products.
 | `onCommit(db, fn)`, `atomic(db, fn)` | Django `transaction.on_commit` / `atomic`: from a receiver, `onCommit(db, …)` defers work until the outermost model write commits (dropped on rollback); see [Realtime](realtime.md#broadcasting-model-writes) |
 
 On update, field validators run for the fields being changed and `clean()` sees the whole merged row. Outside Nitro
-(seeds, custom commands, `manage shell`), import from `@framework/core/models`. `manage` binds its database, so
+(seeds, custom commands, `manage shell`), import from `@knit-framework/core/models`. `manage` binds its database, so
 `useModel(table)` works there too; inside a command or seed you can also pass `{ db }` explicitly.
 
 ## Databases

@@ -22,6 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm manage check
+      - run: pnpm manage makemigrations --check   # schema changes need a migration
       - run: pnpm test
       - run: pnpm build
         env:

@@ -5,16 +5,19 @@
 import { existsSync } from 'node:fs'
 import { loadNuxtConfig } from '@nuxt/kit'
 import {
+  appLabelsOf,
   discoverLayerAdmins,
   discoverLayerSchemas,
+  layerName,
   type DiscoveredAdmin,
   type DiscoveredSchema,
   type LayerLike,
-} from '@framework/core/kernel'
-import { appPaths, resolveSettings, type FrameworkSettings } from '@framework/core/kernel/settings'
-import type { ManageLayer, ManageProject } from '@framework/core/commands'
-import { resolveDatabaseUrl } from '@framework/core/db'
-import { basename, join, resolve } from 'pathe'
+} from '@knit-framework/core/kernel'
+import { appPaths, resolveSettings, type FrameworkSettings } from '@knit-framework/core/kernel/settings'
+import type { ManageLayer, ManageProject } from '@knit-framework/core/commands'
+import { resolveDatabaseUrl } from '@knit-framework/core/db'
+import { setAppLabels } from '@knit-framework/core/auth/types'
+import { join, resolve } from 'pathe'
 
 export type { FrameworkSettings }
 
@@ -69,8 +72,10 @@ export async function loadProject(cwd?: string): Promise<LoadedProject> {
   const options = await loadNuxtConfig({ cwd: project.appDir })
   const schemas = discoverLayerSchemas(options._layers)
   if (schemas.length === 0) {
-    throw new Error('No layer schemas found. Is `@framework/core` in the app\'s `extends`?')
+    throw new Error('No layer schemas found. Is `@knit-framework/core` in the app\'s `extends`?')
   }
+  // Before any admin.ts or schema module is imported: they derive apps from these labels.
+  setAppLabels(appLabelsOf(schemas))
   // Same ordering as schema discovery: Nuxt lists the app first; move it last.
   const nuxtLayers: readonly LayerLike[] = options._layers.length > 1 ? [...options._layers.slice(1), options._layers[0]!] : options._layers
   const seen = new Set<string>()
@@ -79,7 +84,7 @@ export async function loadProject(cwd?: string): Promise<LoadedProject> {
     const rootDir = resolve(layer.config.rootDir ?? layer.cwd)
     if (seen.has(rootDir)) continue
     seen.add(rootDir)
-    layers.push({ name: layer.config.name ?? basename(rootDir), rootDir })
+    layers.push({ name: layerName(layer), rootDir })
   }
   return { ...project, schemas, admins: discoverLayerAdmins(options._layers), layers }
 }

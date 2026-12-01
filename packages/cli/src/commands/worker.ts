@@ -1,4 +1,4 @@
-import { queueStats, requeueRunningTasks, runWorker } from '@framework/core/tasks'
+import { queueStats, requeueRunningTasks, runWorker } from '@knit-framework/core/tasks'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { configNumber, listTasks, openTaskEnvironment } from '../platform'

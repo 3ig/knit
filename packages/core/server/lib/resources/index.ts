@@ -1,5 +1,5 @@
 /**
- * `@framework/core/resources`: public REST resources (Django REST Framework: `ModelViewSet`,
+ * `@knit-framework/core/resources`: public REST resources (Django REST Framework: `ModelViewSet`,
  * permission classes, `get_queryset`, serializers) with generated OpenAPI 3.1.
  */
 export { defineResource, isResource } from './define'

@@ -33,3 +33,31 @@ pnpm check          # project health check
 ## Reporting bugs
 
 Open an issue with the steps to reproduce, what you expected, and what happened. `pnpm check` output and the server log (set `NUXT_KNIT_LOG_LEVEL=debug`) help a lot. Security issues: see [SECURITY.md](SECURITY.md).
+
+## Releasing
+
+`@knit-framework/core`, `@knit-framework/cli` and `create-knit` are released together, with one version:
+
+1. Move the CHANGELOG's Unreleased entries under the new version, with the date. Mark changes that need action from users with **Upgrade note**.
+2. `node scripts/set-version.mjs 0.3.0`, then commit ("Release 0.3.0").
+3. `git tag v0.3.0 && git push --follow-tags`. The Release workflow checks that the versions match the tag, runs the checks and tests, and publishes the three packages to npm through **trusted publishing** (no stored token; each package on npmjs.com lists `3ig/knit` → `release.yml` as its trusted publisher, and npm adds provenance).
+4. Create the GitHub release from the changelog section.
+
+### First release (once)
+
+npm can only attach a trusted publisher to a package that exists, so the first version is published by hand, from a clean checkout of the release commit:
+
+```bash
+npm login                                                  # your npm account (member of @knit-framework)
+pnpm -r --filter "./packages/*" publish --access public    # asks for your one-time code
+```
+
+Then, on npmjs.com, open each package (`@knit-framework/core`, `@knit-framework/cli`, `create-knit`) → Settings → Trusted Publisher → GitHub Actions: user `3ig`, repository `knit`, workflow `release.yml`. Later releases need only the tag.
+
+To try the packages locally before a release:
+
+```bash
+for p in core cli create-knit; do (cd packages/$p && pnpm pack --pack-destination /tmp/knit-tarballs); done
+KNIT_CREATE_TARBALLS=/tmp/knit-tarballs node packages/create-knit/index.mjs /tmp/my-app --examples
+```
+

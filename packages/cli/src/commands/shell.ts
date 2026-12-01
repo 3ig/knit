@@ -2,7 +2,7 @@ import repl from 'node:repl'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import * as orm from 'drizzle-orm'
-import * as models from '@framework/core/models'
+import * as models from '@knit-framework/core/models'
 import { closeProjectDatabase, openProjectDatabase } from '../database'
 import { loadProject } from '../project'
 

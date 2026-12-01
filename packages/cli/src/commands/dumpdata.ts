@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { asc, getTableName } from 'drizzle-orm'
-import { columnsOf, primaryKeyOf } from '@framework/core/models'
+import { columnsOf, primaryKeyOf } from '@knit-framework/core/models'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { dirname, relative, resolve } from 'pathe'

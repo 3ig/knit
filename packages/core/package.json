@@ -1,7 +1,27 @@
 {
-  "name": "@framework/core",
-  "version": "0.0.1",
-  "private": true,
+  "name": "@knit-framework/core",
+  "version": "0.3.0",
+  "description": "Knit: a Django-inspired, batteries-included TypeScript framework on Nuxt (the core layer: models, admin, auth, tasks, realtime).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/3ig/knit.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/3ig/knit#readme",
+  "bugs": "https://github.com/3ig/knit/issues",
+  "keywords": [
+    "knit",
+    "nuxt",
+    "nuxt-layer",
+    "django",
+    "framework",
+    "admin",
+    "drizzle",
+    "orm",
+    "better-auth",
+    "typescript"
+  ],
   "type": "module",
   "main": "./nuxt.config.ts",
   "exports": {
@@ -15,6 +35,7 @@
     "./package.json": "./package.json",
     "./admin/types": "./shared/admin.ts",
     "./kernel/settings": "./kernel/settings.ts",
+    "./kernel/schema-check": "./kernel/schema-check.ts",
     "./migrations": "./server/lib/migrations.ts",
     "./setup": "./server/lib/setup.ts",
     "./testing": "./testing/index.ts",
@@ -35,15 +56,18 @@
     "./fields": "./server/lib/storage/column.ts",
     "./resources": "./server/lib/resources/index.ts",
     "./resources/types": "./shared/resources.ts",
+    "./dev-bridge": "./shared/dev-bridge.ts",
     "./kernel/resources": "./kernel/resources.ts",
     "./logger": "./server/lib/logger/index.ts",
+    "./logger/pretty": "./server/lib/logger/pretty.ts",
+    "./logger/hints": "./server/lib/logger/hints.ts",
     "./realtime": "./server/lib/realtime/index.ts",
     "./realtime/types": "./shared/realtime.ts"
   },
   "scripts": {
-    "postinstall": "nuxt prepare",
     "prepare:types": "nuxt prepare",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "prepack": "node ../../scripts/copy-docs.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
@@ -76,5 +100,22 @@
     "@types/pg": "^8.23.1",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.14"
+  },
+  "files": [
+    "nuxt.config.ts",
+    "admin.ts",
+    "app",
+    "server",
+    "shared",
+    "kernel",
+    "i18n",
+    "public",
+    "testing",
+    "docs",
+    "AGENTS.md",
+    "!**/*.test.ts"
+  ],
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -1,8 +1,8 @@
 /**
  * Demo content for `pnpm manage seed`. Idempotent: existing slugs are left alone.
  */
-import { defineSeed } from '@framework/core/commands'
-import { useModel } from '@framework/core/models'
+import { defineSeed } from '@knit-framework/core/commands'
+import { useModel } from '@knit-framework/core/models'
 import { category, post } from './schema'
 
 export default defineSeed(async ({ db }) => {

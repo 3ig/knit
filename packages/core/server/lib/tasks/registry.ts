@@ -16,7 +16,7 @@ export function setNitroTaskRunner(runner: (task: AnyTask, payload: unknown) => 
  * discovered by the server and by `manage worker` / `manage runtask`:
  *
  * ```ts
- * import { defineTask } from '@framework/core/tasks'
+ * import { defineTask } from '@knit-framework/core/tasks'
  * export default defineTask({
  *   name: 'blog.word-count',
  *   async run(payload: { postId: number }, ctx) { … },

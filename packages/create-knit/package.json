@@ -1,0 +1,36 @@
+{
+  "name": "create-knit",
+  "version": "0.3.0",
+  "description": "Create a Knit project: `pnpm create knit my-app` (Django-inspired, batteries-included TypeScript framework on Nuxt).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/3ig/knit.git",
+    "directory": "packages/create-knit"
+  },
+  "homepage": "https://github.com/3ig/knit#readme",
+  "bugs": "https://github.com/3ig/knit/issues",
+  "keywords": [
+    "knit",
+    "create",
+    "scaffold",
+    "nuxt",
+    "django",
+    "framework"
+  ],
+  "type": "module",
+  "bin": {
+    "create-knit": "./index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "template"
+  ],
+  "scripts": {
+    "prepack": "node build-template.mjs",
+    "build:template": "node build-template.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

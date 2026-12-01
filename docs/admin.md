@@ -23,7 +23,7 @@ Field names are type-checked against the table, so an unknown field fails to com
 | --- | --- | --- |
 | `slug` | — | URL segment (`/admin/<slug>`). Default: the SQL table name. |
 | `label`, `labelPlural` | `verbose_name(_plural)` | Human names. Default: from the table name. |
-| `group` | app label | Sidebar section. Default: the table-name prefix. |
+| `group` | app label | Sidebar section. Default: the app label (the table-name prefix). |
 | `icon` | — | Iconify name, e.g. `i-lucide-file-text`. |
 | `listDisplay` | `list_display` | Columns in the list view. |
 | `searchFields` | `search_fields` | Fields matched case-insensitively by the search box. |

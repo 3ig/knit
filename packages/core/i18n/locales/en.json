@@ -76,6 +76,7 @@
         "summary": "{models} across {apps} · {records}",
         "noModels": "No models registered",
         "noModelsDescription": "Call registerAdminModel() in a layer’s admin.ts, then restart the dev server.",
+        "unmigrated": "Table missing: run makemigrations and migrate",
         "recentActions": "Recent actions",
         "viewAll": "View all",
         "historyOf": "History of {name}",

@@ -12,7 +12,7 @@ const RESERVED_SLUGS = new Set(['openapi.json', 'docs', '_schema', '_choices'])
  * and served under `/api/r/<slug>`:
  *
  * ```ts
- * import { defineResource, isOwner } from '@framework/core/resources'
+ * import { defineResource, isOwner } from '@knit-framework/core/resources'
  * export default defineResource(comment, {
  *   slug: 'comments',
  *   fields: ['id', 'postId', 'authorId', 'body', 'approved', 'createdAt'],

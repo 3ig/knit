@@ -16,7 +16,7 @@ export function useServerAuth(): ServerAuth {
     let secret = config.betterAuth.secret
     if (!secret) {
       if (!import.meta.dev) {
-        throw new Error('[framework] NUXT_BETTER_AUTH_SECRET must be set in production.')
+        throw new Error('[knit] NUXT_BETTER_AUTH_SECRET must be set in production.')
       }
       useLogger('auth').warn('NUXT_BETTER_AUTH_SECRET is not set; using an insecure development secret.')
       secret = DEV_SECRET
@@ -30,6 +30,18 @@ export function useServerAuth(): ServerAuth {
       requireEmailVerification: Boolean(config.betterAuth.requireEmailVerification),
       rateLimit: Boolean(config.betterAuth.rateLimit),
       disableSignUp: !(accounts?.allowSignup ?? true),
+      // BetterAuth's lines in Knit's log format. Without NUXT_BETTER_AUTH_URL, dev derives the URL
+      // from each request (as intended), so its "Base URL is not set" warning is dropped there;
+      // `pnpm manage check --deploy` flags the missing URL for production.
+      log(level, message, ...args) {
+        if (import.meta.dev && message.includes('Base URL is not set')) return
+        const text = message.replace(/^\[better-auth\]\s*/i, '')
+        const logger = useLogger('auth').withMetadata(args.length ? { details: args } : {})
+        if (level === 'error') logger.error(text)
+        else if (level === 'warn') logger.warn(text)
+        else if (level === 'info') logger.info(text)
+        else logger.debug(text)
+      },
     })
   }
   return _auth

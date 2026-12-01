@@ -4,7 +4,7 @@
  */
 import { existsSync, readdirSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { isManageCommand } from '@framework/core/commands'
+import { isManageCommand } from '@knit-framework/core/commands'
 import { defineCommand, type ArgsDef, type CommandDef } from 'citty'
 import { consola } from 'consola'
 import { basename, join, relative } from 'pathe'
@@ -47,12 +47,34 @@ export function discoverCommands(project: LoadedProject, reserved: ReadonlySet<s
   return [...found.values()]
 }
 
+/**
+ * Like `loadCustomCommand`, but a file that fails to import (a stale import after a schema change,
+ * a syntax error) doesn't take `manage --help` down: it is listed with the error, warned about
+ * once, and running it prints the error and exits 1.
+ */
+export async function loadCustomCommandSafely(project: LoadedProject, command: DiscoveredCommand): Promise<CommandDef<ArgsDef>> {
+  try {
+    return await loadCustomCommand(project, command)
+  }
+  catch (error) {
+    const file = relative(project.root, command.path)
+    const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0]!
+    consola.warn(`Skipping command "${command.name}" (${file}): ${reason}`)
+    return defineCommand({
+      meta: { name: command.name, description: `(failed to load: ${reason}) [${command.layer}]` },
+      run() {
+        throw new Error(`Command "${command.name}" could not be loaded from ${file}: ${reason}`)
+      },
+    })
+  }
+}
+
 /** Loads a command file and adapts it to citty, opening the database around `run`. */
 export async function loadCustomCommand(project: LoadedProject, command: DiscoveredCommand): Promise<CommandDef<ArgsDef>> {
   const module = await import(pathToFileURL(command.path).href) as { default?: unknown }
   const definition = module.default
   if (!isManageCommand(definition)) {
-    throw new Error(`${relative(project.root, command.path)} must default-export defineManageCommand({ … }) from @framework/core/commands.`)
+    throw new Error(`${relative(project.root, command.path)} must default-export defineManageCommand({ … }) from @knit-framework/core/commands.`)
   }
   return defineCommand({
     meta: { name: definition.meta.name ?? command.name, description: `${definition.meta.description} [${command.layer}]` },

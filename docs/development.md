@@ -18,7 +18,7 @@ pnpm dev                 # → http://localhost:3000/admin
 That's all: migrations are applied on start and `/admin` walks you through creating the first admin. Emails (password resets, verification) are printed in the `pnpm dev` terminal.
 
 - **Data:** `apps/web/.data/pglite`. Reset with `rm -rf apps/web/.data`, then `pnpm dev`.
-- **One process at a time:** PGlite is embedded, so stop `pnpm dev` before `pnpm manage` commands that touch the database (Knit tells you if you forget). Option B lifts this limit.
+- **One process at a time:** PGlite is embedded and `pnpm dev` holds it. `migrate`, `showmigrations`, `removemigration` and `check` still work: they go through the running dev server (it writes `.data/pglite.dev.json` with its URL and a token). Other commands that touch the database need `pnpm dev` stopped (Knit tells you if you forget). Option B lifts this limit.
 
 ## B. Native Node + Postgres and Mailpit in Docker
 
@@ -96,7 +96,7 @@ Tests never touch your development database: `pnpm test` runs against in-memory 
 | Symptom | Fix |
 | --- | --- |
 | `Bind for 0.0.0.0:5432 failed: port is already allocated` | Another container uses the port: set `KNIT_POSTGRES_PORT` (see [Ports already taken?](#ports-already-taken)) |
-| `… is in use by process N` | PGlite allows one process: stop `pnpm dev`, or use Postgres (option B) |
+| `… is in use by process N` | PGlite allows one process: stop `pnpm dev`, or use Postgres (option B). Migration commands don't need this: they talk to the dev server |
 | `ECONNREFUSED 127.0.0.1:5432` | Postgres isn't running (`pnpm services`), or `DATABASE_URL` uses a different port |
 | Emails don't arrive in Mailpit | `NUXT_MAIL_URL` must point at Mailpit's SMTP port (1025 by default), not the UI port |
 

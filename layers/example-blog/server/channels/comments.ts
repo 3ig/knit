@@ -8,7 +8,7 @@
  * - everyone else only hears about approved comments. A comment that is unapproved again reaches
  *   them as `deleted` (just its id), so it disappears from their page too.
  */
-import { defineChannel } from '@framework/core/realtime'
+import { defineChannel } from '@knit-framework/core/realtime'
 
 const MODERATE = 'blog.change_comment'
 

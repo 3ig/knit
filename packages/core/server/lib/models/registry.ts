@@ -1,6 +1,6 @@
 /**
  * Model metadata, signal receivers and the default database, kept on `globalThis` so that
- * every copy of this module (Nitro bundle, CLI, a layer importing `@framework/core/models`)
+ * every copy of this module (Nitro bundle, CLI, a layer importing `@knit-framework/core/models`)
  * shares one registry.
  */
 import type { PgTable } from 'drizzle-orm/pg-core'

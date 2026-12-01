@@ -1,5 +1,5 @@
 /**
- * `@framework/core/commands`: custom management commands and seed scripts for layers
+ * `@knit-framework/core/commands`: custom management commands and seed scripts for layers
  * (Django: `<app>/management/commands/<name>.py`).
  *
  *   // layers/blog/commands/publishpost.ts  ->  pnpm manage publishpost <slug>

@@ -1,5 +1,5 @@
 /** `knit_task`: the database task queue (Django 6.0 Tasks, DatabaseBackend). */
-import { index, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { index, integer, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 
 export const TASK_STATUSES = ['pending', 'running', 'succeeded', 'failed'] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
@@ -29,3 +29,18 @@ export const knitTask = pgTable(
 )
 
 export type KnitTaskRow = typeof knitTask.$inferSelect
+
+/**
+ * `knit_task_schedule`: one row per scheduled run (task name + the cron time it was due). Every
+ * process runs the scheduler; inserting this row is how exactly one of them claims each run.
+ */
+export const knitTaskSchedule = pgTable(
+  'knit_task_schedule',
+  {
+    name: text('name').notNull(),
+    runAt: timestamp('run_at', { withTimezone: true }).notNull(),
+    claimedBy: text('claimed_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [primaryKey({ columns: [t.name, t.runAt] }), index('knit_task_schedule_run_at_idx').on(t.runAt)],
+)

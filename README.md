@@ -30,12 +30,14 @@
 </picture>
 
 ```bash
-pnpm dlx giget@latest gh:3ig/knit my-app && cd my-app
-pnpm install
+pnpm create knit my-app      # asks whether to include the example apps
+cd my-app
 pnpm dev                     # → open http://localhost:3000/admin
 ```
 
-That's all. On first run, Knit creates the database and applies migrations, and `/admin` asks you to create the first admin account. No Docker, no database server, no `.env` file: Knit ships with **PGlite**, which is real Postgres compiled to WASM and stored in `apps/web/.data/pglite`. Switch to a Postgres server with `DATABASE_URL` when you need one. All settings are optional and documented in [`apps/web/.env.example`](apps/web/.env.example); copy it to `apps/web/.env` to change them.
+That's all. `create-knit` installs the dependencies and writes the initial migration; Knit itself comes from npm (`@knit-framework/core`, `@knit-framework/cli`), so upgrading is `pnpm up "@knit-framework/*"` (see [Upgrading](docs/upgrading.md)). On first run, Knit creates the database and applies migrations, and `/admin` asks you to create the first admin account. No Docker, no database server, no `.env` file: Knit ships with **PGlite**, which is real Postgres compiled to WASM and stored in `apps/web/.data/pglite`. Switch to a Postgres server with `DATABASE_URL` when you need one. All settings are optional and documented in [`apps/web/.env.example`](apps/web/.env.example); copy it to `apps/web/.env` to change them.
+
+Want to work on Knit itself? Clone this repository: `pnpm install && pnpm dev` runs the framework with the example apps (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Why Knit
 
@@ -64,14 +66,14 @@ What you get:
 - **Realtime.** Channels over Server-Sent Events or WebSockets with the same permission rules as the API, `broadcastModel()` to push model changes after commit, and a Postgres LISTEN/NOTIFY backend for several instances. The example blog's comments update live.
 - **The rest of the batteries.** Background tasks with a worker and cron, cache, flash messages, file storage (disk or S3), sitemaps and feeds, security headers with CSRF protection and CSP, and [LogLayer](https://loglayer.dev) logging: pretty in dev, JSON in production, secrets redacted.
 - **Tested and typed.** Strict TypeScript everywhere, a test framework with factories and an HTTP client, and CI out of the box.
-- **Built for agents.** `AGENTS.md`, and MCP servers for Nuxt, Nuxt UI and BetterAuth, are configured for Claude Code, Cursor and VS Code.
+- **Built for agents.** The project describes itself: a `knit` MCP server and `pnpm manage describe --json` list every model, relation, resource, route and task. Agents also get a short `AGENTS.md`, skills, `llms.txt`, and MCP servers for Nuxt, Nuxt UI and BetterAuth, configured for Claude Code, Cursor and VS Code.
 
 ## Apps are Nuxt layers
 
 Django's best idea is the **app**: a self-contained folder with its models, admin, views, templates, management commands and tests, which you plug into a project by adding it to `INSTALLED_APPS`. Knit gets the same thing from [Nuxt layers](https://nuxt.com/docs/getting-started/layers), a Nuxt feature that lets one project *extend* other directories that each look like a small Nuxt app.
 
 ```text
-apps/web/nuxt.config.ts        extends: ['@framework/core', '../../layers/blog', '../../layers/shop']
+apps/web/nuxt.config.ts        extends: ['@knit-framework/core', '../../layers/blog', '../../layers/shop']
                                          └──────┬───────┘   └──────┬──────────┘   └──────┬──────────┘
                                           django.contrib        your app             your app
 ```
@@ -95,9 +97,9 @@ Nuxt already merges every layer's **pages, components, composables, API routes, 
 What that buys you:
 
 - **One project, many apps, one type system.** Each app's tables merge into a single schema, so a query in one app joins another app's tables with full types (`useDB().query.post.findMany({ with: { author: true } })` spans `blog` and core's `auth`).
-- **Override like Django templates.** Your project (`apps/web`) always wins: define a page, component or translation with the same name and it replaces the one from an app or from core. Between layers, the one listed earlier in `extends` wins (list an app before `@framework/core` to replace a core component); for translations, every app beats core.
+- **Override like Django templates.** Your project (`apps/web`) always wins: define a page, component or translation with the same name and it replaces the one from an app or from core. Between layers, the one listed earlier in `extends` wins (list an app before `@knit-framework/core` to replace a core component); for translations, every app beats core.
 - **Apps are packages.** A layer is a folder with a `package.json`, so a "reusable app" is just a package. Share it across projects or publish it to npm, and install it with one line in `extends`.
-- **The framework is an app too.** `@framework/core` is itself a layer, which is why the admin, auth and accounts pages work exactly like your own code, and can be overridden the same way.
+- **The framework is an app too.** `@knit-framework/core` is itself a layer, which is why the admin, auth and accounts pages work exactly like your own code, and can be overridden the same way.
 - **New apps in one command.** `pnpm manage startapp shop` creates `layers/shop/` with a model, an admin registration and a command, and adds it to `extends` (your `INSTALLED_APPS`).
 
 [How Knit works](docs/architecture.md) shows what happens at build time, and [`layers/example-blog`](layers/example-blog) is a complete app to copy from.

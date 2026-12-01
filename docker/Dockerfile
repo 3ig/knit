@@ -31,8 +31,9 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 FROM deps AS build
 COPY . .
 # Install scripts were skipped above (sources weren't there yet): run dependency build scripts,
-# then every workspace package's postinstall (each layer generates its .nuxt with `nuxt prepare`).
-RUN pnpm rebuild && pnpm -r run postinstall
+# then every workspace package's postinstall (each layer generates its .nuxt with `nuxt prepare`)
+# and the root's (core's types).
+RUN pnpm rebuild && pnpm -r run postinstall && pnpm run --if-present postinstall
 RUN pnpm build
 
 # ── tools: the full workspace, for `pnpm manage` against the production database ──
@@ -54,9 +55,8 @@ ENV NODE_ENV=production \
     NUXT_KNIT_STORAGE_DIR=/data/uploads \
     NUXT_KNIT_CACHE_BASE=/data/cache
 WORKDIR /app
+# Self-contained: the migrations are bundled into .output.
 COPY --from=build --chown=node:node /app/apps/web/.output apps/web/.output
-# The server reads migrations from here at startup (path fixed at build time).
-COPY --from=build --chown=node:node /app/apps/web/server/database/migrations apps/web/server/database/migrations
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

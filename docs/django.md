@@ -28,7 +28,7 @@ Every Django concept and where it lives in Knit. If you know Django, start here.
 | `gettext`, `LANGUAGES`, `LocaleMiddleware`, `set_language` | `t()` / `$t()`, `i18n/locales/<code>.json` in any layer, `knit_locale` cookie, `<KnitLocaleSelect>` |
 | Tasks framework (6.0), cron | `defineTask()`, `enqueue()`, `pnpm manage worker` / `runtask`, `schedule: '0 * * * *'` |
 | Django Channels: consumers, groups, `group_send`, channel layers | `defineChannel()` in `server/channels/*.ts`, `publish()`, `broadcastModel()`, `useRealtime()`; SSE or WebSocket, memory or Postgres LISTEN/NOTIFY ([Realtime](realtime.md)) |
-| `transaction.atomic`, `transaction.on_commit` | `atomic(db, fn)`, `onCommit(db, fn)` from `@framework/core/models` |
+| `transaction.atomic`, `transaction.on_commit` | `atomic(db, fn)`, `onCommit(db, fn)` from `@knit-framework/core/models` |
 | `logging` / `LOGGING`, `django.request` | `useLogger()`, `useRequestLogger(event)` (LogLayer), `NUXT_KNIT_LOG_*` |
 | Cache framework | `cached(key, fn, { ttl })`, `useCache()`, `pnpm manage clearcache` |
 | Messages framework | `flash(event, { type, title })` → toast on the next page |

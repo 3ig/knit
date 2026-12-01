@@ -1,10 +1,11 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { join } from 'pathe'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeDatabase, createDatabase, DatabaseLockedError } from '../../server/lib/db'
-import { applyMigrations, migrationStatus } from '../../server/lib/migrations'
+import { readMigrationFiles } from 'drizzle-orm/migrator'
+import { applyMigrations, directoryMigrations, migrationStatus, type MigrationSource } from '../../server/lib/migrations'
 import { computeSetupState, hasAdminUser } from '../../server/lib/setup'
 import { createTestDatabase, defineFactory, type TestDatabase } from '../../testing'
 import { blogSchema, coreSchema, schema } from './fixtures'
@@ -27,6 +28,36 @@ describe('migrations', () => {
 
   it('applyMigrations is a no-op when up to date', async () => {
     expect(await applyMigrations(t.db, join(import.meta.dirname, '../../../../apps/web/server/database/migrations'))).toEqual([])
+  })
+
+  it('applies from any source and records drizzle-kit compatible hashes', async () => {
+    const dir = join(import.meta.dirname, '../../../../apps/web/server/database/migrations')
+    const files = directoryMigrations(dir)
+    // Like the server's bundled assets: same files, not read from the folder by path.
+    const source: MigrationSource = { label: 'memory', journal: () => files.journal(), read: tag => files.read(tag) }
+    const db = createDatabase({ dataDir: 'memory://', schema })
+    try {
+      const applied = await applyMigrations(db, source)
+      expect(applied.length).toBeGreaterThan(3)
+      expect(await applyMigrations(db, source)).toEqual([])
+      const { rows } = await db.execute<{ hash: string }>(sql`select hash from drizzle.__drizzle_migrations order by created_at`)
+      expect(rows.map(r => r.hash)).toEqual(readMigrationFiles({ migrationsFolder: dir }).map(m => m.hash))
+    }
+    finally {
+      await closeDatabase(db)
+    }
+  })
+
+  it('names a missing migration file', async () => {
+    const files = directoryMigrations(join(import.meta.dirname, '../../../../apps/web/server/database/migrations'))
+    const db = createDatabase({ dataDir: 'memory://', schema })
+    try {
+      await expect(applyMigrations(db, { label: 'the bundle', journal: () => files.journal(), read: async () => { throw new Error('gone') } }))
+        .rejects.toThrow(/0000_initial\.sql is missing from the bundle/)
+    }
+    finally {
+      await closeDatabase(db)
+    }
   })
 
   it('reports everything pending on an empty database', async () => {

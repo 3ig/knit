@@ -64,11 +64,15 @@ const tips = computed(() => [
                 <NuxtLink :to="`/admin/${m.slug}`" class="font-medium text-highlighted after:absolute after:inset-0 focus-visible:outline-none">
                   {{ m.labelPlural }}
                 </NuxtLink>
-                <p class="text-sm text-muted tabular-nums">
+                <p v-if="m.unmigrated" class="flex items-center gap-1 text-sm text-warning">
+                  <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0" />
+                  {{ t('knit.admin.dashboard.unmigrated') }}
+                </p>
+                <p v-else class="text-sm text-muted tabular-nums">
                   {{ countOf(m, m.count) }}
                 </p>
               </div>
-              <UTooltip v-if="m.permissions.create" :text="t('knit.admin.nav.add', modelParams(m))">
+              <UTooltip v-if="m.permissions.create && !m.unmigrated" :text="t('knit.admin.nav.add', modelParams(m))">
                 <UButton
                   :to="`/admin/${m.slug}/new`"
                   icon="i-lucide-plus"

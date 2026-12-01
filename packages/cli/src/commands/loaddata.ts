@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { getTableName, sql } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { columnsOf, primaryKeyOf, sortByDependencies, tablesOf } from '@framework/core/models'
+import { columnsOf, primaryKeyOf, sortByDependencies, tablesOf } from '@knit-framework/core/models'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { resolve } from 'pathe'

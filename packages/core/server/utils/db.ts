@@ -11,7 +11,7 @@ let _db: Framework.Database | undefined
 export function useDB(): Framework.Database {
   if (!_db) {
     const { framework } = useRuntimeConfig()
-    _db = createDatabase({ dataDir: framework.dataDir, url: resolveDatabaseUrl(), schema: frameworkSchema })
+    _db = createDatabase({ dataDir: resolveAppPath(framework.dataDir), url: resolveDatabaseUrl(), schema: frameworkSchema })
   }
   return _db
 }

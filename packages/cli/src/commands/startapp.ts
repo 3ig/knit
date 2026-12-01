@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { dirname, join, relative } from 'pathe'
@@ -25,7 +26,7 @@ export default defineCommand({
   },
   args: {
     name: { type: 'positional', description: 'App name, e.g. `shop` or `shop-orders`', required: true },
-    install: { type: 'boolean', description: 'Add to the app\'s `extends` and run `pnpm install`', default: true },
+    install: { type: 'boolean', description: 'Add to the app\'s `extends` and run `pnpm install`', negativeDescription: 'Only create the files: don\'t touch `extends` or run `pnpm install`', default: true },
   },
   async run({ args }) {
     const project = resolveProject()
@@ -34,14 +35,17 @@ export default defineCommand({
 
     if (existsSync(layerDir)) throw new Error(`${relative(project.root, layerDir)} already exists.`)
 
-    const corePkg = JSON.parse(
-      readFileSync(join(project.root, 'packages/core/package.json'), 'utf8'),
-    ) as { dependencies?: Record<string, string> }
+    // @knit-framework/core as the app resolves it: a workspace package (the Knit repo) or an npm install.
+    const corePkgPath = createRequire(join(project.appDir, 'package.json')).resolve('@knit-framework/core/package.json')
+    const corePkg = JSON.parse(readFileSync(corePkgPath, 'utf8')) as { version: string, dependencies?: Record<string, string> }
+    // A workspace package resolves (through pnpm's symlink) to a real path outside node_modules.
+    const fromWorkspace = !realpathSync(corePkgPath).split(/[\\/]/).includes('node_modules')
     const drizzleOrm = corePkg.dependencies?.['drizzle-orm']
     const nuxt = corePkg.dependencies?.nuxt
-    if (!drizzleOrm || !nuxt) throw new Error('Could not read drizzle-orm/nuxt versions from @framework/core.')
+    if (!drizzleOrm || !nuxt) throw new Error('Could not read drizzle-orm/nuxt versions from @knit-framework/core.')
+    const core = fromWorkspace ? 'workspace:*' : `^${corePkg.version}`
 
-    for (const [file, contents] of Object.entries(layerFiles(names, { core: 'workspace:*', drizzleOrm, nuxt }))) {
+    for (const [file, contents] of Object.entries(layerFiles(names, { core, drizzleOrm, nuxt }))) {
       const target = join(layerDir, file)
       mkdirSync(dirname(target), { recursive: true })
       writeFileSync(target, contents)

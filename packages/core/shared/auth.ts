@@ -61,8 +61,31 @@ export interface AdminModelAccess {
   delete: boolean
 }
 
-/** `blog_post` → `{ app: 'blog', model: 'post' }`; tables without a prefix belong to `general`. */
+const APP_LABELS = Symbol.for('knit.appLabels')
+type LabelStore = { [APP_LABELS]?: readonly string[] }
+
+/**
+ * Registers the project's app labels (Django: `AppConfig.label`), one or more per layer, from
+ * `knit: { app }` or the layer name. Done at startup on the server and in the browser; the build
+ * checks that every table is named `<label>_<model>`.
+ */
+export function setAppLabels(labels: readonly string[]): void {
+  // Longest first, so `shop_orders` wins over `shop` for `shop_orders_item`.
+  ;(globalThis as LabelStore)[APP_LABELS] = [...new Set(labels)].sort((a, b) => b.length - a.length)
+}
+
+export function getAppLabels(): readonly string[] {
+  return (globalThis as LabelStore)[APP_LABELS] ?? []
+}
+
+/**
+ * `blog_post` → `{ app: 'blog', model: 'post' }`. The app is the longest registered label the
+ * table name starts with (`shop_orders_item` → `shop_orders` / `item`); without registered labels,
+ * the part before the first `_`. Tables without a prefix belong to `general`.
+ */
 export function modelIdentity(tableName: string): { app: string, model: string } {
+  const label = getAppLabels().find(l => tableName.startsWith(`${l}_`) && tableName.length > l.length + 1)
+  if (label) return { app: label, model: tableName.slice(label.length + 1) }
   const [prefix, ...rest] = tableName.split('_')
   return rest.length ? { app: prefix!, model: rest.join('_') } : { app: 'general', model: tableName }
 }

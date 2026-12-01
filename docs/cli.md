@@ -16,9 +16,13 @@ pnpm manage …     # management commands
 | Command | Description |
 | --- | --- |
 | `pnpm manage startapp <name> [--no-install]` | Scaffold a new layer and add it to `extends` |
-| `pnpm manage makemigrations [--name <n>] [--empty]` | Compare all layer schemas with existing migrations and write new SQL (drizzle-kit generate) |
-| `pnpm manage migrate` | Apply pending migrations (drizzle-kit migrate) |
-| `pnpm manage showmigrations` | List migrations: `[X]` applied, `[ ]` pending |
+| `pnpm manage makemigrations [--name <n>] [--empty]` | Compare all layer schemas with existing migrations and write new SQL (drizzle-kit generate). Refuses schemas the server would reject |
+| `pnpm manage makemigrations --check` | Write nothing; exit 1 if the schema has changes without a migration. Put it in CI |
+| `pnpm manage makemigrations --dry-run` | Write nothing; print the SQL that would be generated |
+| `pnpm manage migrate` | Apply pending migrations in one transaction (locked on Postgres, so it can't race a starting server). With PGlite and `pnpm dev` running, the dev server applies them |
+| `pnpm manage migrate --plan` | List pending migrations and their statements; apply nothing |
+| `pnpm manage showmigrations` | List migrations: `[X]` applied, `[ ]` pending (works while `pnpm dev` runs) |
+| `pnpm manage removemigration [name] [--force]` | Delete the newest migration (SQL, snapshot, journal entry) if it isn't applied: the undo for `makemigrations`. Migrations only go forward once applied |
 | `pnpm manage createsuperuser [--email] [--name] [--noinput]` | Create an admin user. With `--noinput`, the password comes from `FRAMEWORK_SUPERUSER_PASSWORD` |
 | `pnpm manage changepassword <email> [--noinput]` | Set a user's password and sign them out everywhere. With `--noinput`, the password comes from `FRAMEWORK_NEW_PASSWORD` |
 | `pnpm manage sendtestemail <to>[,<to>…] [--mailer]` | Send a test email through the configured mailer |
@@ -33,7 +37,9 @@ pnpm manage …     # management commands
 | `pnpm manage seed [layer…]` | Run each layer's `server/database/seed.ts`, in layer order |
 | `pnpm manage inspectdb <layer> [--out dir]` | Introspect the database into Drizzle code (drizzle-kit pull), written to `<layer>/.inspectdb/` for you to review and move into `schema.ts` |
 | `pnpm manage <custom>` | Commands from every layer's `commands/*.ts` (see below). They show up in `pnpm manage --help` |
-| `pnpm manage check` (or `pnpm check`) | Health check: Node version, layers, admin files, `app.vue`, secret, pending migrations, admin user |
+| `pnpm manage describe [--json]` | The whole project: apps and labels, models (columns, foreign keys, relations), admin, resources and permissions, tasks, channels, pages, API routes, commands, migrations. `--json` for tools and agents (use `pnpm -s` to keep pnpm's banner out) |
+| `pnpm -s manage mcp` | MCP server (stdio) for coding agents: `knit_describe`, `knit_model`, `knit_check`, `knit_migrations`, `knit_pending_migration_sql`, `knit_sqlmigrate`, `knit_docs`. See [Working with AI agents](ai-agents.md) |
+| `pnpm manage check` (or `pnpm check`) | Health check (`--json` for tools): Node version, layers (and folders in `layers/` missing from `extends`), schema clashes and app prefixes, admin field names (with "did you mean"), `app.vue`, secret, pending migrations, admin user |
 | `pnpm manage check --deploy` | Adds production checks: secret, HTTPS URL, CSP/CSRF/HSTS, setup wizard, auto-migrate, mail, tasks, storage |
 | `pnpm manage worker [--concurrency n] [--burst] [--no-schedule]` | Process the database task queue and run scheduled tasks |
 | `pnpm manage runtask [name] [--payload json] [--enqueue]` | Run a task now (or queue it). Without a name, it lists the tasks |
@@ -54,8 +60,8 @@ When piping output (e.g. `dumpdata`), use `pnpm -s manage …` or `--output`, so
 A layer can ship demo or reference data in `server/database/seed.ts`. Make it idempotent:
 
 ```ts
-import { defineSeed } from '@framework/core/commands'
-import { useModel } from '@framework/core/models'
+import { defineSeed } from '@knit-framework/core/commands'
+import { useModel } from '@knit-framework/core/models'
 import { category } from './schema'
 
 export default defineSeed(async ({ db, project, layer }) => {
@@ -71,8 +77,8 @@ scaffolds one, and `layers/example-blog/commands/publishpost.ts` is a working ex
 
 ```ts
 // layers/shop/commands/restock.ts → pnpm manage restock mug
-import { defineManageCommand } from '@framework/core/commands'
-import { useModel } from '@framework/core/models'
+import { defineManageCommand } from '@knit-framework/core/commands'
+import { useModel } from '@knit-framework/core/models'
 import { product } from '../server/database/schema'
 
 export default defineManageCommand({

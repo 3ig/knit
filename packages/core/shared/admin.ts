@@ -198,6 +198,8 @@ export interface AdminIndexModel {
   label: string
   labelPlural: string
   count: number
+  /** The table doesn't exist yet (no migration for a newly registered model); `count` is 0. */
+  unmigrated?: boolean
   permissions: AdminPermissions
   /** Effective view/add/change/delete for the signed-in user (`permissions` is derived from it). */
   access: import('./auth').AdminModelAccess

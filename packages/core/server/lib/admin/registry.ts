@@ -5,7 +5,10 @@
 import { getTableName } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT, PgTable } from 'drizzle-orm/pg-core'
 import type { AdminActionInput, AdminColor, AdminPermissions, AdminWidget } from '../../../shared/admin'
+import { modelIdentity } from '../../../shared/auth'
 import type { FrameworkAuth } from '../auth'
+import { getLogger } from '../logger'
+import { adminConfigProblems } from './checks'
 
 /** JS property names of a table's selected row (not SQL column names). */
 export type AdminField<T extends PgTable> = Extract<keyof T['$inferSelect'], string>
@@ -240,9 +243,9 @@ function humanize(value: string): string {
 export function buildAdminEntry<T extends PgTable>(table: T, config: AdminModelConfig<T> = {}): RegisteredAdminModel<T> {
   const tableName = getTableName(table)
   const slug = config.slug ?? tableName
-  const [prefix, ...rest] = tableName.split('_')
-  const baseName = rest.length ? rest.join('_') : tableName
-  const label = config.label ?? humanize(baseName)
+  // App label and model name, from the registered app labels (see `modelIdentity`).
+  const { app, model } = modelIdentity(tableName)
+  const label = config.label ?? humanize(model)
 
   return {
     slug,
@@ -252,7 +255,7 @@ export function buildAdminEntry<T extends PgTable>(table: T, config: AdminModelC
       ...config,
       label,
       labelPlural: config.labelPlural ?? `${label}s`,
-      group: config.group ?? humanize(rest.length ? prefix! : 'general'),
+      group: config.group ?? humanize(app),
       perPage: config.perPage ?? 25,
       icon: config.icon ?? 'i-lucide-table-2',
     },
@@ -268,14 +271,19 @@ export function registerAdminModel<T extends PgTable>(
 
   for (const action of [...(config.actions ?? []), ...(config.objectActions ?? [])]) {
     if (!/^[\w-]+$/.test(action.name)) {
-      throw new Error(`[framework:admin] Action name "${action.name}" on "${slug}" must match /^[\\w-]+$/.`)
+      throw new Error(`[knit:admin] Action name "${action.name}" on "${slug}" must match /^[\\w-]+$/.`)
     }
+  }
+
+  const problems = adminConfigProblems(table, config as AdminModelConfig<PgTable>)
+  if (problems.length) {
+    getLogger('admin').warn(`registerAdminModel("${slug}"): ${problems.join('; ')}. These options are ignored.`)
   }
 
   const existing = registry().get(slug)
   // Same table re-registered (e.g. after a dev rebuild) simply replaces the entry.
   if (existing && existing.tableName !== tableName) {
-    throw new Error(`[framework:admin] Slug "${slug}" is already registered for table "${existing.tableName}".`)
+    throw new Error(`[knit:admin] Slug "${slug}" is already registered for table "${existing.tableName}".`)
   }
   registry().set(slug, entry as unknown as RegisteredAdminModel)
   return entry

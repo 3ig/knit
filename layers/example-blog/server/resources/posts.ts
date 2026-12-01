@@ -3,7 +3,7 @@
  * Visitors see published posts; editors with `blog.change_post` see drafts too and may write.
  * It also makes `postId` options (`/api/r/comments/_choices/postId`) available to forms.
  */
-import { defineResource } from '@framework/core/resources'
+import { defineResource } from '@knit-framework/core/resources'
 import { post } from '../database/schema'
 
 export default defineResource(post, {

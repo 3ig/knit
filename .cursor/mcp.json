@@ -1,5 +1,13 @@
 {
   "mcpServers": {
+    "knit": {
+      "command": "pnpm",
+      "args": [
+        "-s",
+        "manage",
+        "mcp"
+      ]
+    },
     "nuxt": {
       "type": "http",
       "url": "https://nuxt.com/mcp"

@@ -2,8 +2,8 @@
  * `pnpm manage publishpost <slug> [--unpublish]`: an example per-app management command.
  * Goes through the model service, so validation, `clean()` and signals all apply.
  */
-import { defineManageCommand } from '@framework/core/commands'
-import { useModel } from '@framework/core/models'
+import { defineManageCommand } from '@knit-framework/core/commands'
+import { useModel } from '@knit-framework/core/models'
 import { post } from '../server/database/schema'
 
 export default defineManageCommand({

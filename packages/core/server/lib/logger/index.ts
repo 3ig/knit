@@ -8,8 +8,7 @@
  * uses the auto-imported `useLogger()` / `useRequestLogger(event)` on top of it.
  */
 import { redactionPlugin } from '@loglayer/plugin-redaction'
-import { getSimplePrettyTerminal, moonlight } from '@loglayer/transport-simple-pretty-terminal'
-import { LogLayer, LogLevel, StructuredTransport, type ILogLayer } from 'loglayer'
+import { LogLayer, LogLevel, StructuredTransport, type ILogLayer, type LogLayerTransport } from 'loglayer'
 import { serializeError } from 'serialize-error'
 
 export type { ILogLayer as Logger } from 'loglayer'
@@ -33,10 +32,22 @@ export const DEFAULT_REDACT_PATHS: readonly string[] = [
   '*.secret', '*.authorization', '*.cookie', '*.apiKey',
 ]
 
+const PRETTY = Symbol.for('knit.logger.pretty')
+type PrettyStore = { [PRETTY]?: () => LogLayerTransport }
+
+/**
+ * Registers the transport used for the `pretty` format (`prettyTransport` from `./pretty`). Until
+ * one is registered, `pretty` falls back to JSON lines.
+ */
+export function usePrettyTransport(factory: () => LogLayerTransport): void {
+  ;(globalThis as PrettyStore)[PRETTY] = factory
+}
+
 export function createLogger(settings: LoggerSettings): ILogLayer {
+  const pretty = settings.format === 'pretty' ? (globalThis as PrettyStore)[PRETTY] : undefined
   const log = new LogLayer({
-    transport: settings.format === 'pretty'
-      ? getSimplePrettyTerminal({ runtime: 'node', viewMode: 'inline', theme: moonlight, timestampFormat: 'HH:mm:ss' })
+    transport: pretty
+      ? pretty()
       : new StructuredTransport({ logger: console, messageField: 'msg', dateField: 'time', levelField: 'level', stringify: true }),
     errorSerializer: serializeError,
     plugins: [redactionPlugin({ paths: [...DEFAULT_REDACT_PATHS, ...(settings.redact ?? [])] })],

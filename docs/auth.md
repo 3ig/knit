@@ -53,7 +53,7 @@ await fetchSession()
 
 ## Groups & permissions
 
-Like `django.contrib.auth`, permissions are addressed as `<app>.<codename>`, where the app is the table-name prefix (`blog_post` → app `blog`, model `post`, so `blog.change_post`). At startup, Knit creates `view`, `add`, `change` and `delete` permissions for every registered admin model, plus each model's `customPermissions` (Django's post_migrate `create_permissions`). Permissions are granted to **groups** (`auth_group`, `auth_group_permissions`), groups to users (`auth_user_groups`), or directly to users (`auth_user_permissions`).
+Like `django.contrib.auth`, permissions are addressed as `<app>.<codename>`, where the app is the layer's app label and the table name is `<label>_<model>` (`blog_post` → app `blog`, model `post`, so `blog.change_post`). The label is the layer name in snake_case, or `knit: { app: 'blog' }` in the layer's `nuxt.config.ts`; labels may contain `_` (`shop_orders_item` → `shop_orders.change_item`). At startup, Knit creates `view`, `add`, `change` and `delete` permissions for every registered admin model, plus each model's `customPermissions` (Django's post_migrate `create_permissions`). Permissions are granted to **groups** (`auth_group`, `auth_group_permissions`), groups to users (`auth_user_groups`), or directly to users (`auth_user_permissions`).
 
 Manage them at **`/admin/auth`**: a permission matrix per group (`/admin/auth/groups/:id`) and per user (`/admin/auth/users/:id`). Groups are also a regular admin model. Non-superusers can only grant permissions they hold themselves, and only superusers can change superusers.
 
@@ -72,7 +72,7 @@ await hasPerm(session, 'blog.change_post')
 await hasPerms(user, ['blog.view_post', 'blog.change_post'])
 ```
 
-Framework-agnostic helpers (for scripts and the CLI) live in `@framework/core/permissions`: `syncPermissions`, `resolveAccess`, `userHasPerm`, `userHasPerms`, `setGroupPermissions`, `setUserGroups`, `setUserPermissions`, `addUserToGroup`, `removeUserFromGroup`, `permissionIds`.
+Framework-agnostic helpers (for scripts and the CLI) live in `@knit-framework/core/permissions`: `syncPermissions`, `resolveAccess`, `userHasPerm`, `userHasPerms`, `setGroupPermissions`, `setUserGroups`, `setUserPermissions`, `addUserToGroup`, `removeUserFromGroup`, `permissionIds`.
 
 ## Account pages
 

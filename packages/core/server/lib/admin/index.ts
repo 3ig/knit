@@ -23,3 +23,4 @@ export {
   type RegisteredAdminModel,
 } from './registry'
 export { logAdminEntries, type AdminLogInput } from './log'
+export { adminConfigProblems } from './checks'

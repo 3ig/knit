@@ -1,0 +1,44 @@
+# Knit
+
+> Knit is a Django-inspired, batteries-included TypeScript framework on Nuxt 4: layers are apps, Drizzle tables are models, the admin is generated, BetterAuth handles accounts and permissions, and `pnpm manage` is the CLI. PGlite runs with zero setup; Postgres via DATABASE_URL.
+
+Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server (`pnpm -s manage mcp`) or `pnpm -s manage describe --json` to learn the project before reading files.
+
+## Start
+
+- [AGENTS.md](AGENTS.md): rules for agents building an app
+- [README](README.md): overview and quick start
+- [Working with AI agents](docs/ai-agents.md): the MCP server, describe, skills
+
+## Guides
+
+- [Development environment](docs/development.md): Native Node, or Docker Compose with Postgres and Mailpit
+- [Getting started](docs/getting-started.md): Install, project layout, your first app end to end
+- [Django → Knit](docs/django.md): Every Django feature and its Knit equivalent
+- [Models & data](docs/models.md): Tables, migrations, `useModel`, validators, `clean()`, signals, Postgres
+- [Resources & forms](docs/resources.md): `defineResource` REST APIs, permissions, scoping, OpenAPI, `useResource`, `<KnitModelForm>`
+- [Rendering modes](docs/rendering.md): SSR by default; SPA per route, per path or per layer; prerender and caching
+- [Admin](docs/admin.md): `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API
+- [Auth & permissions](docs/auth.md): Users, staff, superusers, groups, permissions, `/accounts/*` pages
+- [Internationalization](docs/i18n.md): Translations, locales per layer, translating models, the language switcher
+- [Email](docs/email.md): `sendMail()`, mailers, templates, auth emails
+- [Background tasks](docs/tasks.md): `defineTask`, `enqueue`, the worker, cron schedules
+- [Realtime](docs/realtime.md): Channels over SSE and WebSocket, `publish`, `broadcastModel`, `useRealtime`, scaling with Postgres
+- [Files & uploads](docs/files.md): `fileColumn`, uploads, disk/S3 storage
+- [Cache, messages & humanize](docs/utilities.md): `cached()`, flash messages, formatting helpers
+- [Sitemaps & feeds](docs/sitemaps-and-feeds.md): `/sitemap.xml`, RSS and Atom
+- [Logging](docs/logging.md): LogLayer: pretty dev output, JSON in production, request logs, redaction
+- [Security](docs/security.md): CSRF, security headers, CSP
+- [Testing](docs/testing.md): Test databases, factories, the HTTP client, `pnpm test`
+- [`manage` CLI](docs/cli.md): Every command, seeds, custom commands
+- [Configuration](docs/configuration.md): Every environment variable and setting
+- [Deployment](docs/deployment.md): Production checklist, build and run
+- [Upgrading](docs/upgrading.md): updating the @knit-framework packages, migrating Knit's tables, removing the examples
+- [How Knit works](docs/architecture.md): Discovery, generated modules, request lifecycle
+- [Working with AI agents](docs/ai-agents.md): AGENTS.md, MCP servers, conventions
+- [Troubleshooting](docs/troubleshooting.md): Common errors and fixes
+
+## Optional
+
+- [Framework internals](packages/core/AGENTS.md): for changing Knit itself
+- [Changelog](CHANGELOG.md)

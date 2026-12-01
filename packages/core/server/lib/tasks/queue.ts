@@ -1,6 +1,6 @@
 /** Database queue operations on `knit_task` (Postgres `FOR UPDATE SKIP LOCKED`). */
 import { and, asc, eq, inArray, lt, lte, sql } from 'drizzle-orm'
-import { knitTask, type KnitTaskRow, type TaskStatus } from './schema'
+import { knitTask, knitTaskSchedule, type KnitTaskRow, type TaskStatus } from './schema'
 import type { QueueDatabase, TaskResultInfo } from './types'
 
 export interface InsertTaskInput {
@@ -109,4 +109,22 @@ export function rowToResult(row: KnitTaskRow): TaskResultInfo {
     error: row.error,
     runAt: row.runAt,
   }
+}
+
+/** How long claimed scheduled runs are remembered (older rows are pruned). */
+const SCHEDULE_RETENTION_MS = 7 * 24 * 3600 * 1000
+
+/**
+ * Claims one scheduled run (`name` due at `runAt`): true for exactly one caller across every
+ * process sharing the database, false for the rest. Prunes old claims as it goes.
+ */
+export async function claimScheduledRun(db: QueueDatabase, name: string, runAt: Date, claimedBy: string): Promise<boolean> {
+  const rows = await db.insert(knitTaskSchedule)
+    .values({ name, runAt, claimedBy })
+    .onConflictDoNothing()
+    .returning({ name: knitTaskSchedule.name })
+  if (rows.length && runAt.getUTCMinutes() === 0) {
+    await db.delete(knitTaskSchedule).where(lt(knitTaskSchedule.runAt, new Date(runAt.getTime() - SCHEDULE_RETENTION_MS)))
+  }
+  return rows.length > 0
 }

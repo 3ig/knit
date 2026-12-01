@@ -4,7 +4,7 @@
  */
 import { pathToFileURL } from 'node:url'
 import { loadNuxtConfig } from '@nuxt/kit'
-import { discoverLayerModules } from '@framework/core/kernel/platform'
+import { discoverLayerModules } from '@knit-framework/core/kernel/platform'
 import {
   configureTasks,
   listTasks,
@@ -12,7 +12,7 @@ import {
   registerTaskModules,
   type QueueDatabase,
   type TaskBackend,
-} from '@framework/core/tasks'
+} from '@knit-framework/core/tasks'
 import { resolve } from 'pathe'
 import { closeProjectDatabase, openProjectDatabase } from './database'
 import { loadProject, type LoadedProject } from './project'

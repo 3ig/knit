@@ -5,7 +5,7 @@ Sending mail with `sendMail()`, the mailers, templates and the auth emails.
 Like Django's `django.core.mail` with the 6.1 `MAILERS` setting:
 
 ```ts
-import { defineMailTemplate, sendMail } from '@framework/core/mail'
+import { defineMailTemplate, sendMail } from '@knit-framework/core/mail'
 
 await sendMail({ to: 'ada@example.com', subject: 'Hi', text: 'Hello!', html: '<p>Hello!</p>' })
 

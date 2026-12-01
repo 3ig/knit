@@ -22,14 +22,14 @@ export interface KnitResourcesOptions {
 const BARREL = 'framework/resources.ts'
 
 export default defineNuxtModule<KnitResourcesOptions>({
-  meta: { name: '@framework/core/resources', configKey: 'knitResources' },
+  meta: { name: '@knit-framework/core/resources', configKey: 'knitResources' },
   defaults: {
     prefix: DEFAULT_RESOURCE_PREFIX,
     docs: true,
     title: 'Knit resources',
   },
   setup(options, nuxt) {
-    const logger = useLogger('framework:resources')
+    const logger = useLogger('knit:resources')
     const { resolve: resolveCore } = createResolver(import.meta.url)
     const prefix = normalizeResourcePrefix(options.prefix)
 

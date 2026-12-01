@@ -1,8 +1,8 @@
 /** BetterAuth helpers shared by `createsuperuser` and `changepassword`. */
 import * as p from '@clack/prompts'
-import { createAuth } from '@framework/core/auth'
-import type { FrameworkDatabase } from '@framework/core/db'
-import { authTablesExist } from '@framework/core/setup'
+import { createAuth } from '@knit-framework/core/auth'
+import type { FrameworkDatabase } from '@knit-framework/core/db'
+import { authTablesExist } from '@knit-framework/core/setup'
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const MIN_PASSWORD = 8

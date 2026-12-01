@@ -6,7 +6,7 @@
  *   pnpm manage runtask blog.word-count --payload '{"postId":1}'
  */
 import { count, eq } from 'drizzle-orm'
-import { defineTask } from '@framework/core/tasks'
+import { defineTask } from '@knit-framework/core/tasks'
 import { post } from '../database/schema'
 
 export interface WordCountPayload {

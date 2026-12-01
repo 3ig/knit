@@ -115,7 +115,7 @@ function filterMeta(field: AdminFieldMeta): AdminFilterMeta | undefined {
 
 function columnKey(table: PgTable, key: string, what: string): PgColumn {
   const column = (getTableColumns(table) as Record<string, PgColumn>)[key]
-  if (!column) throw new Error(`[framework:admin] ${what}: "${getTableName(table)}" has no column "${key}".`)
+  if (!column) throw new Error(`[knit:admin] ${what}: "${getTableName(table)}" has no column "${key}".`)
   return column
 }
 
@@ -165,7 +165,7 @@ function resolveRelated(model: RegisteredAdminModel): ReturnType<IntrospectedMod
   const manyToMany: ManyToManyRuntime[] = (model.config.manyToMany ?? []).map((m2m) => {
     const target = findModelForTable(m2m.target)
     if (!target) {
-      throw new Error(`[framework:admin] manyToMany on ${where}: "${getTableName(m2m.target)}" must be registered with registerAdminModel().`)
+      throw new Error(`[knit:admin] manyToMany on ${where}: "${getTableName(m2m.target)}" must be registered with registerAdminModel().`)
     }
     const targetInfo = introspectModel(target)
     return {
@@ -200,7 +200,7 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
   const primaries = Object.entries(allColumns).filter(([, c]) => c.primary)
   const compositePk = tableConfig.primaryKeys[0]
   if (primaries.length !== 1 || compositePk) {
-    throw new Error(`[framework:admin] "${model.slug}" needs exactly one single-column primary key.`)
+    throw new Error(`[knit:admin] "${model.slug}" needs exactly one single-column primary key.`)
   }
   const [primaryKey, primaryColumn] = primaries[0]!
 

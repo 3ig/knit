@@ -7,6 +7,11 @@ export default defineNuxtConfig({
     name: 'core',
   },
 
+  // Core's app labels (Django: contrib.auth, contrib.admin, plus Knit's own tables).
+  knit: {
+    app: ['auth', 'admin', 'knit'],
+  },
+
   app: {
     head: {
       // Knit's spool mark (packages/core/public/favicon.svg); an app's own public/favicon.svg wins.
@@ -67,9 +72,16 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     framework: {
-      /** PGlite data directory. Override with NUXT_FRAMEWORK_DATA_DIR. */
+      /** PGlite data directory; relative paths resolve against the app folder. NUXT_FRAMEWORK_DATA_DIR. */
       dataDir: '',
-      /** Absolute migrations folder; set by the kernel module from project settings. */
+      /** The app folder at build time; used for relative paths under `nuxt dev` only. Set by the kernel module. */
+      rootDir: '',
+      /** Token for the dev bridge (`manage` → running dev server); set by the kernel module under `nuxt dev` only. */
+      devToken: '',
+      /**
+       * Read migrations from this folder instead of the copy bundled into the build.
+       * Relative paths resolve against the app folder. NUXT_FRAMEWORK_MIGRATIONS_DIR.
+       */
       migrationsDir: '',
       /** Apply pending migrations at startup: 'dev' | 'always' | 'never'. NUXT_FRAMEWORK_AUTO_MIGRATE. */
       autoMigrate: 'dev',

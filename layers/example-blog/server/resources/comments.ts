@@ -8,9 +8,9 @@
  * - Moderators (`blog.change_comment`) see everything.
  */
 import { and, eq, inArray, or } from 'drizzle-orm'
-import { user } from '@framework/core/schema'
-import { ValidationError } from '@framework/core/models'
-import { defineResource, isOwner } from '@framework/core/resources'
+import { user } from '@knit-framework/core/schema'
+import { ValidationError } from '@knit-framework/core/models'
+import { defineResource, isOwner } from '@knit-framework/core/resources'
 import { comment, post } from '../database/schema'
 
 const MODERATE = 'blog.change_comment'

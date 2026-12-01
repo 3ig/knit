@@ -27,6 +27,8 @@ export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
   disableSignUp?: boolean
   /** BetterAuth rate limiting. Default: enabled (100 requests per minute, stricter on credential routes). */
   rateLimit?: boolean
+  /** Receives BetterAuth's log lines (default: BetterAuth's own console logger). */
+  log?: (level: 'debug' | 'info' | 'warn' | 'error', message: string, ...args: unknown[]) => void
 }
 
 export function createAuth<TSchema extends Record<string, unknown>>(options: CreateAuthOptions<TSchema>) {
@@ -38,6 +40,7 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
     baseURL: options.baseURL || undefined,
     basePath: '/api/auth',
     trustedOrigins: options.trustedOrigins,
+    ...(options.log ? { logger: { log: options.log } } : {}),
     database: drizzleAdapter(options.db, {
       provider: 'pg',
       schema: { user, session, account, verification },

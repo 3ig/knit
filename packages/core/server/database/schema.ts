@@ -1,5 +1,5 @@
 /**
- * @framework/core schema — BetterAuth tables (incl. the `admin()` plugin fields) and the
+ * @knit-framework/core schema — BetterAuth tables (incl. the `admin()` plugin fields) and the
  * Django-style groups & permissions tables (`django.contrib.auth`).
  * Discovered automatically like any other layer's `server/database/schema.ts`.
  */
@@ -185,7 +185,7 @@ export const adminLogEntry = pgTable(
   ],
 )
 // Platform tables (the task queue): defined next to their framework code, merged into the schema here.
-export { knitTask } from '../lib/tasks/schema'
+export { knitTask, knitTaskSchedule } from '../lib/tasks/schema'
 
 export type User = typeof user.$inferSelect
 export type Session = typeof session.$inferSelect

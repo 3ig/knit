@@ -1,5 +1,5 @@
-import { configureMail, mailSettingsFrom } from '@framework/core/mail'
-import { testEmail } from '@framework/core/mail/templates'
+import { configureMail, mailSettingsFrom } from '@knit-framework/core/mail'
+import { testEmail } from '@knit-framework/core/mail/templates'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { resolveProject } from '../project'

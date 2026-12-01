@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { H3Event } from 'h3'
-import { configureLogger, loggerSettingsFrom } from '../lib/logger'
+import { configureLogger, loggerSettingsFrom, usePrettyTransport } from '../lib/logger'
+import { errorHint } from '../lib/logger/hints'
+import { prettyTransport } from '../lib/logger/pretty'
 
 /** Paths that would only add noise to request logs. */
 const QUIET = /^\/(?:_nuxt|__nuxt|_ipx|favicon|api\/_nuxt_icon|_i18n|api\/_framework\/health)/
@@ -12,6 +14,7 @@ const QUIET = /^\/(?:_nuxt|__nuxt|_ipx|favicon|api\/_nuxt_icon|_i18n|api\/_frame
  */
 export default defineNitroPlugin((nitroApp) => {
   const { knit } = useRuntimeConfig()
+  usePrettyTransport(prettyTransport)
   const log = configureLogger(loggerSettingsFrom(knit.log, import.meta.dev))
   const logRequests = knit.log.requests !== false && String(knit.log.requests) !== 'false'
 
@@ -33,6 +36,8 @@ export default defineNitroPlugin((nitroApp) => {
     const logger = event.context.logger ?? log
     if (error && status >= 500) {
       logger.withError(error).withMetadata({ status }).error(`${event.method} ${event.path} ${status}: ${error.message}`)
+      const hint = errorHint(error)
+      if (hint) logger.warn(`Hint: ${hint}`)
       return
     }
     if (!logRequests || event.context.internalRequest || QUIET.test(event.path)) return

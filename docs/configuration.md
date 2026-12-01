@@ -11,7 +11,8 @@ Put them in **`apps/web/.env`**: start from the template with `cp apps/web/.env.
 | `NUXT_BETTER_AUTH_SECRET` | insecure dev secret | **Required in production.** At least 32 random characters. |
 | `NUXT_BETTER_AUTH_URL` | from the request | Public base URL, e.g. `https://example.com` |
 | `DATABASE_URL` | — | `postgres://user:pass@host:5432/db` switches from PGlite to a Postgres server (node-postgres), for the app and `manage` |
-| `NUXT_FRAMEWORK_DATA_DIR` | `apps/web/.data/pglite` | PGlite data directory (relative paths resolve from the app) |
+| `NUXT_FRAMEWORK_DATA_DIR` | `.data/pglite` | PGlite data directory. Relative paths resolve against the app folder (`apps/web`, or the folder holding a deployed `.output`), for the server and `manage` alike |
+| `NUXT_FRAMEWORK_MIGRATIONS_DIR` | — | Read migrations from this folder at startup instead of the copy bundled into the build |
 | `NUXT_FRAMEWORK_AUTO_MIGRATE` | `dev` | Apply pending migrations at startup: `dev` · `always` · `never` |
 | `NUXT_FRAMEWORK_ALLOW_SETUP` | `dev` | First-admin wizard at `/admin/setup`: `dev` · `always` · `never` |
 | `NUXT_BETTER_AUTH_APP_NAME` | `Knit` | Site name in auth emails |

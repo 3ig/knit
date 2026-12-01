@@ -1,0 +1,47 @@
+name: Release
+
+# Publishes @knit-framework/core, @knit-framework/cli and create-knit to npm when a version tag is pushed:
+#   node scripts/set-version.mjs 0.3.0 && git commit -am "Release 0.3.0" && git tag v0.3.0 && git push --follow-tags
+#
+# Uses npm trusted publishing (OIDC): no npm token is stored anywhere. Each package's settings on
+# npmjs.com must list this repository (3ig/knit) and this workflow file (release.yml) as its
+# trusted publisher. npm then accepts publishes from this workflow only, and adds provenance.
+# A package must exist on npm before it can get a trusted publisher: publish the first release by
+# hand (CONTRIBUTING.md, "First release").
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write # the OIDC token npm trusted publishing exchanges for a one-time publish credential
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - name: Versions match the tag
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for p in packages/core packages/cli packages/create-knit; do
+            v=$(node -p "require('./$p/package.json').version")
+            [ "$v" = "$tag" ] || { echo "::error::$p is $v, tag is $tag (run node scripts/set-version.mjs $tag)"; exit 1; }
+          done
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm manage check
+      - run: pnpm manage makemigrations --check
+      - run: pnpm test
+      # Trusted publishing (OIDC), with provenance. `pnpm -r publish` skips versions already on
+      # npm, so a hand-published release (the first one, before trusted publishers can be added)
+      # doesn't fail this run. `workspace:*` becomes the real version; prepack scripts run.
+      - name: Publish (trusted publishing)
+        run: pnpm -r --filter "./packages/*" publish --access public --no-git-checks --provenance

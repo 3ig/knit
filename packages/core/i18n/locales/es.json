@@ -76,6 +76,7 @@
         "summary": "{models} en {apps} · {records}",
         "noModels": "No hay modelos registrados",
         "noModelsDescription": "Llama a registerAdminModel() en el admin.ts de una capa y reinicia el servidor de desarrollo.",
+        "unmigrated": "Falta la tabla: ejecuta makemigrations y migrate",
         "recentActions": "Acciones recientes",
         "viewAll": "Ver todo",
         "historyOf": "Historial de {name}",

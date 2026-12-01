@@ -1,4 +1,4 @@
-import { enqueue, executeTask, getTask } from '@framework/core/tasks'
+import { enqueue, executeTask, getTask } from '@knit-framework/core/tasks'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { listTasks, openTaskEnvironment } from '../platform'
@@ -22,12 +22,17 @@ export default defineCommand({
     name: { type: 'positional', description: 'Task name, e.g. blog.word-count (omit to list tasks)', required: false },
     payload: { type: 'string', description: 'JSON payload, e.g. \'{"postId":1}\'' },
     enqueue: { type: 'boolean', description: 'Insert into the database queue instead of running now', default: false },
+    json: { type: 'boolean', description: 'With no name: list tasks as JSON. With a name: print the outcome as JSON', default: false },
   },
   async run({ args }) {
     const env = await openTaskEnvironment({ backend: args.enqueue ? 'database' : 'immediate' })
     try {
       if (!args.name) {
         const tasks = listTasks()
+        if (args.json) {
+          console.log(JSON.stringify(tasks.map(t => ({ name: t.definition.name, schedule: t.definition.schedule ?? null, description: t.definition.description ?? null })), null, 2))
+          return
+        }
         if (!tasks.length) consola.info('No tasks defined. Add one in a layer\'s server/tasks/*.ts.')
         for (const t of tasks) {
           console.log(` • ${t.definition.name}${t.definition.schedule ? `  [${t.definition.schedule}]` : ''}${t.definition.description ? `  ${t.definition.description}` : ''}`)
@@ -48,6 +53,11 @@ export default defineCommand({
 
       const started = Date.now()
       const outcome = await executeTask(task, payload, { id: null, attempt: 1 })
+      if (args.json) {
+        console.log(JSON.stringify({ name: task.definition.name, ms: Date.now() - started, ...outcome }, null, 2))
+        if (!outcome.ok) process.exitCode = 1
+        return
+      }
       if (!outcome.ok) throw new Error(`${task.definition.name} failed:\n${outcome.error}`)
       consola.success(`${task.definition.name} finished in ${Date.now() - started}ms`)
       if (outcome.result !== null && outcome.result !== undefined) console.log(JSON.stringify(outcome.result, null, 2))

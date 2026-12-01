@@ -2,6 +2,7 @@ import { count } from 'drizzle-orm'
 import type { AdminIndexResponse } from '../../../shared/admin'
 import { getAdminModels } from '../../lib/admin'
 import { introspectModel } from '../../lib/admin/introspect'
+import { errorHint, isMissingTableError } from '../../lib/logger/hints'
 
 /**
  * Registered models grouped by app label, with row counts (Django admin index).
@@ -16,14 +17,26 @@ export default defineEventHandler(async (event): Promise<AdminIndexResponse> => 
     const access = effectiveAdminPermissions(authAccess, model)
     if (!access.view) continue
     const { meta } = introspectModel(model)
-    const [row] = await db.select({ value: count() }).from(model.table)
+    // A model registered before its migration exists must not take the whole dashboard down.
+    let rows = 0
+    let unmigrated = false
+    try {
+      const [row] = await db.select({ value: count() }).from(model.table)
+      rows = row?.value ?? 0
+    }
+    catch (error) {
+      if (!isMissingTableError(error)) throw error
+      unmigrated = true
+      useLogger('admin').warn(`Admin model "${meta.slug}" has no table yet. ${errorHint(error) ?? ''}`.trim())
+    }
     const group = groups.get(meta.group) ?? { name: meta.group, models: [] }
     group.models.push({
       slug: meta.slug,
       icon: meta.icon,
       label: meta.label,
       labelPlural: meta.labelPlural,
-      count: row?.value ?? 0,
+      count: rows,
+      ...(unmigrated ? { unmigrated } : {}),
       permissions: toAdminPermissions(access),
       access,
     })

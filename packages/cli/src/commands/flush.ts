@@ -1,5 +1,5 @@
 import * as p from '@clack/prompts'
-import { sortByDependencies, tablesOf } from '@framework/core/models'
+import { sortByDependencies, tablesOf } from '@knit-framework/core/models'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { sql } from 'drizzle-orm'

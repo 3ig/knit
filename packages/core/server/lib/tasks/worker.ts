@@ -5,7 +5,7 @@
 import { hostname } from 'node:os'
 import { Cron } from 'croner'
 import { getTask, listTasks, type AnyTask } from './registry'
-import { claimNextTask, completeTask, failTask } from './queue'
+import { claimNextTask, claimScheduledRun, completeTask, failTask } from './queue'
 import { enqueue, executeTask, getTaskRuntime } from './runner'
 import type { QueueDatabase } from './types'
 import { formatLogArgs, getLogger } from '../logger'
@@ -18,8 +18,37 @@ export interface Scheduler {
   tick: (now?: Date) => Promise<string[]>
 }
 
-/** Cron scheduler over the registered tasks. Runs missed while the process was down are skipped. */
-export function createScheduler(start: Date = new Date()): Scheduler {
+/** Decides whether this process enqueues one scheduled run (see `claimScheduledRun`). */
+export type ScheduleClaim = (name: string, runAt: Date) => Promise<boolean>
+
+let warnedUnclaimed = false
+
+/**
+ * Default claim: a row in `knit_task_schedule`, so each run is enqueued once even when several
+ * server instances (and `manage worker`) run the scheduler. Without the table (migrations not
+ * applied yet) the run is enqueued anyway, with a warning.
+ */
+const databaseClaim: ScheduleClaim = async (name, runAt) => {
+  try {
+    return await claimScheduledRun(getTaskRuntime().db(), name, runAt, `${hostname()}:${process.pid}`)
+  }
+  catch (error) {
+    if (!warnedUnclaimed) {
+      warnedUnclaimed = true
+      getLogger('tasks').withError(error).warn(
+        'Could not record scheduled runs in knit_task_schedule (run `pnpm manage migrate`?). '
+        + 'Scheduled tasks are enqueued by every process until then.',
+      )
+    }
+    return true
+  }
+}
+
+/**
+ * Cron scheduler over the registered tasks. Runs missed while the process was down are skipped.
+ * Each due run is claimed first (`claim`, default: the database), so it is enqueued once in total.
+ */
+export function createScheduler(start: Date = new Date(), claim: ScheduleClaim = databaseClaim): Scheduler {
   let last = start
   const crons = new Map<AnyTask, Cron>()
   const cronFor = (task: AnyTask): Cron | undefined => {
@@ -40,8 +69,9 @@ export function createScheduler(start: Date = new Date()): Scheduler {
       for (const task of listTasks()) {
         const next = cronFor(task)?.nextRun(since)
         if (!next || next.getTime() > now.getTime()) continue
-        due.push(task.definition.name)
         try {
+          if (!(await claim(task.definition.name, next))) continue
+          due.push(task.definition.name)
           await enqueue(task, task.definition.schedulePayload ?? {})
         }
         catch (error) {

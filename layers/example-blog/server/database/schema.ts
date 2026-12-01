@@ -1,9 +1,9 @@
 import { relations } from 'drizzle-orm'
 import { boolean, index, integer, pgTable, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core'
-import { fileColumn } from '@framework/core/fields'
-import { defineModelMeta, signals, ValidationError } from '@framework/core/models'
-import { broadcastModel } from '@framework/core/realtime'
-import { user } from '@framework/core/schema'
+import { fileColumn } from '@knit-framework/core/fields'
+import { defineModelMeta, signals, ValidationError } from '@knit-framework/core/models'
+import { broadcastModel } from '@knit-framework/core/realtime'
+import { user } from '@knit-framework/core/schema'
 
 export const category = pgTable('blog_category', {
   id: serial('id').primaryKey(),

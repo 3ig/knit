@@ -2,8 +2,8 @@
  * Example app test (Django: `blog/tests.py`). Copy this pattern into your own layers:
  * a fresh in-memory database per file, typed factories, and plain Drizzle queries.
  */
-import * as coreSchema from '@framework/core/schema'
-import { createTestDatabase, defineFactory, type TestDatabase } from '@framework/core/testing'
+import * as coreSchema from '@knit-framework/core/schema'
+import { createTestDatabase, defineFactory, type TestDatabase } from '@knit-framework/core/testing'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as blogSchema from '../server/database/schema'

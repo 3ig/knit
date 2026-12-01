@@ -13,6 +13,12 @@ export interface KnitLayerOptions {
    * that needs browser-only APIs. The rest of the app keeps server-side rendering.
    */
   spa?: boolean
+  /**
+   * App label(s) (Django: `AppConfig.label`). Tables of this layer are named `<label>_<model>` and
+   * permissions `<label>.<action>_<model>`. Default: the layer name in snake_case. Core uses
+   * `['auth', 'admin', 'knit']`.
+   */
+  app?: string | string[]
 }
 
 type LayerWithKnit = LayerLike & { config: LayerLike['config'] & { srcDir?: string, dir?: { pages?: string }, knit?: KnitLayerOptions } }

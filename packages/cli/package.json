@@ -1,22 +1,41 @@
 {
-  "name": "@framework/cli",
-  "version": "0.0.1",
-  "private": true,
+  "name": "@knit-framework/cli",
+  "version": "0.3.0",
+  "description": "The Knit CLI (`knit`, Django's manage.py): migrations, startapp, shell, check, describe, an MCP server and more.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/3ig/knit.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/3ig/knit#readme",
+  "bugs": "https://github.com/3ig/knit/issues",
+  "keywords": [
+    "knit",
+    "cli",
+    "django",
+    "manage",
+    "migrations",
+    "mcp"
+  ],
   "type": "module",
   "bin": {
-    "manage": "./src/index.ts"
+    "knit": "./bin/knit.mjs"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
     "@electric-sql/pglite": "^0.6.1",
-    "@framework/core": "workspace:*",
+    "@knit-framework/core": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@nuxt/kit": "^4.7.0",
     "citty": "^0.2.2",
     "consola": "^3.4.2",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "pathe": "^2.0.3",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -25,5 +44,12 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22"
   }
 }

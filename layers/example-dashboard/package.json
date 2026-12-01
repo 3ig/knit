@@ -1,5 +1,5 @@
 {
-  "name": "@framework/example-dashboard",
+  "name": "example-dashboard",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@framework/core": "workspace:*"
+    "@knit-framework/core": "workspace:*"
   },
   "devDependencies": {
     "nuxt": "^4.7.0"

@@ -3,7 +3,7 @@
  * Values come from the app's nuxt.config `runtimeConfig`, overridden by NUXT_* env vars
  * (the same precedence the server uses), with `<app>/.env` loaded.
  */
-import { toBool, toOrigin } from '@framework/core/security'
+import { toBool, toOrigin } from '@knit-framework/core/security'
 import { configString, configValue, type ProjectConfig } from './platform'
 
 export type Level = 'ok' | 'warn' | 'error'

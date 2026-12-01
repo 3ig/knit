@@ -1,4 +1,4 @@
-import { readMigrationSql } from '@framework/core/migrations'
+import { readMigrationSql } from '@knit-framework/core/migrations'
 import { defineCommand } from 'citty'
 import { loadProject } from '../project'
 

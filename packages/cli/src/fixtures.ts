@@ -5,7 +5,7 @@
 import { pathToFileURL } from 'node:url'
 import { getTableName, sql } from 'drizzle-orm'
 import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core'
-import { primaryKeyOf, sortByDependencies, tablesOf } from '@framework/core/models'
+import { primaryKeyOf, sortByDependencies, tablesOf } from '@knit-framework/core/models'
 import type { LoadedProject } from './project'
 
 export interface FixtureRecord {

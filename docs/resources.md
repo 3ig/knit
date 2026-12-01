@@ -5,7 +5,7 @@ form with one component. Think Django REST Framework's `ModelViewSet` plus Djang
 
 ```ts
 // layers/example-blog/server/resources/comments.ts
-import { defineResource, isOwner } from '@framework/core/resources'
+import { defineResource, isOwner } from '@knit-framework/core/resources'
 import { comment } from '../database/schema'
 
 export default defineResource(comment, {
@@ -59,7 +59,7 @@ Put each resource in **`<layer>/server/resources/<name>.ts`** and export it (def
 may export several). Knit discovers these files at build time, the same way it finds `admin.ts` and
 `server/tasks/*.ts`, and bundles them through the generated `#framework/resources` barrel. Restart
 `pnpm dev` after adding a file. Files are imported by Nitro only (not by `manage`), so they can use
-`@framework/core/*` imports; prefer explicit imports over auto-imports.
+`@knit-framework/core/*` imports; prefer explicit imports over auto-imports.
 
 ## Options
 

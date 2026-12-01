@@ -64,16 +64,50 @@ export function writeDrizzleConfig(project: LoadedProject, overrides: DrizzleCon
   return configPath
 }
 
-/** Runs drizzle-kit with inherited stdio; resolves with its exit code. */
-export function runDrizzleKit(project: LoadedProject, args: string[], overrides?: DrizzleConfigOverrides): Promise<number> {
-  const configPath = writeDrizzleConfig(project, overrides)
+/** drizzle-kit's message when it needs to ask (e.g. "was this column renamed?") but has no terminal. */
+const NEEDS_TTY = /Interactive prompts require a TTY/i
+
+/**
+ * Thrown when drizzle-kit needs an answer (a rename or a new + dropped column/table?) and runs
+ * without a terminal (CI, an agent's shell). Says how to proceed instead of drizzle-kit's stack.
+ */
+export class DrizzleKitNeedsTerminalError extends Error {
+  constructor() {
+    super(
+      'drizzle-kit has to ask whether a table or column was renamed, and there is no interactive terminal. '
+      + 'Run `pnpm manage makemigrations` in a terminal and answer the prompt, or split the change: '
+      + 'add the new column/table, run makemigrations, then remove the old one and run it again.',
+    )
+    this.name = 'DrizzleKitNeedsTerminalError'
+  }
+}
+
+export interface RunDrizzleKitOptions extends DrizzleConfigOverrides {
+  /** Don't print drizzle-kit's output (used by `makemigrations --check`). */
+  quiet?: boolean
+}
+
+/**
+ * Runs drizzle-kit; resolves with its exit code. With a terminal, output streams through. Without
+ * one, output is buffered so a prompt failure becomes one `DrizzleKitNeedsTerminalError` line.
+ */
+export function runDrizzleKit(project: LoadedProject, args: string[], options: RunDrizzleKitOptions = {}): Promise<number> {
+  const configPath = writeDrizzleConfig(project, options)
+  const interactive = Boolean(process.stdin.isTTY) && !options.quiet
   return new Promise((resolvePromise, reject) => {
     const child = spawn(process.execPath, [drizzleKitBin(), ...args, '--config', configPath], {
       cwd: project.appDir,
-      stdio: 'inherit',
+      stdio: interactive ? 'inherit' : ['ignore', 'pipe', 'pipe'],
       env: process.env,
     })
+    let output = ''
+    child.stdout?.on('data', (chunk: Buffer) => { output += chunk.toString() })
+    child.stderr?.on('data', (chunk: Buffer) => { output += chunk.toString() })
     child.once('error', reject)
-    child.once('exit', code => resolvePromise(code ?? 1))
+    child.once('exit', (code) => {
+      if (!interactive && NEEDS_TTY.test(output)) return reject(new DrizzleKitNeedsTerminalError())
+      if (!interactive && !options.quiet && output) process.stdout.write(output)
+      resolvePromise(code ?? 1)
+    })
   })
 }

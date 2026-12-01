@@ -22,6 +22,13 @@
       "when": 1796057030639,
       "tag": "0002_blog_comments",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796107789497,
+      "tag": "0003_task_schedule",
+      "breakpoints": true
     }
   ]
 }

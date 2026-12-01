@@ -38,7 +38,7 @@ export function layerFiles(n: LayerNames, deps: LayerDependencies): Record<strin
   return {
     'package.json': JSON.stringify(
       {
-        name: `@framework/${n.kebab}`,
+        name: `${n.kebab}`,
         version: '0.0.1',
         private: true,
         type: 'module',
@@ -48,7 +48,7 @@ export function layerFiles(n: LayerNames, deps: LayerDependencies): Record<strin
           postinstall: 'nuxt prepare',
         },
         dependencies: {
-          '@framework/core': deps.core,
+          '@knit-framework/core': deps.core,
           // Same range as core so every layer shares one drizzle-orm instance.
           'drizzle-orm': deps.drizzleOrm,
         },
@@ -63,6 +63,10 @@ export function layerFiles(n: LayerNames, deps: LayerDependencies): Record<strin
     'nuxt.config.ts': `export default defineNuxtConfig({
   $meta: {
     name: '${n.kebab}',
+  },
+  // App label (Django: AppConfig.label): tables are \`${n.snake}_<model>\`, permissions \`${n.snake}.<action>_<model>\`.
+  knit: {
+    app: '${n.snake}',
   },
 })
 `,
@@ -105,8 +109,8 @@ export type ${n.title.replace(/ /g, '')}Item = typeof ${n.camel}Item.$inferSelec
  * \`pnpm manage ${n.kebab}-stats\`: a custom management command (Django: management/commands).
  * Every \`commands/*.ts\` in a layer becomes a \`pnpm manage <file name>\` command.
  */
-import { defineManageCommand } from '@framework/core/commands'
-import { useModel } from '@framework/core/models'
+import { defineManageCommand } from '@knit-framework/core/commands'
+import { useModel } from '@knit-framework/core/models'
 import { ${n.camel}Item } from '../server/database/schema'
 
 export default defineManageCommand({
@@ -125,7 +129,7 @@ export default defineManageCommand({
 })
 `,
 
-    'admin.ts': `import { registerAdminModel } from '@framework/core/admin'
+    'admin.ts': `import { registerAdminModel } from '@knit-framework/core/admin'
 import { ${n.camel}Item } from './server/database/schema'
 
 registerAdminModel(${n.camel}Item, {

@@ -1,0 +1,335 @@
+/**
+ * `manage describe`: everything a Knit project contains, as one JSON document (for agents, editors
+ * and humans). Built from the same discovery as the server, without opening the database, so it
+ * works while `pnpm dev` runs. Migration status is added through the dev bridge when available.
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
+import { createTableRelationsHelpers, extractTablesRelationalConfig, getTableColumns, getTableName, is, One } from 'drizzle-orm'
+import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
+import { getAdminModels } from '@knit-framework/core/admin'
+import { modelIdentity } from '@knit-framework/core/auth/types'
+import { configureLogger } from '@knit-framework/core/logger'
+import { discoverLayerModules } from '@knit-framework/core/kernel/platform'
+import { discoverLayerResources } from '@knit-framework/core/kernel/resources'
+import { getChannels, registerChannelModules } from '@knit-framework/core/realtime'
+import { describeRule, getResources, registerResourceModules } from '@knit-framework/core/resources'
+import { RESOURCE_ACTIONS } from '@knit-framework/core/resources/types'
+import { listTasks, registerTaskModules } from '@knit-framework/core/tasks'
+import type { ArgsDef, CommandDef } from 'citty'
+import { join, relative, resolve } from 'pathe'
+import { BUILTIN_COMMANDS } from './builtins'
+import { discoverCommands } from './custom-commands'
+import { loadMergedSchema } from './database'
+import { readMigrationState } from './dev-bridge'
+import { configString, loadProjectConfig, type ProjectConfig } from './platform'
+
+export const DESCRIBE_FORMAT = 1
+
+export interface DescribedColumn {
+  /** JS property name (what code and admin options use). */
+  key: string
+  /** SQL column name. */
+  column: string
+  type: string
+  nullable: boolean
+  primaryKey: boolean
+  unique: boolean
+  hasDefault: boolean
+  /** `auth_user.id` for a foreign key. */
+  references?: string
+  enumValues?: string[]
+}
+
+export interface DescribedModel {
+  /** SQL table name. */
+  table: string
+  /** Export name in the layer's schema.ts (`tables.<export>`, `useDB().query.<export>`). */
+  export: string
+  layer: string
+  app: string
+  model: string
+  /** Default permission names. */
+  permissions: string[]
+  columns: DescribedColumn[]
+  /** Relation names usable in `with: { … }`, with their target table and kind. */
+  relations: { name: string, kind: 'one' | 'many', target: string }[]
+  /** Admin slug, when registered. */
+  admin?: string
+}
+
+export interface ProjectDescription {
+  format: typeof DESCRIBE_FORMAT
+  knit: { version: string }
+  paths: { root: string, app: string, layers: string, migrations: string }
+  database: { backend: 'pglite' | 'postgres', location: string }
+  settings: Record<string, string>
+  apps: {
+    layer: string
+    path: string
+    labels: string[]
+    spa: boolean
+    files: { schema?: string, admin?: string, tasks: string[], resources: string[], channels: string[], sitemaps: string[], commands: string[] }
+  }[]
+  models: DescribedModel[]
+  admin: { slug: string, table: string, group: string, label: string, listDisplay: string[], searchFields: string[], listFilter: string[], ordering: string[] }[]
+  resources: { slug: string, table: string, url: string, fields: string[], writable: string[], permissions: Record<string, string>, filterFields: string[], searchFields: string[] }[]
+  tasks: { name: string, schedule?: string, description?: string }[]
+  channels: { name: string, description?: string }[]
+  routes: { pages: { path: string, file: string, layer: string }[], api: { method: string, path: string, file: string, layer: string }[] }
+  commands: { name: string, description: string, layer?: string }[]
+  migrations?: { name: string, applied: boolean }[]
+  /** Problems met while describing (a module that failed to import, an unreachable database). */
+  warnings: string[]
+}
+
+function listFiles(dir: string, pattern: RegExp, base = dir): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) return listFiles(full, pattern, base)
+    return pattern.test(entry.name) ? [relative(base, full)] : []
+  }).sort()
+}
+
+/** `blog/[slug].vue` → `/blog/:slug`, `docs/[...path].vue` → `/docs/:path*`, `index.vue` → `/`. */
+export function pageRoute(file: string): string {
+  const parts = file.replace(/\.(vue|tsx|jsx)$/, '').split('/').filter(p => !/^\(.*\)$/.test(p) && p !== 'index')
+  return `/${parts.map(p => p
+    .replace(/^\[\.\.\.(.+)\]$/, ':$1*')
+    .replace(/^\[\[(.+)\]\]$/, ':$1?')
+    .replace(/\[([^\]]+)\]/g, ':$1')).join('/')}`
+}
+
+/** `blog/posts/[id].patch.ts` under `server/api` → `PATCH /api/blog/posts/:id`. */
+export function apiRoute(file: string, prefix: '/api' | ''): { method: string, path: string } {
+  const withoutExt = file.replace(/\.(ts|js|mjs)$/, '')
+  const methodMatch = withoutExt.match(/\.(get|post|put|patch|delete|head|options)$/i)
+  const method = methodMatch ? methodMatch[1]!.toUpperCase() : 'ANY'
+  const route = pageRoute(withoutExt.replace(/\.(get|post|put|patch|delete|head|options)$/i, '') + '.vue')
+  return { method, path: `${prefix}${route === '/' ? (prefix ? '' : '/') : route}` || '/' }
+}
+
+async function importModules(paths: { id: string, path: string }[], warnings: string[], root: string): Promise<Record<string, Record<string, unknown>>> {
+  const modules: Record<string, Record<string, unknown>> = {}
+  for (const m of paths) {
+    try {
+      modules[m.id] = await import(pathToFileURL(resolve(m.path)).href) as Record<string, unknown>
+    }
+    catch (error) {
+      warnings.push(`Could not import ${relative(root, m.path)}: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`)
+    }
+  }
+  return modules
+}
+
+export interface DescribeOptions {
+  /** Read migration status (direct, or through the running dev server). Default true. */
+  migrations?: boolean
+}
+
+export async function describeProject(options: DescribeOptions = {}): Promise<ProjectDescription> {
+  // Admin, task and resource modules log while registering; describe reports problems itself.
+  configureLogger({ level: 'error', format: 'json' })
+  const loaded: ProjectConfig = await loadProjectConfig()
+  const { project, layers, runtimeConfig } = loaded
+  const warnings: string[] = []
+  const rel = (path: string): string => relative(project.root, path)
+
+  // Models.
+  const schema = await loadMergedSchema(project)
+  const exportOf = new Map<PgTable, string>()
+  const layerOf = new Map<PgTable, string>()
+  for (const s of project.schemas) {
+    const module = await import(pathToFileURL(s.schemaPath).href) as Record<string, unknown>
+    for (const [name, value] of Object.entries(module)) {
+      if (is(value, PgTable) && !layerOf.has(value)) {
+        layerOf.set(value, s.layer)
+        exportOf.set(value, name)
+      }
+    }
+  }
+  const relational = extractTablesRelationalConfig(schema, createTableRelationsHelpers)
+
+  for (const admin of project.admins) await import(pathToFileURL(admin.adminPath).href)
+  const adminModels = getAdminModels()
+  const adminByTable = new Map(adminModels.map(m => [getTableName(m.table), m.slug]))
+
+  const models: DescribedModel[] = [...layerOf.keys()].map((table) => {
+    const config = getTableConfig(table)
+    const keyOf = new Map(Object.entries(getTableColumns(table)).map(([key, c]) => [c.name, key]))
+    const fks = new Map<string, string>()
+    for (const fk of config.foreignKeys) {
+      const ref = fk.reference()
+      ref.columns.forEach((c, i) => fks.set(c.name, `${getTableName(ref.foreignTable)}.${ref.foreignColumns[i]!.name}`))
+    }
+    const { app, model } = modelIdentity(config.name)
+    const exportName = exportOf.get(table)!
+    const relConfig = relational.tables[exportName]
+    return {
+      table: config.name,
+      export: exportName,
+      layer: layerOf.get(table)!,
+      app,
+      model,
+      permissions: ['view', 'add', 'change', 'delete'].map(a => `${app}.${a}_${model}`),
+      columns: config.columns.map(c => ({
+        key: keyOf.get(c.name) ?? c.name,
+        column: c.name,
+        type: c.getSQLType(),
+        nullable: !c.notNull,
+        primaryKey: c.primary,
+        unique: c.isUnique,
+        hasDefault: c.hasDefault,
+        ...(fks.has(c.name) ? { references: fks.get(c.name) } : {}),
+        ...(c.enumValues?.length ? { enumValues: [...c.enumValues] } : {}),
+      })),
+      relations: Object.entries(relConfig?.relations ?? {}).map(([name, r]) => ({
+        name,
+        kind: is(r, One) ? 'one' as const : 'many' as const,
+        target: r.referencedTableName,
+      })),
+      ...(adminByTable.has(config.name) ? { admin: adminByTable.get(config.name) } : {}),
+    }
+  })
+
+  // Platform modules (tasks, channels) and resources: imported like the server does.
+  const taskFiles = discoverLayerModules(layers, 'tasks')
+  const channelFiles = discoverLayerModules(layers, 'channels')
+  const sitemapFiles = discoverLayerModules(layers, 'sitemaps')
+  const resourceFiles = discoverLayerResources(layers)
+  registerTaskModules(await importModules(taskFiles, warnings, project.root))
+  registerChannelModules(await importModules(channelFiles, warnings, project.root))
+  registerResourceModules(await importModules(resourceFiles, warnings, project.root))
+  const prefix = configString(runtimeConfig, 'knitResources.prefix', '') || '/api/r'
+
+  // Routes: every layer's pages and server/api files.
+  const pages: ProjectDescription['routes']['pages'] = []
+  const api: ProjectDescription['routes']['api'] = []
+  for (const layer of project.layers) {
+    const pagesDir = join(layer.rootDir, 'app', 'pages')
+    for (const file of listFiles(pagesDir, /\.(vue|tsx|jsx)$/)) pages.push({ path: pageRoute(file), file: rel(join(pagesDir, file)), layer: layer.name })
+    for (const [dir, routePrefix] of [['api', '/api'], ['routes', '']] as const) {
+      const base = join(layer.rootDir, 'server', dir)
+      for (const file of listFiles(base, /\.(ts|js|mjs)$/)) {
+        api.push({ ...apiRoute(file, routePrefix), file: rel(join(base, file)), layer: layer.name })
+      }
+    }
+  }
+
+  // Commands.
+  const commands: ProjectDescription['commands'] = []
+  for (const [name, load] of Object.entries(BUILTIN_COMMANDS)) {
+    const cmd = (await load()).default as CommandDef<ArgsDef>
+    const meta = typeof cmd.meta === 'function' ? await cmd.meta() : await cmd.meta
+    commands.push({ name, description: meta?.description ?? '' })
+  }
+  for (const found of discoverCommands(project, new Set(Object.keys(BUILTIN_COMMANDS)))) {
+    commands.push({ name: found.name, description: `custom command (${rel(found.path)})`, layer: found.layer })
+  }
+
+  // Migrations (optional: needs the database or the running dev server).
+  let migrations: ProjectDescription['migrations']
+  if (options.migrations !== false) {
+    try {
+      migrations = (await readMigrationState(project)).result.migrations.map(m => ({ name: m.name, applied: m.applied }))
+    }
+    catch (error) {
+      warnings.push(`Migration status unavailable: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`)
+    }
+  }
+
+  const byLayer = <T extends { path: string }>(list: readonly (T & { layer?: string })[], rootDir: string): string[] =>
+    list.filter(m => resolve(m.path).startsWith(`${resolve(rootDir)}/`)).map(m => rel(m.path))
+  // Knit's version is @knit-framework/core's, as the app resolves it (workspace or npm).
+  const corePkgPath = createRequire(join(project.appDir, 'package.json')).resolve('@knit-framework/core/package.json')
+  const corePkg = JSON.parse(readFileSync(corePkgPath, 'utf8')) as { version?: string }
+  // Installed packages are shown by name, not by their store path.
+  const layerPath = (dir: string): string => {
+    const r = rel(dir)
+    if (!r.split('/').includes('node_modules')) return r || '.'
+    const after = r.slice(r.lastIndexOf('node_modules/') + 'node_modules/'.length)
+    return after.startsWith('@') ? after.split('/').slice(0, 2).join('/') : after.split('/')[0]!
+  }
+
+  return {
+    format: DESCRIBE_FORMAT,
+    knit: { version: corePkg.version ?? 'unknown' },
+    paths: { root: project.root, app: rel(project.appDir), layers: rel(project.layersDir), migrations: rel(project.migrationsDir) },
+    database: project.databaseUrl
+      ? { backend: 'postgres', location: new URL(project.databaseUrl).host }
+      : { backend: 'pglite', location: rel(project.dataDir) },
+    settings: {
+      'knit.tasks.backend': configString(runtimeConfig, 'knit.tasks.backend', 'immediate'),
+      'knit.realtime.backend': configString(runtimeConfig, 'knit.realtime.backend', 'memory'),
+      'knit.cache.driver': configString(runtimeConfig, 'knit.cache.driver', 'memory'),
+      'knit.storage.driver': configString(runtimeConfig, 'knit.storage.driver', 'fs'),
+      'mail.mailer': configString(runtimeConfig, 'mail.mailer', '') || (configString(runtimeConfig, 'mail.url') ? 'smtp' : 'console'),
+      'knitResources.prefix': prefix,
+    },
+    apps: layers.length
+      ? project.layers.map((layer) => {
+          const schemaInfo = project.schemas.find(s => resolve(s.rootDir) === resolve(layer.rootDir))
+          const nuxtLayer = layers.find(l => resolve(l.config.rootDir ?? l.cwd) === resolve(layer.rootDir))
+          const knit = (nuxtLayer?.config as { knit?: { spa?: boolean } } | undefined)?.knit
+          const admin = project.admins.find(a => resolve(a.rootDir) === resolve(layer.rootDir))
+          return {
+            layer: layer.name,
+            path: layerPath(layer.rootDir),
+            labels: schemaInfo?.apps ?? [],
+            spa: Boolean(knit?.spa),
+            files: {
+              ...(schemaInfo ? { schema: rel(schemaInfo.schemaPath) } : {}),
+              ...(admin ? { admin: rel(admin.adminPath) } : {}),
+              tasks: byLayer(taskFiles, layer.rootDir),
+              resources: byLayer(resourceFiles, layer.rootDir),
+              channels: byLayer(channelFiles, layer.rootDir),
+              sitemaps: byLayer(sitemapFiles, layer.rootDir),
+              commands: listFiles(join(layer.rootDir, 'commands'), /^[^_].*\.ts$/).map(f => rel(join(layer.rootDir, 'commands', f))),
+            },
+          }
+        })
+      : [],
+    models,
+    admin: adminModels.map(m => ({
+      slug: m.slug,
+      table: m.tableName,
+      group: m.config.group,
+      label: m.config.label,
+      listDisplay: (m.config.listDisplay ?? []).map(String),
+      searchFields: (m.config.searchFields ?? []).map(String),
+      listFilter: (m.config.listFilter ?? []).map(String),
+      ordering: (m.config.ordering ?? []).map(String),
+    })),
+    resources: getResources().map((r) => {
+      const all = Object.keys(getTableColumns(r.table))
+      const excluded = new Set<string>(r.options.exclude ?? [])
+      const fields = (r.options.fields ? [...r.options.fields] : all).filter(f => !excluded.has(f))
+      const readonly = new Set<string>(r.options.readonlyFields ?? [])
+      return {
+        slug: r.slug,
+        table: getTableName(r.table),
+        url: `${prefix}/${r.slug}`,
+        fields,
+        writable: fields.filter(f => !readonly.has(f) && !getTableColumns(r.table)[f]?.primary),
+        permissions: Object.fromEntries(RESOURCE_ACTIONS.map((action) => {
+          const configured = r.options.permissions?.[action]
+          return [action, configured === undefined ? (action === 'list' || action === 'retrieve' ? 'public' : 'denied') : describeRule(configured)]
+        })),
+        filterFields: (r.options.filterFields ?? []).map(String),
+        searchFields: (r.options.searchFields ?? []).map(String),
+      }
+    }),
+    tasks: listTasks().map(t => ({
+      name: t.definition.name,
+      ...(t.definition.schedule ? { schedule: t.definition.schedule } : {}),
+      ...(t.definition.description ? { description: t.definition.description } : {}),
+    })),
+    channels: getChannels().map(c => ({ name: c.name, ...(c.options.description ? { description: c.options.description } : {}) })),
+    routes: { pages, api },
+    commands,
+    ...(migrations ? { migrations } : {}),
+    warnings,
+  }
+}

@@ -1,6 +1,6 @@
 import * as p from '@clack/prompts'
-import { closeDatabase, createDatabase } from '@framework/core/db'
-import * as coreSchema from '@framework/core/schema'
+import { closeDatabase, createDatabase } from '@knit-framework/core/db'
+import * as coreSchema from '@knit-framework/core/schema'
 import { defineCommand } from 'citty'
 import { eq } from 'drizzle-orm'
 import { assertAuthTables, createCliAuth, EMAIL_RE, MIN_PASSWORD, promptNewPassword, unwrapPrompt } from '../auth'

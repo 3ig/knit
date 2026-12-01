@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import type { SeedFunction } from '@framework/core/commands'
+import type { SeedFunction } from '@knit-framework/core/commands'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { join, relative } from 'pathe'
@@ -39,7 +39,7 @@ export default defineCommand({
       for (const { layer, path } of seeds) {
         const module = await import(pathToFileURL(path).href) as { default?: unknown }
         if (typeof module.default !== 'function') {
-          throw new Error(`${relative(project.root, path)} must default-export a function (use defineSeed from @framework/core/commands).`)
+          throw new Error(`${relative(project.root, path)} must default-export a function (use defineSeed from @knit-framework/core/commands).`)
         }
         consola.start(`Seeding ${layer.name}…`)
         await (module.default as SeedFunction)({ db, schema, project, layer })

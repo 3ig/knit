@@ -1,5 +1,5 @@
 {
-  "name": "@framework/web",
+  "name": "web",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -11,8 +11,8 @@
     "typecheck": "nuxt typecheck"
   },
   "dependencies": {
-    "@framework/core": "workspace:*",
-    "@framework/example-blog": "workspace:*",
+    "@knit-framework/core": "workspace:*",
+    "example-blog": "workspace:*",
     "nuxt": "^4.7.0"
   },
   "devDependencies": {

@@ -1,4 +1,4 @@
-import { openCacheStorage, parseCacheDriver } from '@framework/core/cache'
+import { openCacheStorage, parseCacheDriver } from '@knit-framework/core/cache'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { resolve } from 'pathe'

@@ -6,11 +6,11 @@ Knit's realtime support covers the parts of Django Channels most apps use (group
 
 ```ts
 // layers/blog/server/channels/comments.ts: who may listen
-import { defineChannel } from '@framework/core/realtime'
+import { defineChannel } from '@knit-framework/core/realtime'
 export const postComments = defineChannel('comments:post:{id}', { authorize: 'public' })
 
 // layers/blog/server/database/schema.ts: what gets published
-import { broadcastModel } from '@framework/core/realtime'
+import { broadcastModel } from '@knit-framework/core/realtime'
 broadcastModel(comment, { channel: row => `comments:post:${row.postId}` })
 ```
 
@@ -34,7 +34,7 @@ The example blog does exactly this: on `/blog/<slug>`, new comments appear witho
 | `AuthMiddlewareStack`, checks in `connect()` | `defineChannel(name, { authorize })`, with the same rules as resource permissions |
 | Per-consumer filtering in `group_*` handlers | `defineChannel(name, { filter })`, run per subscriber and message |
 | `post_save` receiver that calls `group_send` | `broadcastModel(table, { channel })` |
-| `transaction.on_commit` | `onCommit(db, fn)` from `@framework/core/models` (used by `broadcastModel`) |
+| `transaction.on_commit` | `onCommit(db, fn)` from `@knit-framework/core/models` (used by `broadcastModel`) |
 | Channel layers: in-memory, Redis | `NUXT_KNIT_REALTIME_BACKEND=memory` (default) or `postgres` (LISTEN/NOTIFY) |
 | `AllowedHostsOriginValidator` | Built in: the WebSocket `Origin` must be a trusted origin |
 
@@ -55,7 +55,7 @@ useRealtime(['inbox:42', 'site'], { transport: 'ws' })      // WebSocket
 Each layer's `server/channels/*.ts` is discovered at build time, like tasks. Only **exported** `defineChannel()` results register. A new file needs a dev-server restart.
 
 ```ts
-import { defineChannel } from '@framework/core/realtime'
+import { defineChannel } from '@knit-framework/core/realtime'
 
 export const announcements = defineChannel('site:announcements', { authorize: 'public' })
 export const inbox = defineChannel('inbox:{userId}', { authorize: ctx => ctx.user?.id === ctx.params.userId })
@@ -98,7 +98,7 @@ export const postComments = defineChannel('comments:post:{id}', {
 ## Publishing
 
 ```ts
-import { publish } from '@framework/core/realtime'   // auto-imported in Nitro code
+import { publish } from '@knit-framework/core/realtime'   // auto-imported in Nitro code
 
 await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 ```
@@ -119,7 +119,7 @@ broadcastModel(comment, {
 })
 ```
 
-**Transactions.** Events are published **after the write commits**, through `onCommit()`. A write that fails validation, or whose signal receiver throws, publishes nothing. `serialize` runs inside the transaction, so query with the `db` it receives. Writes nested inside another model write (made with `{ db: tx }` from a receiver) publish when the outermost write commits. If you wrap model writes in your own `db.transaction(...)`, Knit can't see that outer transaction: events go out when each inner write's savepoint is released, so they still go out if your transaction later rolls back. Use `atomic(db, tx => …)` from `@framework/core/models` instead of `db.transaction` to get the deferred behaviour.
+**Transactions.** Events are published **after the write commits**, through `onCommit()`. A write that fails validation, or whose signal receiver throws, publishes nothing. `serialize` runs inside the transaction, so query with the `db` it receives. Writes nested inside another model write (made with `{ db: tx }` from a receiver) publish when the outermost write commits. If you wrap model writes in your own `db.transaction(...)`, Knit can't see that outer transaction: events go out when each inner write's savepoint is released, so they still go out if your transaction later rolls back. Use `atomic(db, tx => …)` from `@knit-framework/core/models` instead of `db.transaction` to get the deferred behaviour.
 
 Only `useModel()` writes fire signals: the admin, resources, admin actions such as "Approve selected", seeds and your own code. Raw `useDB()` inserts, updates and deletes don't broadcast. `onCommit(db, fn)` is also available on its own (Django's `transaction.on_commit`). Its callbacks run in order before the write returns. Errors are logged, never thrown, because the data is already committed.
 
@@ -151,7 +151,7 @@ Use it from non-Vue clients.
 - **SSE:** `GET /api/_realtime/sse?channel=a&channel=b` (at most `NUXT_KNIT_REALTIME_MAX_CHANNELS`, 20 by default). The server first sends an `event: ready` with `{ channels, replayed }`, then sends each event as a default `message` event whose `data` is `{ channel, event, data, id }` and whose SSE `id` is the same id. `event: ping` arrives every `NUXT_KNIT_REALTIME_HEARTBEAT` seconds (25 by default).
 - **WebSocket:** connect to `/api/_realtime/ws`, then send `{ "type": "subscribe", "channel": "…" }` or `{ "type": "unsubscribe", "channel": "…" }`. The server pushes events as `{ channel, event, data, id }` (no `type` key) and control frames with a `type`: `subscribed`, `unsubscribed`, `error` (`{ channel?, status, message }`) and a periodic `ping`. A client may send `{ "type": "ping" }` and gets `pong`.
 
-Types and parsers for both live in `@framework/core/realtime/types`.
+Types and parsers for both live in `@knit-framework/core/realtime/types`.
 
 ### `Last-Event-ID`: best effort
 

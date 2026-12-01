@@ -1,20 +1,26 @@
 /**
- * Migration status + application, shared by Nitro (auto-migrate in dev) and the CLI.
- * Uses the same bookkeeping table as `drizzle-kit migrate` (`drizzle.__drizzle_migrations`).
- * Works on both backends (PGlite and node-postgres).
+ * Migration status + application, shared by Nitro (auto-migrate on start), the `manage` CLI and
+ * the test helpers. Uses the same bookkeeping table and rules as `drizzle-kit migrate`
+ * (`drizzle.__drizzle_migrations`; a migration is pending when its journal timestamp is newer than
+ * the last applied one). Works on both backends (PGlite and node-postgres).
+ *
+ * Migrations come from a folder on disk (CLI, tests) or from any other `MigrationSource`: the
+ * server reads them from its bundled assets, so a built `.output` doesn't need the source tree.
+ * On Postgres, applying holds an advisory lock, so several instances starting at once (or the
+ * server and `manage migrate`) apply each migration exactly once.
  */
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { sql } from 'drizzle-orm'
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
-import { migrate as migrateNodePg } from 'drizzle-orm/node-postgres/migrator'
-import type { PgliteDatabase } from 'drizzle-orm/pglite'
-import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator'
-import type { MigrationConfig } from 'drizzle-orm/migrator'
+import { sql, type SQL } from 'drizzle-orm'
+import { drizzle as drizzleNodePg } from 'drizzle-orm/node-postgres'
 import type { FrameworkDatabase } from './db'
 
 export const MIGRATIONS_TABLE = '__drizzle_migrations'
 export const MIGRATIONS_SCHEMA = 'drizzle'
+/** `pg_advisory_lock(KEY_CLASS, KEY_ID)`: "KNIT" / 1. Held while migrations are applied on Postgres. */
+const LOCK_CLASS = 0x4B4E4954
+const LOCK_ID = 1
 
 export interface MigrationEntry {
   /** File name without extension, e.g. `0000_initial`. */
@@ -24,14 +30,44 @@ export interface MigrationEntry {
   applied: boolean
 }
 
-interface Journal {
-  entries: { idx: number, when: number, tag: string }[]
+export interface MigrationJournal {
+  entries: { idx: number, when: number, tag: string, breakpoints?: boolean }[]
 }
 
-function readJournal(migrationsDir: string): Journal | undefined {
+/** Where migrations are read from: drizzle-kit's `meta/_journal.json` plus one `<tag>.sql` per entry. */
+export interface MigrationSource {
+  /** Human-readable location, for error messages. */
+  label: string
+  /** The journal, or `undefined` when there are no migrations yet. */
+  journal(): Promise<MigrationJournal | undefined>
+  /** The SQL of one migration. */
+  read(tag: string): Promise<string>
+}
+
+/** A migrations folder path, or any `MigrationSource`. */
+export type MigrationsInput = string | MigrationSource
+
+/** Migrations in a folder on disk (what `makemigrations` writes). */
+export function directoryMigrations(migrationsDir: string): MigrationSource {
+  return {
+    label: migrationsDir,
+    async journal() {
+      return readJournal(migrationsDir)
+    },
+    async read(tag) {
+      return readFileSync(join(migrationsDir, `${tag}.sql`), 'utf8')
+    },
+  }
+}
+
+function toSource(input: MigrationsInput): MigrationSource {
+  return typeof input === 'string' ? directoryMigrations(input) : input
+}
+
+function readJournal(migrationsDir: string): MigrationJournal | undefined {
   const file = join(migrationsDir, 'meta', '_journal.json')
   if (!existsSync(file)) return undefined
-  return JSON.parse(readFileSync(file, 'utf8')) as Journal
+  return JSON.parse(readFileSync(file, 'utf8')) as MigrationJournal
 }
 
 /** Reads `<migrationsDir>/<tag>.sql` split into statements (Django: `sqlmigrate`). */
@@ -49,43 +85,93 @@ export function readMigrationSql(migrationsDir: string, name: string): { name: s
   return { name: entry.tag, statements }
 }
 
-/** Every migration on disk, marked applied/pending (Django: `showmigrations`). */
-export async function migrationStatus<T extends Record<string, unknown>>(
-  db: FrameworkDatabase<T>,
-  migrationsDir: string,
-): Promise<MigrationEntry[]> {
-  const journal = readJournal(migrationsDir)
-  if (!journal) return []
-
-  let lastApplied = Number.NEGATIVE_INFINITY
-  const { rows: exists } = await db.execute<{ table: string | null }>(
-    sql`select to_regclass(${`${MIGRATIONS_SCHEMA}.${MIGRATIONS_TABLE}`}) as table`,
-  )
-  if (exists[0]?.table) {
-    const { rows } = await db.execute<{ last: string | number | null }>(
-      sql.raw(`select max(created_at) as last from "${MIGRATIONS_SCHEMA}"."${MIGRATIONS_TABLE}"`),
-    )
-    if (rows[0]?.last !== null && rows[0]?.last !== undefined) lastApplied = Number(rows[0].last)
-  }
-
-  // Same rule drizzle's migrator uses: anything newer than the last applied timestamp is pending.
-  return journal.entries.map(e => ({ name: e.tag, when: e.when, applied: e.when <= lastApplied }))
+/** Minimal driver-independent surface used to apply migrations. */
+interface Executor {
+  execute(query: SQL): Promise<{ rows: unknown[] }>
+  transaction<T>(run: (tx: Executor) => Promise<T>): Promise<T>
 }
 
-/** Applies pending migrations; returns the names that were applied. */
+const migrationsTable = sql`${sql.identifier(MIGRATIONS_SCHEMA)}.${sql.identifier(MIGRATIONS_TABLE)}`
+
+/** Timestamp of the last applied migration, or -Infinity when none (or no bookkeeping table yet). */
+async function lastAppliedAt(db: Executor): Promise<number> {
+  const { rows: exists } = await db.execute(
+    sql`select to_regclass(${`${MIGRATIONS_SCHEMA}.${MIGRATIONS_TABLE}`}) as table`,
+  )
+  if (!(exists[0] as { table: string | null } | undefined)?.table) return Number.NEGATIVE_INFINITY
+  const { rows } = await db.execute(sql`select max(created_at) as last from ${migrationsTable}`)
+  const last = (rows[0] as { last: string | number | null } | undefined)?.last
+  return last === null || last === undefined ? Number.NEGATIVE_INFINITY : Number(last)
+}
+
+/** Every migration in the source, marked applied/pending (Django: `showmigrations`). */
+export async function migrationStatus<T extends Record<string, unknown>>(
+  db: FrameworkDatabase<T>,
+  migrations: MigrationsInput,
+): Promise<MigrationEntry[]> {
+  const journal = await toSource(migrations).journal()
+  if (!journal) return []
+  const last = await lastAppliedAt(db as unknown as Executor)
+  return journal.entries.map(e => ({ name: e.tag, when: e.when, applied: e.when <= last }))
+}
+
+/** The same algorithm as drizzle's migrator: pending migrations run in one transaction. */
+async function migrateWith(db: Executor, source: MigrationSource, journal: MigrationJournal): Promise<string[]> {
+  await db.execute(sql`create schema if not exists ${sql.identifier(MIGRATIONS_SCHEMA)}`)
+  await db.execute(sql`create table if not exists ${migrationsTable} (id serial primary key, hash text not null, created_at bigint)`)
+  const last = await lastAppliedAt(db)
+  const pending = journal.entries.filter(e => e.when > last)
+  if (!pending.length) return []
+  const files = await Promise.all(pending.map(async (entry) => {
+    try {
+      return { entry, text: await source.read(entry.tag) }
+    }
+    catch (error) {
+      throw new Error(`Migration ${entry.tag}.sql is missing from ${source.label}.`, { cause: error })
+    }
+  }))
+  await db.transaction(async (tx) => {
+    for (const { entry, text } of files) {
+      for (const statement of text.split('--> statement-breakpoint')) {
+        if (statement.trim()) await tx.execute(sql.raw(statement))
+      }
+      const hash = createHash('sha256').update(text).digest('hex')
+      await tx.execute(sql`insert into ${migrationsTable} ("hash", "created_at") values (${hash}, ${entry.when})`)
+    }
+  })
+  return pending.map(e => e.tag)
+}
+
+/**
+ * Applies pending migrations; returns the names that were applied. On Postgres it holds an
+ * advisory lock for the duration, and re-reads the applied state once the lock is held, so
+ * concurrent callers wait for each other instead of applying the same migration twice.
+ */
 export async function applyMigrations<T extends Record<string, unknown>>(
   db: FrameworkDatabase<T>,
-  migrationsDir: string,
+  migrations: MigrationsInput,
 ): Promise<string[]> {
-  const pending = (await migrationStatus(db, migrationsDir)).filter(m => !m.applied)
-  if (!pending.length) return []
-  const config: MigrationConfig = {
-    migrationsFolder: migrationsDir,
-    migrationsTable: MIGRATIONS_TABLE,
-    migrationsSchema: MIGRATIONS_SCHEMA,
+  const source = toSource(migrations)
+  const journal = await source.journal()
+  if (!journal?.entries.length) return []
+  // Cheap check first: nothing to do means no lock and no DDL.
+  const last = await lastAppliedAt(db as unknown as Executor)
+  if (journal.entries.every(e => e.when <= last)) return []
+
+  if (db.$backend === 'pglite') return migrateWith(db as unknown as Executor, source, journal)
+
+  // An advisory lock belongs to one connection: check one out of the pool for the whole run.
+  const client = await db.$client.connect()
+  try {
+    await client.query('select pg_advisory_lock($1, $2)', [LOCK_CLASS, LOCK_ID])
+    try {
+      return await migrateWith(drizzleNodePg({ client }) as unknown as Executor, source, journal)
+    }
+    finally {
+      await client.query('select pg_advisory_unlock($1, $2)', [LOCK_CLASS, LOCK_ID])
+    }
   }
-  // Both migrators run `db.dialect.migrate()`; they differ only in the driver type they accept.
-  if (db.$backend === 'pglite') await migratePglite(db as unknown as PgliteDatabase<T>, config)
-  else await migrateNodePg(db as unknown as NodePgDatabase<T>, config)
-  return pending.map(m => m.name)
+  finally {
+    client.release()
+  }
 }

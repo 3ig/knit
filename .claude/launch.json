@@ -6,7 +6,7 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
         "--filter",
-        "@framework/web",
+        "web",
         "dev",
         "--port",
         "3000"

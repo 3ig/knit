@@ -7,7 +7,7 @@ Background tasks follow the Django 6.0 Tasks framework. Define them in any layer
 ```ts
 // layers/blog/server/tasks/blog.ts
 import { eq } from 'drizzle-orm'
-import { defineTask } from '@framework/core/tasks'
+import { defineTask } from '@knit-framework/core/tasks'
 import { post } from '../database/schema'
 
 export const wordCount = defineTask({
@@ -39,7 +39,7 @@ Task files run inside Nitro and inside the CLI. Use `ctx.db`, which is typed wit
 | `immediate` (default) | `enqueue()` runs the task in-process, once, and returns its result. A future `runAt` uses an in-memory timer. |
 | `database` | `enqueue()` inserts a row in `knit_task` (status, attempts, result, error, runAt). Failures retry with exponential backoff (`maxAttempts`, `retryDelay`). |
 
-With the database backend, the running server processes the queue itself (`NUXT_KNIT_TASKS_SERVER_WORKER=always`), because PGlite is single-process. When the server is stopped, run `pnpm manage worker [--concurrency 2] [--burst] [--no-schedule]`. Ctrl+C stops it gracefully: running tasks finish first. Scheduled tasks are enqueued by Nitro's `scheduledTasks` while the server runs, and by the worker otherwise. `pnpm manage runtask <name> --payload '{"postId":1}'` runs a task right away. Add `--enqueue` to queue it instead, or omit the name to list all tasks.
+With the database backend, the running server processes the queue itself (`NUXT_KNIT_TASKS_SERVER_WORKER=always`), because PGlite is single-process. When the server is stopped, run `pnpm manage worker [--concurrency 2] [--burst] [--no-schedule]`. Ctrl+C stops it gracefully: running tasks finish first. Scheduled tasks are enqueued by Nitro's `scheduledTasks` while the server runs, and by the worker otherwise. Each process runs the schedule, and each due run is first claimed in `knit_task_schedule` (task name + due time), so with several server instances, or a server plus `manage worker`, a scheduled task still runs once. `pnpm manage runtask <name> --payload '{"postId":1}'` runs a task right away. Add `--enqueue` to queue it instead, or omit the name to list all tasks.
 
 ## See also
 

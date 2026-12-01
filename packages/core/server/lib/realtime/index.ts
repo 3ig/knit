@@ -1,5 +1,5 @@
 /**
- * `@framework/core/realtime`: channels, the broker and model broadcasting (Django Channels:
+ * `@knit-framework/core/realtime`: channels, the broker and model broadcasting (Django Channels:
  * consumers, the channel layer and `group_send`). Framework-agnostic: Nitro, tasks and `manage`
  * commands import it. The SSE/WebSocket endpoints live in Nitro (`server/api/_realtime/`).
  */

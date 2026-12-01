@@ -42,7 +42,7 @@ log.withError(error).error('Charge failed')    // error serialized with message 
 log.debug('Retrying', { attempt })              // levels: trace, debug, info, warn, error, fatal
 ```
 
-Code that also runs outside Nitro (tasks run by `pnpm manage worker`, custom commands, seeds) imports the same logger: `import { getLogger } from '@framework/core/logger'`.
+Code that also runs outside Nitro (tasks run by `pnpm manage worker`, custom commands, seeds) imports the same logger: `import { getLogger } from '@knit-framework/core/logger'`.
 
 The full LogLayer API is available: `withMetadata`, `withContext`, `withError`, `child()`, `withPrefix`, plus [transports](https://loglayer.dev/transports/) (Datadog, OpenTelemetry, Pino, files…) and [plugins](https://loglayer.dev/plugins/).
 
