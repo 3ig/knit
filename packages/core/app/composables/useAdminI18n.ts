@@ -72,10 +72,11 @@ export function useAdminI18n() {
 
   function localizeField(slug: string | null, field: AdminFieldMeta): AdminFieldMeta {
     if (!slug) return field
+    const help = optionalOrUndefined(`${base(slug)}.help.${field.key}`, field.help)
     return {
       ...field,
       label: fieldLabel(slug, field.key, field.label),
-      help: optionalOrUndefined(`${base(slug)}.help.${field.key}`, field.help),
+      ...(help !== undefined ? { help } : {}),
     }
   }
 
@@ -117,41 +118,48 @@ export function useAdminI18n() {
       fields,
       fieldsets: meta.fieldsets.map((set) => {
         const setKey = `${key}.fieldsets.${adminI18nKey(set.title)}`
+        const description = set.title ? optionalOrUndefined(`${setKey}.description`, set.description) : set.description
         return {
           ...set,
           title: set.title ? optional(`${setKey}.title`, set.title) : set.title,
-          description: set.title ? optionalOrUndefined(`${setKey}.description`, set.description) : set.description,
+          ...(description !== undefined ? { description } : {}),
         }
       }),
       listFilter: meta.listFilter.map(filter => ({
         ...filter,
         label: fieldsByKey.get(filter.field)?.label ?? filter.label,
-        options: filter.type === 'boolean'
-          ? filter.options?.map(o => ({ ...o, label: String(o.value) === 'true' ? i18n.t('knit.common.yes') : i18n.t('knit.common.no') }))
-          : filter.options,
+        ...(filter.type === 'boolean' && filter.options
+          ? { options: filter.options.map(o => ({ ...o, label: String(o.value) === 'true' ? i18n.t('knit.common.yes') : i18n.t('knit.common.no') })) }
+          : {}),
       })),
-      actions: meta.actions.map((action) => {
+      actions: meta.actions.map(({ confirm: serverConfirm, ...action }) => {
         const actionKey = `${key}.actions.${action.name}`
         const translated = optional(`${actionKey}.label`, action.label)
+        const confirm = confirmText(`${actionKey}.confirm`, serverConfirm, { label: action.label, translated }, 'selected')
         return {
           ...action,
           label: translated,
-          confirm: confirmText(`${actionKey}.confirm`, action.confirm, { label: action.label, translated }, 'selected'),
+          ...(confirm !== undefined ? { confirm } : {}),
         }
       }),
-      objectActions: meta.objectActions.map((action) => {
+      objectActions: meta.objectActions.map(({ confirm: serverConfirm, ...action }) => {
         const actionKey = `${key}.objectActions.${action.name}`
         const translated = optional(`${actionKey}.label`, action.label)
+        const confirm = confirmText(`${actionKey}.confirm`, serverConfirm, { label: action.label, translated }, 'object')
         return {
           ...action,
           label: translated,
-          confirm: confirmText(`${actionKey}.confirm`, action.confirm, { label: action.label, translated }, 'object'),
-          inputs: action.inputs.map(input => ({
-            ...input,
-            label: optional(`${actionKey}.inputs.${input.key}.label`, input.label),
-            help: optionalOrUndefined(`${actionKey}.inputs.${input.key}.help`, input.help),
-            placeholder: optionalOrUndefined(`${actionKey}.inputs.${input.key}.placeholder`, input.placeholder),
-          })),
+          ...(confirm !== undefined ? { confirm } : {}),
+          inputs: action.inputs.map((input) => {
+            const help = optionalOrUndefined(`${actionKey}.inputs.${input.key}.help`, input.help)
+            const placeholder = optionalOrUndefined(`${actionKey}.inputs.${input.key}.placeholder`, input.placeholder)
+            return {
+              ...input,
+              label: optional(`${actionKey}.inputs.${input.key}.label`, input.label),
+              ...(help !== undefined ? { help } : {}),
+              ...(placeholder !== undefined ? { placeholder } : {}),
+            }
+          }),
         }
       }),
       inlines: meta.inlines.map(inline => ({
@@ -159,11 +167,14 @@ export function useAdminI18n() {
         label: optional(`${key}.inlines.${inline.name}`, inline.label),
         fields: inline.fields.map(f => localizeField(inline.model, f)),
       })),
-      manyToMany: meta.manyToMany.map(relation => ({
-        ...relation,
-        label: optional(`${key}.manyToMany.${relation.name}`, relation.label),
-        help: optionalOrUndefined(`${key}.help.${relation.name}`, relation.help),
-      })),
+      manyToMany: meta.manyToMany.map((relation) => {
+        const help = optionalOrUndefined(`${key}.help.${relation.name}`, relation.help)
+        return {
+          ...relation,
+          label: optional(`${key}.manyToMany.${relation.name}`, relation.label),
+          ...(help !== undefined ? { help } : {}),
+        }
+      }),
     }
   }
 

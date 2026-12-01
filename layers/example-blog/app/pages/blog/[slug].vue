@@ -5,7 +5,7 @@ import type { comment } from '../../../server/database/schema'
 
 const route = useRoute()
 const { t, locale } = useI18n()
-const slug = computed(() => String(route.params.slug))
+const slug = computed(() => String(route.params['slug']))
 const { data: post, error } = await useFetch(() => `/api/blog/posts/${slug.value}`)
 if (error.value) throw createError({ statusCode: 404, statusMessage: t('blog.notFound'), fatal: true })
 
@@ -37,7 +37,7 @@ async function onSaved(_row: Record<string, unknown>, created: boolean): Promise
   await refresh()
   toast.add({
     title: created ? t('blog.thanks') : t('blog.updated'),
-    description: created ? t('blog.thanksDescription') : undefined,
+    ...(created ? { description: t('blog.thanksDescription') } : {}),
     color: 'success',
     icon: 'i-lucide-check',
   })

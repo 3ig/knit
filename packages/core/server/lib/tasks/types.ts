@@ -62,7 +62,7 @@ export interface TaskDefinition<P = unknown, R = unknown> {
 export interface KnitTask<P = unknown, R = unknown> {
   readonly kind: 'knit-task'
   readonly definition: TaskDefinition<P, R>
-  readonly meta: { name: string, description?: string }
+  readonly meta: { name: string, description?: string | undefined }
   run(event: { payload?: Record<string, unknown> }): Promise<{ result: TaskResultInfo }>
 }
 

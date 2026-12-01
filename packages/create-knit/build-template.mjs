@@ -1,7 +1,7 @@
 // Assembles `template/` from the Knit repository (run by `prepack`), so `pnpm create knit` always
 // scaffolds exactly what the repo ships: the web app, agent files, Docker setup and, optionally,
 // the example apps. Monorepo-only details (packages/*, workspace links, docs paths) are rewritten.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -48,6 +48,8 @@ for (const f of ['.mcp.json', '.cursor/mcp.json', '.vscode/mcp.json']) copy(f, `
 copy('docker', 'base/docker', (text, from) => from.endsWith('Dockerfile')
   ? text.split('\n').filter(line => !line.includes('packages/')).join('\n')
   : text)
+// pnpm refuses to pack dotenv files (they often hold secrets); this one is a placeholder template.
+renameSync(join(out, 'base/docker/.env.production.example'), join(out, 'base/docker/_env.production.example'))
 copy('docker-compose.yml', 'base/docker-compose.yml', text => text.split('\n').filter(line => !line.includes('/app/packages/')).join('\n'))
 for (const f of ['.env.example', 'app/app.vue', 'app/pages/index.vue', 'tsconfig.json']) copy(`apps/web/${f}`, `base/apps/web/${f}`)
 // npm drops .gitignore files from packages; create-knit renames this one.

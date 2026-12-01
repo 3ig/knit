@@ -49,7 +49,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
     // Signed in straight away unless the site requires a verified email first.
     if (loggedIn.value) {
       await navigateTo({
-        path: accountsSafeRedirect(route.query.redirect, config.value.loginRedirect),
+        path: accountsSafeRedirect(route.query['redirect'], config.value.loginRedirect),
         query: { welcome: '1' },
       })
       return

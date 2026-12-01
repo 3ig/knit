@@ -27,7 +27,7 @@ New to Knit? Read **[Getting started](getting-started.md)**. Coming from Django?
 | [`manage` CLI](cli.md) | Every command, seeds, custom commands |
 | [Configuration](configuration.md) | Every environment variable and setting |
 | [Deployment](deployment.md) | Production checklist, build and run |
-| [Upgrading](upgrading.md) | `pnpm up "@knit-framework/*"`, migrating Knit's tables, moving a cloned project to the npm packages, removing the examples |
+| [Upgrading](upgrading.md) | `pnpm up "@knit-framework/*"`, migrating Knit's tables, removing the examples |
 | [How Knit works](architecture.md) | Discovery, generated modules, request lifecycle |
 | [Working with AI agents](ai-agents.md) | AGENTS.md, MCP servers, conventions |
 | [Troubleshooting](troubleshooting.md) | Common errors and fixes |

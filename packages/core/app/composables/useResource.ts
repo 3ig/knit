@@ -73,7 +73,7 @@ export function useResource<T extends ResourceTableLike, Extra extends object = 
   // Forward the visitor's cookies during SSR so scoped/permissioned reads match the browser.
   const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined
   const call = <R>(url: string, options: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE', body?: object, query?: Record<string, unknown> } = {}): Promise<R> =>
-    $fetch<R>(url, { ...options, headers })
+    $fetch<R>(url, { ...options, ...(headers ? { headers } : {}) })
 
   /** Paginated, filterable, searchable list (reactive: changing `page`, `q`, `sort` or filters refetches). */
   function list(options: ResourceListOptions = {}) {
@@ -100,9 +100,9 @@ export function useResource<T extends ResourceTableLike, Extra extends object = 
     const fetched = useFetch<ResourcePage<Row>>(base, {
       key: options.key ?? `knit:resource:${slug}`,
       query,
-      headers,
-      lazy: options.lazy,
-      server: options.server,
+      ...(headers ? { headers } : {}),
+      ...(options.lazy !== undefined ? { lazy: options.lazy } : {}),
+      ...(options.server !== undefined ? { server: options.server } : {}),
       watch: [query],
     })
     const items = computed<Row[]>(() => fetched.data.value?.items ?? [])

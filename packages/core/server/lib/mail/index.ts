@@ -17,7 +17,7 @@ export interface MailMessage {
   /** Plain-text body (always sent, so every client can read the message). */
   text: string
   /** Optional HTML alternative. */
-  html?: string
+  html?: string | undefined
   /** Defaults to the configured `defaultFrom`. */
   from?: MailAddress
   cc?: MailAddress | MailAddress[]
@@ -34,10 +34,10 @@ export interface SentMail {
   to: MailAddress[]
   cc: MailAddress[]
   bcc: MailAddress[]
-  replyTo?: MailAddress
+  replyTo?: MailAddress | undefined
   subject: string
   text: string
-  html?: string
+  html?: string | undefined
   headers: Record<string, string>
   date: Date
 }
@@ -59,7 +59,7 @@ export interface MailSettings {
 
 export interface SendMailOptions {
   /** Name of the mailer to use. Default: `default`. */
-  using?: string
+  using?: string | undefined
 }
 
 interface MailState {
@@ -144,7 +144,7 @@ function messageId(): string {
   return `<${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}@knit>`
 }
 
-const useColor = typeof process !== 'undefined' && Boolean(process.stdout?.isTTY) && !process.env.NO_COLOR
+const useColor = typeof process !== 'undefined' && Boolean(process.stdout?.isTTY) && !process.env['NO_COLOR']
 const paint = (code: number, value: string): string => (useColor ? `\u001B[${code}m${value}\u001B[0m` : value)
 
 function printToConsole(mail: SentMail): void {
@@ -244,7 +244,7 @@ export async function sendMail(message: MailMessage, options: SendMailOptions = 
 export interface RenderedMail {
   subject: string
   text: string
-  html?: string
+  html?: string | undefined
 }
 
 export interface MailTemplateDefinition<P> {

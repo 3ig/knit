@@ -68,6 +68,7 @@ const json = value => `${JSON.stringify(value, null, 2)}\n`
 function writeProject(target, name, examples) {
   cpSync(join(template, 'base'), target, { recursive: true })
   renameSync(join(target, '_gitignore'), join(target, '.gitignore'))
+  renameSync(join(target, 'docker/_env.production.example'), join(target, 'docker/.env.production.example'))
   if (examples) cpSync(join(template, 'examples'), target, { recursive: true })
 
   const local = localPackages()

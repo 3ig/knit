@@ -10,8 +10,8 @@ useHead({ title: () => t('knit.accounts.resetConfirm.title') })
 const route = useRoute()
 const { resetPassword } = useAuth()
 
-const token = computed(() => (typeof route.query.token === 'string' ? route.query.token : ''))
-const invalidLink = computed(() => !token.value || route.query.error === 'INVALID_TOKEN')
+const token = computed(() => (typeof route.query['token'] === 'string' ? route.query['token'] : ''))
+const invalidLink = computed(() => !token.value || route.query['error'] === 'INVALID_TOKEN')
 
 const fields = computed<AuthFormField[]>(() => [
   { name: 'password', type: 'password', label: t('knit.accounts.password.new'), autocomplete: 'new-password', required: true, description: t('knit.common.minPassword', { count: 8 }) },

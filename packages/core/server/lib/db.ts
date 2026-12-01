@@ -78,7 +78,7 @@ export function isPostgresUrl(url: string | undefined): boolean {
  * is rejected loudly rather than silently falling back to PGlite.
  */
 export function resolveDatabaseUrl(env: Record<string, string | undefined> = process.env): string | undefined {
-  const url = env.DATABASE_URL?.trim()
+  const url = env['DATABASE_URL']?.trim()
   if (!url) return undefined
   if (!isPostgresUrl(url)) {
     throw new Error(`DATABASE_URL must start with postgres:// or postgresql:// (got "${url.split(':')[0]}:…").`)

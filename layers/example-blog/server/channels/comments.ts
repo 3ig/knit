@@ -20,13 +20,13 @@ interface CommentEvent {
 
 function isCommentEvent(value: unknown): value is CommentEvent {
   if (typeof value !== 'object' || value === null) return false
-  const v = value as Record<string, unknown>
+  const v: Partial<Record<keyof CommentEvent, unknown>> = value
   return typeof v.id === 'number' && typeof v.authorId === 'string' && typeof v.approved === 'boolean'
 }
 
 export const postComments = defineChannel('comments:post:{id}', {
   description: 'Comment created/updated/deleted events for one post',
-  authorize: ctx => /^\d+$/.test(ctx.params.id ?? ''),
+  authorize: ctx => /^\d+$/.test(ctx.params['id'] ?? ''),
   filter(message, ctx) {
     if (ctx.can(MODERATE)) return true
     if (!isCommentEvent(message.data)) return false

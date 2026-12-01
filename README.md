@@ -111,7 +111,7 @@ What that buys you:
 | <img src="docs/screenshots/posts-list-light.png" alt="List view with filters and date drill-down"><br>**List views:** search, filters, date drill-down, bulk actions, export | <img src="docs/screenshots/post-form-dark.png" alt="Change form"><br>**Forms:** fieldsets, help text, file uploads, history, ⌘S |
 | <img src="docs/screenshots/command-palette-dark.png" alt="Command palette"><br>**⌘K palette:** jump to any model or action | <img src="docs/screenshots/permissions-dark.png" alt="Group permissions"><br>**Groups & permissions:** staff see what their groups allow |
 | <img src="docs/screenshots/german-light.png" alt="Admin in German"><br>**i18n:** English, German and Spanish out of the box | <img src="docs/screenshots/blog-post-light.png" alt="Blog post with comments"><br>**Your site:** public resources and forms, moderated comments |
-| <img src="docs/screenshots/setup.png" alt="First-run setup wizard"><br>**First run:** clone, install, dev, create your admin | <img src="docs/screenshots/posts-list-dark.png" alt="List view in dark mode"><br>**Light and dark**, in Knit's own terracotta |
+| <img src="docs/screenshots/setup.png" alt="First-run setup wizard"><br>**First run:** create, dev, create your admin | <img src="docs/screenshots/posts-list-dark.png" alt="List view in dark mode"><br>**Light and dark**, in Knit's own terracotta |
 
 ## Documentation
 

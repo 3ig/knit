@@ -18,13 +18,13 @@ function csvCell(value: unknown): string {
 export default defineEventHandler(async (event) => {
   const { model, info } = resolveAdminModel(event)
   const query = getQuery(event)
-  const format = query.format === 'json' ? 'json' : 'csv'
+  const format = query['format'] === 'json' ? 'json' : 'csv'
 
   const rows = (await useAdminDB()
     .select(info.columns)
     .from(model.table)
     .where(buildAdminWhere(info, query))
-    .orderBy(...buildAdminOrderBy(info, query.sort))
+    .orderBy(...buildAdminOrderBy(info, query['sort']))
     .limit(EXPORT_LIMIT)) as AdminRow[]
 
   const stamp = new Date().toISOString().slice(0, 10)

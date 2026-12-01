@@ -41,7 +41,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
       errorMessage.value = error.message ?? t('knit.accounts.login.invalid')
       return
     }
-    await navigateTo(accountsSafeRedirect(route.query.redirect, config.value.loginRedirect))
+    await navigateTo(accountsSafeRedirect(route.query['redirect'], config.value.loginRedirect))
   }
   finally {
     loading.value = false

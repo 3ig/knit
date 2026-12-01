@@ -51,7 +51,7 @@ registerAdminModel(user, {
       icon: 'i-lucide-key-round',
       inputs: [{ key: 'newPassword', label: 'New password', type: 'password', required: true, minLength: 8 }],
       async handler({ id, input, auth, headers }) {
-        await auth.api.setUserPassword({ body: { userId: String(id), newPassword: String(input.newPassword) }, headers })
+        await auth.api.setUserPassword({ body: { userId: String(id), newPassword: String(input['newPassword']) }, headers })
         return { message: 'Password updated' }
       },
     },
@@ -67,12 +67,12 @@ registerAdminModel(user, {
       ],
       async handler({ id, input, auth, headers, user: actor }) {
         if (String(id) === actor.id) throw new AdminActionError('You cannot ban yourself.')
-        const expires = input.expires instanceof Date ? input.expires : undefined
+        const expires = input['expires'] instanceof Date ? input['expires'] : undefined
         if (expires && expires.getTime() <= Date.now()) throw new AdminActionError('“Ban until” must be in the future.')
         await auth.api.banUser({
           body: {
             userId: String(id),
-            banReason: typeof input.reason === 'string' && input.reason ? input.reason : undefined,
+            banReason: typeof input['reason'] === 'string' && input['reason'] ? input['reason'] : undefined,
             banExpiresIn: expires ? Math.round((expires.getTime() - Date.now()) / 1000) : undefined,
           },
           headers,

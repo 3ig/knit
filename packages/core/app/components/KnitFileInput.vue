@@ -18,8 +18,6 @@ const props = withDefaults(defineProps<{
 }>(), {
   modelValue: null,
   accept: '*',
-  label: undefined,
-  description: undefined,
   disabled: false,
 })
 
@@ -91,7 +89,7 @@ const isImage = computed(() => !!props.modelValue?.type.startsWith('image/'))
       v-model="selected"
       :accept="accept"
       :label="uploading ? t('knit.admin.files.uploading') : label ?? t('knit.admin.files.drop')"
-      :description="description"
+      v-bind="description !== undefined ? { description } : {}"
       :disabled="disabled || uploading"
       :preview="false"
       icon="i-lucide-upload"

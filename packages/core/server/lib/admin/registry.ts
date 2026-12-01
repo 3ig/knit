@@ -275,7 +275,7 @@ export function registerAdminModel<T extends PgTable>(
     }
   }
 
-  const problems = adminConfigProblems(table, config as AdminModelConfig<PgTable>)
+  const problems = adminConfigProblems(table, config)
   if (problems.length) {
     getLogger('admin').warn(`registerAdminModel("${slug}"): ${problems.join('; ')}. These options are ignored.`)
   }

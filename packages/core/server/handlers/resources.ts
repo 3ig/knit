@@ -36,7 +36,8 @@ let openapi: { prefix: string, doc: OpenApiDocument } | undefined
 function openApiDocument(prefix: string): OpenApiDocument {
   if (openapi?.prefix !== prefix || import.meta.dev) {
     const config = useRuntimeConfig() as { knitResources?: { title?: string } }
-    openapi = { prefix, doc: buildOpenApiDocument(useResourceRegistry(), { prefix, title: config.knitResources?.title }) }
+    const title = config.knitResources?.title
+    openapi = { prefix, doc: buildOpenApiDocument(useResourceRegistry(), { prefix, ...(title !== undefined ? { title } : {}) }) }
   }
   return openapi.doc
 }

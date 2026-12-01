@@ -56,7 +56,7 @@ export function createScheduler(start: Date = new Date(), claim: ScheduleClaim =
     if (!schedule) return undefined
     let cron = crons.get(task)
     if (!cron) {
-      cron = new Cron(schedule, { timezone, paused: true })
+      cron = new Cron(schedule, { ...(timezone !== undefined ? { timezone } : {}), paused: true })
       crons.set(task, cron)
     }
     return cron

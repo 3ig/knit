@@ -27,3 +27,17 @@ jobs:
       - run: pnpm build
         env:
           NUXT_BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-0123456789
+
+  # The published experience: pack the packages, generate a project from them (with the examples),
+  # and typecheck it under the strictest settings, check and build it.
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/verify-packages.mjs

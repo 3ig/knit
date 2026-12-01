@@ -2,13 +2,13 @@
 import type { BreadcrumbItem } from '@nuxt/ui'
 
 defineProps<{
-  title?: string
+  title?: string | undefined
   breadcrumbs?: BreadcrumbItem[]
 }>()
 </script>
 
 <template>
-  <UDashboardNavbar :title="title" :ui="{ right: 'gap-1.5' }">
+  <UDashboardNavbar v-bind="title !== undefined ? { title } : {}" :ui="{ right: 'gap-1.5' }">
     <template #leading>
       <UDashboardSidebarCollapse />
     </template>

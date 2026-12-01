@@ -22,7 +22,7 @@ withDefaults(defineProps<{ wide?: boolean }>(), { wide: false })
       <UCard :ui="{ body: 'sm:p-8' }">
         <slot />
       </UCard>
-      <div v-if="$slots.footer" class="mt-6 text-center text-sm text-muted">
+      <div v-if="$slots['footer']" class="mt-6 text-center text-sm text-muted">
         <slot name="footer" />
       </div>
     </div>

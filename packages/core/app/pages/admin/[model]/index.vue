@@ -21,7 +21,7 @@ const router = useRouter()
 const toast = useToast()
 const { t, n } = useI18n()
 const { localizeMeta, modelParams, countOf } = useAdminI18n()
-const slug = computed(() => String(route.params.model))
+const slug = computed(() => String(route.params['model']))
 
 const { data: rawMeta, error: metaError } = await useFetch<AdminModelMeta>(() => `/api/_admin/${slug.value}/_meta`)
 if (metaError.value || !rawMeta.value) {
@@ -40,11 +40,11 @@ const queryNumber = (value: unknown): number | undefined => {
   return Number.isInteger(n) && n > 0 ? n : undefined
 }
 
-const page = ref(queryNumber(route.query.page) ?? 1)
-const perPage = ref(queryNumber(route.query.perPage) ?? rawMeta.value.perPage)
-const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const page = ref(queryNumber(route.query['page']) ?? 1)
+const perPage = ref(queryNumber(route.query['perPage']) ?? rawMeta.value.perPage)
+const search = ref(typeof route.query['q'] === 'string' ? route.query['q'] : '')
 const q = ref(search.value)
-const sort = ref<string | undefined>(typeof route.query.sort === 'string' ? route.query.sort : undefined)
+const sort = ref<string | undefined>(typeof route.query['sort'] === 'string' ? route.query['sort'] : undefined)
 
 /** `listFilter` / `dateHierarchy` params (`f.<field>[__lookup]`), mirrored to the URL as-is. */
 function readFilters(): Record<string, string> {
@@ -89,7 +89,7 @@ const { data: list, status, error: listError, refresh } = await useFetch<AdminLi
 })
 
 // ── Date hierarchy ──────────────────────────────────────────────────────────────────────────
-function selectDate(parts: { year?: number, month?: number, day?: number }): void {
+function selectDate(parts: { year?: number | undefined, month?: number | undefined, day?: number | undefined }): void {
   const field = meta.value?.dateHierarchy
   if (!field) return
   const next = { ...filters.value }
@@ -343,6 +343,12 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
 })
 
 // ── Empty state & keyboard shortcuts ────────────────────────────────────────────────────────
+const emptyDescription = computed<string | undefined>(() => {
+  if (q.value) return t('knit.admin.list.nothingMatches', { query: q.value })
+  if (activeFilterCount.value) return t('knit.admin.list.noFilterMatches')
+  return meta.value?.permissions.create ? t('knit.admin.list.createFirst', params.value) : undefined
+})
+
 const emptyActions = computed<ButtonProps[]>(() => {
   const m = meta.value
   if (q.value || activeFilterCount.value) {
@@ -505,7 +511,7 @@ defineShortcuts({
             v-else
             :icon="q || activeFilterCount ? 'i-lucide-search-x' : meta?.icon"
             :title="q || activeFilterCount ? t('knit.admin.list.noMatchesTitle') : t('knit.admin.list.noneYet', params)"
-            :description="q ? t('knit.admin.list.nothingMatches', { query: q }) : activeFilterCount ? t('knit.admin.list.noFilterMatches') : meta?.permissions.create ? t('knit.admin.list.createFirst', params) : undefined"
+            v-bind="emptyDescription !== undefined ? { description: emptyDescription } : {}"
             :actions="emptyActions"
             variant="naked"
             class="py-12"
@@ -531,7 +537,7 @@ defineShortcuts({
       <UModal
         v-model:open="actionOpen"
         :title="pendingAction ? t('knit.admin.list.actionConfirmTitle', { action: pendingAction.action.label }) : ''"
-        :description="pendingAction ? t('knit.admin.list.actionSelected', { count: counted(pendingAction.ids.length) }) : undefined"
+        v-bind="pendingAction ? { description: t('knit.admin.list.actionSelected', { count: counted(pendingAction.ids.length) }) } : {}"
         :ui="{ footer: 'justify-end' }"
       >
         <template #body>
@@ -552,7 +558,7 @@ defineShortcuts({
       <UModal
         v-model:open="deleteOpen"
         :title="pendingDelete && pendingDelete.ids.length > 1 ? t('knit.admin.list.deleteManyTitle', { count: counted(pendingDelete.ids.length) }) : t('knit.admin.list.deleteOneTitle', params)"
-        :description="deleteDescription"
+        v-bind="deleteDescription !== undefined ? { description: deleteDescription } : {}"
         :ui="{ footer: 'justify-end' }"
       >
         <template #body>

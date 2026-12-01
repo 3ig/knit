@@ -9,7 +9,8 @@ This file is for agents changing the framework (`packages/core`, `packages/cli`)
 3. **Use the MCP servers** (`nuxt`, `nuxt-ui`, `better-auth`) for library APIs instead of guessing.
 4. **Install with `pnpm add <pkg>@latest`.** Don't hand-edit versions. TypeScript stays on 6.x (vue-tsc/Volar don't support TypeScript 7 yet).
 5. Strict TypeScript, no `any`, no `// TODO` stubs. Ship complete, working code.
-6. **Keep `pnpm install && pnpm dev`, then /admin** the whole first-run path. If you change setup, check it on a clean copy: rsync the repo without `node_modules`, `.nuxt` and `.data` into a scratch directory, `pnpm install && pnpm dev`; also `pnpm build` and `node apps/web/.output/server/index.mjs` with `NUXT_BETTER_AUTH_SECRET` set.
+6. **Core is shipped as TypeScript source**, and Nuxt type-checks it inside every project. It must compile under the strictest settings a project may use: `apps/web` turns on `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noUncheckedIndexedAccess` and `noImplicitOverride`, so `pnpm typecheck` catches it. Don't pass `undefined` to optional properties (spread them in conditionally), use `obj['key']` for index signatures, and narrow indexed access instead of asserting. `node scripts/verify-packages.mjs` checks the same in a project generated from packed tarballs (CI runs it).
+7. **Keep `pnpm install && pnpm dev`, then /admin** the whole first-run path. If you change setup, check it on a clean copy: rsync the repo without `node_modules`, `.nuxt` and `.data` into a scratch directory, `pnpm install && pnpm dev`; also `pnpm build` and `node apps/web/.output/server/index.mjs` with `NUXT_BETTER_AUTH_SECRET` set.
 
 ## Map
 

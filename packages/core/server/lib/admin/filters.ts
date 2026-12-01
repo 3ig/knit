@@ -102,7 +102,8 @@ export function buildAdminWhere(info: IntrospectedModel, query: AdminListQuery, 
   const { meta, columns } = info
   const conditions: SQL[] = []
 
-  const q = typeof query.q === 'string' ? query.q.trim().slice(0, 200) : ''
+  const rawQ = query['q']
+  const q = typeof rawQ === 'string' ? rawQ.trim().slice(0, 200) : ''
   if (q && meta.searchFields.length) {
     const pattern = `%${escapeLike(q)}%`
     const search = or(...meta.searchFields.map(key => ilike(sql`${columns[key]!}::text`, pattern)))
@@ -150,10 +151,13 @@ export async function adminDateHierarchy(
   const column = field ? info.columns[field] : undefined
   if (!field || !column) return null
 
-  const selected = {
-    year: selectedPart(info, query, 'year'),
-    month: selectedPart(info, query, 'month'),
-    day: selectedPart(info, query, 'day'),
+  const year = selectedPart(info, query, 'year')
+  const month = selectedPart(info, query, 'month')
+  const day = selectedPart(info, query, 'day')
+  const selected: AdminDateHierarchy['selected'] = {
+    ...(year !== undefined ? { year } : {}),
+    ...(month !== undefined ? { month } : {}),
+    ...(day !== undefined ? { day } : {}),
   }
   const level: AdminDateLevel = !selected.year ? 'year' : !selected.month ? 'month' : 'day'
   const part = sql`extract(${sql.raw(level)} from ${column})::int`

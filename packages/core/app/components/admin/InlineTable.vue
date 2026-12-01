@@ -31,6 +31,10 @@ function toggleRemove(row: AdminInlineFormRow): void {
 const activeCount = computed(() => rows.value.filter(r => r.pk !== undefined && !r.deleted).length)
 const childPath = (row: AdminInlineFormRow): string | undefined =>
   props.inline.model && row.pk !== undefined ? `/admin/${props.inline.model}/${encodeURIComponent(String(row.pk))}` : undefined
+const childLink = (row: AdminInlineFormRow): { to?: string } => {
+  const to = childPath(row)
+  return to === undefined ? {} : { to }
+}
 </script>
 
 <template>
@@ -77,7 +81,7 @@ const childPath = (row: AdminInlineFormRow): string | undefined =>
             <td class="sticky right-0 bg-default px-3 py-2">
               <div class="flex items-center justify-end gap-1">
                 <UTooltip v-if="childPath(row)" :text="t('knit.admin.inlines.open')">
-                  <UButton :to="childPath(row)" icon="i-lucide-arrow-up-right" color="neutral" variant="ghost" size="sm" :aria-label="t('knit.admin.inlines.openRow')" />
+                  <UButton v-bind="childLink(row)" icon="i-lucide-arrow-up-right" color="neutral" variant="ghost" size="sm" :aria-label="t('knit.admin.inlines.openRow')" />
                 </UTooltip>
                 <UTooltip v-if="!disabled" :text="row.deleted ? t('knit.admin.inlines.undoDelete') : row.pk === undefined ? t('knit.admin.inlines.remove') : t('knit.admin.inlines.deleteOnSave')">
                   <UButton

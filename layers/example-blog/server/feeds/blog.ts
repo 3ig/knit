@@ -19,7 +19,7 @@ export const blogFeed = {
       description: truncatewords(p.body, 50),
       date: p.publishedAt ?? p.createdAt,
       updated: p.updatedAt,
-      author: p.author?.name,
+      ...(p.author ? { author: p.author.name } : {}),
       categories: p.category ? [p.category.name] : [],
     }))
   },

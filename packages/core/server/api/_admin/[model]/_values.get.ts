@@ -9,7 +9,7 @@ const LIMIT = 100
  */
 export default defineEventHandler(async (event): Promise<AdminChoice[]> => {
   const { model, info } = resolveAdminModel(event)
-  const field = String(getQuery(event).field ?? '')
+  const field = String(getQuery(event)['field'] ?? '')
   const filter = info.meta.listFilter.find(f => f.field === field && f.type === 'values')
   const column = filter ? info.columns[field] : undefined
   if (!column) throw createError({ statusCode: 400, statusMessage: `"${field}" is not a value filter` })

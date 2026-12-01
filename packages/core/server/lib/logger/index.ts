@@ -63,7 +63,7 @@ function parseLevel(value: string | undefined, fallback: LogLevelName): LogLevel
 
 /** Settings from `runtimeConfig.knit.log` (or env), with dev/prod defaults. */
 export function loggerSettingsFrom(
-  config: { level?: string, format?: string, redact?: string } | undefined,
+  config: { level?: string | undefined, format?: string | undefined, redact?: string | undefined } | undefined,
   dev: boolean,
 ): LoggerSettings {
   const format = config?.format === 'json' || config?.format === 'pretty' ? config.format : dev ? 'pretty' : 'json'
@@ -96,10 +96,10 @@ export function configureLogger(settings: LoggerSettings): ILogLayer {
 export function getLogger(scope?: string): ILogLayer {
   const s = store()
   s.root ??= createLogger(loggerSettingsFrom({
-    level: process.env.NUXT_KNIT_LOG_LEVEL,
-    format: process.env.NUXT_KNIT_LOG_FORMAT,
-    redact: process.env.NUXT_KNIT_LOG_REDACT,
-  }, process.env.NODE_ENV !== 'production'))
+    level: process.env['NUXT_KNIT_LOG_LEVEL'],
+    format: process.env['NUXT_KNIT_LOG_FORMAT'],
+    redact: process.env['NUXT_KNIT_LOG_REDACT'],
+  }, process.env['NODE_ENV'] !== 'production'))
   if (!scope) return s.root
   let scoped = s.scoped.get(scope)
   if (!scoped) {

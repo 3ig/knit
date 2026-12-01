@@ -71,7 +71,7 @@ export function parseClientMessage(value: unknown): RealtimeClientMessage | null
 /** Narrows a parsed server frame: an envelope (no `type`) or a control message. */
 export function parseServerMessage(value: unknown): RealtimeEnvelope | RealtimeControlMessage | null {
   if (!isRecord(value)) return null
-  if (typeof value.type === 'string') {
+  if (typeof value['type'] === 'string') {
     const { type, channel, status, message } = value
     if ((type === 'subscribed' || type === 'unsubscribed') && typeof channel === 'string') return { type, channel }
     if (type === 'ping' || type === 'pong') return { type }
@@ -87,5 +87,5 @@ export function parseEnvelope(value: unknown): RealtimeEnvelope | null {
   if (!isRecord(value)) return null
   const { channel, event, id } = value
   if (typeof channel !== 'string' || typeof event !== 'string' || typeof id !== 'string') return null
-  return { channel, event, data: value.data, id }
+  return { channel, event, data: value['data'], id }
 }

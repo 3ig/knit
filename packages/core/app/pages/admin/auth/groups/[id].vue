@@ -7,7 +7,7 @@ const route = useRoute()
 const toast = useToast()
 const { t, n } = useI18n()
 const { can, fetchSession } = useAuth()
-const id = computed(() => String(route.params.id))
+const id = computed(() => String(route.params['id']))
 
 const [{ data: group, error, refresh }, { data: permissions }] = await Promise.all([
   useFetch<GroupDetail>(() => `/api/_framework/auth/groups/${id.value}`),

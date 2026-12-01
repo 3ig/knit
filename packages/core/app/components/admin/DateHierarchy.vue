@@ -3,7 +3,8 @@ import type { AdminDateHierarchy } from '#framework/admin-types'
 
 /** Django `date_hierarchy`: All dates › year › month › day drill-down with counts. */
 const props = defineProps<{ data: AdminDateHierarchy }>()
-const emit = defineEmits<{ select: [{ year?: number, month?: number, day?: number }] }>()
+// `undefined` parts clear that level (e.g. picking the selected day again deselects it).
+const emit = defineEmits<{ select: [{ year?: number | undefined, month?: number | undefined, day?: number | undefined }] }>()
 const { t, locale } = useI18n()
 
 const monthName = (month: number, style: 'long' | 'short' = 'long'): string =>

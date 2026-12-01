@@ -57,7 +57,7 @@ function toJson(schema: z.ZodType, io: 'input' | 'output'): JsonSchema {
       }
     },
   }) as JsonSchema
-  delete json.$schema
+  delete json['$schema']
   return json
 }
 
@@ -68,7 +68,7 @@ function pick(schema: AnyObjectSchema, keys: readonly string[]): AnyObjectSchema
 
 /** File fields hold a `StoredFile` object (or null). */
 function withFileRefs(schema: JsonSchema, fields: readonly AdminFieldMeta[]): JsonSchema {
-  const properties = schema.properties as Record<string, JsonSchema> | undefined
+  const properties = schema['properties'] as Record<string, JsonSchema> | undefined
   if (!properties) return schema
   for (const field of fields) {
     if (field.widget !== 'file' || !(field.key in properties)) continue
@@ -136,7 +136,7 @@ function operation(
     'x-knit-permission': permission,
     security: security(rule),
     ...spec,
-    description: [spec.description, `Permission: \`${permission}\`.`].filter(Boolean).join('\n\n'),
+    description: [spec['description'], `Permission: \`${permission}\`.`].filter(Boolean).join('\n\n'),
   }
 }
 
@@ -197,9 +197,9 @@ export function buildOpenApiDocument(resources: readonly ResourceDefinition[], o
 
     const output = withFileRefs(toJson(pick(select, info.visibleKeys), 'output'), info.fields)
     if (resource.options.serialize) {
-      output.additionalProperties = true
-      output.description = 'Shaped by the resource\'s serialize(); the listed fields are the defaults.'
-      delete output.required
+      output['additionalProperties'] = true
+      output['description'] = 'Shaped by the resource\'s serialize(); the listed fields are the defaults.'
+      delete output['required']
     }
     schemas[name] = output
     schemas[`${name}Create`] = withFileRefs(toJson(insert, 'input'), info.fields)

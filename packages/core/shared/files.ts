@@ -35,7 +35,7 @@ export function fileUrl(file: StoredFile | string): string {
 export function isStoredFile(value: unknown): value is StoredFile {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
-  return typeof v.key === 'string' && typeof v.name === 'string' && typeof v.size === 'number' && typeof v.type === 'string'
+  return typeof v['key'] === 'string' && typeof v['name'] === 'string' && typeof v['size'] === 'number' && typeof v['type'] === 'string'
 }
 
 /**

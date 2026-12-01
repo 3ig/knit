@@ -110,7 +110,7 @@ export function useAdminDB(): AdminDatabase {
 /** The signed-in admin (cached per request by `getAuthSession`). */
 export async function adminActor(event: H3Event): Promise<AdminActionUser> {
   const { user } = await requireAdmin(event)
-  return { id: user.id, email: user.email, name: user.name, role: user.role }
+  return { id: user.id, email: user.email, name: user.name, ...(user.role !== undefined ? { role: user.role } : {}) }
 }
 
 /** How a row is labelled in history and messages (Django: `str(obj)`). */

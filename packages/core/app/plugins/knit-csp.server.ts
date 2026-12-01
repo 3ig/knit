@@ -15,7 +15,7 @@ export default defineNuxtPlugin({
       hooks: {
         'tags:afterResolve': ({ tags }: { tags: { tag: string, props: Record<string, unknown> }[] }) => {
           for (const tag of tags) {
-            if (tag.tag === 'script' || tag.tag === 'style' || tag.tag === 'link') tag.props.nonce = nonce
+            if (tag.tag === 'script' || tag.tag === 'style' || tag.tag === 'link') tag.props['nonce'] = nonce
           }
         },
       },

@@ -10,7 +10,7 @@ import type { ModelDatabase, ModelMeta, ResolvedModelMeta, SignalHandler, Signal
 interface ModelRegistry {
   metas: WeakMap<PgTable, ModelMeta<PgTable>>
   receivers: Record<SignalName, WeakMap<PgTable, Set<SignalHandler<PgTable, SignalName>>>>
-  defaultDb?: ModelDatabase | (() => ModelDatabase)
+  defaultDb?: ModelDatabase | (() => ModelDatabase) | undefined
 }
 
 const KEY = Symbol.for('knit.models.registry')

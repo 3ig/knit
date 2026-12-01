@@ -33,7 +33,7 @@ export type RealtimeListener = (message: RealtimeMessage) => void
 export interface RealtimeSettings {
   backend: RealtimeBackendName
   /** Postgres URL for the `postgres` backend. */
-  url?: string
+  url?: string | undefined
   /** Messages kept for `Last-Event-ID` replay. */
   history: number
   /** Largest serialized message, in bytes. */
@@ -74,7 +74,7 @@ function positive(value: unknown, fallback: number): number {
 /** Normalises settings from runtimeConfig or env strings. */
 export function resolveRealtimeSettings(input: {
   backend?: unknown
-  url?: string
+  url?: string | undefined
   history?: unknown
   maxPayload?: unknown
   heartbeat?: unknown
@@ -94,12 +94,12 @@ export function resolveRealtimeSettings(input: {
 /** Settings from `NUXT_KNIT_REALTIME_*` and `DATABASE_URL` (processes without Nitro). */
 export function realtimeSettingsFromEnv(env: Record<string, string | undefined> = process.env): RealtimeSettings {
   return resolveRealtimeSettings({
-    backend: env.NUXT_KNIT_REALTIME_BACKEND,
-    url: env.DATABASE_URL,
-    history: env.NUXT_KNIT_REALTIME_HISTORY,
-    maxPayload: env.NUXT_KNIT_REALTIME_MAX_PAYLOAD,
-    heartbeat: env.NUXT_KNIT_REALTIME_HEARTBEAT,
-    maxChannels: env.NUXT_KNIT_REALTIME_MAX_CHANNELS,
+    backend: env['NUXT_KNIT_REALTIME_BACKEND'],
+    url: env['DATABASE_URL'],
+    history: env['NUXT_KNIT_REALTIME_HISTORY'],
+    maxPayload: env['NUXT_KNIT_REALTIME_MAX_PAYLOAD'],
+    heartbeat: env['NUXT_KNIT_REALTIME_HEARTBEAT'],
+    maxChannels: env['NUXT_KNIT_REALTIME_MAX_CHANNELS'],
   })
 }
 
@@ -236,8 +236,8 @@ export class RealtimeBroker {
 const BROKER_KEY = Symbol.for('knit.realtime.broker')
 
 interface BrokerStore {
-  broker?: RealtimeBroker
-  pending?: Promise<RealtimeBroker>
+  broker?: RealtimeBroker | undefined
+  pending?: Promise<RealtimeBroker> | undefined
 }
 
 function store(): BrokerStore {

@@ -31,7 +31,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   const toast = useToast()
   const flush = (): void => {
     for (const message of pending.value) {
-      toast.add({ title: message.title, description: message.description, ...FLASH_STYLE[message.type] })
+      toast.add({ title: message.title, ...(message.description !== undefined ? { description: message.description } : {}), ...FLASH_STYLE[message.type] })
     }
     pending.value = []
   }

@@ -40,8 +40,35 @@ jobs:
       - run: pnpm manage check
       - run: pnpm manage makemigrations --check
       - run: pnpm test
-      # Trusted publishing (OIDC), with provenance. `pnpm -r publish` skips versions already on
-      # npm, so a hand-published release (the first one, before trusted publishers can be added)
-      # doesn't fail this run. `workspace:*` becomes the real version; prepack scripts run.
-      - name: Publish (trusted publishing)
-        run: pnpm -r --filter "./packages/*" publish --access public --no-git-checks --provenance
+      - run: node scripts/verify-packages.mjs
+      # Trusted publishing (OIDC), with provenance. Core first: the CLI depends on that exact core
+      # version, so it must never go out without it. `pnpm publish` skips versions already on npm
+      # (e.g. a hand-published first release).
+      - name: Publish @knit-framework/core
+        run: pnpm --filter @knit-framework/core publish --access public --no-git-checks --provenance
+      - name: Wait for core on npm (the CLI requires it)
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for i in $(seq 1 30); do
+            [ "$(npm view "@knit-framework/core@$tag" version 2>/dev/null)" = "$tag" ] && exit 0
+            sleep 10
+          done
+          echo "::error::@knit-framework/core@$tag is not on npm after 5 minutes (staged for approval?). The CLI was not published."
+          exit 1
+      - name: Publish @knit-framework/cli and create-knit
+        run: pnpm --filter @knit-framework/cli --filter create-knit publish --access public --no-git-checks --provenance
+      # pnpm reports success even when npm only stages a release (it then waits for approval on
+      # npmjs.com). Fail loudly unless every package is really installable at the tagged version.
+      - name: Verify the release is on npm
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for i in $(seq 1 30); do
+            missing=""
+            for p in @knit-framework/core @knit-framework/cli create-knit; do
+              [ "$(npm view "$p@$tag" version 2>/dev/null)" = "$tag" ] || missing="$missing $p"
+            done
+            [ -z "$missing" ] && { echo "All packages are on npm at $tag."; exit 0; }
+            sleep 10
+          done
+          echo "::error::Not on npm after 5 minutes:$missing. Check npmjs.com for a staged release awaiting approval."
+          exit 1

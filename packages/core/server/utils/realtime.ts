@@ -30,11 +30,12 @@ export function useRealtimeChannels(): ChannelDefinition[] {
 /** `runtimeConfig.knit.realtime`, normalised (env overrides arrive as strings). */
 export function useRealtimeSettings(): RealtimeSettings {
   const config = useRuntimeConfig().knit.realtime
-  return resolveRealtimeSettings({ ...config, url: resolveRealtimeDatabaseUrl() })
+  const url = resolveRealtimeDatabaseUrl()
+  return resolveRealtimeSettings({ ...config, ...(url !== undefined ? { url } : {}) })
 }
 
 function resolveRealtimeDatabaseUrl(): string | undefined {
-  const url = process.env.DATABASE_URL
+  const url = process.env['DATABASE_URL']
   return url && /^postgres(?:ql)?:\/\//i.test(url) ? url : undefined
 }
 

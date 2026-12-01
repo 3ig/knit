@@ -4,6 +4,15 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-01
+
+### Fixed
+
+- **Core compiles under strict TypeScript settings.** Projects that turn on `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noUncheckedIndexedAccess` or `noImplicitOverride` no longer get type errors from inside `@knit-framework/core` (Nuxt type-checks the layer as part of the project). CI now packs the packages, generates a project with the examples, and typechecks, checks and builds it with those settings on (`scripts/verify-packages.mjs`).
+- **Releases can't leave the CLI without its core.** The Release workflow publishes `@knit-framework/core` first, waits until npm really serves it (pnpm reports success even when npm only stages a release for approval), then publishes the CLI and `create-knit`, and fails unless all three are installable at the tagged version.
+- Links in the guides bundled with `@knit-framework/core` that point outside `docs/` (changelog, examples, tests, screenshots) now go to GitHub instead of missing files.
+- `create-knit` no longer ships a dotenv file in its package (pnpm 13 refuses to pack them): the Docker `.env.production.example` is stored under another name and restored when the project is created.
+
 ## [0.3.1] - 2026-12-01
 
 ### Security
@@ -16,8 +25,7 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 - **Knit is on npm.** `@knit-framework/core` (the core layer) and `@knit-framework/cli` (the `knit` command behind `pnpm manage`) are published packages, released together with `create-knit`.
 - **`pnpm create knit my-app`** scaffolds a project: the web app, agent files (`AGENTS.md`, `.mcp.json`, skills), Docker setup and, optionally, the example apps (`--examples` / `--no-examples`). It installs dependencies and writes the initial migration.
-- **Upgrades are `pnpm up "@knit-framework/*"`.** The new [Upgrading](docs/upgrading.md) guide covers migrating Knit's own tables, moving a cloned project to the npm packages, and removing the example apps. `pnpm manage check` warns when Knit's packages are on different versions.
-- **Upgrade note: `@framework/*` is now `@knit-framework/*`.** Rename the imports (`@framework/core/models` → `@knit-framework/core/models`, and so on); `docs/upgrading.md` has a one-line command. The example layers and the app have plain package names (`example-blog`, `web`).
+- **Upgrades are `pnpm up "@knit-framework/*"`.** The new [Upgrading](docs/upgrading.md) guide covers migrating Knit's own tables and removing the example apps. `pnpm manage check` warns when Knit's packages are on different versions.
 - **The `knit` key in a layer's `nuxt.config.ts` is typed in every project**, not only inside the Knit repository.
 - **Releases** run from a version tag: `scripts/set-version.mjs` sets one version on all packages, and the Release workflow tests them and publishes through npm trusted publishing (no stored token, with provenance).
 
@@ -114,7 +122,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/3ig/knit/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/3ig/knit/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/3ig/knit/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/3ig/knit/compare/v0.1.0...v0.2.0

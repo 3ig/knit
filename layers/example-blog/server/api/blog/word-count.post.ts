@@ -14,7 +14,8 @@ export default defineEventHandler(async (event) => {
     flash(event, { type: 'success', title: `${intcomma(words)} word${pluralize(words)}`, description: `in “${title}”` })
   }
   else if (task.status === 'failed') {
-    flash(event, { type: 'error', title: 'Word count failed', description: task.error?.split('\n')[0] })
+    const description = task.error?.split('\n')[0]
+    flash(event, { type: 'error', title: 'Word count failed', ...(description !== undefined ? { description } : {}) })
   }
   else {
     flash(event, { type: 'info', title: 'Word count queued', description: `Task ${task.id}` })

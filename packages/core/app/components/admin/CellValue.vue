@@ -6,7 +6,7 @@ const props = defineProps<{
   field: AdminFieldMeta
   value: unknown
   /** Display label for relation values. */
-  relationLabel?: string
+  relationLabel?: string | undefined
 }>()
 
 const text = computed(() => {

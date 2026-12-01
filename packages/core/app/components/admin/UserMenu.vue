@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { DropdownMenuItem } from '@nuxt/ui'
+import type { AvatarProps, DropdownMenuItem } from '@nuxt/ui'
 
-defineProps<{ collapsed?: boolean }>()
+const props = defineProps<{ collapsed?: boolean }>()
 
 const { user, signOut } = useAuth()
 const colorMode = useColorMode()
@@ -15,8 +15,25 @@ const modes = [
   { value: 'system', icon: 'i-lucide-monitor' },
 ] as const
 
+const avatar = computed<AvatarProps>(() => {
+  const name = user.value?.name
+  return { ...(name !== undefined ? { alt: name } : {}), icon: 'i-lucide-user' }
+})
+
+// Expanded: the user's name and a chevron; collapsed: the avatar alone.
+const triggerText = computed<{ label?: string, trailingIcon?: string }>(() => {
+  if (props.collapsed) return {}
+  const name = user.value?.name
+  return { ...(name !== undefined ? { label: name } : {}), trailingIcon: 'i-lucide-chevrons-up-down' }
+})
+
 const items = computed<DropdownMenuItem[][]>(() => [
-  [{ type: 'label', label: user.value?.name ?? '', description: user.value?.email, avatar: { alt: user.value?.name, icon: 'i-lucide-user' } }],
+  [{
+    type: 'label',
+    label: user.value?.name ?? '',
+    ...(user.value?.email !== undefined ? { description: user.value.email } : {}),
+    avatar: avatar.value,
+  }],
   [
     { label: t('knit.admin.nav.viewSite'), icon: 'i-lucide-external-link', to: config.value.siteUrl, target: '_blank' },
     {
@@ -59,9 +76,8 @@ async function logout(): Promise<void> {
 <template>
   <UDropdownMenu :items="items" :content="{ align: 'center', collisionPadding: 12 }" :ui="{ content: collapsed ? 'w-48' : 'w-(--reka-dropdown-menu-trigger-width)' }">
     <UButton
-      :avatar="{ alt: user?.name, icon: 'i-lucide-user' }"
-      :label="collapsed ? undefined : user?.name"
-      :trailing-icon="collapsed ? undefined : 'i-lucide-chevrons-up-down'"
+      :avatar="avatar"
+      v-bind="triggerText"
       color="neutral"
       variant="ghost"
       block

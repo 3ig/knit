@@ -172,7 +172,7 @@ export default defineNuxtModule<FrameworkSchemaModuleOptions>({
       if (!listener.url) return
       logger.box(`Knit admin → ${new URL('/admin', listener.url).href}`)
       if (!devToken) return
-      const dataDir = resolve(nuxt.options.rootDir, process.env.NUXT_FRAMEWORK_DATA_DIR || DEFAULT_DATA_DIR)
+      const dataDir = resolve(nuxt.options.rootDir, process.env['NUXT_FRAMEWORK_DATA_DIR'] || DEFAULT_DATA_DIR)
       if (dataDir.includes('://')) return
       bridgeFile = devBridgeFile(dataDir)
       const info: DevBridgeInfo = { url: listener.url, token: devToken, pid: process.pid }

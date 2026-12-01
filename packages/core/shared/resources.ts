@@ -22,7 +22,7 @@ export const RESOURCE_RESERVED_PARAMS = ['page', 'perPage', 'q', 'sort'] as cons
 /** One form field of a resource: the admin's field metadata plus where FK options come from. */
 export interface ResourceFieldMeta extends AdminFieldMeta {
   /** `GET` URL returning `{ value, label }[]` for relation fields (`?q=`, `?ids=`, `?limit=`). */
-  choicesUrl?: string
+  choicesUrl?: string | undefined
 }
 
 /** `GET <prefix>/<slug>/_schema`: form metadata and the current user's permissions. */

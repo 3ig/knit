@@ -20,7 +20,7 @@ async function stop(): Promise<void> {
     await navigateTo(impersonatedId ? `/admin/users/${encodeURIComponent(impersonatedId)}` : '/admin', { external: true })
   }
   catch (error) {
-    toast.add({ title: t('knit.admin.impersonation.stopFailed'), description: error instanceof Error ? error.message : undefined, color: 'error' })
+    toast.add({ title: t('knit.admin.impersonation.stopFailed'), ...(error instanceof Error ? { description: error.message } : {}), color: 'error' })
   }
   finally {
     stopping.value = false

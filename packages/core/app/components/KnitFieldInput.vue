@@ -15,11 +15,11 @@ import { KNIT_FIELD_INPUT_LABELS, type KnitFieldInputLabels } from '#framework/r
 const props = defineProps<{
   field: AdminFieldMeta
   /** Options endpoint for `relation` / `rawId` fields; without it they are plain id inputs. */
-  choicesUrl?: string
-  disabled?: boolean
+  choicesUrl?: string | undefined
+  disabled?: boolean | undefined
   /** Placeholder for text-like inputs. */
-  placeholder?: string
-  labels?: Partial<KnitFieldInputLabels>
+  placeholder?: string | undefined
+  labels?: Partial<KnitFieldInputLabels> | undefined
 }>()
 
 const model = defineModel<unknown>()
@@ -72,8 +72,9 @@ const searchTerm = ref('')
 const choices = ref<AdminChoice[]>([])
 const loadingChoices = ref(false)
 
-const relationValue = computed<string | number | undefined>({
-  get: () => (model.value === null || model.value === undefined || model.value === '' ? undefined : model.value as string | number),
+// `null` is what USelectMenu's clear button emits, so an empty value uses it too.
+const relationValue = computed<string | number | null>({
+  get: () => (model.value === null || model.value === undefined || model.value === '' ? null : model.value as string | number),
   set: (v) => { model.value = v ?? null },
 })
 
@@ -87,7 +88,7 @@ async function loadChoices(): Promise<void> {
   loadingChoices.value = true
   try {
     const current = relationValue.value
-    choices.value = await fetchChoices({ q: searchTerm.value || undefined, ids: current === undefined ? undefined : String(current) })
+    choices.value = await fetchChoices({ q: searchTerm.value || undefined, ids: current === null ? undefined : String(current) })
   }
   catch {
     choices.value = []
@@ -151,6 +152,10 @@ watch(lookupOpen, (open) => {
   if (open) void loadChoices()
 })
 
+// Optional attributes are bound only when set, so components never receive an explicit `undefined`.
+const placeholderAttrs = computed(() => (props.placeholder !== undefined ? { placeholder: props.placeholder } : {}))
+const maxLengthAttrs = computed(() => (props.field.maxLength !== undefined ? { maxlength: props.field.maxLength } : {}))
+
 function pickRaw(choice: AdminChoice): void {
   model.value = choice.value
   lookupOpen.value = false
@@ -166,7 +171,7 @@ function pickRaw(choice: AdminChoice): void {
     v-else-if="field.widget === 'number' || (isRelation && !choicesUrl && field.relation?.numeric)"
     v-model="num"
     :disabled="disabled"
-    :placeholder="placeholder"
+    v-bind="placeholderAttrs"
     class="w-full"
   />
 
@@ -227,7 +232,7 @@ function pickRaw(choice: AdminChoice): void {
     v-model="text"
     :items="field.enumValues ?? []"
     :disabled="disabled"
-    :placeholder="placeholder"
+    v-bind="placeholderAttrs"
     class="w-full"
   />
 
@@ -235,10 +240,9 @@ function pickRaw(choice: AdminChoice): void {
     v-else-if="field.widget === 'textarea' || field.widget === 'json'"
     v-model="text"
     :disabled="disabled"
-    :placeholder="placeholder"
+    v-bind="{ ...placeholderAttrs, ...maxLengthAttrs }"
     :rows="field.widget === 'json' ? 8 : 4"
     autoresize
-    :maxlength="field.maxLength"
     :class="['w-full', field.widget === 'json' ? 'font-mono' : '']"
   />
 
@@ -252,5 +256,5 @@ function pickRaw(choice: AdminChoice): void {
 
   <UInput v-else-if="field.widget === 'date'" v-model="text" type="date" :disabled="disabled" class="w-full" />
 
-  <UInput v-else v-model="text" :maxlength="field.maxLength" :disabled="disabled" :placeholder="placeholder" class="w-full" />
+  <UInput v-else v-model="text" v-bind="{ ...maxLengthAttrs, ...placeholderAttrs }" :disabled="disabled" class="w-full" />
 </template>

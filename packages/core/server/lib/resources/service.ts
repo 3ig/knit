@@ -49,7 +49,7 @@ export async function resolveScope(ctx: ResourceContext): Promise<SQL | undefine
 
 /** `?q=` search plus `?<field>[__lookup]=` filters (only `filterFields`). */
 export function resourceFilterWhere(info: ResourceInfo, query: ResourceQuery): SQL | undefined {
-  const mapped: Record<string, unknown> = { q: query.q }
+  const mapped: Record<string, unknown> = { q: query['q'] }
   for (const [key, value] of Object.entries(query)) {
     if (!RESERVED.has(key)) mapped[`f.${key}`] = value
   }
@@ -114,14 +114,14 @@ function labelOf(ctx: ResourceContext<PgTable>): string {
 export async function listResource(ctx: ResourceContext, query: ResourceQuery): Promise<ResourcePage<SerializedRow>> {
   const info = resourceInfo(ctx.resource)
   await authorize(ctx, labelOf(ctx))
-  const page = positiveInt(first(query.page), 'page') ?? 1
-  const perPage = Math.min(positiveInt(first(query.perPage), 'perPage') ?? info.perPage, info.maxPerPage)
+  const page = positiveInt(first(query['page']), 'page') ?? 1
+  const perPage = Math.min(positiveInt(first(query['perPage']), 'perPage') ?? info.perPage, info.maxPerPage)
   const where = and(await resolveScope(ctx), resourceFilterWhere(info, query))
   const table: PgTable = ctx.resource.table
   const [total, rows] = await Promise.all([
     ctx.db.$count(table, where),
     ctx.db.select().from(table).where(where)
-      .orderBy(...resourceOrderBy(info, first(query.sort)))
+      .orderBy(...resourceOrderBy(info, first(query['sort'])))
       .limit(perPage)
       .offset((page - 1) * perPage),
   ])
@@ -277,11 +277,11 @@ export async function resourceChoices(
   const columns = getTableColumns(targetResource.table) as Record<string, PgColumn>
   const valueCol = columns[target.key]!
   const labelCol = targetInfo.model.columns[targetInfo.model.meta.displayField] ?? valueCol
-  const q = first(query.q)?.trim().slice(0, 200)
-  const ids = (first(query.ids) ?? '').split(',').filter(Boolean)
+  const q = first(query['q'])?.trim().slice(0, 200)
+  const ids = (first(query['ids']) ?? '').split(',').filter(Boolean)
     .map(id => (valueCol.dataType === 'number' ? Number(id) : id))
     .filter(id => typeof id === 'string' || Number.isInteger(id))
-  const limit = Math.min(positiveInt(first(query.limit), 'limit') ?? 50, 200)
+  const limit = Math.min(positiveInt(first(query['limit']), 'limit') ?? 50, 200)
 
   const search: SQL[] = []
   if (q) search.push(ilike(sql`${labelCol}::text`, `%${escapeLike(q)}%`))

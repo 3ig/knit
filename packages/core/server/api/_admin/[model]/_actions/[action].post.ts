@@ -43,7 +43,7 @@ export default defineEventHandler(async (event): Promise<AdminActionResponse> =>
     objectId: row[info.meta.primaryKey] as string | number,
     objectRepr: adminRowRepr(info, row, row[info.meta.primaryKey]),
     actionFlag: 'action' as const,
-    changeMessage: { action: action.label, note: result?.message },
+    changeMessage: { action: action.label, ...(result?.message !== undefined ? { note: result.message } : {}) },
   })))
 
   return { message }

@@ -48,8 +48,8 @@ type Db<T extends Record<string, unknown>> = PgDatabase<PgQueryResultHKT, T>
 /** The subset of a BetterAuth user that decides access. */
 export interface PermissionSubject {
   id: string
-  role?: string | null
-  banned?: boolean | null
+  role?: string | null | undefined
+  banned?: boolean | null | undefined
 }
 
 export interface PermissionDefinition {

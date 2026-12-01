@@ -6,7 +6,7 @@ import type { QueueDatabase, TaskResultInfo } from './types'
 export interface InsertTaskInput {
   name: string
   payload: unknown
-  runAt?: Date
+  runAt?: Date | undefined
   maxAttempts: number
 }
 

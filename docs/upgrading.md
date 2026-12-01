@@ -24,21 +24,6 @@ Versions before 1.0 may change APIs in minor releases (0.3 → 0.4). Patch relea
 
 The upgrade is an ordinary code change: commit the lockfile, the new migration and any code changes, then deploy as usual. The server applies the migration on start when `NUXT_FRAMEWORK_AUTO_MIGRATE=always` (the Docker image's default). Otherwise run `pnpm manage migrate` as a release step. On Postgres, instances that start together take turns, so each migration runs once.
 
-## Projects created by cloning the repository
-
-Projects started before `create-knit` (a clone or `giget` copy of this repository) carry Knit's source in `packages/core` and `packages/cli`. Move them to the npm packages once, then upgrade as above:
-
-1. Delete `packages/core` and `packages/cli`, and remove `packages/*` from `pnpm-workspace.yaml`.
-2. Rename the imports from `@framework/core` to `@knit-framework/core` (`@framework/*` was the pre-npm name):
-   ```bash
-   grep -rl "@framework/" layers apps | xargs sed -i '' 's#@framework/core#@knit-framework/core#g'   # macOS; drop '' on Linux
-   ```
-3. In `apps/web/package.json` and each layer's `package.json`, depend on `"@knit-framework/core": "^<version>"` instead of `workspace:*`.
-4. In the root `package.json`, add `"@knit-framework/cli": "^<version>"` to `devDependencies` and set `"manage": "knit"` in `scripts`.
-5. `pnpm install`, then `pnpm manage makemigrations --check`. It should report no changes if you were on the same version. Then run `pnpm manage check`.
-
-Changes you made inside `packages/core` are lost in step 1. Move them into your project first: a page, component, layout or translation with the same name in `apps/web` (or a layer) overrides the one from Knit.
-
 ## Removing the example apps
 
 Projects created with `--examples` contain `layers/example-blog` and `layers/example-dashboard`. To remove them:

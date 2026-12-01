@@ -17,7 +17,7 @@ interface Subscription {
 export default defineEventHandler(async (event) => {
   const settings = useRealtimeSettings()
   const query = getQuery(event)
-  const raw = query.channel
+  const raw = query['channel']
   const names = [...new Set((Array.isArray(raw) ? raw : [raw]).filter((v): v is string => typeof v === 'string' && v !== ''))]
   if (!names.length) throw createError({ statusCode: 400, statusMessage: 'Pass at least one ?channel=' })
   if (names.length > settings.maxChannels) {
@@ -63,7 +63,7 @@ export default defineEventHandler(async (event) => {
   const unsubscribers = names.map(name => broker.subscribe(name, (message) => {
     queue = queue.then(async () => write(closed ? null : await prepare(message))).catch(() => undefined)
   }))
-  const lastEventId = getRequestHeader(event, 'last-event-id') ?? (typeof query.lastEventId === 'string' ? query.lastEventId : undefined)
+  const lastEventId = getRequestHeader(event, 'last-event-id') ?? (typeof query['lastEventId'] === 'string' ? query['lastEventId'] : undefined)
   const history = lastEventId ? broker.since(lastEventId, new Set(names)) : null
   queue = queue.then(async () => {
     const replay: RealtimeMessage[] = []

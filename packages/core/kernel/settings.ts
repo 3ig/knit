@@ -57,7 +57,7 @@ export function appPaths(appDir: string, settings: FrameworkSettings = DEFAULT_S
   migrationsDir: string
   dataDir: string
 } {
-  const envDataDir = process.env.NUXT_FRAMEWORK_DATA_DIR
+  const envDataDir = process.env['NUXT_FRAMEWORK_DATA_DIR']
   return {
     migrationsDir: resolve(appDir, settings.migrationsDir),
     dataDir: resolve(appDir, envDataDir || DEFAULT_DATA_DIR),

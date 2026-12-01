@@ -78,9 +78,9 @@ export default defineEventHandler(async (event): Promise<AdminActionResponse> =>
     objectId: id,
     objectRepr: adminRowRepr(info, row, id),
     actionFlag: 'action',
-    changeMessage: { action: action.label, note: result?.message },
+    changeMessage: { action: action.label, ...(result?.message !== undefined ? { note: result.message } : {}) },
   }])
 
   const redirect = result?.redirect && result.redirect.startsWith('/') && !result.redirect.startsWith('//') ? result.redirect : undefined
-  return { message, redirect }
+  return { message, ...(redirect !== undefined ? { redirect } : {}) }
 })

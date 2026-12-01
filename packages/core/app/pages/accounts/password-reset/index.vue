@@ -17,7 +17,7 @@ const fields = computed<AuthFormField[]>(() => [
     placeholder: t('knit.common.emailPlaceholder'),
     autocomplete: 'email',
     required: true,
-    defaultValue: user.value?.email,
+    ...(user.value?.email !== undefined ? { defaultValue: user.value.email } : {}),
   },
 ])
 const createSchema = () => z.object({ email: z.email(t('knit.common.invalidEmail')) })

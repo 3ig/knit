@@ -48,16 +48,10 @@ const props = withDefaults(defineProps<{
   labels?: Partial<KnitModelFormLabels>
   inputLabels?: Partial<KnitFieldInputLabels>
 }>(), {
-  id: undefined,
-  initial: undefined,
-  fields: undefined,
   showReadonly: false,
   resetOnSave: true,
   cancelable: false,
-  placeholders: undefined,
   hideLabels: false,
-  labels: undefined,
-  inputLabels: undefined,
 })
 
 const emit = defineEmits<{
@@ -115,7 +109,7 @@ function localizeField(field: ResourceFieldMeta): ResourceFieldMeta {
   return {
     ...field,
     label: formI18n.te(labelKey) ? formI18n.t(labelKey) : field.label,
-    help: formI18n.te(helpKey) ? formI18n.t(helpKey) : field.help,
+    ...(formI18n.te(helpKey) ? { help: formI18n.t(helpKey) } : {}),
   }
 }
 
@@ -214,6 +208,16 @@ async function submit(): Promise<void> {
 
 defineExpose({ submit, reset, state })
 
+// UFormField props for one field; unset ones are left out rather than passed as `undefined`.
+function formFieldProps(field: ResourceFieldMeta): { label?: string, help?: string, error?: string } {
+  const error = errors.value[field.key]
+  return {
+    ...(props.hideLabels ? {} : { label: field.label }),
+    ...(field.help !== undefined ? { help: field.help } : {}),
+    ...(error !== undefined ? { error } : {}),
+  }
+}
+
 const loadError = computed(() => schemaError.value ?? rowError.value)
 </script>
 
@@ -257,11 +261,9 @@ const loadError = computed(() => schemaError.value ?? rowError.value)
           :disabled="saving || field.readonly"
         >
           <UFormField
-            :label="hideLabels ? undefined : field.label"
+            v-bind="formFieldProps(field)"
             :name="field.key"
             :required="field.required"
-            :help="field.help"
-            :error="errors[field.key]"
           >
             <KnitFieldInput
               v-model="state[field.key]"

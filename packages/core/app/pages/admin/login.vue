@@ -14,7 +14,7 @@ const loading = ref(false)
 const showPassword = ref(false)
 
 const redirectTo = computed(() => {
-  const r = route.query.redirect
+  const r = route.query['redirect']
   return typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/admin'
 })
 

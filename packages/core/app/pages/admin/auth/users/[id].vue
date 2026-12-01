@@ -15,7 +15,7 @@ const route = useRoute()
 const toast = useToast()
 const { t, n } = useI18n()
 const { can, isSuperuser, user: me, fetchSession } = useAuth()
-const id = computed(() => String(route.params.id))
+const id = computed(() => String(route.params['id']))
 
 const [{ data: detail, error, refresh }, { data: permissions }, { data: groups }] = await Promise.all([
   useFetch<UserAccessDetail>(() => `/api/_framework/auth/users/${encodeURIComponent(id.value)}`),

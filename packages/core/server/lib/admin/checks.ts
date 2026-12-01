@@ -16,7 +16,7 @@ const FIELD_KEYS = ['help', 'widgets', 'prepopulatedFields'] as const
 const squash = (s: string): string => s.toLowerCase().replace(/_/g, '')
 
 /** Problems with field names in `config`, e.g. `listDisplay: unknown field "in_stock" (did you mean "inStock"?)`. */
-export function adminConfigProblems(table: PgTable, config: AdminModelConfig<PgTable>): string[] {
+export function adminConfigProblems<T extends PgTable>(table: T, config: AdminModelConfig<T>): string[] {
   const known = Object.keys(getTableColumns(table))
   const knownSet = new Set(known)
   const problems: string[] = []

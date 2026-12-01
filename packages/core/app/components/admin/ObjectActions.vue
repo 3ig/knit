@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminActionResponse, AdminObjectActionMeta } from '#framework/admin-types'
+import type { AdminActionInput, AdminActionResponse, AdminColor, AdminObjectActionMeta } from '#framework/admin-types'
 
 /** Change-form buttons for `objectActions`, with an input/confirmation modal when needed. */
 const props = defineProps<{
@@ -30,6 +30,30 @@ function start(action: AdminObjectActionMeta): void {
   for (const i of action.inputs) input[i.key] = i.type === 'boolean' ? false : ''
   if (action.inputs.length || action.confirm) active.value = action
   else void run(action)
+}
+
+// Optional component props are bound only when set, never as an explicit `undefined`.
+const modalProps = computed<{ title?: string, description?: string }>(() => {
+  const action = active.value
+  if (!action) return {}
+  return {
+    title: action.label,
+    ...(action.inputs.length && action.confirm !== undefined ? { description: action.confirm } : {}),
+  }
+})
+const runColor = computed<{ color?: Exclude<AdminColor, 'neutral'> }>(() => {
+  const color = active.value?.color
+  if (color === undefined) return {}
+  return { color: color === 'neutral' ? 'primary' : color }
+})
+function inputFieldProps(field: AdminActionInput): { required?: boolean, help?: string } {
+  return {
+    ...(field.required !== undefined ? { required: field.required } : {}),
+    ...(field.help !== undefined ? { help: field.help } : {}),
+  }
+}
+function placeholderProps(field: AdminActionInput): { placeholder?: string } {
+  return field.placeholder !== undefined ? { placeholder: field.placeholder } : {}
 }
 
 async function run(action: AdminObjectActionMeta): Promise<void> {
@@ -85,8 +109,7 @@ async function run(action: AdminObjectActionMeta): Promise<void> {
 
     <UModal
       v-model:open="open"
-      :title="active?.label"
-      :description="active?.inputs.length ? active?.confirm : undefined"
+      v-bind="modalProps"
       :ui="{ footer: 'justify-end' }"
     >
       <template #body>
@@ -103,15 +126,14 @@ async function run(action: AdminObjectActionMeta): Promise<void> {
             :key="field.key"
             :name="field.key"
             :label="field.label"
-            :required="field.required"
-            :help="field.help"
+            v-bind="inputFieldProps(field)"
           >
             <USwitch v-if="field.type === 'boolean'" :model-value="Boolean(input[field.key])" @update:model-value="input[field.key] = $event" />
             <UTextarea
               v-else-if="field.type === 'textarea'"
               :model-value="String(input[field.key] ?? '')"
               @update:model-value="input[field.key] = $event"
-              :placeholder="field.placeholder"
+              v-bind="placeholderProps(field)"
               :rows="3"
               autoresize
               class="w-full"
@@ -121,8 +143,7 @@ async function run(action: AdminObjectActionMeta): Promise<void> {
               :model-value="String(input[field.key] ?? '')"
               @update:model-value="input[field.key] = $event"
               :type="field.type === 'datetime' ? 'datetime-local' : field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text'"
-              :placeholder="field.placeholder"
-              :autocomplete="field.type === 'password' ? 'new-password' : undefined"
+              v-bind="{ ...placeholderProps(field), ...(field.type === 'password' ? { autocomplete: 'new-password' } : {}) }"
               class="w-full"
             />
           </UFormField>
@@ -136,7 +157,7 @@ async function run(action: AdminObjectActionMeta): Promise<void> {
       <template #footer="{ close }">
         <UButton color="neutral" variant="ghost" :label="t('knit.common.cancel')" @click="close" />
         <UButton
-          :color="active?.color === 'neutral' ? 'primary' : active?.color"
+          v-bind="runColor"
           :icon="active?.icon"
           :label="active?.label ?? t('knit.common.run')"
           :loading="running"

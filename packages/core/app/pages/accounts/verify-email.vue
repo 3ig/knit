@@ -14,13 +14,13 @@ type Status = 'verified' | 'invalid' | 'pending' | 'verifying'
 // BetterAuth's email link verifies, then redirects here with `?verified=1` (or `?error=…`).
 // A bare `?token=…` (e.g. pasted from the email) is verified on the client.
 const status = ref<Status>(
-  route.query.error ? 'invalid' : route.query.verified || user.value?.emailVerified ? 'verified' : 'pending',
+  route.query['error'] ? 'invalid' : route.query['verified'] || user.value?.emailVerified ? 'verified' : 'pending',
 )
 const resent = ref(false)
 const errorMessage = ref('')
 
 onMounted(async () => {
-  const token = route.query.token
+  const token = route.query['token']
   if (typeof token !== 'string' || status.value === 'verified') return
   status.value = 'verifying'
   const { error } = await verifyEmail(token)

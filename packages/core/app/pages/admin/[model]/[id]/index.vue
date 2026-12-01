@@ -18,8 +18,8 @@ const route = useRoute()
 const toast = useToast()
 const { t } = useI18n()
 const { localizeMeta, modelParams } = useAdminI18n()
-const slug = computed(() => String(route.params.model))
-const id = computed(() => String(route.params.id))
+const slug = computed(() => String(route.params['model']))
+const id = computed(() => String(route.params['id']))
 const isNew = computed(() => id.value === 'new')
 const recordUrl = computed(() => `/api/_admin/${slug.value}/${encodeURIComponent(id.value)}`)
 
@@ -153,12 +153,23 @@ function buildRelated(): { payload: AdminRelatedPayload, indexMap: Record<string
       const built = adminBuildPayload({ ...meta.value!, fields: inline.fields }, row.values)
       for (const issue of built.issues) issues.push({ path: `inlines.${inline.name}.${uiIndex}.${issue.path}`, message: issue.message })
       indexMap[inline.name]!.push(uiIndex)
-      sent.rows.push({ pk: row.pk, values: built.payload })
+      sent.rows.push({ ...(row.pk !== undefined ? { pk: row.pk } : {}), values: built.payload })
     })
     payload.inlines![inline.name] = sent
   }
   for (const relation of meta.value.manyToMany) payload.manyToMany![relation.name] = [...(m2m[relation.name] ?? [])]
   return { payload, indexMap, issues }
+}
+
+/** Optional UFormField props for a model field; unset ones are left out rather than passed as `undefined`. */
+function fieldFormProps(field: AdminFieldMeta): { help?: string, hint?: string } {
+  const source = field.prepopulateFrom
+  return {
+    ...(field.help !== undefined ? { help: field.help } : {}),
+    ...(source && isNew.value
+      ? { hint: t('knit.admin.form.prepopulatedFrom', { field: meta.value?.fields.find(f => f.key === source)?.label ?? source }) }
+      : {}),
+  }
 }
 
 /** Maps server paths `inlines.<name>.<sentIndex>.<field>` back to UI row indexes. */
@@ -441,8 +452,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               :name="field.key"
               :label="field.label"
               :required="field.required"
-              :help="field.help"
-              :hint="field.prepopulateFrom && isNew ? t('knit.admin.form.prepopulatedFrom', { field: meta?.fields.find(f => f.key === field.prepopulateFrom)?.label ?? field.prepopulateFrom }) : undefined"
+              v-bind="fieldFormProps(field)"
             >
               <AdminFieldInput v-model="state[field.key]" :field="field" :disabled="!canEdit" />
             </UFormField>
@@ -460,7 +470,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               :key="relation.name"
               :name="`manyToMany.${relation.name}`"
               :label="relation.label"
-              :help="relation.help"
+              v-bind="relation.help !== undefined ? { help: relation.help } : {}"
             >
               <AdminManyToManyInput v-model="m2m[relation.name]!" :relation="relation" :disabled="!canEdit" />
             </UFormField>

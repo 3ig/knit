@@ -48,7 +48,7 @@ async function resend(): Promise<void> {
       </div>
 
       <UAlert
-        v-if="route.query.welcome && !user.emailVerified"
+        v-if="route.query['welcome'] && !user.emailVerified"
         color="info"
         variant="subtle"
         icon="i-lucide-mail"

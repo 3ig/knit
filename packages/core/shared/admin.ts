@@ -39,13 +39,13 @@ export interface AdminFieldMeta {
   nullable: boolean
   readonly: boolean
   primary: boolean
-  maxLength?: number
-  enumValues?: string[]
-  relation?: AdminRelationMeta
+  maxLength?: number | undefined
+  enumValues?: string[] | undefined
+  relation?: AdminRelationMeta | undefined
   /** Help text shown under the form field (config `help`). */
-  help?: string
+  help?: string | undefined
   /** Auto-fill this field from another field while creating (config `prepopulatedFields`). */
-  prepopulateFrom?: string
+  prepopulateFrom?: string | undefined
 }
 
 export type AdminFilterType = 'boolean' | 'choices' | 'relation' | 'values' | 'date'
@@ -66,10 +66,10 @@ export interface AdminFilterMeta {
 export interface AdminActionMeta {
   name: string
   label: string
-  icon?: string
+  icon?: string | undefined
   color: AdminColor
   /** Confirmation text; `undefined` runs the action immediately. */
-  confirm?: string
+  confirm?: string | undefined
 }
 
 export type AdminActionInputType = 'text' | 'password' | 'textarea' | 'number' | 'boolean' | 'datetime'
@@ -92,7 +92,7 @@ export interface AdminObjectActionMeta extends AdminActionMeta {
 
 export interface AdminFieldsetMeta {
   title: string
-  description?: string
+  description?: string | undefined
   fields: string[]
   collapsible: boolean
   /** Starts collapsed (only with `collapsible`). */
@@ -119,7 +119,7 @@ export interface AdminManyToManyMeta {
   label: string
   /** Admin slug of the target model (options come from its `_choices`). */
   target: string
-  help?: string
+  help?: string | undefined
 }
 
 export interface AdminPermissions {
@@ -259,7 +259,7 @@ export interface AdminLogResponse {
 
 export interface AdminInlineRow {
   /** Primary key of an existing child row; absent for new rows. */
-  pk?: string | number
+  pk?: string | number | undefined
   values: Record<string, unknown>
 }
 
@@ -286,6 +286,6 @@ export interface AdminInlineFormRow {
 }
 
 export interface AdminRelatedPayload {
-  inlines?: Record<string, { rows: AdminInlineRow[], deleted: (string | number)[] }>
-  manyToMany?: Record<string, (string | number)[]>
+  inlines?: Record<string, { rows: AdminInlineRow[], deleted: (string | number)[] }> | undefined
+  manyToMany?: Record<string, (string | number)[]> | undefined
 }

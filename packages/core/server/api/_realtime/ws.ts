@@ -76,11 +76,11 @@ export default defineWebSocketHandler({
     catch (error) {
       log().withError(error).warn('Could not read the session for a WebSocket')
     }
-    request.context.knitHandshake = new Handshake(session, request.headers)
+    request.context['knitHandshake'] = new Handshake(session, request.headers)
   },
 
   open(peer) {
-    const handshake = peer.context.knitHandshake
+    const handshake = peer.context['knitHandshake']
     if (!(handshake instanceof Handshake)) {
       peer.close(1011, 'Handshake missing')
       return

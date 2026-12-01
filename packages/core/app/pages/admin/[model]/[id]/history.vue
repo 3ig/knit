@@ -7,8 +7,8 @@ definePageMeta({ layout: 'admin' })
 const route = useRoute()
 const { t, locale } = useI18n()
 const { localizeMeta, modelParams } = useAdminI18n()
-const slug = computed(() => String(route.params.model))
-const id = computed(() => String(route.params.id))
+const slug = computed(() => String(route.params['model']))
+const id = computed(() => String(route.params['id']))
 const base = computed(() => `/api/_admin/${slug.value}/${encodeURIComponent(id.value)}`)
 
 const { data: rawMeta, error: metaError } = await useFetch<AdminModelMeta>(() => `/api/_admin/${slug.value}/_meta`)
@@ -33,7 +33,7 @@ useHead({ title: () => t('knit.admin.history.pageTitle', { name: title.value }) 
 const breadcrumbs = computed<BreadcrumbItem[]>(() => [
   { label: t('knit.admin.breadcrumb'), to: '/admin' },
   { label: meta.value?.labelPlural ?? '', to: `/admin/${slug.value}` },
-  { label: title.value, to: record.value ? `/admin/${slug.value}/${encodeURIComponent(id.value)}` : undefined },
+  { label: title.value, ...(record.value ? { to: `/admin/${slug.value}/${encodeURIComponent(id.value)}` } : {}) },
   { label: t('knit.admin.history.title') },
 ])
 </script>
