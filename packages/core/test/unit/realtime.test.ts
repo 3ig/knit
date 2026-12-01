@@ -2,13 +2,13 @@
  * Realtime: channel patterns, authorization and filters (pure), the memory broker, the Postgres
  * NOTIFY codec, origin checks, and `broadcastModel` + `onCommit` against a real database.
  */
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { postComments } from '../../../../layers/example-blog/server/channels/comments'
 import { discoverLayerModules, renderModulesBarrel } from '../../kernel/platform'
 import { NO_ACCESS, type AuthAccess } from '../../shared/auth'
 import { isValidChannelName, parseClientMessage, parseServerMessage } from '../../shared/realtime'
 import type { AuthSession } from '../../server/lib/auth'
-import { atomic, onCommit, setModelDatabase, useModel, type ModelDatabase } from '../../server/lib/models'
+import { atomic, defineModelMeta, getModelMeta, onCommit, setModelDatabase, useModel, type ModelDatabase } from '../../server/lib/models'
 import {
   authorizeChannel,
   broadcastModel,
@@ -29,9 +29,12 @@ import {
   DEFAULT_REALTIME_SETTINGS,
   clearChannels,
   getChannels,
+  RealtimeConnection,
   type ChannelDefinition,
+  type RealtimeBackend,
   type RealtimeMessage,
 } from '../../server/lib/realtime'
+import { localMessageContext } from '../../server/lib/realtime/broker'
 import { CHUNK_SIZE, encodeNotifications, NOTIFY_LIMIT, NotificationDecoder } from '../../server/lib/realtime/postgres'
 import { createTestDatabase, type TestDatabase } from '../../testing'
 import { blogSchema, coreSchema, schema } from './fixtures'
@@ -458,6 +461,275 @@ describe.skipIf(!PG_URL)('postgres backend (LISTEN/NOTIFY)', () => {
     }
     finally {
       await Promise.all([listener.close(), publisher.close()])
+    }
+  })
+})
+
+describe('model broadcasts without the row in this process (replay, other instances)', () => {
+  let t: TestDatabase<typeof schema>
+  let postId: number
+  let received: RealtimeMessage[]
+  let off: () => void
+  const db = (): ModelDatabase => t.db as unknown as ModelDatabase
+  const original = getModelMeta(blogSchema.comment)
+
+  beforeAll(async () => {
+    t = await createTestDatabase({ schema })
+    setModelDatabase(t.db)
+    // History of one: the next message pushes a model message out, and its row context with it.
+    await configureRealtime({ backend: 'memory', history: 1 })
+  })
+  afterAll(async () => {
+    defineModelMeta(blogSchema.comment, original)
+    setModelDatabase(undefined)
+    await closeRealtime()
+    await t.close()
+  })
+  beforeEach(async () => {
+    await t.reset()
+    await t.db.insert(coreSchema.user).values([
+      { id: 'ann', name: 'Ann', email: 'ann@example.com' },
+      { id: 'bob', name: 'Bob', email: 'bob@example.com' },
+    ])
+    const [post] = await t.db.insert(blogSchema.post).values({ title: 'Hello', slug: 'hello', body: 'Hi', published: true }).returning()
+    postId = post!.id
+    received = []
+    off = (await getBroker()).subscribe(`comments:post:${postId}`, m => received.push(m))
+  })
+  afterEach(() => {
+    off()
+    defineModelMeta(blogSchema.comment, original)
+  })
+
+  const deliver = async (message: RealtimeMessage, who: Who): Promise<RealtimeMessage | null> => {
+    const verdict = await authorizeChannel(`comments:post:${postId}`, session(who), EVENT, [postComments])
+    if (!verdict.ok) throw new Error(`denied: ${verdict.status}`)
+    return filterForSubscriber(verdict.definition, message, verdict.ctx)
+  }
+  /** Drops the message's row context, as leaving the history (or another instance) does. */
+  const forgetContext = async (message: RealtimeMessage): Promise<void> => {
+    await (await getBroker()).publish('unrelated', 'tick', null)
+    expect(localMessageContext(message.id)).toBeUndefined()
+  }
+
+  it('marks model messages and keeps the row context while the message is in the history', async () => {
+    const comment = await useModel(blogSchema.comment, { db: db() }).create({ postId, authorId: 'ann', body: 'Pending for now' })
+    const message = received.at(-1)!
+    expect(message.model).toEqual({ table: 'blog_comment', key: 'id', id: comment.id, policy: true })
+    expect(localMessageContext(message.id)).toBeDefined()
+    await forgetContext(message)
+    // The marker never reaches a subscriber.
+    expect(await deliver(message, { id: 'ann' })).not.toHaveProperty('model')
+  })
+
+  it('still filters a replayed message after its context is gone, from the database', async () => {
+    const comments = useModel(blogSchema.comment, { db: db() })
+    const comment = await comments.create({ postId, authorId: 'ann', body: 'Pending for now' })
+    const created = received.at(-1)!
+    await forgetContext(created)
+    expect(await deliver(created, {})).toBeNull()
+    expect(await deliver(created, { id: 'bob' })).toBeNull()
+    expect((await deliver(created, { id: 'ann' }))?.event).toBe('created')
+    expect((await deliver(created, MODERATOR))?.event).toBe('created')
+
+    // A message from another instance: a copy with no context here.
+    await comments.update(comment.id, { approved: true })
+    const approved = JSON.parse(JSON.stringify(received.at(-1)!)) as RealtimeMessage
+    await forgetContext(approved)
+    expect((await deliver(approved, {}))?.event).toBe('updated')
+
+    // Out of a visitor's view now: an update they get as an id-only delete.
+    await comments.update(comment.id, { approved: false })
+    const hidden = received.at(-1)!
+    await forgetContext(hidden)
+    expect(await deliver(hidden, {})).toEqual({ ...hidden, model: undefined, event: 'deleted', data: { id: comment.id } })
+
+    // Deleted: the row can't be checked, so only its id goes out.
+    await comments.delete(comment.id)
+    const deleted = received.at(-1)!
+    await forgetContext(deleted)
+    expect(await deliver(deleted, {})).toMatchObject({ event: 'deleted', data: { id: comment.id } })
+  })
+
+  it('fails closed for a policy-governed table this process does not know', async () => {
+    await useModel(blogSchema.comment, { db: db() }).create({ postId, authorId: 'ann', body: 'Approved?', approved: true })
+    const message = received.at(-1)!
+    await forgetContext(message)
+    expect(await deliver(message, {})).not.toBeNull()
+    const unknown: RealtimeMessage = { ...message, model: { ...message.model!, table: 'other_table' } }
+    expect(await deliver(unknown, {})).toBeNull()
+    expect(await deliver(unknown, MODERATOR)).toBeNull()
+    // Published without a policy: nothing to apply.
+    expect(await deliver({ ...unknown, model: { ...unknown.model!, policy: false } }, {})).not.toBeNull()
+  })
+
+  it('checks once per message for subscribers with the same identity and access', async () => {
+    let checks = 0
+    defineModelMeta(blogSchema.comment, {
+      ...original,
+      policy: { ...original.policy, view: () => { checks++; return true } },
+    })
+    await useModel(blogSchema.comment, { db: db() }).create({ postId, authorId: 'ann', body: 'Count my checks', approved: true })
+    const message = received.at(-1)!
+    await forgetContext(message)
+    await Promise.all([deliver(message, { id: 'bob' }), deliver(message, { id: 'bob' }), deliver(message, { id: 'bob' })])
+    expect(checks).toBe(1)
+    await deliver(message, { id: 'ann' })
+    expect(checks).toBe(2)
+  })
+})
+
+describe('subscriber connections', () => {
+  const channels: ChannelDefinition[] = [
+    defineChannel('mod:queue', { authorize: 'blog.change_comment' }),
+    defineChannel('news', { authorize: 'public' }),
+  ]
+  let broker: RealtimeBroker
+  beforeEach(() => {
+    broker = new RealtimeBroker(new MemoryBackend(), { ...DEFAULT_REALTIME_SETTINGS })
+  })
+  afterEach(async () => {
+    await broker.close()
+  })
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+
+  const connect = (current: { session: AuthSession | null }, extra: Partial<ConstructorParameters<typeof RealtimeConnection>[1]> = {}) => {
+    const sent: RealtimeMessage[] = []
+    const revoked: string[] = []
+    let overflows = 0
+    const connection = new RealtimeConnection(current.session, {
+      broker,
+      event: EVENT,
+      readSession: async () => current.session,
+      channels: () => channels,
+      send: (message) => { sent.push(message) },
+      onRevoked: channel => revoked.push(channel),
+      onOverflow: () => { overflows++ },
+      ...extra,
+    })
+    return { connection, sent, revoked, overflows: () => overflows }
+  }
+  const subscribe = async (connection: RealtimeConnection, name: string): Promise<void> => {
+    const verdict = await connection.authorize(name)
+    if (!verdict.ok) throw new Error(`denied: ${verdict.status}`)
+    connection.subscribe(name, verdict.definition, verdict.ctx)
+  }
+
+  it('stops delivering when the session is revoked or loses the permission', async () => {
+    const current = { session: session(MODERATOR) }
+    const { connection, sent, revoked } = connect(current)
+    await subscribe(connection, 'mod:queue')
+    await subscribe(connection, 'news')
+    await broker.publish('mod:queue', 'one', 1)
+    await flush()
+    expect(sent.map(m => m.event)).toEqual(['one'])
+
+    // The moderator loses the permission (or is banned, or signs out).
+    current.session = session({ id: 'mod', banned: true })
+    await connection.revalidate()
+    expect(revoked).toEqual(['mod:queue'])
+    expect(connection.channels).toEqual(['news'])
+    await broker.publish('mod:queue', 'two', 2)
+    await broker.publish('news', 'public', 3)
+    await flush()
+    expect(sent.map(m => m.event)).toEqual(['one', 'public'])
+    connection.close()
+  })
+
+  it('drops messages already queued for a revoked channel', async () => {
+    const current = { session: session(MODERATOR) }
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const { connection, sent } = connect(current, { send: async (m) => { await gate; sent.push(m) } })
+    await subscribe(connection, 'mod:queue')
+    await broker.publish('mod:queue', 'first', 1)
+    await broker.publish('mod:queue', 'queued', 2)
+    current.session = null
+    await connection.revalidate()
+    release()
+    await flush()
+    expect(sent.map(m => m.event)).toEqual(['first'])
+    connection.close()
+  })
+
+  it('re-checks the session on heartbeats once the interval has passed, and keeps it when the read fails', async () => {
+    let now = 0
+    const reads = vi.fn(async () => session(MODERATOR))
+    const { connection } = connect({ session: session(MODERATOR) }, { readSession: reads, revalidateMs: 60_000, now: () => now })
+    await subscribe(connection, 'mod:queue')
+    now = 30_000
+    await connection.tick()
+    expect(reads).not.toHaveBeenCalled()
+    now = 61_000
+    await connection.tick()
+    expect(reads).toHaveBeenCalledTimes(1)
+    reads.mockRejectedValueOnce(new Error('database down'))
+    now = 130_000
+    await connection.tick()
+    expect(connection.channels).toEqual(['mod:queue'])
+    connection.close()
+  })
+
+  it('closes a connection whose queue overflows, once', async () => {
+    const { connection, sent, overflows } = connect({ session: null }, { maxQueue: 3, send: () => new Promise<void>(() => {}) })
+    await subscribe(connection, 'news')
+    for (let i = 0; i < 6; i++) await broker.publish('news', `e${i}`, i)
+    expect(overflows()).toBe(1)
+    expect(connection.queued).toBe(3)
+    expect(sent).toEqual([])
+    expect(connection.enqueue(async () => {})).toBe(false)
+    connection.close()
+  })
+
+  it('tells connections to resync, and forgets the replay history, when the backend lost messages', async () => {
+    let resync: (() => void) | undefined
+    let deliver: ((message: RealtimeMessage) => void) | undefined
+    const backend: RealtimeBackend = {
+      name: 'memory',
+      publish: async (message) => { deliver?.(message) },
+      start: async (onMessage, onResync) => {
+        deliver = onMessage
+        resync = onResync
+      },
+      close: async () => {},
+    }
+    const own = new RealtimeBroker(backend, { ...DEFAULT_REALTIME_SETTINGS })
+    await own.start()
+    const before = await own.publish('news', 'before', 1)
+    await own.publish('news', 'after', 2)
+    expect(own.since(before.id, new Set(['news']))).toHaveLength(1)
+    const resyncs = vi.fn()
+    const connection = new RealtimeConnection(null, {
+      broker: own,
+      event: EVENT,
+      readSession: async () => null,
+      channels: () => channels,
+      send: () => {},
+      onRevoked: () => {},
+      onOverflow: () => {},
+      onResync: resyncs,
+    })
+    resync?.()
+    expect(resyncs).toHaveBeenCalledTimes(1)
+    // The history has a gap now: no replay across it.
+    expect(own.since(before.id, new Set(['news']))).toBeNull()
+    connection.close()
+    resync?.()
+    expect(resyncs).toHaveBeenCalledTimes(1)
+    await own.close()
+  })
+})
+
+describe('postgres backend start', () => {
+  it('does not throw when the database is unreachable, and retries on its own', async () => {
+    const { PostgresBackend } = await import('../../server/lib/realtime/postgres')
+    const backend = new PostgresBackend({ url: 'postgres://knit:knit@127.0.0.1:1/knit' })
+    try {
+      await expect(backend.start(() => {})).resolves.toBeUndefined()
+      expect((backend as unknown as { retryTimer?: unknown }).retryTimer).toBeDefined()
+    }
+    finally {
+      await backend.close()
     }
   })
 })

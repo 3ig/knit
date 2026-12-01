@@ -28,7 +28,7 @@ type AuthSession = KnitAuth['$Infer']['Session'];
 
 `import { AuthSession } from '@knit-framework/core/auth'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L159)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L182)
 
 ### CLIENT_IP_HEADER
 
@@ -40,7 +40,7 @@ const CLIENT_IP_HEADER: "x-knit-client-ip"
 
 `import { CLIENT_IP_HEADER } from '@knit-framework/core/auth'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L16)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L19)
 
 ### hasRole
 
@@ -64,7 +64,7 @@ type KnitAuth = ReturnType<typeof createAuth<Record<string, unknown>>>;
 
 `import { KnitAuth } from '@knit-framework/core/auth'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L157)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L180)
 
 ### STAFF_ROLE
 

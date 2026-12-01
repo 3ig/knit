@@ -86,6 +86,8 @@ export type MaybePromise<T> = T | Promise<T>
 export type FieldValidator<T extends PgTable, K extends FieldKey<T>> = (
   value: Row<T>[K] | undefined,
   row: Partial<Row<T>>,
+  /** `db`: the write's transaction. Query with it (or `useModel(…)` without `{ db }`, which joins it), never the root database. */
+  info: { db: ModelDatabase },
 ) => MaybePromise<string | undefined | void>
 
 /** The second argument of a model's `clean()` hook. */

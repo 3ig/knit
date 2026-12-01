@@ -83,7 +83,7 @@ export type TaskOutcome = { ok: true, result: unknown } | { ok: false, error: st
 export async function executeTask(
   task: AnyTask,
   payload: unknown,
-  meta: { id: string | null, attempt: number, traceContext?: Record<string, string> | null | undefined },
+  meta: { id: string | null, attempt: number, traceContext?: Record<string, string> | null | undefined, signal?: AbortSignal | undefined },
 ): Promise<TaskOutcome> {
   const rt = getTaskRuntime()
   const name = task.definition.name
@@ -99,6 +99,7 @@ export async function executeTask(
     },
     enqueue: (next, nextPayload, options) => enqueueAny(next as string | AnyTask, nextPayload, options),
     log: (...args) => (rt.log ?? taskInfoLog)(`[task ${name}]`, ...args),
+    signal: meta.signal ?? new AbortController().signal,
   }
   const started = Date.now()
   const record = (outcome: TaskOutcome): TaskOutcome => {
@@ -121,6 +122,17 @@ export async function executeTask(
 
 function maxAttemptsFor(task: AnyTask, options: EnqueueOptions | undefined, rt: TaskRuntimeOptions): number {
   return Math.max(1, options?.maxAttempts ?? task.definition.maxAttempts ?? rt.maxAttempts)
+}
+
+/**
+ * Inserts a `knit_task` row for `task` into `db` (which may be a transaction), with the same
+ * defaults as `enqueue()` on the database backend.
+ * @internal
+ */
+export async function insertTaskRow(db: QueueDatabase, task: AnyTask, payload: unknown, options?: EnqueueOptions): Promise<TaskResultInfo> {
+  const rt = getTaskRuntime()
+  const row = await insertTask(db, { name: task.definition.name, payload: jsonRoundTrip(payload ?? {}), runAt: options?.runAt, maxAttempts: maxAttemptsFor(task, options, rt), traceContext: currentTraceCarrier() })
+  return rowToResult(row)
 }
 
 /**
@@ -157,10 +169,7 @@ async function enqueueAny(task: string | AnyTask, payload?: unknown, options?: E
   const runAt = options?.runAt ?? new Date()
 
   if (rt.backend === 'database') {
-    return withSpan(`enqueue ${name}`, { 'knit.task.name': name }, async () => {
-      const row = await insertTask(rt.db(), { name, payload: data, runAt: options?.runAt, maxAttempts: maxAttemptsFor(resolved, options, rt), traceContext: currentTraceCarrier() })
-      return rowToResult(row)
-    }, { kind: 'producer' })
+    return withSpan(`enqueue ${name}`, { 'knit.task.name': name }, () => insertTaskRow(rt.db(), resolved, data, options), { kind: 'producer' })
   }
 
   const delay = runAt.getTime() - Date.now()

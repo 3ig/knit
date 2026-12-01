@@ -21,12 +21,12 @@ export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const format = query['format'] === 'json' ? 'json' : 'csv'
 
-  const rows = (await useAdminDB()
+  const rows = await adminViewableRows(event, model.table, (await useAdminDB()
     .select(info.columns)
     .from(model.table)
     .where(and(buildAdminWhere(info, query), await adminScope(event, model.table)))
     .orderBy(...buildAdminOrderBy(info, query['sort']))
-    .limit(EXPORT_LIMIT)) as AdminRow[]
+    .limit(EXPORT_LIMIT)) as AdminRow[], { rowKey: info.meta.primaryKey, column: info.meta.primaryKey })
 
   const stamp = new Date().toISOString().slice(0, 10)
   setResponseHeader(event, 'content-disposition', `attachment; filename="${info.meta.slug}-${stamp}.${format}"`)

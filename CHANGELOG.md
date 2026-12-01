@@ -4,6 +4,49 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-01
+
+Security and robustness fixes from a review of the core. Upgrade soon if you use row-level policies, two-factor for staff, or give staff the permission to change users.
+
+### Security
+
+- **Staff who may change users can no longer make themselves superuser.** The generic admin user form let anyone with `auth.change_user` set a user's `role` (their own included) to `admin`, change a superuser's email, or run actions such as **Reset two-factor** on a superuser. Knit's `user` model now has a policy: only superusers change, delete or act on a superuser, or give anyone the `admin` role.
+- **A policy `scope` field whose value is `undefined` now matches no row.** It was dropped from the filter, so the documented `{ authorId: ctx.user?.id }` showed every row to visitors. The same goes for a resource's own `scope`.
+- **Writes can no longer move a row out of the writer's reach.** After a create or change, inside the transaction, the row must still be in the user's scope and pass `view`. Setting the `assignOwner` field to someone else (handing a post to another author) needs the `change` rule to pass for the new row. `change` rules now also receive `ctx.values`, the incoming changes, so a rule can refuse one change (a role, publishing).
+- **Inline rows need the child model's own permissions.** Saving a parent's inlines checked only the parent: someone allowed to change categories could create, publish and delete posts through the category's inline. Inline rows are now written through their own model (its validators, `clean()`, signals, owner and policy apply), and need that model's add, change and delete permissions; a many-to-many selection may only name rows the user may see.
+- **Two-factor for staff can't be skipped.** With `NUXT_KNIT_AUTH_TWO_FACTOR=staff`, a provider sign-in (GitHub, Google, OIDC), which never asks for the code, no longer creates a session for staff: they sign in with their password and code, or a passkey, and the sign-in pages say so. BetterAuth's own admin routes (`/api/auth/admin/*`, which skipped Knit's admin checks and history) are no longer served over HTTP; only stopping an impersonation is.
+- **Realtime applies the row-level policy to every delivery**, including `Last-Event-ID` replays and events from other instances (`postgres` backend). Without the row in memory, Knit checks it by primary key; a message for a policy-governed table the receiving process doesn't know is not delivered.
+- **Realtime connections re-check the session** and each channel's `authorize` rule about once a minute (and on every WebSocket `subscribe`): signed-out, banned or de-permissioned users stop receiving.
+- **The admin's log entries** show staff only the models they may view and that have no row-level policy for them (those entries are in each object's own history). Before, `admin.view_log_entry` showed and exported every entry.
+- **The `view` rule applies to lists**: admin lists, exports and relation choices, and resource lists and choices, leave out rows it hides (totals and page sizes follow the scope; express list visibility as `scope` when you can). `exists()` and `bulkDelete()` apply it too, and `bulkDelete()` locks its rows like a single delete.
+- **Sign-in rate limiting can't be dodged with a forged `X-Forwarded-For`**: with `NUXT_BETTER_AUTH_TRUST_PROXY`, the client IP is the address your proxy appended (the rightmost), not the client-controlled first one.
+- **Request bodies are limited** to `NUXT_KNIT_SECURITY_MAX_BODY_SIZE` (default 1 MiB), chunked bodies included; larger ones get 413. Exempt your own upload or import routes with `NUXT_KNIT_SECURITY_MAX_BODY_SIZE_EXEMPT`. `POST /api/_knit/files` counts the body as it arrives and stops past `NUXT_KNIT_STORAGE_MAX_SIZE`, instead of buffering a chunked upload whole.
+- **Request log lines no longer contain secrets**: query strings keep only pagination and sorting keys, and the token in `/api/auth/reset-password/<token>` is logged as `[redacted]`.
+- **The setup check** (`GET /api/_knit/setup`, every /admin page load) runs one `LIMIT 1` query instead of reading every user, and concurrent setup requests create exactly one admin.
+
+### Fixed
+
+- **Tasks whose worker dies are picked up within minutes.** A running task has a lease (`knit_task.locked_until`) its worker renews, and every worker looks for lapsed leases every 30 seconds, not only at startup. Worker ids are `host:pid:random`, so a restarted container that gets the same pid (often 1) no longer leaves its predecessor's tasks stuck.
+- **A task that keeps crashing its worker stops**: an interrupted run counts as a failed attempt, and the task fails once it has used `maxAttempts` instead of being requeued forever. A worker that lost a task's lease can't overwrite its outcome.
+- **Rolling deploys no longer fail new tasks**: a worker that doesn't know a task puts it back for a minute without using an attempt, and fails it only once it is an hour old.
+- **Scheduled runs are claimed and enqueued in one transaction**, so a failed enqueue no longer loses the run; only a missing schedule table makes every process enqueue scheduled tasks itself.
+- **A validator or receiver that queries during a write no longer deadlocks.** Inside a model write, `useModel()` without `{ db }` joins the write's transaction instead of opening a second connection (which, on the embedded database, waited forever). Field validators get the transaction as a third argument, `{ db }`.
+- **Caches no longer grow without bound**: the memory cache keeps at most `NUXT_KNIT_CACHE_MAX_ENTRIES` entries (default 10 000, least recently used first) and removes expired ones every minute; the fs cache deletes expired entries every 10 minutes.
+- **Realtime has backpressure**: more than 1000 queued messages close the connection so the client reconnects, and a WebSocket that stops answering pings is closed. The `postgres` backend uses TCP keepalive and a liveness probe, retries a failed first connection, and after a reconnect sends `resync` (`useRealtime({ onResync })`; `useRealtimeModel` refreshes).
+- `defineModelMeta()` merges with what is already defined, so a layer adding a `policy` to a model no longer drops options defined elsewhere (pass `key: undefined` to remove one).
+
+### Added
+
+- `defineTask({ timeout })`: the longest one attempt may run, in seconds; `ctx.signal` is aborted when it passes (or the lease is lost).
+- Settings `NUXT_KNIT_SECURITY_MAX_BODY_SIZE`, `NUXT_KNIT_SECURITY_MAX_BODY_SIZE_EXEMPT` and `NUXT_KNIT_CACHE_MAX_ENTRIES`.
+
+### Changed
+
+- **Upgrade note:** Knit's `knit_task` table has a new `locked_until` column (task leases). `pnpm manage upgrade` generates the migration; by hand, run `pnpm manage makemigrations --name knit_tasks_lease` and `pnpm manage migrate`. Tasks claimed by the old version are still released after `NUXT_KNIT_TASKS_STALE_AFTER`.
+- **Upgrade note:** JSON request bodies over 1 MiB now get 413. If your app saves larger bodies (big rich-text fields, imports), raise `NUXT_KNIT_SECURITY_MAX_BODY_SIZE` or exempt the route.
+- **Upgrade note:** staff can no longer sign in with a provider while `NUXT_KNIT_AUTH_TWO_FACTOR=staff`; tell them to use their password and code, or a passkey.
+- `TaskContext` has a new `signal` property; code that builds a `TaskContext` by hand needs to add it.
+
 ## [0.7.0] - 2026-12-01
 
 Sign-in options and row-level permissions: GitHub, Google and other providers, any OpenID Connect provider, two-factor authentication (required for staff if you like) and passkeys; and policies on models that decide which rows each user may see, change and delete, applied by the admin, the APIs and realtime broadcasts.
@@ -267,7 +310,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/3ig/knit/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/3ig/knit/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/3ig/knit/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/3ig/knit/compare/v0.5.0...v0.6.0

@@ -40,6 +40,11 @@ export interface UseRealtimeOptions<T = unknown> {
   immediate?: boolean
   /** Longest wait between reconnect attempts, in ms (default 30 000). */
   maxBackoff?: number
+  /**
+   * Called when the server may have dropped events (its Postgres connection came back, so events
+   * sent meanwhile are lost): re-read what you show. `useRealtimeModel` refreshes its list.
+   */
+  onResync?: () => void
 }
 
 export interface RealtimeHandle<T = unknown> {
@@ -175,6 +180,7 @@ function connectRealtime<T>(
       error.value = null
       status.value = 'open'
     })
+    es.addEventListener('resync', () => options.onResync?.())
     es.onmessage = (message: MessageEvent<string>) => {
       try {
         const envelope = parseEnvelope(JSON.parse(message.data))
@@ -221,6 +227,9 @@ function connectRealtime<T>(
       }
       else if (frame.type === 'ping') {
         ws.send(JSON.stringify({ type: 'pong' }))
+      }
+      else if (frame.type === 'resync') {
+        options.onResync?.()
       }
     }
     ws.onclose = () => scheduleReconnect()
@@ -291,16 +300,23 @@ export function useRealtimeModel<T = unknown>(
 ): RealtimeHandle<T> {
   const events = new Set(options.events ?? ['created', 'updated', 'deleted'])
   let timer: ReturnType<typeof setTimeout> | null = null
+  const refreshSoon = (): void => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => {
+      timer = null
+      Promise.resolve(list.refresh()).catch(() => undefined)
+    }, options.debounce ?? 150)
+  }
   const realtime = connectRealtime<T>(channels, {
     ...options,
     onEvent: (event) => {
       options.onEvent?.(event)
-      if (!events.has(event.event)) return
-      if (timer) clearTimeout(timer)
-      timer = setTimeout(() => {
-        timer = null
-        Promise.resolve(list.refresh()).catch(() => undefined)
-      }, options.debounce ?? 150)
+      if (events.has(event.event)) refreshSoon()
+    },
+    // Events may have been lost on the server: re-read the list.
+    onResync: () => {
+      options.onResync?.()
+      refreshSoon()
     },
   })
   if (import.meta.client) {

@@ -7,6 +7,7 @@ import type { PgTable } from 'drizzle-orm/pg-core'
 import { modelNameOf } from './table'
 import type { ModelDatabase, ModelMeta, ResolvedModelMeta, SignalHandler, SignalName } from './types'
 import { knitError } from '../../../shared/errors'
+import { ambientTransaction } from './transaction'
 
 interface ModelRegistry {
   metas: WeakMap<PgTable, ModelMeta<PgTable>>
@@ -41,8 +42,12 @@ export function modelRegistry(): ModelRegistry {
  * ```
  */
 export function defineModelMeta<T extends PgTable>(table: T, meta: ModelMeta<T>): ModelMeta<T> {
-  modelRegistry().metas.set(table, meta as unknown as ModelMeta<PgTable>)
-  return meta
+  // Merged with what is already defined, so two calls (core and a layer, say) don't silently drop
+  // each other's options: a later call replaces only the options it sets (`policy: undefined` removes one).
+  const metas = modelRegistry().metas
+  const merged = { ...metas.get(table), ...meta } as ModelMeta<PgTable>
+  metas.set(table, merged)
+  return merged as unknown as ModelMeta<T>
 }
 
 /** The table's meta with defaults filled in. */
@@ -60,8 +65,13 @@ export function setModelDatabase(db: ModelDatabase | (() => ModelDatabase) | und
   modelRegistry().defaultDb = db
 }
 
-/** @internal The database `useModel` uses when no `{ db }` is passed; throws when none is bound. */
+/**
+ * @internal The database `useModel` uses when no `{ db }` is passed: the transaction of the model
+ * write in progress (see `ambientTransaction`), else the bound database; throws when none is bound.
+ */
 export function resolveModelDatabase(): ModelDatabase {
+  const inWrite = ambientTransaction()
+  if (inWrite) return inWrite
   const db = modelRegistry().defaultDb
   if (!db) {
     throw knitError('KNIT_E1302', 'useModel(): no database. Pass `{ db }`, or call setModelDatabase(db) first (the server and `manage` do this for you).')

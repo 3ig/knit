@@ -9,7 +9,9 @@ const stats = await cached('blog:stats', () => computeStats(), { ttl: 60 })   //
 const cache = useCache()      // get, set(key, value, { ttl }), has, delete, clear, getOrSet
 ```
 
-The cache lives in Nitro's `useStorage('cache')`, so Nitro's `defineCachedEventHandler` uses the same backend. `NUXT_KNIT_CACHE_DRIVER` can be `memory` (the default), `fs` (`.data/cache`) or `redis` (`NUXT_KNIT_CACHE_URL`). When several callers miss the same key at once, they share a single computation. `pnpm manage clearcache` empties the fs or redis cache.
+The cache lives in Nitro's `useStorage('cache')`, so Nitro's `defineCachedEventHandler` uses the same backend. `NUXT_KNIT_CACHE_DRIVER` can be `memory` (the default), `fs` (`.data/cache`) or `redis` (`NUXT_KNIT_CACHE_URL`). When several callers in one process miss the same key at once, they share a single computation; with a shared driver (`fs`, `redis`) and several server processes, a cold key may be computed once per process. `pnpm manage clearcache` empties the fs or redis cache.
+
+Expired entries don't linger: the `memory` driver drops them every minute and keeps at most `NUXT_KNIT_CACHE_MAX_ENTRIES` entries (10 000 by default; the least recently used goes first), the `fs` driver deletes expired `useCache()` entries every 10 minutes, and `redis` expires keys itself.
 
 ## Messages (flash)
 

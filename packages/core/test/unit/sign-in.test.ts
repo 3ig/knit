@@ -103,3 +103,20 @@ describe('totpCode', () => {
     expect(totpCode(`otpauth://totp/Knit:ada?secret=${secret}&issuer=Knit`, 1_234_567_890_000)).toBe('005924')
   })
 })
+
+describe('auth route guards', () => {
+  it('serves none of BetterAuth\'s admin routes over HTTP, except stopping an impersonation', async () => {
+    const { isRefusedAdminRoute } = await import('../../server/lib/sign-in')
+    expect(isRefusedAdminRoute('/admin/set-role')).toBe(true)
+    expect(isRefusedAdminRoute('/admin/impersonate-user')).toBe(true)
+    expect(isRefusedAdminRoute('/admin/stop-impersonating')).toBe(false)
+    expect(isRefusedAdminRoute('/sign-in/email')).toBe(false)
+  })
+
+  it('takes the client IP from the proxy\'s own X-Forwarded-For entry, not the client\'s', async () => {
+    const { clientIp } = await import('../../server/lib/sign-in')
+    expect(clientIp('6.6.6.6, 203.0.113.7', '10.0.0.2', true)).toBe('203.0.113.7')
+    expect(clientIp('6.6.6.6, 203.0.113.7', '10.0.0.2', false)).toBe('10.0.0.2')
+    expect(clientIp(undefined, '10.0.0.2', true)).toBe('10.0.0.2')
+  })
+})

@@ -48,6 +48,12 @@ export interface TaskContext {
   enqueue: <P>(task: string | KnitTask<P>, payload?: P, options?: EnqueueOptions) => Promise<TaskResultInfo>
   /** Prefixed logger. */
   log: (...args: unknown[]) => void
+  /**
+   * Aborted when the worker gives up on this run: the task's `timeout` passed, or the worker lost
+   * the task's lease. The run's result is ignored from then on; pass the signal to `fetch()` or
+   * check `signal.aborted` in long loops to stop early.
+   */
+  signal: AbortSignal
 }
 
 /** What `defineTask()` takes. `P` is the payload type, `R` the return type and `N` the literal name. */
@@ -66,6 +72,12 @@ export interface TaskDefinition<P = unknown, R = unknown, N extends string = str
   maxAttempts?: number
   /** Base retry delay in seconds, doubled per attempt (default `knit.tasks.retryDelay`). */
   retryDelay?: number
+  /**
+   * Seconds one attempt may run (database backend). When it passes, the worker records the attempt
+   * as failed ("Timed out after N s"), retries or fails the task as usual, aborts `ctx.signal` and
+   * ignores whatever the run returns later. JavaScript can't stop the run itself. Default: no limit.
+   */
+  timeout?: number
   /** The work. Payload and return value must be JSON-serialisable. */
   run(payload: P, ctx: TaskContext): R | Promise<R>
 }

@@ -28,7 +28,10 @@ const schema = computed(createSchema)
 type Schema = z.output<ReturnType<typeof createSchema>>
 
 // A provider sign-in that failed comes back with `?error=<code>`.
-const errorMessage = ref(typeof route.query['error'] === 'string' ? t('knit.accounts.providers.failed') : '')
+// `unable_to_create_session`: a staff member signing in with a provider while two-factor is required for staff.
+const errorMessage = ref(typeof route.query['error'] === 'string'
+  ? t(route.query['error'] === 'unable_to_create_session' ? 'knit.accounts.providers.staffUseCode' : 'knit.accounts.providers.failed')
+  : '')
 const unverifiedEmail = ref('')
 const resent = ref(false)
 const loading = ref(false)

@@ -97,6 +97,8 @@ A `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` or `NUXT_MAIL_*` variable that matches no 
 | `NUXT_KNIT_SECURITY_HSTS_INCLUDE_SUBDOMAINS` | `true` | Add `includeSubDomains` to HSTS. Example: `false`. |
 | `NUXT_KNIT_SECURITY_HSTS_PRELOAD` | `false` | Add `preload` to HSTS. Example: `true`. |
 | `NUXT_KNIT_SECURITY_TRUST_PROXY` | `false` | Trust `X-Forwarded-Proto` and `X-Forwarded-Host` from a reverse proxy. Example: `true`. |
+| `NUXT_KNIT_SECURITY_MAX_BODY_SIZE` | `1048576` (1 MiB) | Largest request body, in bytes, for every route except uploads (`NUXT_KNIT_STORAGE_MAX_SIZE` sets theirs); bigger bodies get 413, chunked ones included. 0 turns the limit off. Example: `5242880`. |
+| `NUXT_KNIT_SECURITY_MAX_BODY_SIZE_EXEMPT` | — | Path prefixes the body size limit skips (your own upload or import endpoints, which must then limit what they read), comma-separated. Example: `/api/imports/`. |
 
 ### Logging
 
@@ -122,7 +124,7 @@ A `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` or `NUXT_MAIL_*` variable that matches no 
 | `NUXT_KNIT_TASKS_SERVER_WORKER` | `always` | Let the web server process the database queue itself: `dev`, `always` or `never` (run `pnpm manage worker` separately). Example: `never`. |
 | `NUXT_KNIT_TASKS_POLL_INTERVAL` | `1000` | How often the worker checks the queue, in milliseconds. Example: `500`. |
 | `NUXT_KNIT_TASKS_MAX_ATTEMPTS` | `3` | Default attempts per task (1 means no retries). Example: `5`. |
-| `NUXT_KNIT_TASKS_STALE_AFTER` | `3600` | A task running longer than this many seconds is treated as interrupted (its worker died) and queued again when a worker starts. Set it above your longest task. Example: `7200`. |
+| `NUXT_KNIT_TASKS_STALE_AFTER` | `3600` | Only for tasks claimed before 0.7.1 (without a lease): one running longer than this many seconds is treated as interrupted and released by the next periodic check. Newer tasks hold a lease that their worker renews, and are released soon after it lapses. Example: `7200`. |
 | `NUXT_KNIT_TASKS_RETRY_DELAY` | `10` | Base delay before a retry, in seconds; doubles with each attempt. Example: `30`. |
 
 ### Cache
@@ -133,6 +135,7 @@ A `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` or `NUXT_MAIL_*` variable that matches no 
 | `NUXT_KNIT_CACHE_BASE` | — | Folder for the `fs` driver. Empty: `.data/cache` in the app folder. Example: `/data/cache`. |
 | `NUXT_KNIT_CACHE_URL` | — | Redis URL for the `redis` driver. Example: `redis://localhost:6379/0`. |
 | `NUXT_KNIT_CACHE_TTL` | `300` | Default lifetime of a cached value, in seconds; 0 keeps it until it is deleted. Example: `60`. |
+| `NUXT_KNIT_CACHE_MAX_ENTRIES` | `10000` | Most entries the `memory` driver keeps; past it, the least recently used entry is dropped. Example: `50000`. |
 
 ### Realtime
 

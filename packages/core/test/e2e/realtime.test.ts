@@ -264,6 +264,29 @@ describe('realtime (SSE + WebSocket)', () => {
     expect(await socket.next(f => !('type' in f))).toMatchObject({ event: 'created', data: { id, approved: false } })
   })
 
+  it('re-reads the WebSocket session on subscribe: after sign-out the socket is a visitor', async () => {
+    const device = createTestClient(url('/'))
+    await device.signIn('ann@example.com', 'ann-password-12')
+    const socket = openWs({ origin, cookie: device.cookies })
+    expect(await socket.opened).toBe(true)
+    socket.ws.send(JSON.stringify({ type: 'subscribe', channel }))
+    await socket.next(f => 'type' in f && f.type === 'subscribed')
+    const before = await comment('Pending, seen while signed in')
+    expect(await socket.next(f => !('type' in f))).toMatchObject({ event: 'created', data: { id: before } })
+
+    await device.signOut()
+    // A new subscription re-reads the session for every channel on the socket.
+    const other = `comments:post:${postId + 1000}`
+    socket.ws.send(JSON.stringify({ type: 'subscribe', channel: other }))
+    await socket.next(f => 'type' in f && f.type === 'subscribed' && f.channel === other)
+
+    const after = await comment('Pending, after sign-out') // posted from Ann's other session
+    await approve(after)
+    // The pending `created` no longer reaches the signed-out socket; the approval does.
+    const next = await socket.next(f => !('type' in f))
+    expect(next).toMatchObject({ event: 'updated', data: { id: after, approved: true } })
+  })
+
   it('rejects a cross-origin WebSocket handshake', async () => {
     const socket = openWs({ origin: 'https://evil.example', cookie: ann.cookies })
     expect(await socket.opened).toBe(false)

@@ -9,6 +9,7 @@
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { accessHasPerm, type AuthAccess, type KnitPermissionInput } from '../../../shared/auth'
 import type { MaybePromise, NewRow, Row, WhereInput } from './types'
+import { getModelMeta } from './registry'
 
 /** Who is acting: the signed-in user (or `null`) and what they may do. */
 export interface ModelActor {
@@ -112,4 +113,27 @@ export function allRules<T extends PgTable>(...rules: PolicyRule<T>[]): (ctx: Po
     }
     return true
   }
+}
+
+/**
+ * @internal The rows of `rows` that `actor` may see under the policy's `view` rule, for list queries
+ * that select only some columns (`by`: the column key they share with the stored rows, usually the
+ * primary key). Rows are returned as given; the rule sees the full stored row. No `view` rule (or a
+ * superuser): every row.
+ */
+export async function filterViewRule<R extends Record<string, unknown>>(
+  table: PgTable,
+  actor: ModelActor,
+  rows: readonly R[],
+  by: { rowKey: string, column: string },
+  load: (values: unknown[]) => Promise<Record<string, unknown>[]>,
+): Promise<R[]> {
+  const policy = getModelMeta(table).policy
+  if (!rows.length || !policyApplies(policy, actor) || !policy.view) return [...rows]
+  const full = await load(rows.map(row => row[by.rowKey]))
+  const allowed = new Set<string>()
+  for (const row of full) {
+    if (await checkPolicyRule(policy.view, policyContext(actor, { row: row as Row<PgTable> }))) allowed.add(String(row[by.column]))
+  }
+  return rows.filter(row => allowed.has(String(row[by.rowKey])))
 }

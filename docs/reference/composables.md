@@ -296,7 +296,7 @@ Auto-imported in Vue components and pages.
 | `data` | `T` |  | The payload, after a JSON round trip (dates are ISO strings). |
 | `id` | `string` |  | Unique, roughly time-ordered id (also the SSE `id`, for `Last-Event-ID`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L31)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L32)
 
 ### RealtimeStatus
 
@@ -308,7 +308,7 @@ type RealtimeStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L70)
 
 ### RealtimeTransport
 
@@ -320,7 +320,7 @@ type RealtimeTransport = 'sse' | 'ws';
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L64)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67)
 
 ### useRealtime
 
@@ -360,7 +360,7 @@ live.on('created', e => toast.add({ title: `Comment #${e.data.id}` }))
 live.status.value  // 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useRealtime.ts#L93)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useRealtime.ts#L98)
 
 ### useRealtimeModel
 
@@ -377,7 +377,7 @@ function useRealtimeModel<T = unknown>(list: { refresh(): unknown }, channels: M
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useRealtime.ts#L285)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useRealtime.ts#L294)
 
 ## useResource
 

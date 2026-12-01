@@ -11,7 +11,10 @@ const { data: signInOptions } = await useSignInOptions()
 
 const state = reactive({ email: '', password: '' })
 // A failed provider sign-in comes back with `?error=<code>`.
-const errorMessage = ref(typeof route.query['error'] === 'string' ? t('knit.admin.login.providerFailed') : '')
+// `unable_to_create_session`: a staff member signing in with a provider while two-factor is required for staff.
+const errorMessage = ref(typeof route.query['error'] === 'string'
+  ? t(route.query['error'] === 'unable_to_create_session' ? 'knit.accounts.providers.staffUseCode' : 'knit.admin.login.providerFailed')
+  : '')
 const loading = ref(false)
 const showPassword = ref(false)
 

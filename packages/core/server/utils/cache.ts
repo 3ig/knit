@@ -9,7 +9,7 @@ let mounted: Promise<void> | undefined
 export function mountKnitCache(): Promise<void> {
   mounted ??= (async () => {
     const settings = useKnitConfig().knit.cache
-    const driver = await createCacheDriver({ driver: settings.driver, base: resolveAppPath(settings.base), url: settings.url })
+    const driver = await createCacheDriver({ driver: settings.driver, base: resolveAppPath(settings.base), url: settings.url, maxEntries: settings.maxEntries })
     const root = useStorage()
     await root.unmount('cache')
     root.mount('cache', driver)

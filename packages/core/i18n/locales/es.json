@@ -473,7 +473,8 @@
       "providers": {
         "continueWith": "Continuar con {provider}",
         "or": "o",
-        "failed": "No se pudo iniciar sesión con el proveedor. Inténtalo de nuevo o usa otro método."
+        "failed": "No se pudo iniciar sesión con el proveedor. Inténtalo de nuevo o usa otro método.",
+        "staffUseCode": "Las cuentas de personal de este sitio inician sesión con su contraseña y el código de autenticación, o con una passkey: el inicio de sesión con un proveedor omite el código."
       },
       "passkey": {
         "signIn": "Iniciar sesión con una passkey",
@@ -691,7 +692,9 @@
           "error": "Error",
           "lockedBy": "Bloqueada por",
           "createdAt": "Creada el",
-          "updatedAt": "Actualizada el"
+          "updatedAt": "Actualizada el",
+          "lockedUntil": "Bloqueado hasta",
+          "traceContext": "Contexto de traza"
         },
         "help": {
           "payload": "JSON que se pasa a la tarea. Se puede editar mientras la tarea está pendiente."

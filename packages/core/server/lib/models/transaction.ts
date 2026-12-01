@@ -5,6 +5,7 @@
  * can defer work until the data is really committed with `onCommit(db, fn)`, using the `db` it was
  * given. Realtime's `broadcastModel()` uses this so subscribers never see a row that was rolled back.
  */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { getLogger } from '../logger'
 import type { ModelDatabase } from './types'
 
@@ -17,6 +18,25 @@ const QUEUES_KEY = Symbol.for('knit.models.commitQueues')
 function queues(): WeakMap<object, CommitCallback[]> {
   const store = globalThis as typeof globalThis & { [QUEUES_KEY]?: WeakMap<object, CommitCallback[]> }
   return (store[QUEUES_KEY] ??= new WeakMap())
+}
+
+const AMBIENT_KEY = Symbol.for('knit.models.ambientTransaction')
+
+/** The transaction of the model write in progress on this async path, shared by every module copy. */
+function ambient(): AsyncLocalStorage<ModelDatabase> {
+  const store = globalThis as typeof globalThis & { [AMBIENT_KEY]?: AsyncLocalStorage<ModelDatabase> }
+  return (store[AMBIENT_KEY] ??= new AsyncLocalStorage())
+}
+
+/**
+ * The transaction of the model write running on this async path (inside `clean()`, a validator or a
+ * signal receiver), if any. `useModel()` without `{ db }` uses it, so a nested model call joins the
+ * write instead of opening a second connection, which would wait on the row lock the write holds
+ * (and, on the embedded database, on the write's own connection: a deadlock).
+ * @internal
+ */
+export function ambientTransaction(): ModelDatabase | undefined {
+  return ambient().getStore()
 }
 
 async function runCallbacks(callbacks: readonly CommitCallback[]): Promise<void> {
@@ -49,7 +69,7 @@ export async function atomic<R>(db: ModelDatabase, work: (tx: ModelDatabase) => 
   const pending: CommitCallback[] = []
   const result = await db.transaction(async (tx) => {
     queues().set(tx, pending)
-    return work(tx)
+    return ambient().run(tx, () => work(tx))
   })
   if (outer) outer.push(...pending)
   else await runCallbacks(pending)

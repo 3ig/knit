@@ -15,7 +15,7 @@ import {
 } from '../../../shared/resources'
 import { buildAdminWhere } from '../admin/filters'
 import { relationTargetKey } from '../admin/introspect'
-import { buildWhere, getModelMeta, policyApplies, policyContext, useModel, type ModelActor, type ModelService, type Row, type WhereInput } from '../models'
+import { buildScopeWhere, filterViewRule, getModelMeta, policyApplies, policyContext, useModel, type ModelActor, type ModelService, type Row, type WhereInput } from '../models'
 import { resourceInfo, type ResourceInfo } from './introspect'
 import { authorize, describePermissions, ResourcePermissionError, ResourceRequestError, ruleFor, ruleIsDynamic } from './permissions'
 import { findResourceForTable } from './registry'
@@ -43,13 +43,14 @@ function positiveInt(raw: string | undefined, name: string): number | undefined 
 /** The row filter from `scope(ctx)`, as SQL. */
 export async function resolveScope(ctx: ResourceContext): Promise<SQL | undefined> {
   const scope = ctx.resource.options.scope
-  const own = scope ? buildWhere(ctx.resource.table, await scope(ctx)) : undefined
+  // A scope (the resource's or the model policy's) treats an `undefined` value as "no rows", not "no filter".
+  const own = scope ? buildScopeWhere(ctx.resource.table, await scope(ctx)) : undefined
   // The model's row-level policy narrows every resource on the table: a resource can narrow
   // further (its own `scope`), never widen.
   const policy = getModelMeta(ctx.resource.table).policy
   const actor = resourceActor(ctx)
   const model = policyApplies(policy, actor) && policy.scope
-    ? buildWhere(ctx.resource.table as PgTable, await policy.scope(policyContext(actor)) as WhereInput<PgTable> | undefined)
+    ? buildScopeWhere(ctx.resource.table as PgTable, await policy.scope(policyContext(actor)) as WhereInput<PgTable> | undefined)
     : undefined
   return own && model ? and(own, model) : (own ?? model)
 }
@@ -143,8 +144,12 @@ export async function listResource(ctx: ResourceContext, query: ResourceQuery): 
       .offset((page - 1) * perPage),
   ])
   const count = Number(total)
+  // The model policy's `view` rule, row by row (the total follows the scopes alone).
+  const objects = useModel(table, { db: ctx.db, actor: resourceActor(ctx) })
+  const viewable: Row<PgTable>[] = []
+  for (const row of rows as Row<PgTable>[]) if (await objects.can('view', row)) viewable.push(row)
   return {
-    items: await serializeRows(ctx, rows as Row<PgTable>[]),
+    items: await serializeRows(ctx, viewable),
     total: count,
     page,
     perPage,
@@ -309,5 +314,8 @@ export async function resourceChoices(
     .where(and(await resolveScope(targetCtx), search.length ? or(...search) : undefined))
     .orderBy(asc(labelCol))
     .limit(limit)
-  return rows.map(r => ({ value: r.value as string | number, label: String(r.label ?? r.value) }))
+  // The target model policy's `view` rule, on the full stored rows.
+  const visible = await filterViewRule(targetResource.table, resourceActor(ctx), rows as Record<string, unknown>[], { rowKey: 'value', column: target.key },
+    values => ctx.db.select().from(targetResource.table).where(inArray(valueCol, values)) as Promise<Record<string, unknown>[]>)
+  return visible.map(r => ({ value: r['value'] as string | number, label: String(r['label'] ?? r['value']) }))
 }

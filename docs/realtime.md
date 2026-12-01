@@ -64,7 +64,12 @@ export const moderation = defineChannel('moderation', { authorize: 'blog.change_
 
 Subscribing to a name that matches no declared channel is denied. A denied request gets **401** when signed out and **403** when signed in. For SSE the whole request fails; on a WebSocket the server answers `{ type: 'error', channel, status, message }` and the socket stays open. A rule that throws denies. Banned users count as signed out.
 
-Rules run when the client subscribes. The session is read once per connection: signing out in another tab does not end an open stream, so for sensitive channels keep connections short or re-check in `filter`.
+Rules run when the client subscribes, and again while the connection is open. The server re-reads the session about once a minute (on the first heartbeat after 60 seconds) and, on a WebSocket, on every `subscribe`. Then it runs every channel's `authorize` rule again. When the user has signed out, been banned or lost the permission:
+
+- **SSE:** the server sends `event: close` with `{ reason }` and ends the stream. The client reconnects and gets the usual 401 or 403.
+- **WebSocket:** for each channel the rule now denies, the server sends `{ type: 'error', channel, status, message }` and then `{ type: 'unsubscribed', channel }`. The socket stays open for the channels that are still allowed.
+
+From that point nothing more is delivered on the dropped channels, including messages already waiting in the queue. If the session can't be read (for example, the database is briefly unreachable), the connection keeps its current session and the server tries again at the next check. A sign-out therefore takes effect within about a minute plus one heartbeat.
 
 **Filtering per subscriber.** `filter(message, ctx)` runs for every message and every subscriber. Return `true` to deliver, `false` to skip, or `{ event?, data? }` to deliver a modified message:
 
@@ -113,6 +118,14 @@ await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 
 With a [row-level policy](permissions.md) on the model, `broadcastModel` sends a row's events only to subscribers who may see that row (its `scope` and `view` rule), on top of the channel's `authorize` and `filter`. An update that takes a row out of a subscriber's view reaches them as `deleted` with only the primary key (`{ id }`), so the row disappears from their page. They get that only if they could see the row before, or if Knit can't tell (a scope written as SQL). The blog's comments work this way: unapproving a comment removes it for visitors, live, with no `filter` on the channel.
 
+This check applies to every delivery: live events, `Last-Event-ID` replays, and events from other instances through the `postgres` backend. Each model message carries a server-side marker (the table name and the primary key) that is removed before the message goes to a client. How the row is checked depends on where the message comes from:
+
+- **Published by this process, still in the replay history:** the row is checked in memory, from the copy kept with the message. A `{ field: value }` scope needs no query, and an SQL scope needs one. The copy is kept only for models that have a policy, and only while the message is in the history (or, when the history is off or the message never came back from Postgres, for one minute).
+- **Anything else** (an older replay, or another instance): the row is loaded from the database by primary key, as the subscriber, so its current `scope` and `view` apply. If it is visible, the event is delivered. A missing `updated` row arrives as `deleted` with only the id. A missing `created` row isn't sent. A `deleted` event always goes out with only the id, because the row can't be checked any more.
+- **A table this process doesn't know** (another instance runs code that calls `broadcastModel` for a table this one doesn't): if that model had a policy when the message was published, the message is not delivered.
+
+Subscribers with the same user and the same permissions share one check per message, so ten tabs of one user cost one query, not ten.
+
 `broadcastModel(table, options)` connects `postSave` / `postDelete` receivers that publish `created`, `updated` and `deleted`. Call it at the bottom of the layer's `server/database/schema.ts`, next to the other signal receivers, so that the server and `manage` processes both broadcast:
 
 ```ts
@@ -146,14 +159,18 @@ live.close()          // stop; live.open() starts again
 - **Reactive channels.** Pass a getter or ref. A falsy value or an empty list disconnects, and a change reconnects.
 - **Reconnects** with exponential backoff and jitter (1 s, 2 s, 4 s, … up to `maxBackoff`, 30 s by default). The browser's built-in `EventSource` retry is replaced so that backoff applies. After an SSE reconnect, the last event id is sent so missed events are replayed where possible.
 
-`useRealtimeModel(list, channels, options?)` keeps a list fresh. On `created` / `updated` / `deleted` it calls `list.refresh()` (debounced, 150 ms), and it refreshes once after any reconnect. The list re-reads through its own API (for example `useResource().list()`), so scoping and permissions apply exactly as on the first load.
+Pass `onResync` to hear when the server may have dropped events: after its Postgres connection comes back, events sent in the meantime are lost. Re-read what you show when it fires.
+
+`useRealtimeModel(list, channels, options?)` keeps a list fresh. On `created` / `updated` / `deleted` it calls `list.refresh()` (debounced, 150 ms). It also refreshes once after any reconnect and on every resync. The list re-reads through its own API (for example `useResource().list()`), so scoping and permissions apply exactly as on the first load.
 
 ### Wire protocol
 
 Use it from non-Vue clients.
 
-- **SSE:** `GET /api/_realtime/sse?channel=a&channel=b` (at most `NUXT_KNIT_REALTIME_MAX_CHANNELS`, 20 by default). The server first sends an `event: ready` with `{ channels, replayed }`, then sends each event as a default `message` event whose `data` is `{ channel, event, data, id }` and whose SSE `id` is the same id. `event: ping` arrives every `NUXT_KNIT_REALTIME_HEARTBEAT` seconds (25 by default).
-- **WebSocket:** connect to `/api/_realtime/ws`, then send `{ "type": "subscribe", "channel": "…" }` or `{ "type": "unsubscribe", "channel": "…" }`. The server pushes events as `{ channel, event, data, id }` (no `type` key) and control frames with a `type`: `subscribed`, `unsubscribed`, `error` (`{ channel?, status, message }`) and a periodic `ping`. A client may send `{ "type": "ping" }` and gets `pong`.
+- **SSE:** `GET /api/_realtime/sse?channel=a&channel=b` (at most `NUXT_KNIT_REALTIME_MAX_CHANNELS`, 20 by default). The server first sends an `event: ready` with `{ channels, replayed }`, then sends each event as a default `message` event whose `data` is `{ channel, event, data, id }` and whose SSE `id` is the same id. `event: ping` arrives every `NUXT_KNIT_REALTIME_HEARTBEAT` seconds (25 by default). `event: resync` means events may have been lost, so re-read your state. `event: close` (`{ reason }`) comes just before the server ends the stream, either because access was revoked or because the client fell too far behind.
+- **WebSocket:** connect to `/api/_realtime/ws`, then send `{ "type": "subscribe", "channel": "…" }` or `{ "type": "unsubscribe", "channel": "…" }`. The server pushes events as `{ channel, event, data, id }` (no `type` key) and control frames with a `type`: `subscribed`, `unsubscribed`, `error` (`{ channel?, status, message }`), `resync` and a periodic `ping`. **Answer every `ping` with `{ "type": "pong" }`.** Any frame from the client counts as a sign of life, and after about two and a half heartbeats without one the server closes the socket with code 4408. A client may send `{ "type": "ping" }` and gets `pong`.
+
+**Slow clients.** Each connection queues at most 1000 messages that are waiting to be filtered and sent. A client that falls further behind is disconnected so that it reconnects: an SSE stream gets `event: close` and ends (the reconnect then replays from `Last-Event-ID` where possible), and a WebSocket is closed with code 1013. A WebSocket is also closed when more than 64 times `NUXT_KNIT_REALTIME_MAX_PAYLOAD` bytes (4 MiB by default) sit unsent in its socket buffer.
 
 Types and parsers for both live in `@knit-framework/core/realtime/types`.
 
@@ -163,7 +180,8 @@ Each process keeps its most recent `NUXT_KNIT_REALTIME_HISTORY` messages (200 by
 
 - the id has already been dropped from the history,
 - the server restarted, or
-- the reconnect reached a different instance that never saw that id.
+- the reconnect reached a different instance that never saw that id, or
+- this instance's Postgres `LISTEN` connection was lost and restored in the meantime (the history has a gap, so it is cleared).
 
 In those cases, re-fetch the state, as `useRealtimeModel` does. Messages are never stored in the database, and WebSockets have no replay.
 
@@ -177,11 +195,12 @@ In those cases, re-fetch the state, as `useRealtimeModel` does. Messages are nev
 With `postgres`, each process opens one dedicated `LISTEN knit_realtime` connection (only once something subscribes) and a small pool (at most 2 connections) for `NOTIFY`. Every instance receives every message and delivers it to its own subscribers. Things to know:
 
 - **8000-byte NOTIFY limit.** Postgres rejects larger notification payloads, so Knit splits bigger messages into base64 chunks and reassembles them on the listening side (incomplete sets are dropped after 30 s). `maxPayload` caps the total size either way.
-- **At most once.** Notifications aren't persisted. A listener that is reconnecting (after a database restart or a network blip, retried with backoff) misses what was sent meanwhile. Clients recover through replay or a refetch.
+- **At most once.** Notifications aren't persisted. A listener that is reconnecting (after a database restart or a network blip, retried with backoff) misses what was sent meanwhile. When the connection comes back, every open connection on that instance gets a `resync` (SSE `event: resync`, WebSocket `{ type: 'resync' }`), and `useRealtimeModel` refreshes its list.
+- **Dead connections are noticed.** The `LISTEN` connection uses TCP keepalive and runs `SELECT 1` every 30 seconds. A probe that fails or takes longer than 10 seconds counts as a lost connection and starts a reconnect. If the first connection fails at startup, it is retried with the same backoff (500 ms, doubling, up to 30 s). There is no need to wait for the next subscriber.
 - **Poolers.** `LISTEN` needs a session-level connection. With PgBouncer in transaction mode, point `DATABASE_URL` for the app at a session-mode pool or straight at Postgres.
 - **PGlite** is single-process, so the `postgres` backend requires a real server and fails at startup without a `postgres://` `DATABASE_URL`.
 
-Open connections are cheap but not free: each SSE stream or socket holds a request, one listener per channel and a heartbeat timer. Plan for your peak number of concurrent tabs, and raise the process's file-descriptor limit if needed.
+Open connections are cheap but not free: each SSE stream or socket holds a request, one listener per channel, a heartbeat timer and a session check about once a minute (one session read plus each channel's `authorize` rule). Plan for your peak number of concurrent tabs, and raise the process's file-descriptor limit if needed.
 
 ## Behind a proxy
 
@@ -216,7 +235,7 @@ location /api/_realtime/ {
 
 - At most 20 channels per connection (`NUXT_KNIT_REALTIME_MAX_CHANNELS`) and 64 KiB per message (`NUXT_KNIT_REALTIME_MAX_PAYLOAD`).
 - Delivery is at most once and ordered per publisher. There are no acknowledgements or persistence. Treat events as hints to refresh, not as the source of truth.
-- Authorization happens at subscribe time, and the session is read once per connection.
+- Authorization happens at subscribe time and is re-checked about once a minute (and on every WebSocket `subscribe`), so a revoked session can keep receiving for up to that long.
 - WebSocket messages from the client are limited to subscribe, unsubscribe and ping.
 - Serverless and edge deployments that cannot hold connections open are not supported. Use a long-running Node server.
 

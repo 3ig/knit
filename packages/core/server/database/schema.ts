@@ -267,7 +267,7 @@ export const adminLogEntry = pgTable(
 export {
   /**
    * `knit_task`: the database task queue (one row per enqueued task run).
-   * @signature const knitTask: PgTable // knit_task: id, name, payload, status, attempts, maxAttempts, result, error, runAt, startedAt, finishedAt, lockedBy, createdAt, updatedAt
+   * @signature const knitTask: PgTable // knit_task: id, name, payload, status, attempts, maxAttempts, result, error, runAt, startedAt, finishedAt, lockedBy, lockedUntil, traceContext, createdAt, updatedAt
    */
   knitTask,
   /**

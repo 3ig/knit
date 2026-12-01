@@ -57,3 +57,26 @@ export function signInCspSources(config: KnitConfig): string {
     .flatMap(id => SOCIAL_PROVIDER_INFO[id].avatarHosts)
   return hosts.length ? `img-src ${[...new Set(hosts)].join(' ')}` : ''
 }
+
+/**
+ * BetterAuth's own admin routes (`/admin/set-role`, `/admin/impersonate-user`, …) are not served
+ * over HTTP: they would skip Knit's admin checks (two-factor for staff) and its history. Knit calls
+ * them server-side (`auth.api.*`) from the admin's actions. Only stopping an impersonation, which the
+ * impersonated session does from the site's banner, stays open.
+ */
+export function isRefusedAdminRoute(route: string): boolean {
+  return route.startsWith('/admin/') && route !== '/admin/stop-impersonating'
+}
+
+/**
+ * The client IP for rate limiting. Behind a trusted proxy, the address that proxy appended last to
+ * `X-Forwarded-For` (the rightmost entry): the leftmost entries come from the client and can be forged
+ * to get a fresh rate-limit bucket on every request.
+ */
+export function clientIp(forwardedFor: string | undefined, socketIp: string | undefined, trustProxy: boolean): string {
+  if (trustProxy && forwardedFor) {
+    const last = forwardedFor.split(',').map(part => part.trim()).filter(Boolean).at(-1)
+    if (last) return last
+  }
+  return socketIp ?? ''
+}

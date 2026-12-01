@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { SETUP_MIN_PASSWORD } from '../../../shared/setup'
-import { computeSetupState } from '../../lib/setup'
+import { computeSetupState, createFirstAdmin } from '../../lib/setup'
 
 const bodySchema = z.object({
   name: z.string().trim().min(1, 'Name is required.').max(120),
@@ -28,7 +28,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const { user } = await useServerAuth().api.createUser({ body: { ...parsed.data, role: 'admin', data: { emailVerified: true } } })
+  // Serialised and re-checked under a lock: concurrent requests create one admin between them.
+  const created = await createFirstAdmin(useDB(), () => useServerAuth().api.createUser({ body: { ...parsed.data, role: 'admin', data: { emailVerified: true } } }))
+  if (!created) throw createError({ statusCode: 403, statusMessage: 'Setup is not available (ready).' })
+  const { user } = created
   setResponseStatus(event, 201)
   return { id: user.id, email: user.email }
 })

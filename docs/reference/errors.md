@@ -197,7 +197,7 @@ function closestSetting(name: string): SettingSpec | undefined;
 
 `import { closestSetting } from '@knit-framework/core/config'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L602)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L610)
 
 ### ConfigProblem
 
@@ -223,7 +223,7 @@ interface ConfigProblem {
 | `message` | `string` |  | One line: what is wrong, what the setting does, and an example. |
 | `level` | `'error' | 'warning'` |  | `error` stops startup; `warning` is reported only. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L358)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L366)
 
 ### enabledSignInMethods
 
@@ -240,7 +240,7 @@ function enabledSignInMethods(config: KnitConfig): string[];
 | --- | --- | --- |
 | `config` | `KnitConfig` | Validated settings from `parseKnitConfig()` (or `useKnitConfig()`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L575)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L583)
 
 ### ENV_PREFIXES
 
@@ -252,7 +252,7 @@ const ENV_PREFIXES: readonly ["NUXT_KNIT_", "NUXT_BETTER_AUTH_", "NUXT_MAIL_"]
 
 `import { ENV_PREFIXES } from '@knit-framework/core/config'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L183)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L186)
 
 ### envName
 
@@ -276,7 +276,7 @@ function formatConfigProblems(problems: readonly ConfigProblem[]): string;
 
 `import { formatConfigProblems } from '@knit-framework/core/config'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L630)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L638)
 
 ### KnitConfig
 
@@ -338,6 +338,8 @@ interface KnitConfig {
             hstsIncludeSubdomains: boolean;
             hstsPreload: boolean;
             trustProxy: boolean;
+            maxBodySize: number;
+            maxBodySizeExempt: string[];
         };
         tasks: {
             backend: 'immediate' | 'database';
@@ -352,6 +354,7 @@ interface KnitConfig {
             base: string;
             url: string;
             ttl: number;
+            maxEntries: number;
         };
         realtime: {
             backend: 'memory' | 'postgres';
@@ -396,11 +399,11 @@ interface KnitConfig {
 | --- | --- | --- | --- |
 | `databaseUrl` | `string` |  | `DATABASE_URL`: the Postgres connection URL; empty means PGlite. |
 | `databaseDirectUrl` | `string` |  | `DATABASE_DIRECT_URL`: a direct (not pooled) connection for migrations and the realtime listener; empty means `databaseUrl`. |
-| `knit` | `{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string migrationsDir: string autoMigrate: Toggle allowSetup: Toggle log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }` |  | Knit's own settings (`NUXT_KNIT_*`): database, logging, security, tasks, cache, realtime, storage. |
+| `knit` | `{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string migrationsDir: string autoMigrate: Toggle allowSetup: Toggle log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean maxBodySize: number maxBodySizeExempt: string[] } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number, maxEntries: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }` |  | Knit's own settings (`NUXT_KNIT_*`): database, logging, security, tasks, cache, realtime, storage. |
 | `betterAuth` | `{ secret: string, url: string, appName: string, requireEmailVerification: boolean, rateLimit: boolean, trustProxy: boolean }` |  | Auth settings (`NUXT_BETTER_AUTH_*`). |
 | `mail` | `{ mailer: '' | 'console' | 'smtp' | 'memory', url: string, from: string }` |  | Email settings (`NUXT_MAIL_*`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L301)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L307)
 
 ### ParseConfigOptions
 
@@ -420,7 +423,7 @@ interface ParseConfigOptions {
 | `production` | `boolean` |  | Production rules apply (the auth secret is required). |
 | `env?` | `Readonly<Record<string, string | undefined>>` |  | The environment, for `DATABASE_URL` and unknown-variable warnings. Default: none. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L372)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L380)
 
 ### ParsedConfig
 
@@ -440,7 +443,7 @@ interface ParsedConfig {
 | `config` | `KnitConfig` |  | The checked, normalised settings (defaults in place of invalid values). |
 | `problems` | `ConfigProblem[]` |  | Everything wrong with the input; empty when the configuration is valid. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L380)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L388)
 
 ### parseKnitConfig
 
@@ -454,7 +457,7 @@ function parseKnitConfig(source: unknown, options: ParseConfigOptions): ParsedCo
 
 `import { parseKnitConfig } from '@knit-framework/core/config'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L519)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L527)
 
 ### runtimeConfigDefaults
 
@@ -466,7 +469,7 @@ function runtimeConfigDefaults();
 
 `import { runtimeConfigDefaults } from '@knit-framework/core/config'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L190)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L193)
 
 ### SETTING_GROUPS
 
@@ -547,7 +550,7 @@ const SETTINGS_BY_PATH: ReadonlyMap<string, SettingSpec>
 
 `import { SETTINGS_BY_PATH } from '@knit-framework/core/config'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L180)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L183)
 
 ### settingsMarkdown
 
@@ -561,7 +564,7 @@ function settingsMarkdown(): string;
 
 `import { settingsMarkdown } from '@knit-framework/core/config'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L653)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L662)
 
 ### SettingSpec
 
@@ -607,7 +610,7 @@ function unknownEnvProblems(env: Readonly<Record<string, string | undefined>>): 
 
 `import { unknownEnvProblems } from '@knit-framework/core/config'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L612)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L620)
 
 ### withSettingsTables
 
@@ -619,7 +622,7 @@ function withSettingsTables(markdown: string): string;
 
 `import { withSettingsTables } from '@knit-framework/core/config'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L670)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L679)
 
 ## See also
 

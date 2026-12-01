@@ -24,7 +24,14 @@ export const knitTask = pgTable(
     runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** The worker running the task (`host:pid:random`), while it is `running`. */
     lockedBy: text('locked_by'),
+    /**
+     * Lease: the running worker renews it while the task runs. Once it has passed, any worker's
+     * sweep treats the task as interrupted. `NULL` on rows claimed before Knit 0.7.1
+     * (`startedAt` + `staleAfter` applies to those).
+     */
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
     /** W3C trace context of the request that enqueued it, so the run joins that trace (OpenTelemetry). */
     traceContext: jsonb('trace_context').$type<Record<string, string>>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

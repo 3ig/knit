@@ -6,7 +6,7 @@ import { createSchemaFactory } from 'drizzle-zod'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import { ValidationError, type FieldIssue } from './errors'
-import type { ModelMeta } from './types'
+import type { ModelDatabase, ModelMeta } from './types'
 
 // Forms and JSON send ISO strings for timestamps; coerce them to Date for Drizzle.
 const { createInsertSchema, createUpdateSchema } = createSchemaFactory({ coerce: { date: true } })
@@ -74,13 +74,14 @@ export async function runFieldValidators(
   meta: ModelMeta<PgTable>,
   row: Record<string, unknown>,
   keys: Iterable<string>,
+  info?: { db: ModelDatabase },
 ): Promise<FieldIssue[]> {
-  const validators = (meta.validators ?? {}) as Record<string, readonly ((value: unknown, row: Record<string, unknown>) => unknown)[] | undefined>
+  const validators = (meta.validators ?? {}) as Record<string, readonly ((value: unknown, row: Record<string, unknown>, info: { db: ModelDatabase }) => unknown)[] | undefined>
   const issues: FieldIssue[] = []
   for (const key of keys) {
     for (const validate of validators[key] ?? []) {
       try {
-        const message = await validate(row[key], row)
+        const message = await validate(row[key], row, info as { db: ModelDatabase })
         if (typeof message === 'string' && message) issues.push({ path: key, message })
       }
       catch (error) {

@@ -16,7 +16,7 @@ function allRules<T extends PgTable>(...rules: PolicyRule<T>[]): (ctx: PolicyCon
 
 `import { allRules } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L108)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L109)
 
 ### atomic
 
@@ -39,7 +39,7 @@ await atomic(useDB(), async (tx) => {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L47)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L67)
 
 ### checkPolicyRule
 
@@ -51,7 +51,7 @@ async function checkPolicyRule<T extends PgTable>(rule: PolicyRule<T> | undefine
 
 `import { checkPolicyRule } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L78)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L79)
 
 ### CleanContext
 
@@ -73,7 +73,7 @@ interface CleanContext<T extends PgTable> {
 | `existing?` | `Row<T>` |  | The stored row, on update. |
 | `db` | `ModelDatabase` |  | The transaction the write runs in. Use it for any query `clean()` makes. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L92)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L94)
 
 ### columnsOf
 
@@ -97,7 +97,7 @@ type CommitCallback = () => void | Promise<void>;
 
 `import { CommitCallback } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L12)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L13)
 
 ### defineModelMeta
 
@@ -121,7 +121,7 @@ defineModelMeta(post, {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L43)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L44)
 
 ### DeleteArgs
 
@@ -143,7 +143,7 @@ interface DeleteArgs<T extends PgTable> {
 | `instance` | `Row<T>` |  | The row being deleted, as it was stored. |
 | `db` | `ModelDatabase` |  | The transaction the delete runs in. Use it for any query the receiver makes. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L162)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L164)
 
 ### DoesNotExistError
 
@@ -199,7 +199,9 @@ A field validator. Return an error message, or nothing when the
 value is valid. Throwing a `ValidationError` also works.
 
 ```ts
-type FieldValidator<T extends PgTable, K extends FieldKey<T>> = (value: Row<T>[K] | undefined, row: Partial<Row<T>>) => MaybePromise<string | undefined | void>;
+type FieldValidator<T extends PgTable, K extends FieldKey<T>> = (value: Row<T>[K] | undefined, row: Partial<Row<T>>, info: {
+    db: ModelDatabase;
+}) => MaybePromise<string | undefined | void>;
 ```
 
 `import { FieldValidator } from '@knit-framework/core/models'`
@@ -240,7 +242,7 @@ function getModelMeta<T extends PgTable>(table: T): ResolvedModelMeta<T>;
 
 `import { getModelMeta } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L49)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L54)
 
 ### inAtomicBlock
 
@@ -252,7 +254,7 @@ function inAtomicBlock(db: ModelDatabase): boolean;
 
 `import { inAtomicBlock } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L74)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L94)
 
 ### isRowOwner
 
@@ -270,7 +272,7 @@ function isRowOwner<T extends PgTable>(field: keyof Row<T> & string): (ctx: Poli
 defineModelMeta(posts, { policy: { change: isRowOwner('authorId') } })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L103)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L104)
 
 ### MaybePromise
 
@@ -305,7 +307,7 @@ interface ModelActor {
 | `user` | `{ id: string, [key: string]: unknown } | null` |  | The signed-in user, or `null` for an anonymous request. |
 | `access` | `AuthAccess` |  | Their effective access (superuser, staff, permissions). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L14)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L15)
 
 ### ModelDatabase
 
@@ -379,7 +381,7 @@ interface ModelMeta<T extends PgTable> {
 | `clean?` | `(row: Partial<Row<T>>, context: CleanContext<T>) => MaybePromise<Partial<NewRow<T>> | undefined | void>` |  | Model-wide validation, run after field validation on every create/update. On update, `row` is the stored row merged with the changes. Throw a `ValidationError` to reject, mutate `row` or return changes to normalise values. |
 | `policy?` | `ModelPolicy<T>` |  | Row-level permissions: which rows a user may see, change, delete or create. Respected by the admin, resources and realtime broadcasts, and by `useModel(table).as(actor)`. See docs/permissions.md. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L105)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L107)
 
 ### modelNameOf
 
@@ -419,7 +421,7 @@ interface ModelPolicy<T extends PgTable> {
 | `create?` | `PolicyRule<T>` |  | May the actor create a row with these values (`ctx.values`)? Failing it is a 403. |
 | `assignOwner?` | `keyof Row<T> & string` |  | On create by a signed-in actor (superusers included), set this field to their user id when it is empty: the author of a post, the owner of a document. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L46)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L47)
 
 ### ModelService
 
@@ -538,7 +540,7 @@ async function onCommit(db: ModelDatabase, callback: CommitCallback): Promise<vo
 
 `import { onCommit } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L67)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L87)
 
 ### OrderInput
 
@@ -624,7 +626,7 @@ function policyApplies(policy: ModelPolicy<PgTable> | undefined, actor: ModelAct
 
 `import { policyApplies } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L92)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L93)
 
 ### policyContext
 
@@ -639,7 +641,7 @@ function policyContext<T extends PgTable>(actor: ModelActor, extra: {
 
 `import { policyContext } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L68)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L69)
 
 ### PolicyContext
 
@@ -665,7 +667,7 @@ interface PolicyContext<T extends PgTable> {
 | `row?` | `Row<T>` |  | The row the rule is about (view, change, delete). |
 | `values?` | `Partial<NewRow<T>>` |  | The values about to be inserted (create). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L22)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L23)
 
 ### PolicyRule
 
@@ -678,7 +680,7 @@ type PolicyRule<T extends PgTable> = 'authenticated' | KnitPermissionInput | ((c
 
 `import { PolicyRule } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L39)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L40)
 
 ### PostSaveArgs
 
@@ -702,7 +704,7 @@ interface PostSaveArgs<T extends PgTable> {
 | `created` | `boolean` |  | `true` on create, `false` on update. |
 | `db` | `ModelDatabase` |  | The transaction the write runs in, still open. Use it for any query the receiver makes. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L150)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L152)
 
 ### PreSaveArgs
 
@@ -728,7 +730,7 @@ interface PreSaveArgs<T extends PgTable> {
 | `existing?` | `Row<T>` |  | The stored row, on update. |
 | `db` | `ModelDatabase` |  | The transaction the write runs in. Use it for any query the receiver makes. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L136)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L138)
 
 ### PrimaryKey
 
@@ -792,7 +794,7 @@ interface ResolvedModelMeta<T extends PgTable> extends ModelMeta<T> {
 | `verboseName` | `string` |  | Human-readable singular name. Default: the table name without its app prefix (`blog_post` -> `post`). |
 | `verboseNamePlural` | `string` |  | Human-readable plural name. Default: `verboseName + 's'`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L130)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L132)
 
 ### Row
 
@@ -817,7 +819,7 @@ function setModelDatabase(db: ModelDatabase | (() => ModelDatabase) | undefined)
 
 `import { setModelDatabase } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L59)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L64)
 
 ### SignalArgsMap
 
@@ -841,7 +843,7 @@ interface SignalArgsMap<T extends PgTable> {
 | `preDelete` | `DeleteArgs<T>` |  | Arguments of `preDelete` receivers. |
 | `postDelete` | `DeleteArgs<T>` |  | Arguments of `postDelete` receivers. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L172)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L174)
 
 ### SignalHandler
 
@@ -853,7 +855,7 @@ type SignalHandler<T extends PgTable, N extends SignalName> = (args: SignalArgsM
 
 `import { SignalHandler } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L187)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L189)
 
 ### SignalName
 
@@ -865,7 +867,7 @@ type SignalName = keyof SignalArgsMap<PgTable>;
 
 `import { SignalName } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L184)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L186)
 
 ### signals
 
@@ -934,7 +936,7 @@ await posts.update(post.id, { published: true })
 const page = await posts.paginate({ where: { published: true } }, { page: 1, perPage: 20 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L213)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L223)
 
 ### UseModelOptions
 

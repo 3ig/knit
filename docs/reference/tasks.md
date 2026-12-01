@@ -30,15 +30,28 @@ const info = await enqueue(wordCount, { postId: 1 })
 ### createScheduler
 
 Cron scheduler over the registered tasks. Runs missed while the process was down are skipped.
-Each due run is claimed first (`claim`, default: the database), so it is enqueued once in total.
+Each due run is claimed first, so it is enqueued once in total: by default in the database, in
+the same transaction as the enqueue; with a custom `claim`, by that function, before enqueueing.
 
 ```ts
-function createScheduler(start: Date = new Date(), claim: ScheduleClaim = databaseClaim): Scheduler;
+function createScheduler(start: Date = new Date(), claim?: ScheduleClaim): Scheduler;
 ```
 
 `import { createScheduler } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L52)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L89)
+
+### DEFAULT_LEASE_SECONDS
+
+How long a claimed task's lease lasts by default, in seconds (the worker renews it while the task runs).
+
+```ts
+const DEFAULT_LEASE_SECONDS: 120
+```
+
+`import { DEFAULT_LEASE_SECONDS } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L33)
 
 ### defineTask
 
@@ -108,7 +121,7 @@ info.result?.words // typed from the task; null until it has succeeded
 await enqueue(wordCount, { postId: post.id }, { runAt: new Date(Date.now() + 3_600_000), maxAttempts: 5 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L144)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L156)
 
 ### EnqueueArgs
 
@@ -133,7 +146,7 @@ type EnqueueArgs<P> = unknown extends P ? [
 
 `import { EnqueueArgs } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L111)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L123)
 
 ### EnqueueOptions
 
@@ -164,6 +177,7 @@ async function executeTask(task: AnyTask, payload: unknown, meta: {
     id: string | null;
     attempt: number;
     traceContext?: Record<string, string> | null | undefined;
+    signal?: AbortSignal | undefined;
 }): Promise<TaskOutcome>;
 ```
 
@@ -227,7 +241,7 @@ The `knit_task` table behind the `database` backend: one row per enqueued task, 
 payload, status, attempts, result and error.
 
 ```ts
-const knitTask: PgTableWithColumns<{ name: "knit_task"; schema: undefined; columns: { id: PgColumn<{ name: "id"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; name: PgColumn<{ name: "name"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; payload: PgColumn<{ name: "payload"; tableName: "knit_task"; dataType: "json"; columnType: "PgJsonb"; data: unknown; driverParam: unknown; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; status: PgColumn<{ name: "status"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: "pending" | "running" | "succeeded" | "failed"; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: ["pending", "running", "succeeded", "failed"]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; attempts: PgColumn<{ name: "attempts"; tableName: "knit_task"; dataType: "number"; columnType: "PgInteger"; data: number; driverParam: string | number; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; maxAttempts: PgColumn<{ name: "max_attempts"; tableName: "knit_task"; dataType: "number"; columnType: "PgInteger"; data: number; driverParam: string | number; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; result: PgColumn<{ name: "result"; tableName: "knit_task"; dataType: "json"; columnType: "PgJsonb"; data: unknown; driverParam: unknown; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; error: PgColumn<{ name: "error"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; runAt: PgColumn<{ name: "run_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; startedAt: PgColumn<{ name: "started_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; finishedAt: PgColumn<{ name: "finished_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; lockedBy: PgColumn<{ name: "locked_by"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; traceContext: PgColumn<{ name: "trace_context"; tableName: "knit_task"; dataType: "json"; columnType: "PgJsonb"; data: Record<string, string>; driverParam: unknown; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, { $type: Record<string, string>; }>; createdAt: PgColumn<{ name: "created_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; updatedAt: PgColumn<{ name: "updated_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; }; dialect: "pg"; }>
+const knitTask: PgTableWithColumns<{ name: "knit_task"; schema: undefined; columns: { id: PgColumn<{ name: "id"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; name: PgColumn<{ name: "name"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; payload: PgColumn<{ name: "payload"; tableName: "knit_task"; dataType: "json"; columnType: "PgJsonb"; data: unknown; driverParam: unknown; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; status: PgColumn<{ name: "status"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: "pending" | "running" | "succeeded" | "failed"; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: ["pending", "running", "succeeded", "failed"]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; attempts: PgColumn<{ name: "attempts"; tableName: "knit_task"; dataType: "number"; columnType: "PgInteger"; data: number; driverParam: string | number; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; maxAttempts: PgColumn<{ name: "max_attempts"; tableName: "knit_task"; dataType: "number"; columnType: "PgInteger"; data: number; driverParam: string | number; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; result: PgColumn<{ name: "result"; tableName: "knit_task"; dataType: "json"; columnType: "PgJsonb"; data: unknown; driverParam: unknown; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; error: PgColumn<{ name: "error"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; runAt: PgColumn<{ name: "run_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; startedAt: PgColumn<{ name: "started_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; finishedAt: PgColumn<{ name: "finished_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; lockedBy: PgColumn<{ name: "locked_by"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; lockedUntil: PgColumn<{ name: "locked_until"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; traceContext: PgColumn<{ name: "trace_context"; tableName: "knit_task"; dataType: "json"; columnType: "PgJsonb"; data: Record<string, string>; driverParam: unknown; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, { $type: Record<string, string>; }>; createdAt: PgColumn<{ name: "created_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; updatedAt: PgColumn<{ name: "updated_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; }; dialect: "pg"; }>
 ```
 
 `import { knitTask } from '@knit-framework/core/tasks'`
@@ -263,7 +277,7 @@ interface KnitTask<P = unknown, R = unknown, N extends string = string> {
 | `meta` | `{ name: string, description?: string | undefined }` |  | Name and description, in the shape Nitro expects. |
 | `run` | `(event: { payload?: Record<string, unknown>; }) => Promise<{ result: TaskResultInfo; }>` |  | Nitro's entry point: enqueues the task with `event.payload` and resolves with the outcome. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L74)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L86)
 
 ### KnitTaskName
 
@@ -311,7 +325,7 @@ type KnitTaskRow = typeof knitTask.$inferSelect;
 
 `import { KnitTaskRow } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L40)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L47)
 
 ### KnitTasks
 
@@ -336,7 +350,7 @@ const knitTaskSchedule: PgTableWithColumns<{ name: "knit_task_schedule"; schema:
 
 `import { knitTaskSchedule } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L46)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L53)
 
 ### listTasks
 
@@ -349,6 +363,32 @@ function listTasks(): AnyTask[];
 `import { listTasks } from '@knit-framework/core/tasks'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/registry.ts#L95)
+
+### processAlive
+
+Whether a process on this host still runs (`EPERM`: it runs, as another user).
+
+```ts
+function processAlive(pid: number): boolean;
+```
+
+`import { processAlive } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L222)
+
+### processWorkerId
+
+This process's worker id, `host:pid:random`: recorded in `locked_by` on claimed tasks and in
+`claimed_by` on scheduled runs. The random part tells a restarted process that got the same pid
+(pid 1 in a container) from the one that died.
+
+```ts
+const processWorkerId: string
+```
+
+`import { processWorkerId } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L31)
 
 ### QueueDatabase
 
@@ -372,18 +412,22 @@ async function queueStats(db: QueueDatabase): Promise<Record<TaskStatus, number>
 
 `import { queueStats } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L148)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L255)
 
 ### requeueInterruptedTasks
 
-Puts tasks interrupted by a dead worker back in the queue, and only those: tasks claimed by a
-process on this host that no longer runs (`alive` says so), and tasks that have been running since
-before `staleBefore` (their worker, on any host, is assumed gone). Safe to call from every
-instance at startup: a task another live instance is running stays where it is. Resolves with
-the number of tasks requeued.
+Releases tasks interrupted by a dead worker, and only those:
+- tasks whose lease (`locked_until`) has expired: their worker, on any host, stopped renewing it;
+- tasks claimed by a process on this host that no longer runs (`alive` says so), or by an earlier
+  process with this process's pid (after a container restart the new process often gets the same
+  pid, e.g. 1);
+- rows without a lease (claimed before Knit 0.7.1) running since before `staleBefore`.
 
-`pnpm manage worker` and the server call it on start; call it yourself only from a custom worker
-process.
+Each release counts as a failed attempt: the task goes back to `pending`, or becomes `failed`
+("Worker stopped while running (attempt N of M)") once it has used all its attempts. Safe to call
+from every instance at any time: a task a live worker holds stays where it is. Every worker
+(`runWorker`) calls it periodically; `pnpm manage worker` and the server also call it on start.
+Resolves with the number of tasks released (requeued or failed).
 
 ```ts
 async function requeueInterruptedTasks(db: QueueDatabase, options: {
@@ -398,14 +442,15 @@ async function requeueInterruptedTasks(db: QueueDatabase, options: {
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `db` | `QueueDatabase` |  |
-| `options` | `{ host: string; alive: (pid: number) => boolean; staleBefore: Date; }` | `host`: this machine's hostname; `alive(pid)`: whether a local process still runs; `staleBefore`: tasks started before this are requeued wherever they run. |
+| `options` | `{ host: string; alive: (pid: number) => boolean; staleBefore: Date; }` | `host`: this machine's hostname; `alive(pid)`: whether a local process still runs; `staleBefore`: rows without a lease started before this are released wherever they run. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L101)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L208)
 
 ### requeueRunningTasks
 
 Puts every running task (or those started before `startedBefore`) back in the queue, whoever runs
-them. Use only when no other worker can be running; startup code uses `requeueInterruptedTasks`.
+them, without counting the attempt. Use only when no other worker can be running; workers use
+`requeueInterruptedTasks`.
 
 ```ts
 async function requeueRunningTasks(db: QueueDatabase, startedBefore?: Date): Promise<number>;
@@ -413,7 +458,7 @@ async function requeueRunningTasks(db: QueueDatabase, startedBefore?: Date): Pro
 
 `import { requeueRunningTasks } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L129)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L236)
 
 ### runWorker
 
@@ -427,7 +472,7 @@ async function runWorker(options: WorkerOptions): Promise<WorkerStats>;
 
 `import { runWorker } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L170)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L250)
 
 ### ScheduleClaim
 
@@ -439,7 +484,7 @@ type ScheduleClaim = (name: string, runAt: Date) => Promise<boolean>;
 
 `import { ScheduleClaim } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L23)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L24)
 
 ### Scheduler
 
@@ -457,7 +502,7 @@ interface Scheduler {
 | --- | --- | --- | --- |
 | `tick` | `(now?: Date) => Promise<string[]>` |  | Enqueues every scheduled task with a run due in (lastTick, now]; returns their names. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L17)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L18)
 
 ### TASK_STATUSES
 
@@ -497,6 +542,7 @@ interface TaskContext {
     db: TaskDatabase;
     enqueue: <P>(task: string | KnitTask<P>, payload?: P, options?: EnqueueOptions) => Promise<TaskResultInfo>;
     log: (...args: unknown[]) => void;
+    signal: AbortSignal;
 }
 ```
 
@@ -511,6 +557,7 @@ interface TaskContext {
 | `db` | `TaskDatabase` |  | Project database. Works both in Nitro and in `manage worker`/`runtask`. |
 | `enqueue` | `<P>(task: string | KnitTask<P>, payload?: P, options?: EnqueueOptions) => Promise<TaskResultInfo>` |  | Enqueue follow-up tasks. |
 | `log` | `(...args: unknown[]) => void` |  | Prefixed logger. |
+| `signal` | `AbortSignal` |  | Aborted when the worker gives up on this run: the task's `timeout` passed, or the worker lost the task's lease. The run's result is ignored from then on; pass the signal to `fetch()` or check `signal.aborted` in long loops to stop early. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L36)
 
@@ -541,6 +588,7 @@ interface TaskDefinition<P = unknown, R = unknown, N extends string = string> {
     schedulePayload?: P;
     maxAttempts?: number;
     retryDelay?: number;
+    timeout?: number;
     run(payload: P, ctx: TaskContext): R | Promise<R>;
 }
 ```
@@ -556,9 +604,10 @@ interface TaskDefinition<P = unknown, R = unknown, N extends string = string> {
 | `schedulePayload?` | `P` |  | Payload passed to scheduled runs. |
 | `maxAttempts?` | `number` |  | Attempts before the task is marked failed (default `knit.tasks.maxAttempts`). |
 | `retryDelay?` | `number` |  | Base retry delay in seconds, doubled per attempt (default `knit.tasks.retryDelay`). |
+| `timeout?` | `number` |  | Seconds one attempt may run (database backend). When it passes, the worker records the attempt as failed ("Timed out after N s"), retries or fails the task as usual, aborts `ctx.signal` and ignores whatever the run returns later. JavaScript can't stop the run itself. Default: no limit. |
 | `run` | `(payload: P, ctx: TaskContext) => R | Promise<R>` |  | The work. Payload and return value must be JSON-serialisable. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L54)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L60)
 
 ### TaskOutcome
 
@@ -608,7 +657,7 @@ interface TaskResultInfo<R = unknown, N extends string = string> {
 | `error` | `string | null` |  | The last error (message and stack), or `null`. |
 | `runAt` | `Date` |  | When the task is (or was) due to run. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L90)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L102)
 
 ### TaskResultOf
 
@@ -620,7 +669,7 @@ type TaskResultOf<N extends string = KnitTaskName> = N extends unknown ? TaskRes
 
 `import { TaskResultOf } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L120)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L132)
 
 ### TaskRuntimeOptions
 
@@ -668,6 +717,10 @@ What `runWorker()` takes.
 interface WorkerOptions {
     db: QueueDatabase;
     workerId?: string;
+    leaseDuration?: number;
+    sweepInterval?: number;
+    staleAfter?: number;
+    unknownTaskGrace?: number;
     pollInterval?: number;
     concurrency?: number;
     schedule?: boolean;
@@ -683,7 +736,11 @@ interface WorkerOptions {
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | `db` | `QueueDatabase` |  | The database holding `knit_task`. |
-| `workerId?` | `string` | `'${hostname}:${pid}'` | Recorded in `locked_by` on claimed rows; requeueing after a crash relies on this format. |
+| `workerId?` | `string` | `'${hostname}:${pid}:${random}' ('processWorkerId')` | Recorded in `locked_by` on claimed rows; requeueing after a crash relies on this format. |
+| `leaseDuration?` | `number` | `120` | Lease on a claimed task, in seconds. The worker renews it every quarter of this while the task runs; when a worker dies, any other worker requeues its tasks once their lease has passed. |
+| `sweepInterval?` | `number` | `30` | How often (seconds) this worker looks for interrupted tasks (expired leases, dead local processes) and requeues them, counting the attempt. |
+| `staleAfter?` | `number` | `3600` | Rows claimed before Knit 0.7.1 have no lease: they count as interrupted once they have been running this many seconds (`knit.tasks.staleAfter`). |
+| `unknownTaskGrace?` | `number` | `3600` | A task name no layer defines is put back for a minute at a time (another worker, e.g. a newer version mid-deploy, may know it) and failed once it is this many seconds old. |
 | `pollInterval?` | `number` | `1000` | Poll interval in ms when the queue is empty (minimum 50). |
 | `concurrency?` | `number` | `1` | Parallel task slots. |
 | `schedule?` | `boolean` | `true` | Also run the cron scheduler. |
@@ -692,7 +749,7 @@ interface WorkerOptions {
 | `retryDelay?` | `number` |  | Base retry delay (seconds) for tasks that don't set their own. |
 | `log?` | `(...args: unknown[]) => void` |  | Receives one line per task run. Default: Knit's logger, scope `tasks`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L106)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L148)
 
 ### WorkerStats
 
@@ -711,10 +768,10 @@ interface WorkerStats {
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | `succeeded` | `number` |  | Tasks that succeeded. |
-| `failed` | `number` |  | Tasks that failed for good (no attempts left, or an unknown task name). |
+| `failed` | `number` |  | Tasks that failed for good (no attempts left, or an unknown task name past its grace period). |
 | `retried` | `number` |  | Failed attempts put back in the queue for a retry. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L143)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L209)
 
 ## See also
 

@@ -26,18 +26,18 @@ defineModelMeta(post, {
 
 | Option | What it decides | When it fails |
 | --- | --- | --- |
-| `scope` | Which rows the user may see at all: a filter like `{ teamId: user.teamId }`, or `undefined` for every row | The row is "not found" (404), and lists, counts and exports leave it out |
-| `view` | Whether the user may see one row, beyond the scope | "Not found" (404) |
-| `change` | Whether the user may change the row, checked against the stored row | 403 |
+| `scope` | Which rows the user may see at all: a filter like `{ teamId: user.teamId }`, or `undefined` for every row. A field whose value is `undefined` matches no row | The row is "not found" (404), and lists, counts and exports leave it out |
+| `view` | Whether the user may see one row, beyond the scope. Lists apply it to each page after the query, so totals and page sizes follow the scope: express list visibility as `scope` when you can | "Not found" (404) |
+| `change` | Whether the user may change the row: `ctx.row` is the stored row, `ctx.values` the incoming changes | 403 |
 | `delete` | Whether the user may delete the row | 403 |
 | `create` | Whether the user may create a row with these values (`ctx.values`) | 403 |
-| `assignOwner` | A field set to the user's id when a signed-in user creates a row and leaves it empty | |
+| `assignOwner` | A field set to the user's id when a signed-in user creates a row and leaves it empty. Setting it to someone else (on create or change) needs the `change` rule to pass for the new row | 403 |
 
 A rule is one of:
 
 - `'authenticated'`: any signed-in user;
 - a permission, `'blog.change_any_post'`;
-- a function of the context, `ctx => ctx.row?.status === 'draft'`; the context has `user`, `access`, `can(permission)`, and `row` (view, change, delete) or `values` (create);
+- a function of the context, `ctx => ctx.row?.status === 'draft'`; the context has `user`, `access`, `can(permission)`, `row` (view, change, delete) and `values` (create, and the incoming changes for change): `ctx => ctx.values?.status !== 'published'` refuses publishing;
 - a list: any one rule allows (`[isRowOwner('authorId'), 'blog.change_any_post']`).
 
 `isRowOwner(field)` and `allRules(...rules)` (every rule must allow) come from `@knit-framework/core/models`. A `scope` returns a filter (the same `{ field: value }` objects, SQL, or column callbacks as `useModel().find({ where })`):
@@ -52,7 +52,8 @@ policy: {
 
 - **It only narrows.** Model permissions still decide first: without `blog.change_post`, nobody changes posts, policy or not. The policy then decides which posts.
 - **Superusers bypass it.**
-- **Signed-out users** get rules with `user: null`. A `scope` applies to them too, which matters for public resources: a scope like `{ authorId: ctx.user?.id }` hides every row from visitors. When rows should stay public but changes be restricted, use `change` and `delete`, not `scope`.
+- **Signed-out users** get rules with `user: null`. A `scope` applies to them too, which matters for public resources: a scope like `{ authorId: ctx.user?.id }` hides every row from visitors (a field whose value is `undefined` matches nothing). When rows should stay public but changes be restricted, use `change` and `delete`, not `scope`.
+- **A write can't move a row out of reach.** After a create or a change, inside the same transaction, the row must still be in the user's scope and pass `view`: a user can't move a ticket into another team's scope. Handing a row to someone else through the `assignOwner` field needs the `change` rule to pass for the row as it would be, so an owner can't, and someone with `blog.change_any_post` can.
 - **Your own code is unrestricted unless it acts as someone.** Tasks, commands, seeds and plain `useModel(table)` calls see and change every row, as before; raw `useDB()` queries never apply a policy.
 
 ## Where it applies
@@ -64,13 +65,15 @@ policy: {
 | **Realtime** | `broadcastModel` sends a row's events only to subscribers who may see the row | | | | |
 | **`useModel(table).as(actor)`** | `find`, `count`, `exists`, `paginate` | `get`, `first` | `create` | `update` | `delete`, `bulkDelete` |
 
-In the admin, the list and the edit page show which rows a user may change or delete: the edit and delete buttons, inline editing and the form follow the policy, not just the model permission.
+In the admin, the list and the edit page show which rows a user may change or delete: the edit and delete buttons, inline editing and the form follow the policy, not just the model permission. Inline rows are saved through their own model, so they need that model's permissions (add, change, delete) and its policy applies to each row; a many-to-many selection may only name rows the user may see.
+
+Knit's own models carry policies too. **Users:** only superusers change or delete a superuser or give anyone the `admin` role, so staff who may change users can't make themselves superuser. **Log entries:** staff see entries for models they may view and that have no row-level policy for them; the entries of those show in each object's own history, which checks the row.
 
 A resource's own `scope` and permission rules still apply on top of the policy: a resource can narrow further, never widen.
 
 ### Realtime
 
-A model broadcast keeps the row in the server process for a minute, and each subscriber gets the event only if the row is in their scope and passes `view`. When an update takes the row out of a subscriber's view, they get `deleted` with only its primary key, so it disappears from their page. They get that only if they could see the row before, or if Knit can't tell (an SQL scope). A scope written as a `{ field: value }` object is checked in memory; an SQL scope is checked with a query (a `deleted` event, whose row is gone, then carries only the primary key). With the `postgres` realtime backend, an event published by *another* instance reaches subscribers with the channel's own `authorize` and `filter` only: keep sensitive fields out of payloads, or check them in `filter`.
+Each subscriber gets a model broadcast only if the row is in their scope and passes `view`. This applies to live events, `Last-Event-ID` replays and events from other instances (`postgres` backend). When an update takes the row out of a subscriber's view, they get `deleted` with only its primary key, so it disappears from their page. They get that only if they could see the row before, or if Knit can't tell (an SQL scope). The process that published the event keeps a copy of the row while the event is in its replay history and checks against it: a `{ field: value }` scope in memory, an SQL scope with a query. Without that copy (an older replay, or an event from another instance), Knit loads the row by primary key as the subscriber and checks its current state. A `deleted` event then carries only the primary key, and an event for a policy-governed table that this process doesn't know is not delivered. Subscribers with the same user and permissions share one check per event. A subscriber's session and the channel's `authorize` rule are re-checked about once a minute, so losing access also stops delivery. See [Realtime](realtime.md#broadcasting-model-writes).
 
 ## In your own code
 

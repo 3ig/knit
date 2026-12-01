@@ -19,7 +19,7 @@ function assertAdminPermission(info: IntrospectedModel, action: 'view' | 'add' |
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L48)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L53)
 
 ### useAdminDB
 
@@ -31,7 +31,7 @@ function useAdminDB(): AdminDatabase;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L110)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L115)
 
 ## auth
 
@@ -45,7 +45,7 @@ async function getAuthAccess(event: H3Event): Promise<AuthAccess>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L65)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L66)
 
 ### getAuthSession
 
@@ -57,7 +57,7 @@ async function getAuthSession(event: H3Event): Promise<AuthSession | null>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L55)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L56)
 
 ### hasPerm
 
@@ -81,7 +81,7 @@ if (await hasPerm(session, 'blog.change_post')) { … }
 if (await hasPerm(session, 'blog.change_post')) { … }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L156)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L157)
 
 ### hasPerms
 
@@ -93,7 +93,7 @@ async function hasPerms(target: PermissionTarget | null | undefined, perms: read
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L163)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L164)
 
 ### requireAdmin
 
@@ -105,7 +105,7 @@ async function requireAdmin(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L78)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L79)
 
 ### requireAdminAccess
 
@@ -119,7 +119,7 @@ async function requireAdminAccess(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L101)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L102)
 
 ### requireAdminPermission
 
@@ -131,7 +131,7 @@ async function requireAdminPermission(event: H3Event, perm: KnitPermissionInput 
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L141)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L142)
 
 ### requireAuth
 
@@ -143,7 +143,7 @@ async function requireAuth(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L70)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L71)
 
 ### requirePermission
 
@@ -183,7 +183,7 @@ export default defineEventHandler(async (event) => {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L131)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L132)
 
 ### requireStaff
 
@@ -195,7 +195,7 @@ async function requireStaff(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L90)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L91)
 
 ### requireSuperuser
 
@@ -207,7 +207,7 @@ function requireSuperuser(event: H3Event): Promise<AuthSession>
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L87)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L88)
 
 ### useServerAuth
 
@@ -426,7 +426,7 @@ defineModelMeta(post, {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L43)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L44)
 
 ### DoesNotExistError
 
@@ -454,7 +454,7 @@ function getModelMeta<T extends PgTable>(table: T): ResolvedModelMeta<T>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L49)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L54)
 
 ### MultipleObjectsReturnedError
 
@@ -517,7 +517,7 @@ export default defineEventHandler(async (event) => {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L49)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L50)
 
 ### signals
 
@@ -814,7 +814,7 @@ broadcastModel(comment, {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L62)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L81)
 
 ### defineChannel
 
@@ -838,7 +838,7 @@ export const inbox = defineChannel('inbox:{userId}', {
 export const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L107)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L146)
 
 ### getRealtimeSession
 
@@ -876,7 +876,7 @@ await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 await publish(`comments:post:${post.id}`, 'created', { id: comment.id })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L368)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L401)
 
 ### useRealtimeChannels
 

@@ -12,6 +12,9 @@ import { account, passkey, session, twoFactor, user, verification } from '../dat
 import { passwordResetEmail, verifyEmailEmail } from './mail/templates'
 import { resolveAccess } from './permissions'
 
+/** BetterAuth's provider callback routes (social providers and the generic OpenID Connect one). */
+const PROVIDER_CALLBACK = /^\/(?:callback|oauth2\/callback)\//
+
 /** Request header the Nitro auth route sets to the client IP (used by rate limiting). */
 export const CLIENT_IP_HEADER = 'x-knit-client-ip'
 
@@ -39,6 +42,12 @@ export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
   providers?: Partial<Record<SocialProviderId, { clientId: string, clientSecret: string }>>
   /** One generic OpenID Connect provider (id `oidc`), from its discovery document. */
   oidc?: { discoveryUrl: string, clientId: string, clientSecret?: string, label?: string } | null
+  /**
+   * `staff`: staff and superusers sign in with their password and an authenticator code, or a
+   * passkey. A provider (GitHub, Google, OIDC) sign-in never asks for the code, so it is refused for
+   * them. Default: `off` (no such restriction).
+   */
+  twoFactor?: 'off' | 'optional' | 'staff'
   /** Receives BetterAuth's log lines (default: BetterAuth's own console logger). */
   log?: (level: 'debug' | 'info' | 'warn' | 'error', message: string, ...args: unknown[]) => void
 }
@@ -117,6 +126,20 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
       },
     },
     advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
+    databaseHooks: {
+      session: {
+        create: {
+          // With two-factor required for staff, a provider sign-in (which never asks for the code)
+          // creates no session for staff: they sign in with their password and code, or a passkey.
+          // The callback then reports `?error=unable_to_create_session`.
+          async before(session, context) {
+            if (options.twoFactor !== 'staff' || !context?.path || !PROVIDER_CALLBACK.test(context.path)) return
+            const found = await context.context.internalAdapter.findUserById(session.userId) as { role?: string | null } | null
+            if (hasRole(found?.role ?? null, STAFF_ROLE) || hasRole(found?.role ?? null, ADMIN_ROLE)) return false
+          },
+        },
+      },
+    },
     plugins: [
       admin({ defaultRole: 'user', adminRoles: [ADMIN_ROLE] }),
       // Users without a password (provider or passkey sign-in only) may manage two-factor too.

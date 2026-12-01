@@ -17,8 +17,47 @@ import { broadcastAllowed } from './model'
 
 type MaybePromise<T> = T | Promise<T>
 
-/** A message as the broker passes it around (the same shape subscribers receive). */
-export type RealtimeMessage<T = unknown> = RealtimeEnvelope<T>
+/**
+ * Marks a `broadcastModel()` message, so any process that delivers it (a replay, another instance
+ * through the postgres backend) can apply the model's row-level policy. Server-side only: it is
+ * removed before a message is sent to a subscriber.
+ */
+export interface RealtimeModelMarker {
+  /** The table name (`getTableName`). */
+  table: string
+  /** The primary key's property name. */
+  key: string
+  /** The row's primary key value. */
+  id: string | number
+  /** Whether the model had a row-level policy when the message was published. */
+  policy: boolean
+}
+
+/**
+ * A message as the broker passes it around: what subscribers receive, plus `model` on
+ * `broadcastModel()` messages (never sent to subscribers).
+ */
+export type RealtimeMessage<T = unknown> = RealtimeEnvelope<T> & { model?: RealtimeModelMarker }
+
+/**
+ * Narrows a decoded `model` marker, or `undefined`.
+ * @internal
+ */
+export function parseModelMarker(value: unknown): RealtimeModelMarker | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { table, key, id, policy } = value as Record<string, unknown>
+  if (typeof table !== 'string' || typeof key !== 'string' || typeof policy !== 'boolean') return undefined
+  if (typeof id !== 'string' && typeof id !== 'number') return undefined
+  return { table, key, id, policy }
+}
+
+/** The message without server-side fields, as a subscriber receives it. */
+function toEnvelope(message: RealtimeMessage): RealtimeMessage {
+  if (!message.model) return message
+  const envelope = { ...message }
+  delete envelope.model
+  return envelope
+}
 
 /**
  * The request behind a subscription. For SSE it is the h3 event; for WebSocket subscriptions it
@@ -267,8 +306,9 @@ export async function filterForSubscriber(
 ): Promise<RealtimeMessage | null> {
   // A model broadcast reaches only subscribers the model's row-level policy lets see the row; a row
   // that left their view reaches them as `deleted` with only its primary key.
-  const allowed = await broadcastAllowed(message.id, ctx)
+  const allowed = await broadcastAllowed(message, ctx)
   if (!allowed) return null
+  message = toEnvelope(message)
   if (allowed !== true) message = { ...message, event: 'deleted', data: allowed.idOnly }
   const filter = definition.options.filter
   if (!filter) return message

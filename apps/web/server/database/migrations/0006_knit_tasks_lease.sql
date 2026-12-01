@@ -1,0 +1,1 @@
+ALTER TABLE "knit_task" ADD COLUMN "locked_until" timestamp with time zone;

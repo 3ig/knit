@@ -1,10 +1,11 @@
 import type { H3Event } from 'h3'
-import type { SQL } from 'drizzle-orm'
+import { and, getTableColumns, getTableName, inArray, type SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { AdminRow, AdminRowAccess, AdminValidationIssue } from '../../shared/admin'
-import { buildWhere, checkPolicyRule, getModelMeta, PermissionDeniedError, policyApplies, policyContext, useModel as createModelService, type ModelService, type WhereInput } from '../lib/models'
+import { buildScopeWhere, checkPolicyRule, filterViewRule, getModelMeta, PermissionDeniedError, policyApplies, policyContext, useModel as createModelService, type ModelService, type WhereInput } from '../lib/models'
 import {
   getAdminModel,
+  getAdminModels,
   logAdminEntries,
   type AdminActionUser,
   type AdminDatabase,
@@ -12,6 +13,10 @@ import {
   type RegisteredAdminModel,
 } from '../lib/admin'
 import { introspectModel, type IntrospectedModel } from '../lib/admin/introspect'
+import type { RelatedPlan } from '../lib/admin/related'
+import { adminModelAccess } from '../../shared/auth'
+import { effectiveAdminPermissions } from './permissions'
+import { getAuthAccess } from './auth'
 
 /** @internal A registered admin model and its introspection, for the admin API handlers. */
 export interface ResolvedAdminModel {
@@ -174,7 +179,7 @@ export async function adminScope(event: H3Event, table: PgTable): Promise<SQL | 
   const policy = getModelMeta(table).policy
   const actor = await requestActor(event)
   if (!policyApplies(policy, actor) || !policy.scope) return undefined
-  return buildWhere(table, await policy.scope(policyContext(actor)) as WhereInput<PgTable> | undefined)
+  return buildScopeWhere(table, await policy.scope(policyContext(actor)) as WhereInput<PgTable> | undefined)
 }
 
 /**
@@ -210,31 +215,42 @@ export async function assertAdminRowAllowed(event: H3Event, table: PgTable, prim
 }
 
 /**
- * @internal Checks inline child rows against the child model's own policy before `applyRelated` writes
- * them without `useModel`: changed and deleted children must pass `change`/`delete` (404 when the user
- * may not see them), new ones `create`; new children get `assignOwner` like any created row.
+ * @internal Before saving a parent's inline rows and many-to-many selections: inline rows need the
+ * child model's own permissions (add, change, delete, as on its own form), and a selection may only
+ * name target rows the user may see. Row-level policies are applied by the writes themselves.
  */
-export async function assertAdminInlinesAllowed(event: H3Event, inlines: readonly { inline: { table: PgTable, info: IntrospectedModel }, inserts: Record<string, unknown>[], updates: { pk: string | number }[], deleted: (string | number)[] }[]): Promise<void> {
-  const actor = await requestActor(event)
-  for (const { inline, inserts, updates, deleted } of inlines) {
-    const policy = getModelMeta(inline.table).policy
-    if (!policyApplies(policy, actor)) continue
-    const label = getModelMeta(inline.table).verboseName
-    const objects = createModelService(inline.table, { db: useDB(), actor })
-    const primaryKey = inline.info.meta.primaryKey
-    const ids = [...updates.map(u => u.pk), ...deleted]
-    const rows = ids.length ? await createModelService(inline.table, { db: useDB() }).find({ where: { [primaryKey]: ids } as WhereInput<PgTable> }) : []
-    const byId = new Map(rows.map(row => [String((row as Record<string, unknown>)[primaryKey]), row]))
-    const visible = ids.length ? new Set((await objects.find({ where: { [primaryKey]: ids } as WhereInput<PgTable> })).map(row => String((row as Record<string, unknown>)[primaryKey]))) : new Set<string>()
-    for (const [id, action] of [...updates.map(u => [u.pk, 'change'] as const), ...deleted.map(d => [d, 'delete'] as const)]) {
-      const row = byId.get(String(id))
-      if (!row) continue // gone already: applyRelated reports it
-      if (!visible.has(String(id)) || !(await objects.can('view', row))) throw createError({ statusCode: 404, statusMessage: `${label} not found` })
-      if (!(await objects.can(action, row))) throw new PermissionDeniedError(label, action)
-    }
-    for (const values of inserts) {
-      if (policy.assignOwner && actor.user && (values[policy.assignOwner] === undefined || values[policy.assignOwner] === null)) values[policy.assignOwner] = actor.user.id
-      if (!(await checkPolicyRule(policy.create, policyContext(actor, { values: values as never })))) throw new PermissionDeniedError(label, 'create')
-    }
+export async function assertAdminRelatedAllowed(event: H3Event, plan: RelatedPlan): Promise<void> {
+  const access = await getAuthAccess(event)
+  for (const { inline, inserts, updates, deleted } of plan.inlines) {
+    const registered = getAdminModels().find(model => model.table === inline.table)
+    const granted = registered ? effectiveAdminPermissions(access, registered) : adminModelAccess(access, getTableName(inline.table))
+    const label = inline.info.meta.labelPlural.toLowerCase()
+    if (inserts.length && !granted.add) throw createError({ statusCode: 403, statusMessage: `You may not add ${label}.` })
+    if (updates.length && !granted.change) throw createError({ statusCode: 403, statusMessage: `You may not change ${label}.` })
+    if (deleted.length && !granted.delete) throw createError({ statusCode: 403, statusMessage: `You may not delete ${label}.` })
   }
+  for (const { m2m, ids } of plan.manyToMany) {
+    if (!effectiveAdminPermissions(access, m2m.target).view) throw createError({ statusCode: 403, statusMessage: `You may not view ${m2m.meta.label.toLowerCase()}.` })
+    if (!ids.length) continue
+    const target = introspectModel(m2m.target)
+    const scope = await adminScope(event, m2m.target.table)
+    const where = scope ? and(inArray(target.primaryColumn, ids), scope) : inArray(target.primaryColumn, ids)
+    const found = await useDB().select({ id: target.primaryColumn }).from(m2m.target.table).where(where)
+    if (found.length !== ids.length) throw adminValidationError([{ path: `manyToMany.${m2m.meta.name}`, message: 'Contains an item that does not exist or that you may not see.' }])
+  }
+}
+
+/**
+ * @internal The rows of a list query the user may see under the model's `view` rule (the scope is
+ * already in the query). `rowKey`/`column`: the key the rows share with the table, by default its
+ * primary key. Counts and pages still follow the scope alone: prefer `scope` for list visibility.
+ */
+export async function adminViewableRows<R extends Record<string, unknown>>(event: H3Event, table: PgTable, rows: readonly R[], by?: { rowKey: string, column: string }): Promise<R[]> {
+  const key = by ?? (() => {
+    const pk = Object.entries(getTableColumns(table)).find(([, column]) => column.primary)?.[0] ?? 'id'
+    return { rowKey: pk, column: pk }
+  })()
+  const column = getTableColumns(table)[key.column]
+  if (!column) return [...rows]
+  return filterViewRule(table, await requestActor(event), rows, key, values => useDB().select().from(table).where(inArray(column, values)) as Promise<Record<string, unknown>[]>)
 }

@@ -201,7 +201,7 @@ Authenticator-app codes (TOTP) with backup codes. Users turn it on at `/accounts
 | --- | --- |
 | `off` | Nobody can turn it on. Users who enrolled earlier still get the code step, and can turn it off. |
 | `optional` (default) | Anyone may turn it on. |
-| `staff` | Staff and superusers must enrol before they use the admin. |
+| `staff` | Staff and superusers must enrol before they use the admin, and sign in with their password and code, or a passkey: a provider sign-in (which never asks for the code) is refused for them. |
 
 **Admin enforcement:** with `staff`, a staff user without two-factor who opens `/admin` is sent to `/accounts/security?enrol=1`, and every admin API request (`/api/_admin/**` and the users and groups screens, through `requireAdminAccess`) answers `403` with [`KNIT_E1908`](errors/KNIT_E1908.md). `pnpm manage check --deploy` recommends `staff` for production. An admin can turn off a user's two-factor with the **Reset two-factor** action on the user (recorded in its history), for a lost phone without backup codes.
 

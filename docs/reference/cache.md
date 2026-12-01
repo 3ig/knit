@@ -6,6 +6,54 @@ The cache behind `cached()` and `useCache()`. For concepts and examples, read th
 
 ## `@knit-framework/core/cache`
 
+### boundedMemoryDriver
+
+An in-memory unstorage driver with a size bound and TTL: entries written with `{ ttl }`
+(seconds) expire, expired entries are dropped on read and by a periodic sweep, and past
+`maxEntries` the least recently used entry is evicted.
+
+```ts
+function boundedMemoryDriver(options: BoundedMemoryOptions = {}): Driver;
+```
+
+`import { boundedMemoryDriver } from '@knit-framework/core/cache'`
+
+**Example**
+
+```ts
+const storage = createStorage({ driver: boundedMemoryDriver({ maxEntries: 1000 }) })
+```
+
+**Example**
+
+```ts
+const storage = createStorage({ driver: boundedMemoryDriver({ maxEntries: 1000 }) })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L82)
+
+### BoundedMemoryOptions
+
+Options for `boundedMemoryDriver()`.
+
+```ts
+interface BoundedMemoryOptions {
+    maxEntries?: number;
+    sweepInterval?: number;
+    now?: () => number;
+}
+```
+
+`import { BoundedMemoryOptions } from '@knit-framework/core/cache'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `maxEntries?` | `number` |  | Most entries kept; past it, the least recently used one is dropped. Default 10 000. |
+| `sweepInterval?` | `number` |  | How often expired entries are dropped, in ms (an unref'd timer); `0` turns the sweep off. Default 60 s. |
+| `now?` | `() => number` |  | Clock, for tests. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L52)
+
 ### CACHE_PREFIX
 
 Key prefix for entries written by `useCache()` / `cached()`.
@@ -16,7 +64,7 @@ const CACHE_PREFIX: "knit"
 
 `import { CACHE_PREFIX } from '@knit-framework/core/cache'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L57)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L214)
 
 ### CacheDriverName
 
@@ -28,7 +76,7 @@ type CacheDriverName = 'memory' | 'fs' | 'redis';
 
 `import { CacheDriverName } from '@knit-framework/core/cache'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L12)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L11)
 
 ### CacheSetOptions
 
@@ -46,7 +94,7 @@ interface CacheSetOptions {
 | --- | --- | --- | --- |
 | `ttl?` | `number` |  | Seconds until the entry expires; `0` means never. Default: the configured TTL. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L71)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L228)
 
 ### CacheSettings
 
@@ -58,6 +106,7 @@ interface CacheSettings {
     base: string;
     url: string;
     ttl: number;
+    maxEntries: number;
 }
 ```
 
@@ -69,12 +118,15 @@ interface CacheSettings {
 | `base` | `string` |  | fs directory. |
 | `url` | `string` |  | redis URL. |
 | `ttl` | `number` | `300` | Default TTL in seconds; `0` keeps values until they are deleted. |
+| `maxEntries` | `number` | `10000` | Most entries the `memory` driver keeps before dropping the least recently used. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L15)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L14)
 
 ### createCache
 
-A cache API over an unstorage instance. Concurrent misses for a key share one computation.
+A cache API over an unstorage instance. Concurrent misses for a key share one computation
+within this process; with a shared driver (redis, fs) and N server processes, a cold key may
+be computed up to N times.
 Inside the server, use `useCache()` or `cached()`, which wrap the project's cache.
 
 ```ts
@@ -108,19 +160,31 @@ const stats = await cache.getOrSet('blog:stats', () => computeStats(), { ttl: 30
 await cache.delete('blog:stats')
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L103)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L262)
 
 ### createCacheDriver
 
 Creates the unstorage driver for the configured backend.
 
 ```ts
-async function createCacheDriver(settings: Pick<CacheSettings, 'driver' | 'base' | 'url'>): Promise<Driver>;
+async function createCacheDriver(settings: Pick<CacheSettings, 'driver' | 'base' | 'url'> & Partial<Pick<CacheSettings, 'maxEntries'>>): Promise<Driver>;
 ```
 
 `import { createCacheDriver } from '@knit-framework/core/cache'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L41)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L198)
+
+### DEFAULT_CACHE_MAX_ENTRIES
+
+Default for `maxEntries`.
+
+```ts
+const DEFAULT_CACHE_MAX_ENTRIES: 10000
+```
+
+`import { DEFAULT_CACHE_MAX_ENTRIES } from '@knit-framework/core/cache'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L37)
 
 ### KnitCache
 
@@ -148,7 +212,7 @@ interface KnitCache {
 | `clear` | `() => Promise<void>` |  | Removes every `useCache()` entry (Nitro's own cache entries are left alone). |
 | `getOrSet` | `<T>(key: string, compute: () => T | Promise<T>, options?: CacheSetOptions) => Promise<T>` |  | Returns the cached value, or computes, stores and returns it. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L77)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L234)
 
 ### openCacheStorage
 
@@ -160,7 +224,20 @@ async function openCacheStorage(settings: Pick<CacheSettings, 'driver' | 'base' 
 
 `import { openCacheStorage } from '@knit-framework/core/cache'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L164)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L323)
+
+### sweepExpiredEntries
+
+Deletes the expired `useCache()` entries (key prefix `knit:`) a driver holds, reading the expiry
+from each entry's envelope. Drivers without TTL support (fs) never expire unread keys on their own.
+
+```ts
+async function sweepExpiredEntries(driver: Driver, now: number = Date.now()): Promise<number>;
+```
+
+`import { sweepExpiredEntries } from '@knit-framework/core/cache'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L152)
 
 ## See also
 

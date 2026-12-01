@@ -48,7 +48,8 @@ describe('prompting without a terminal', () => {
   })
 })
 
-describe('commands that prompt, run without a terminal', () => {
+// Each test starts the CLI as its own process; a busy CI machine needs more than the default 5 s.
+describe('commands that prompt, run without a terminal', { timeout: 30_000 }, () => {
   const bin = fileURLToPath(new URL('../../bin/knit.mjs', import.meta.url))
   const knit = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' })
 

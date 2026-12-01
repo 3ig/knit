@@ -22,8 +22,16 @@ export {
   type ChannelRule,
   type ChannelVerdict,
   type RealtimeMessage,
+  type RealtimeModelMarker,
   type ResolvedChannel,
 } from './channels'
+export {
+  DEFAULT_MAX_QUEUE,
+  DEFAULT_REVALIDATE_MS,
+  RealtimeConnection,
+  type RealtimeConnectionOptions,
+  type RevokedChannel,
+} from './connection'
 export { compileChannelPattern, ChannelPatternError, type ChannelPattern } from './patterns'
 export {
   closeRealtime,

@@ -178,4 +178,69 @@ describe('row-level policy (example blog posts)', () => {
       expect((await vera.patch(`/api/r/comments/${pendingId}`, { body: 'Not mine' })).status).toBe(404)
     })
   })
+
+  describe('admin security fixes', () => {
+    let support: TestClient
+    let catEditor: TestClient
+    let logReader: TestClient
+
+    async function staffWith(name: string, email: string, permissions: string[]): Promise<TestClient> {
+      const client = createTestClient(base)
+      expect((await client.post('/api/auth/sign-up/email', { name, email, password: 'editor-password-1' })).status).toBe(200)
+      const [found] = (await admin.get<{ id: string }[]>(`/api/_knit/auth/users?q=${email}`)).data
+      const perms = (await admin.get<{ id: number, perm: string }[]>('/api/_knit/auth/permissions')).data
+      const group = await admin.post<{ id: number }>('/api/_knit/auth/groups', { name: `${name}'s group` })
+      await admin.put(`/api/_knit/auth/groups/${group.data.id}`, { permissionIds: perms.filter(p => permissions.includes(p.perm)).map(p => p.id) })
+      await admin.put(`/api/_knit/auth/users/${found!.id}`, { staff: true, groupIds: [group.data.id] })
+      await client.signIn(email, 'editor-password-1')
+      return client
+    }
+    const userId = async (email: string): Promise<string> => (await admin.get<{ id: string }[]>(`/api/_knit/auth/users?q=${email}`)).data[0]!.id
+
+    beforeAll(async () => {
+      support = await staffWith('Sue', 'sue@example.com', ['auth.view_user', 'auth.change_user'])
+      catEditor = await staffWith('Cat', 'cat@example.com', ['blog.view_category', 'blog.change_category'])
+      logReader = await staffWith('Lou', 'lou@example.com', ['admin.view_log_entry', 'blog.view_category'])
+    })
+
+    it('keeps staff who may change users from making anyone a superuser or touching one', async () => {
+      const sue = await userId('sue@example.com')
+      const root = await userId(ADMIN.email)
+      const bobId = await userId('bob@example.com')
+      expect((await support.patch(`/api/_admin/users/${sue}`, { role: 'admin' })).status).toBe(403)
+      expect((await support.patch(`/api/_admin/users/${bobId}`, { role: 'staff,admin' })).status).toBe(403)
+      expect((await support.patch(`/api/_admin/users/${root}`, { name: 'Not root' })).status).toBe(403)
+      expect((await support.post(`/api/_admin/users/${root}/_object_actions/revoke-sessions`, { input: {} })).status).toBe(403)
+      // Ordinary users stay editable.
+      expect((await support.patch(`/api/_admin/users/${bobId}`, { name: 'Bobby' })).status).toBe(200)
+      const list = await support.get<{ access?: Record<string, { change: boolean }> }>('/api/_admin/users')
+      expect(list.data.access?.[root]?.change).toBe(false)
+    })
+
+    it('needs the child model\'s own permissions to save inline rows', async () => {
+      const category = await admin.post<{ id: number }>('/api/_admin/blog_category', { name: 'Inline test', slug: 'inline-test' })
+      const meta = await admin.get<{ inlines: { name: string }[] }>('/api/_admin/blog_category/_meta')
+      const inline = meta.data.inlines[0]!.name
+      const payload = { inlines: { [inline]: { rows: [{ values: { title: 'Sneaky post', slug: 'sneaky-post' } }], deleted: [] } } }
+      expect((await catEditor.put(`/api/_admin/blog_category/${category.data.id}/_related`, payload)).status).toBe(403)
+      // With the permission, the row is written through the post model (its validators run).
+      const short = { inlines: { [inline]: { rows: [{ values: { title: 'x', slug: 'short-title' } }], deleted: [] } } }
+      const refused = await admin.put<{ data?: { issues?: { path: string }[] } }>(`/api/_admin/blog_category/${category.data.id}/_related`, short)
+      expect(refused.status).toBe(422)
+      expect(JSON.stringify(refused.data)).toContain(`inlines.${inline}.0.title`)
+    })
+
+    it('shows log entries only for models the reader may view and that have no row-level policy for them', async () => {
+      const res = await logReader.get<{ items: { model: string }[] }>('/api/_admin/log-entries?perPage=200')
+      expect(res.status, JSON.stringify(res.data)).toBe(200)
+      const entries = res.data.items
+      expect(entries.length).toBeGreaterThan(0)
+      expect(entries.every(e => e.model === 'blog_category')).toBe(true)
+      expect((await admin.get<{ items: { model: string }[] }>('/api/_admin/log-entries?perPage=200')).data.items.some(e => e.model === 'users')).toBe(true)
+    })
+
+    it('does not serve BetterAuth\'s admin routes over HTTP', async () => {
+      expect((await admin.post('/api/auth/admin/set-role', { userId: await userId('bob@example.com'), role: 'admin' })).status).toBe(404)
+    })
+  })
 })

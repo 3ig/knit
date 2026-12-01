@@ -30,6 +30,7 @@ export function useServerAuth(): ServerAuth {
       trustedOrigins: trustedRequestOrigins(),
       providers: config.knit.auth.providers,
       oidc: config.knit.auth.oidc,
+      twoFactor: config.knit.auth.twoFactor,
       siteName: config.betterAuth.appName,
       requireEmailVerification: config.betterAuth.requireEmailVerification,
       rateLimit: config.betterAuth.rateLimit,

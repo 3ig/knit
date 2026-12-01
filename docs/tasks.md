@@ -47,6 +47,41 @@ Task files run inside Nitro and inside the CLI. Use `ctx.db`, which is typed wit
 
 With the database backend, the running server processes the queue itself (`NUXT_KNIT_TASKS_SERVER_WORKER=always`), because PGlite is single-process. When the server is stopped, run `pnpm manage worker [--concurrency 2] [--burst] [--no-schedule]`. Ctrl+C stops it gracefully: running tasks finish first. Scheduled tasks are enqueued by Nitro's `scheduledTasks` while the server runs, and by the worker otherwise. Each process runs the schedule, and each due run is first claimed in `knit_task_schedule` (task name + due time), so with several server instances, or a server plus `manage worker`, a scheduled task still runs once. `pnpm manage runtask <name> --payload '{"postId":1}'` runs a task right away. Add `--enqueue` to queue it instead, or omit the name to list all tasks.
 
+## Crashes, leases and timeouts
+
+With the database backend, a worker that claims a task takes a **lease** on it: `knit_task.locked_until`, two minutes ahead. While the task runs, the worker renews the lease every 30 seconds. `locked_by` records which worker holds it, as `host:pid:random`. The random part changes every time a process starts, so a restarted container whose process got the same pid (often 1) is not mistaken for the one that died.
+
+Every worker (the in-server worker and `pnpm manage worker`) looks for interrupted tasks when it starts and every 30 seconds after that. A running task counts as interrupted when:
+
+- its lease has passed, because its worker stopped renewing it (the process crashed, the machine went away, or the event loop was blocked for two minutes);
+- its worker ran on this host and that process no longer exists, or it was an earlier process with this process's pid;
+- it was claimed before Knit 0.7.1 (no lease) and has been running longer than `NUXT_KNIT_TASKS_STALE_AFTER` (default one hour).
+
+An interrupted run counts as a failed attempt. The task goes back to `pending` and runs again right away, or, if it has used all of its `maxAttempts`, it becomes `failed` with the error `Worker stopped while running (attempt 3 of 3)`. A task that crashes its process every time therefore stops after `maxAttempts` runs instead of taking down one worker after another.
+
+A worker that lost its lease can no longer write the task's outcome. If it finishes after another worker took the task over, it logs `result discarded` and leaves the row alone, so a task is never marked succeeded twice. Your task can still have run twice, so write tasks that are safe to repeat (for example, check whether the email was already sent).
+
+Give a task a `timeout` (seconds) when it might hang:
+
+```ts
+export const syncFeed = defineTask({
+  name: 'blog.sync-feed',
+  timeout: 300,                        // one attempt may take 5 minutes
+  async run(payload: { url: string }, ctx) {
+    const res = await fetch(payload.url, { signal: ctx.signal })   // stops when the attempt is given up
+    // …
+  },
+})
+```
+
+When the timeout passes, the worker records the attempt as failed (`Timed out after 300 s (attempt 1 of 3)`), retries or fails the task as for any other error, and moves on. JavaScript can't stop a running function, so the run keeps going in the background, but its result is ignored. `ctx.signal` is aborted at that moment (and when the worker loses the lease): pass it to `fetch()` or check `ctx.signal.aborted` in long loops to stop early. Without `timeout`, an attempt may run as long as it needs, as long as its worker is alive.
+
+### Rolling deploys
+
+During a deploy, old and new versions of the app run side by side and share the queue. If a worker picks up a task its version doesn't define (the new version added it, or the old one removed it), it puts the task back for a minute without using an attempt, so a worker that knows it can take it. A task that no worker has recognised an hour after it was enqueued fails with `Unknown task "blog.new-task": … Gave up 60 minutes after it was enqueued`. Deploy the code that defines it, then retry it from the admin (Tasks, **Retry selected**).
+
+Scheduled runs are claimed and enqueued in one transaction, so if the enqueue fails, the claim is rolled back and the run isn't silently lost. Only a missing `knit_task_schedule` table (migrations not applied yet) makes every process enqueue scheduled tasks on its own, with a warning; any other database error skips that run and logs it.
+
 ## Typed tasks
 
 `defineTask` records the task's name, payload and result, so enqueueing by name is checked:
@@ -83,7 +118,7 @@ With `--json`, a failed task exits with code 1. `runtask` opens the database its
   pnpm manage dbshell -c "select id, name, status, attempts, error, finished_at from knit_task order by created_at desc limit 10"
   ```
 
-  `status` is `pending`, `running`, `succeeded` or `failed`. A row stuck in `pending` means no worker is running: check `NUXT_KNIT_TASKS_SERVER_WORKER`, or start `pnpm manage worker --burst` to process the queue and exit.
+  `status` is `pending`, `running`, `succeeded` or `failed`. A row in `running` whose `locked_until` is in the past belongs to a worker that died; the next worker sweep (within 30 seconds) requeues or fails it. A row stuck in `pending` means no worker is running: check `NUXT_KNIT_TASKS_SERVER_WORKER`, or start `pnpm manage worker --burst` to process the queue and exit.
 
 ## Test a task
 

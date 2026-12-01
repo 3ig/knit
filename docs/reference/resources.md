@@ -93,7 +93,7 @@ async function createResource(ctx: ResourceContext, body: unknown): Promise<Seri
 
 `import { createResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L200)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L205)
 
 ### defaultRule
 
@@ -160,7 +160,7 @@ async function deleteResource(ctx: ResourceContext, rawId: string): Promise<void
 
 `import { deleteResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L223)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L228)
 
 ### describePermissions
 
@@ -323,7 +323,7 @@ async function listResource(ctx: ResourceContext, query: ResourceQuery): Promise
 
 `import { listResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L131)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L132)
 
 ### OpenApiDocument
 
@@ -402,7 +402,7 @@ function parseResourceId(info: ResourceInfo, raw: string): string | number;
 
 `import { parseResourceId } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L96)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L97)
 
 ### registerResource
 
@@ -464,7 +464,7 @@ async function resourceChoices(ctx: ResourceContext, field: string, query: Resou
 
 `import { resourceChoices } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L278)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L283)
 
 ### ResourceContext
 
@@ -557,7 +557,7 @@ function resourceFilterWhere(info: ResourceInfo, query: ResourceQuery): SQL | un
 
 `import { resourceFilterWhere } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L68)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L69)
 
 ### ResourceLevel
 
@@ -642,7 +642,7 @@ function resourceOrderBy(info: ResourceInfo, sort: string | undefined): SQL[];
 
 `import { resourceOrderBy } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L77)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L78)
 
 ### ResourcePermissionError
 
@@ -725,7 +725,7 @@ async function resourceSchema(ctx: ResourceContext, prefix: string): Promise<Res
 
 `import { resourceSchema } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L243)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L248)
 
 ### ResourceUser
 
@@ -749,7 +749,7 @@ async function retrieveResource(ctx: ResourceContext, rawId: string): Promise<Se
 
 `import { retrieveResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L182)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L187)
 
 ### ruleFor
 
@@ -797,7 +797,7 @@ async function serializeRows(ctx: ResourceContext, rows: Row<PgTable>[]): Promis
 
 `import { serializeRows } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L111)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L112)
 
 ### updateResource
 
@@ -809,7 +809,7 @@ async function updateResource(ctx: ResourceContext, rawId: string, body: unknown
 
 `import { updateResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L211)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L216)
 
 ## `@knit-framework/core/resources/types`
 

@@ -12,6 +12,7 @@
  * commits, never for a rolled-back write. Raw `useDB()` writes do not fire signals, so they do not
  * broadcast either.
  */
+import { getTableName } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import type { KnitChannelInput } from '../../../shared/knit-types'
 import { MODEL_EVENTS, type ModelEvent } from '../../../shared/realtime'
@@ -19,6 +20,24 @@ import { getLogger } from '../logger'
 import { getModelMeta, onCommit, policyApplies, policyContext, primaryKeyOf, signals, useModel, type ModelActor, type ModelDatabase, type Row, type WhereInput } from '../models'
 import type { AuthAccess } from '../../../shared/auth'
 import { localMessageContext, publishWithContext } from './broker'
+import type { RealtimeMessage, RealtimeModelMarker } from './channels'
+
+// Tables that broadcast, by name, so a process that receives a model message it did not publish
+// (a replay, another instance) can find the table and its policy. Every process that loads the
+// layer's schema file registers the same tables.
+const TABLES_KEY = Symbol.for('knit.realtime.tables')
+function broadcastTables(): Map<string, PgTable> {
+  const g = globalThis as typeof globalThis & { [TABLES_KEY]?: Map<string, PgTable> }
+  return (g[TABLES_KEY] ??= new Map())
+}
+
+/**
+ * The table a model message names, if `broadcastModel()` was called for it in this process.
+ * @internal
+ */
+export function broadcastTable(name: string): PgTable | undefined {
+  return broadcastTables().get(name)
+}
 
 type MaybePromise<T> = T | Promise<T>
 
@@ -66,17 +85,25 @@ export function broadcastModel<T extends PgTable, const C extends string>(table:
   // tells a subscriber who could see the old row, and not the new one, that it is gone.
   const before = new WeakMap<object, Map<unknown, Row<T>>>()
   const { key } = primaryKeyOf(table)
+  const tableName = getTableName(table)
+  broadcastTables().set(tableName, table)
 
   const broadcast = async (row: Row<T>, event: ModelEvent, db: ModelDatabase, previous?: Row<T>): Promise<void> => {
     if (!events.has(event)) return
     const channels = channelsOf(options.channel(row, event))
     if (!channels.length) return
     const data = options.serialize ? await options.serialize(row, { event, db }) : row
+    const id = (row as Record<string, unknown>)[key]
+    const policy = Boolean(getModelMeta(table).policy)
+    // The marker tells every process that delivers the message which row it is about.
+    const marker: RealtimeModelMarker = { table: tableName, key, id: typeof id === 'number' ? id : String(id), policy }
+    // The row stays in this process, so delivery can apply the policy without a query; only kept
+    // when there is a policy to apply.
+    const local: BroadcastContext | undefined = policy ? { table, row, event, ...(previous ? { previous } : {}) } : undefined
     await onCommit(db, async () => {
       for (const channel of channels) {
         try {
-          // The row stays in this process, so delivery can apply the model's row-level policy.
-          await publishWithContext(channel, event, data, { table, row, event, ...(previous ? { previous } : {}) })
+          await publishWithContext(channel, event, data, local, marker)
         }
         catch (error) {
           getLogger('realtime').withError(error).error(`Could not broadcast ${event} on "${channel}"`)
@@ -121,7 +148,8 @@ function matchesInMemory(row: Record<string, unknown>, where: unknown): boolean 
   if (where === undefined) return true
   if (!where || typeof where !== 'object' || Array.isArray(where) || 'getSQL' in (where as object) || typeof where === 'function') return undefined
   for (const [key, expected] of Object.entries(where as Record<string, unknown>)) {
-    if (expected === undefined) continue
+    // A scope field without a value (`{ authorId: ctx.user?.id }` for a visitor) matches nothing.
+    if (expected === undefined) return false
     const actual = row[key]
     if (expected === null ? actual !== null && actual !== undefined : Array.isArray(expected) ? !expected.includes(actual) : actual !== expected) return false
   }
@@ -137,20 +165,73 @@ async function visibleInMemory(policy: NonNullable<ReturnType<typeof getModelMet
   return useModel(table, { actor }).can('view', row as Row<PgTable>)
 }
 
+/** Identifies a subscriber for memoizing: the same user with the same access gets the same answer. */
+function actorKey(actor: ModelActor): string {
+  const { access } = actor
+  return `${actor.user?.id ?? ''}|${access.isSuperuser ? 1 : 0}${access.isStaff ? 1 : 0}|${[...access.permissions].sort().join(',')}`
+}
+
+type BroadcastVerdict = boolean | { idOnly: Record<string, unknown> }
+
+// Per message object, the verdict per subscriber identity: N connections of one user with the same
+// permissions cost one check. Kept as long as the message is (history, delivery queues).
+const verdicts = new WeakMap<RealtimeMessage, Map<string, Promise<BroadcastVerdict>>>()
+
 /**
  * Whether a subscriber may receive a model broadcast under the model's row-level policy: the row
  * must be in their `scope` and pass `view`. Returns `{ idOnly }` (the primary key) when the subscriber should hear
  * that the row is gone from their view, but nothing more: an update that took the row out of their
  * view (they could see it before), or a row that left when Knit can't tell whether they could see
- * it (an SQL scope, for which the old row can't be checked). Messages without a row in this process
- * (published by another instance through the postgres backend) are not filtered here.
+ * it (an SQL scope, for which the old row can't be checked; a deleted row without its context).
+ *
+ * The row published in this process is checked in memory. A model message without it (a replay
+ * after the context was dropped, or a message from another instance through the postgres backend)
+ * is checked against the database by primary key. A model message for a table this process does
+ * not know is denied when it was published under a policy. Plain `publish()` messages are not
+ * filtered here. Pass the message (or, for a message published here, its id).
  * @internal
  */
-export async function broadcastAllowed(messageId: string, subscriber: { user: { id: string } | null, access: AuthAccess }): Promise<boolean | { idOnly: Record<string, unknown> }> {
-  const local = localMessageContext(messageId) as BroadcastContext | undefined
-  if (!local) return true
-  const policy = getModelMeta(local.table).policy
+export async function broadcastAllowed(message: RealtimeMessage | string, subscriber: { user: { id: string } | null, access: AuthAccess }): Promise<BroadcastVerdict> {
   const actor: ModelActor = { user: subscriber.user as ModelActor['user'], access: subscriber.access }
+  if (typeof message === 'string') return decide(message, undefined, undefined, actor)
+  // Not a model message (no marker, no context): left to the channel's rules, nothing to memoize.
+  if (!message.model && !localMessageContext(message.id)) return true
+  let byActor = verdicts.get(message)
+  if (!byActor) {
+    byActor = new Map()
+    verdicts.set(message, byActor)
+  }
+  const key = actorKey(actor)
+  let verdict = byActor.get(key)
+  if (!verdict) {
+    verdict = decide(message.id, message.event, message.model, actor)
+    byActor.set(key, verdict)
+    // A failed check is not remembered: the next subscriber tries again.
+    verdict.catch(() => byActor.delete(key))
+  }
+  return verdict
+}
+
+async function decide(id: string, event: string | undefined, marker: RealtimeModelMarker | undefined, actor: ModelActor): Promise<BroadcastVerdict> {
+  const local = localMessageContext(id) as BroadcastContext | undefined
+  if (local) return decideInProcess(local, actor)
+  if (!marker) return true
+  const table = broadcastTable(marker.table)
+  // Fail closed: the publisher had a policy, and this process can't apply it.
+  if (!table) return !marker.policy
+  const policy = getModelMeta(table).policy
+  if (!policyApplies(policy, actor)) return true
+  const idOnly = { idOnly: { [marker.key]: marker.id } }
+  // The row is gone; whether the subscriber could see it can't be told any more.
+  if (event === 'deleted') return idOnly
+  // The row as it is now, within the subscriber's scope and passing `view` (one query).
+  const row = await useModel(table, { actor }).first({ where: { [marker.key]: marker.id } as WhereInput<PgTable> })
+  if (row) return true
+  return event === 'updated' ? idOnly : false
+}
+
+async function decideInProcess(local: BroadcastContext, actor: ModelActor): Promise<BroadcastVerdict> {
+  const policy = getModelMeta(local.table).policy
   if (!policyApplies(policy, actor)) return true
   const { key } = primaryKeyOf(local.table)
   let visible = await visibleInMemory(policy, actor, local.table, local.row)

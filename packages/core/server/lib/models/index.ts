@@ -14,10 +14,10 @@ export {
   type ValidationErrorInput,
 } from './errors'
 export { defineModelMeta, getModelMeta, setModelDatabase } from './registry'
-export { buildWhere, useModel, type ModelService, type UseModelOptions } from './service'
+export { buildScopeWhere, buildWhere, useModel, type ModelService, type UseModelOptions } from './service'
 export { ModelSignal, signals } from './signals'
-export { allRules, checkPolicyRule, isRowOwner, policyApplies, policyContext, type ModelActor, type ModelPolicy, type PolicyContext, type PolicyRule } from './policy'
-export { atomic, inAtomicBlock, onCommit, type CommitCallback } from './transaction'
+export { allRules, checkPolicyRule, filterViewRule, isRowOwner, policyApplies, policyContext, type ModelActor, type ModelPolicy, type PolicyContext, type PolicyRule } from './policy'
+export { ambientTransaction, atomic, inAtomicBlock, onCommit, type CommitCallback } from './transaction'
 export { columnKeyForName, columnsOf, modelNameOf, primaryKeyOf, sortByDependencies, tablesOf, type PrimaryKey } from './table'
 export type {
   CleanContext,

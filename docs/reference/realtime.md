@@ -17,7 +17,7 @@ async function authorizeChannel(name: string, session: AuthSession | null, event
 
 `import { authorizeChannel } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L240)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L279)
 
 ### broadcastModel
 
@@ -40,7 +40,7 @@ broadcastModel(comment, {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L62)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L81)
 
 ### BroadcastModelOptions
 
@@ -65,7 +65,7 @@ interface BroadcastModelOptions<T extends PgTable, C extends string = string> {
 | `events?` | `readonly ModelEvent[]` | `['created', 'updated', 'deleted']` | Which events to publish. |
 | `serialize?` | `(row: Row<T>, info: { event: ModelEvent, db: ModelDatabase }) => MaybePromise<unknown>` |  | The event payload. Default: the whole row. Runs inside the write's transaction: query with the `db` it receives. Keep it small (ids and display fields); payloads are capped at `maxPayload` (64 KiB by default). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L26)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L45)
 
 ### ChannelContext
 
@@ -95,7 +95,7 @@ interface ChannelContext<Params = Record<string, string>> {
 | `can` | `(perm: KnitPermissionInput) => boolean` |  | True if the user holds the permission; superusers hold every permission. |
 | `event` | `ChannelEvent` |  | The request behind the subscription. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L35)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L74)
 
 ### ChannelDefinition
 
@@ -119,7 +119,7 @@ interface ChannelDefinition<Name extends string = string> {
 | `pattern` | `ChannelPattern` |  | The compiled pattern. |
 | `options` | `ChannelOptions` |  | The options passed to `defineChannel()`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L83)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L122)
 
 ### ChannelEvent
 
@@ -140,7 +140,7 @@ interface ChannelEvent {
 | `path` | `string` |  | Request path, including the query string. |
 | `headers` | `Headers` |  | Request headers. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L27)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L66)
 
 ### ChannelFilterResult
 
@@ -156,7 +156,7 @@ type ChannelFilterResult = boolean | null | undefined | {
 
 `import { ChannelFilterResult } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L67)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L106)
 
 ### ChannelOptions
 
@@ -178,7 +178,7 @@ interface ChannelOptions<Params = Record<string, string>> {
 | `filter?` | `(message: RealtimeMessage, ctx: ChannelContext<Params>) => MaybePromise<ChannelFilterResult>` |  | Runs for every message and subscriber; use it to hide data some subscribers may not see. |
 | `description?` | `string` |  | Shown in logs and docs. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L70)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L109)
 
 ### ChannelPattern
 
@@ -232,7 +232,7 @@ type ChannelRule<Params = Record<string, string>> = ResourceLevel | KnitPermissi
 
 `import { ChannelRule } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L57)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L96)
 
 ### ChannelVerdict
 
@@ -252,7 +252,7 @@ type ChannelVerdict = {
 
 `import { ChannelVerdict } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L232)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L271)
 
 ### checkChannelRule
 
@@ -264,7 +264,7 @@ async function checkChannelRule(rule: ChannelRule, ctx: ChannelContext): Promise
 
 `import { checkChannelRule } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L208)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L247)
 
 ### clearChannels
 
@@ -276,7 +276,7 @@ function clearChannels(): void;
 
 `import { clearChannels } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L160)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L199)
 
 ### closeRealtime
 
@@ -288,7 +288,7 @@ async function closeRealtime(): Promise<void>;
 
 `import { closeRealtime } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L346)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L379)
 
 ### configureRealtime
 
@@ -308,7 +308,7 @@ async function configureRealtime(settings: Partial<RealtimeSettings> = {}): Prom
 await configureRealtime({ backend: 'memory', history: 0 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L319)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L352)
 
 ### createChannelContext
 
@@ -320,7 +320,19 @@ function createChannelContext(channel: string, params: Record<string, string>, s
 
 `import { createChannelContext } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L188)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L227)
+
+### DEFAULT_MAX_QUEUE
+
+Messages one connection may have waiting before it is closed.
+
+```ts
+const DEFAULT_MAX_QUEUE: 1000
+```
+
+`import { DEFAULT_MAX_QUEUE } from '@knit-framework/core/realtime'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L26)
 
 ### DEFAULT_REALTIME_SETTINGS
 
@@ -332,7 +344,19 @@ const DEFAULT_REALTIME_SETTINGS: RealtimeSettings
 
 `import { DEFAULT_REALTIME_SETTINGS } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L75)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L78)
+
+### DEFAULT_REVALIDATE_MS
+
+How often the session behind a connection is re-checked.
+
+```ts
+const DEFAULT_REVALIDATE_MS: 60000
+```
+
+`import { DEFAULT_REVALIDATE_MS } from '@knit-framework/core/realtime'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L28)
 
 ### defineChannel
 
@@ -356,7 +380,7 @@ export const inbox = defineChannel('inbox:{userId}', {
 export const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L107)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L146)
 
 ### filterForSubscriber
 
@@ -368,7 +392,7 @@ async function filterForSubscriber(definition: ChannelDefinition, message: Realt
 
 `import { filterForSubscriber } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L263)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L302)
 
 ### getBroker
 
@@ -380,7 +404,7 @@ async function getBroker(): Promise<RealtimeBroker>;
 
 `import { getBroker } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L338)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L371)
 
 ### getChannels
 
@@ -392,7 +416,7 @@ function getChannels(): ChannelDefinition[];
 
 `import { getChannels } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L155)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L194)
 
 ### isTrustedOrigin
 
@@ -479,7 +503,7 @@ const MODEL_EVENTS: readonly ["created", "updated", "deleted"]
 
 `import { MODEL_EVENTS } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L70)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L73)
 
 ### ModelEvent
 
@@ -491,7 +515,7 @@ type ModelEvent = (typeof MODEL_EVENTS)[number];
 
 `import { ModelEvent } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L72)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L75)
 
 ### publish
 
@@ -516,7 +540,7 @@ await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 await publish(`comments:post:${post.id}`, 'created', { id: comment.id })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L368)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L401)
 
 ### REALTIME_BASE
 
@@ -528,7 +552,7 @@ const REALTIME_BASE: "/api/_realtime"
 
 `import { REALTIME_BASE } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L13)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L14)
 
 ### REALTIME_SSE_PATH
 
@@ -540,7 +564,7 @@ const REALTIME_SSE_PATH: "/api/_realtime/sse"
 
 `import { REALTIME_SSE_PATH } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L15)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L16)
 
 ### REALTIME_WS_PATH
 
@@ -552,7 +576,7 @@ const REALTIME_WS_PATH: "/api/_realtime/ws"
 
 `import { REALTIME_WS_PATH } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L17)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L18)
 
 ### RealtimeBackend
 
@@ -562,7 +586,7 @@ How a broker moves messages between processes. Knit ships the `memory` and `post
 interface RealtimeBackend {
     readonly name: RealtimeBackendName;
     publish(message: RealtimeMessage, encoded: string): Promise<void>;
-    start(deliver: (message: RealtimeMessage) => void): Promise<void>;
+    start(deliver: (message: RealtimeMessage) => void, resync?: () => void): Promise<void>;
     close(): Promise<void>;
 }
 ```
@@ -573,7 +597,7 @@ interface RealtimeBackend {
 | --- | --- | --- | --- |
 | `name` | `RealtimeBackendName` |  | Which backend this is. |
 | `publish` | `(message: RealtimeMessage, encoded: string) => Promise<void>` |  | Sends a message to every process (including this one, through `deliver`). |
-| `start` | `(deliver: (message: RealtimeMessage) => void) => Promise<void>` |  | Starts receiving; called once, on the first local subscription. |
+| `start` | `(deliver: (message: RealtimeMessage) => void, resync?: () => void) => Promise<void>` |  | Starts receiving; called once, on the first local subscription. A backend that can lose messages (a dropped connection) calls `resync` once it receives again, so subscribers refresh. |
 | `close` | `() => Promise<void>` |  | Stops receiving and releases connections. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L27)
@@ -599,7 +623,7 @@ short history for replay. There is one per process: get it with `getBroker()`.
 class RealtimeBroker {
     constructor(readonly backend: RealtimeBackend, readonly settings: RealtimeSettings);
     start(): Promise<void>;
-    async publish<T>(channel: string, event: string, data: T, local?: object): Promise<RealtimeMessage>;
+    async publish<T>(channel: string, event: string, data: T, local?: object, model?: RealtimeModelMarker): Promise<RealtimeMessage>;
     subscribe(channel: string, listener: RealtimeListener): () => void;
     get listenerCount(): number {
         let n = 0;
@@ -608,13 +632,14 @@ class RealtimeBroker {
         return n;
     }
     since(lastId: string, channels: ReadonlySet<string>): RealtimeMessage[] | null;
+    onResync(listener: () => void): () => void;
     async close(): Promise<void>;
 }
 ```
 
 `import { RealtimeBroker } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L186)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L189)
 
 ### RealtimeEnvelope
 
@@ -638,7 +663,7 @@ interface RealtimeEnvelope<T = unknown> {
 | `data` | `T` |  | The payload, after a JSON round trip (dates are ISO strings). |
 | `id` | `string` |  | Unique, roughly time-ordered id (also the SSE `id`, for `Last-Event-ID`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L31)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L32)
 
 ### RealtimeError
 
@@ -652,7 +677,7 @@ class RealtimeError extends KnitError {
 
 `import { RealtimeError } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L84)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L87)
 
 ### RealtimeListener
 
@@ -664,19 +689,48 @@ type RealtimeListener = (message: RealtimeMessage) => void;
 
 `import { RealtimeListener } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L39)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L42)
 
 ### RealtimeMessage
 
-A message as the broker passes it around (the same shape subscribers receive).
+A message as the broker passes it around: what subscribers receive, plus `model` on
+`broadcastModel()` messages (never sent to subscribers).
 
 ```ts
-type RealtimeMessage<T = unknown> = RealtimeEnvelope<T>;
+type RealtimeMessage<T = unknown> = RealtimeEnvelope<T> & {
+    model?: RealtimeModelMarker;
+};
 ```
 
 `import { RealtimeMessage } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L21)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L40)
+
+### RealtimeModelMarker
+
+Marks a `broadcastModel()` message, so any process that delivers it (a replay, another instance
+through the postgres backend) can apply the model's row-level policy. Server-side only: it is
+removed before a message is sent to a subscriber.
+
+```ts
+interface RealtimeModelMarker {
+    table: string;
+    key: string;
+    id: string | number;
+    policy: boolean;
+}
+```
+
+`import { RealtimeModelMarker } from '@knit-framework/core/realtime'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `table` | `string` |  | The table name (`getTableName`). |
+| `key` | `string` |  | The primary key's property name. |
+| `id` | `string | number` |  | The row's primary key value. |
+| `policy` | `boolean` |  | Whether the model had a row-level policy when the message was published. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L25)
 
 ### RealtimeSettings
 
@@ -706,7 +760,7 @@ interface RealtimeSettings {
 | `heartbeat` | `number` | `25` | Seconds between heartbeats on open connections. |
 | `maxChannels` | `number` | `20` | Channels one connection may subscribe to. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L42)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L45)
 
 ### RealtimeTransport
 
@@ -718,7 +772,7 @@ type RealtimeTransport = 'sse' | 'ws';
 
 `import { RealtimeTransport } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L64)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67)
 
 ### resolveChannel
 
@@ -731,7 +785,7 @@ function resolveChannel(name: string, channels: readonly ChannelDefinition[] = g
 
 `import { resolveChannel } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L176)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L215)
 
 ### ResolvedChannel
 
@@ -751,7 +805,21 @@ interface ResolvedChannel {
 | `definition` | `ChannelDefinition` |  | The matching declaration. |
 | `params` | `Record<string, string>` |  | Values of the pattern's `{name}` segments. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L165)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L204)
+
+### RevokedChannel
+
+A denied channel, as `onRevoked` receives it.
+
+```ts
+type RevokedChannel = Extract<ChannelVerdict, {
+    ok: false;
+}>;
+```
+
+`import { RevokedChannel } from '@knit-framework/core/realtime'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L31)
 
 ## `@knit-framework/core/realtime/types`
 
@@ -765,7 +833,7 @@ const CHANNEL_NAME_RE: RegExp
 
 `import { CHANNEL_NAME_RE } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L20)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L21)
 
 ### isValidChannelName
 
@@ -778,7 +846,7 @@ function isValidChannelName(name: string): boolean;
 
 `import { isValidChannelName } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L26)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L27)
 
 ### MODEL_EVENTS
 
@@ -790,7 +858,7 @@ const MODEL_EVENTS: readonly ["created", "updated", "deleted"]
 
 `import { MODEL_EVENTS } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L70)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L73)
 
 ### ModelEvent
 
@@ -802,7 +870,7 @@ type ModelEvent = (typeof MODEL_EVENTS)[number];
 
 `import { ModelEvent } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L72)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L75)
 
 ### REALTIME_BASE
 
@@ -814,7 +882,7 @@ const REALTIME_BASE: "/api/_realtime"
 
 `import { REALTIME_BASE } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L13)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L14)
 
 ### REALTIME_SSE_PATH
 
@@ -826,7 +894,7 @@ const REALTIME_SSE_PATH: "/api/_realtime/sse"
 
 `import { REALTIME_SSE_PATH } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L15)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L16)
 
 ### REALTIME_WS_PATH
 
@@ -838,7 +906,7 @@ const REALTIME_WS_PATH: "/api/_realtime/ws"
 
 `import { REALTIME_WS_PATH } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L17)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L18)
 
 ### RealtimeClientMessage
 
@@ -857,7 +925,7 @@ type RealtimeClientMessage = {
 
 `import { RealtimeClientMessage } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L51)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L52)
 
 ### RealtimeControlMessage
 
@@ -876,12 +944,14 @@ type RealtimeControlMessage = {
     type: 'ping';
 } | {
     type: 'pong';
+} | {
+    type: 'resync';
 };
 ```
 
 `import { RealtimeControlMessage } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L57)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L58)
 
 ### RealtimeEnvelope
 
@@ -905,7 +975,7 @@ interface RealtimeEnvelope<T = unknown> {
 | `data` | `T` |  | The payload, after a JSON round trip (dates are ISO strings). |
 | `id` | `string` |  | Unique, roughly time-ordered id (also the SSE `id`, for `Last-Event-ID`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L31)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L32)
 
 ### RealtimeReady
 
@@ -925,7 +995,7 @@ interface RealtimeReady {
 | `channels` | `string[]` |  | The channels the connection is subscribed to. |
 | `replayed` | `number | null` |  | Messages replayed after `Last-Event-ID`, or `null`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L43)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L44)
 
 ### RealtimeStatus
 
@@ -937,7 +1007,7 @@ type RealtimeStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'
 
 `import { RealtimeStatus } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L70)
 
 ### RealtimeTransport
 
@@ -949,7 +1019,7 @@ type RealtimeTransport = 'sse' | 'ws';
 
 `import { RealtimeTransport } from '@knit-framework/core/realtime/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L64)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67)
 
 ## See also
 

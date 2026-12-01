@@ -322,6 +322,27 @@ describe('providers', () => {
     }
   })
 
+  it('refuses a staff member\'s provider sign-in while two-factor is required for staff (it never asks for the code)', async () => {
+    oidcProfile = { sub: 'oidc-staffer', email: 'staffer@example.com', email_verified: true, name: 'Staffer' }
+    try {
+      const first = createTestClient(url('/'))
+      const start = await first.post<{ url: string }>('/api/auth/sign-in/social', { provider: 'oidc', callbackURL: '/accounts/profile' })
+      expect(await roundTrip(first, start.data)).toMatch(/\/accounts\/profile$/)
+      const root = createTestClient(url('/'))
+      await root.signIn(ADMIN.email, ADMIN.password, { totp: adminTotpURI })
+      const [found] = (await root.get<{ id: string }[]>('/api/_knit/auth/users?q=staffer@example.com')).data
+      expect((await root.put(`/api/_knit/auth/users/${found!.id}`, { staff: true })).status).toBe(200)
+
+      const again = createTestClient(url('/'))
+      const retry = await again.post<{ url: string }>('/api/auth/sign-in/social', { provider: 'oidc', callbackURL: '/accounts/profile' })
+      expect(await roundTrip(again, retry.data)).toMatch(/error=unable_to_create_session/)
+      expect((await again.get<unknown>('/api/auth/get-session')).data).toBeNull()
+    }
+    finally {
+      oidcProfile = OIDC_USER
+    }
+  })
+
   it('sends GitHub sign-in to GitHub with Knit\'s callback URL', async () => {
     const visitor = createTestClient(url('/'))
     const res = await visitor.post<{ url: string }>('/api/auth/sign-in/social', { provider: 'github', callbackURL: '/' })

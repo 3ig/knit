@@ -16,7 +16,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L108"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L109"
     },
     {
       "name": "atomic",
@@ -40,7 +40,7 @@
       "examples": [
         "```ts\nawait atomic(useDB(), async (tx) => {\n  const order = await useModel(tables.order, { db: tx }).create({ customerId, total: '20.00' })\n  await useModel(tables.orderLine, { db: tx }).create({ orderId: order.id, sku: 'mug', quantity: 2 })\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L47"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L67"
     },
     {
       "name": "checkPolicyRule",
@@ -62,7 +62,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L78"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L79"
     },
     {
       "name": "CleanContext",
@@ -92,7 +92,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L92"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L94"
     },
     {
       "name": "columnsOf",
@@ -120,7 +120,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L12"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L13"
     },
     {
       "name": "defineModelMeta",
@@ -144,7 +144,7 @@
       "examples": [
         "```ts\ndefineModelMeta(post, {\n  ordering: ['-createdAt'],\n  perPage: 20,\n  validators: { slug: [v => (v && !/^[a-z0-9-]+$/.test(v) ? 'Lowercase letters, digits and hyphens.' : undefined)] },\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L43"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L44"
     },
     {
       "name": "DeleteArgs",
@@ -174,7 +174,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L162"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L164"
     },
     {
       "name": "DoesNotExistError",
@@ -226,7 +226,7 @@
       "name": "FieldValidator",
       "kind": "type",
       "importFrom": "`import { FieldValidator } from '@knit-framework/core/models'`",
-      "signature": "type FieldValidator<T extends PgTable, K extends FieldKey<T>> = (value: Row<T>[K] | undefined, row: Partial<Row<T>>) => MaybePromise<string | undefined | void>;",
+      "signature": "type FieldValidator<T extends PgTable, K extends FieldKey<T>> = (value: Row<T>[K] | undefined, row: Partial<Row<T>>, info: {\n    db: ModelDatabase;\n}) => MaybePromise<string | undefined | void>;",
       "summary": "A field validator. Return an error message, or nothing when the\nvalue is valid. Throwing a `ValidationError` also works.",
       "params": [],
       "members": [],
@@ -284,7 +284,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L49"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L54"
     },
     {
       "name": "inAtomicBlock",
@@ -301,7 +301,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L74"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L94"
     },
     {
       "name": "isRowOwner",
@@ -320,7 +320,7 @@
       "examples": [
         "```ts\ndefineModelMeta(posts, { policy: { change: isRowOwner('authorId') } })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L103"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L104"
     },
     {
       "name": "MaybePromise",
@@ -355,7 +355,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L14"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L15"
     },
     {
       "name": "ModelDatabase",
@@ -431,7 +431,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L105"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L107"
     },
     {
       "name": "modelNameOf",
@@ -496,7 +496,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L46"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L47"
     },
     {
       "name": "ModelService",
@@ -677,7 +677,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L67"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L87"
     },
     {
       "name": "OrderInput",
@@ -788,7 +788,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L92"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L93"
     },
     {
       "name": "policyContext",
@@ -810,7 +810,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L68"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L69"
     },
     {
       "name": "PolicyContext",
@@ -852,7 +852,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L22"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L23"
     },
     {
       "name": "PolicyRule",
@@ -863,7 +863,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L39"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L40"
     },
     {
       "name": "PostSaveArgs",
@@ -899,7 +899,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L150"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L152"
     },
     {
       "name": "PreSaveArgs",
@@ -941,7 +941,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L136"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L138"
     },
     {
       "name": "PrimaryKey",
@@ -1017,7 +1017,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L130"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L132"
     },
     {
       "name": "Row",
@@ -1045,7 +1045,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L59"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L64"
     },
     {
       "name": "SignalArgsMap",
@@ -1081,7 +1081,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L172"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L174"
     },
     {
       "name": "SignalHandler",
@@ -1092,7 +1092,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L187"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L189"
     },
     {
       "name": "SignalName",
@@ -1103,7 +1103,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L184"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L186"
     },
     {
       "name": "signals",
@@ -1174,7 +1174,7 @@
       "examples": [
         "```ts\nconst posts = useModel(tables.post)\nconst post = await posts.create({ title: 'Hello', slug: 'hello' })\nawait posts.update(post.id, { published: true })\nconst page = await posts.paginate({ where: { published: true } }, { page: 1, perPage: 20 })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L213"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L223"
     },
     {
       "name": "UseModelOptions",
@@ -1810,7 +1810,7 @@
       "name": "knitTask",
       "kind": "const",
       "importFrom": "`import { knitTask } from '@knit-framework/core/schema'`",
-      "signature": "const knitTask: PgTable // knit_task: id, name, payload, status, attempts, maxAttempts, result, error, runAt, startedAt, finishedAt, lockedBy, createdAt, updatedAt",
+      "signature": "const knitTask: PgTable // knit_task: id, name, payload, status, attempts, maxAttempts, result, error, runAt, startedAt, finishedAt, lockedBy, lockedUntil, traceContext, createdAt, updatedAt",
       "summary": "`knit_task`: the database task queue (one row per enqueued task run).",
       "params": [],
       "members": [],
@@ -1826,7 +1826,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L46"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L53"
     },
     {
       "name": "passkey",
@@ -4188,7 +4188,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L200"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L205"
     },
     {
       "name": "defaultRule",
@@ -4251,7 +4251,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L223"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L228"
     },
     {
       "name": "describePermissions",
@@ -4432,7 +4432,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L131"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L132"
     },
     {
       "name": "OpenApiDocument",
@@ -4546,7 +4546,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L96"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L97"
     },
     {
       "name": "registerResource",
@@ -4635,7 +4635,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L278"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L283"
     },
     {
       "name": "ResourceContext",
@@ -4783,7 +4783,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L68"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L69"
     },
     {
       "name": "ResourceLevel",
@@ -4971,7 +4971,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L77"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L78"
     },
     {
       "name": "ResourcePermissionError",
@@ -5048,7 +5048,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L243"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L248"
     },
     {
       "name": "ResourceUser",
@@ -5081,7 +5081,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L182"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L187"
     },
     {
       "name": "ruleFor",
@@ -5153,7 +5153,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L111"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L112"
     },
     {
       "name": "updateResource",
@@ -5180,7 +5180,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L211"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L216"
     },
     {
       "name": "DEFAULT_RESOURCE_PREFIX",
@@ -5732,7 +5732,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L159"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L182"
     },
     {
       "name": "CLIENT_IP_HEADER",
@@ -5743,7 +5743,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L16"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L19"
     },
     {
       "name": "hasRole",
@@ -5776,7 +5776,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L157"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L180"
     },
     {
       "name": "STAFF_ROLE",
@@ -6953,8 +6953,8 @@
       "name": "createScheduler",
       "kind": "function",
       "importFrom": "`import { createScheduler } from '@knit-framework/core/tasks'`",
-      "signature": "function createScheduler(start: Date = new Date(), claim: ScheduleClaim = databaseClaim): Scheduler;",
-      "summary": "Cron scheduler over the registered tasks. Runs missed while the process was down are skipped.\nEach due run is claimed first (`claim`, default: the database), so it is enqueued once in total.",
+      "signature": "function createScheduler(start: Date = new Date(), claim?: ScheduleClaim): Scheduler;",
+      "summary": "Cron scheduler over the registered tasks. Runs missed while the process was down are skipped.\nEach due run is claimed first, so it is enqueued once in total: by default in the database, in\nthe same transaction as the enqueue; with a custom `claim`, by that function, before enqueueing.",
       "params": [
         {
           "name": "start",
@@ -6963,13 +6963,24 @@
         },
         {
           "name": "claim",
-          "type": "ScheduleClaim",
+          "type": "ScheduleClaim | undefined",
           "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L52"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L89"
+    },
+    {
+      "name": "DEFAULT_LEASE_SECONDS",
+      "kind": "const",
+      "importFrom": "`import { DEFAULT_LEASE_SECONDS } from '@knit-framework/core/tasks'`",
+      "signature": "const DEFAULT_LEASE_SECONDS: 120",
+      "summary": "How long a claimed task's lease lasts by default, in seconds (the worker renews it while the task runs).",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L33"
     },
     {
       "name": "defineTask",
@@ -7013,7 +7024,7 @@
       "examples": [
         "const info = await enqueue('blog.word-count', { postId: post.id })\ninfo.result?.words // typed from the task; null until it has succeeded\n\n// Run in an hour, with more retries than the task's default\nawait enqueue(wordCount, { postId: post.id }, { runAt: new Date(Date.now() + 3_600_000), maxAttempts: 5 })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L144"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L156"
     },
     {
       "name": "EnqueueArgs",
@@ -7024,7 +7035,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L111"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L123"
     },
     {
       "name": "EnqueueOptions",
@@ -7054,7 +7065,7 @@
       "name": "executeTask",
       "kind": "function",
       "importFrom": "`import { executeTask } from '@knit-framework/core/tasks'`",
-      "signature": "async function executeTask(task: AnyTask, payload: unknown, meta: {\n    id: string | null;\n    attempt: number;\n    traceContext?: Record<string, string> | null | undefined;\n}): Promise<TaskOutcome>;",
+      "signature": "async function executeTask(task: AnyTask, payload: unknown, meta: {\n    id: string | null;\n    attempt: number;\n    traceContext?: Record<string, string> | null | undefined;\n    signal?: AbortSignal | undefined;\n}): Promise<TaskOutcome>;",
       "summary": "Runs a task once, in this process. Never throws: failures come back as `{ ok: false }`.",
       "params": [
         {
@@ -7069,7 +7080,7 @@
         },
         {
           "name": "meta",
-          "type": "{ id: string | null; attempt: number; traceContext?: Record<string, string> | null | undefined; }",
+          "type": "{ id: string | null; attempt: number; traceContext?: Record<string, string> | null | undefined; signal?: AbortSignal | undefined; }",
           "summary": ""
         }
       ],
@@ -7137,7 +7148,7 @@
       "name": "knitTask",
       "kind": "const",
       "importFrom": "`import { knitTask } from '@knit-framework/core/tasks'`",
-      "signature": "const knitTask: PgTableWithColumns<{ name: \"knit_task\"; schema: undefined; columns: { id: PgColumn<{ name: \"id\"; tableName: \"knit_task\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; name: PgColumn<{ name: \"name\"; tableName: \"knit_task\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; payload: PgColumn<{ name: \"payload\"; tableName: \"knit_task\"; dataType: \"json\"; columnType: \"PgJsonb\"; data: unknown; driverParam: unknown; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; status: PgColumn<{ name: \"status\"; tableName: \"knit_task\"; dataType: \"string\"; columnType: \"PgText\"; data: \"pending\" | \"running\" | \"succeeded\" | \"failed\"; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [\"pending\", \"running\", \"succeeded\", \"failed\"]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; attempts: PgColumn<{ name: \"attempts\"; tableName: \"knit_task\"; dataType: \"number\"; columnType: \"PgInteger\"; data: number; driverParam: string | number; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; maxAttempts: PgColumn<{ name: \"max_attempts\"; tableName: \"knit_task\"; dataType: \"number\"; columnType: \"PgInteger\"; data: number; driverParam: string | number; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; result: PgColumn<{ name: \"result\"; tableName: \"knit_task\"; dataType: \"json\"; columnType: \"PgJsonb\"; data: unknown; driverParam: unknown; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; error: PgColumn<{ name: \"error\"; tableName: \"knit_task\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; runAt: PgColumn<{ name: \"run_at\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; startedAt: PgColumn<{ name: \"started_at\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; finishedAt: PgColumn<{ name: \"finished_at\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; lockedBy: PgColumn<{ name: \"locked_by\"; tableName: \"knit_task\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; traceContext: PgColumn<{ name: \"trace_context\"; tableName: \"knit_task\"; dataType: \"json\"; columnType: \"PgJsonb\"; data: Record<string, string>; driverParam: unknown; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, { $type: Record<string, string>; }>; createdAt: PgColumn<{ name: \"created_at\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; updatedAt: PgColumn<{ name: \"updated_at\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; }; dialect: \"pg\"; }>",
+      "signature": "const knitTask: PgTableWithColumns<{ name: \"knit_task\"; schema: undefined; columns: { id: PgColumn<{ name: \"id\"; tableName: \"knit_task\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; name: PgColumn<{ name: \"name\"; tableName: \"knit_task\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; payload: PgColumn<{ name: \"payload\"; tableName: \"knit_task\"; dataType: \"json\"; columnType: \"PgJsonb\"; data: unknown; driverParam: unknown; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; status: PgColumn<{ name: \"status\"; tableName: \"knit_task\"; dataType: \"string\"; columnType: \"PgText\"; data: \"pending\" | \"running\" | \"succeeded\" | \"failed\"; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [\"pending\", \"running\", \"succeeded\", \"failed\"]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; attempts: PgColumn<{ name: \"attempts\"; tableName: \"knit_task\"; dataType: \"number\"; columnType: \"PgInteger\"; data: number; driverParam: string | number; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; maxAttempts: PgColumn<{ name: \"max_attempts\"; tableName: \"knit_task\"; dataType: \"number\"; columnType: \"PgInteger\"; data: number; driverParam: string | number; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; result: PgColumn<{ name: \"result\"; tableName: \"knit_task\"; dataType: \"json\"; columnType: \"PgJsonb\"; data: unknown; driverParam: unknown; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; error: PgColumn<{ name: \"error\"; tableName: \"knit_task\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; runAt: PgColumn<{ name: \"run_at\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; startedAt: PgColumn<{ name: \"started_at\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; finishedAt: PgColumn<{ name: \"finished_at\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; lockedBy: PgColumn<{ name: \"locked_by\"; tableName: \"knit_task\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; lockedUntil: PgColumn<{ name: \"locked_until\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; traceContext: PgColumn<{ name: \"trace_context\"; tableName: \"knit_task\"; dataType: \"json\"; columnType: \"PgJsonb\"; data: Record<string, string>; driverParam: unknown; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, { $type: Record<string, string>; }>; createdAt: PgColumn<{ name: \"created_at\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; updatedAt: PgColumn<{ name: \"updated_at\"; tableName: \"knit_task\"; dataType: \"date\"; columnType: \"PgTimestamp\"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; }; dialect: \"pg\"; }>",
       "summary": "The `knit_task` table behind the `database` backend: one row per enqueued task, with its\npayload, status, attempts, result and error.",
       "params": [],
       "members": [],
@@ -7178,7 +7189,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L74"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L86"
     },
     {
       "name": "KnitTaskName",
@@ -7222,7 +7233,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L40"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L47"
     },
     {
       "name": "KnitTasks",
@@ -7244,7 +7255,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L46"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L53"
     },
     {
       "name": "listTasks",
@@ -7256,6 +7267,34 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/registry.ts#L95"
+    },
+    {
+      "name": "processAlive",
+      "kind": "function",
+      "importFrom": "`import { processAlive } from '@knit-framework/core/tasks'`",
+      "signature": "function processAlive(pid: number): boolean;",
+      "summary": "Whether a process on this host still runs (`EPERM`: it runs, as another user).",
+      "params": [
+        {
+          "name": "pid",
+          "type": "number",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L222"
+    },
+    {
+      "name": "processWorkerId",
+      "kind": "const",
+      "importFrom": "`import { processWorkerId } from '@knit-framework/core/tasks'`",
+      "signature": "const processWorkerId: string",
+      "summary": "This process's worker id, `host:pid:random`: recorded in `locked_by` on claimed tasks and in\n`claimed_by` on scheduled runs. The random part tells a restarted process that got the same pid\n(pid 1 in a container) from the one that died.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L31"
     },
     {
       "name": "QueueDatabase",
@@ -7283,14 +7322,14 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L148"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L255"
     },
     {
       "name": "requeueInterruptedTasks",
       "kind": "function",
       "importFrom": "`import { requeueInterruptedTasks } from '@knit-framework/core/tasks'`",
       "signature": "async function requeueInterruptedTasks(db: QueueDatabase, options: {\n    host: string;\n    alive: (pid: number) => boolean;\n    staleBefore: Date;\n}): Promise<number>;",
-      "summary": "Puts tasks interrupted by a dead worker back in the queue, and only those: tasks claimed by a\nprocess on this host that no longer runs (`alive` says so), and tasks that have been running since\nbefore `staleBefore` (their worker, on any host, is assumed gone). Safe to call from every\ninstance at startup: a task another live instance is running stays where it is. Resolves with\nthe number of tasks requeued.\n\n`pnpm manage worker` and the server call it on start; call it yourself only from a custom worker\nprocess.",
+      "summary": "Releases tasks interrupted by a dead worker, and only those:\n- tasks whose lease (`locked_until`) has expired: their worker, on any host, stopped renewing it;\n- tasks claimed by a process on this host that no longer runs (`alive` says so), or by an earlier\n  process with this process's pid (after a container restart the new process often gets the same\n  pid, e.g. 1);\n- rows without a lease (claimed before Knit 0.7.1) running since before `staleBefore`.\n\nEach release counts as a failed attempt: the task goes back to `pending`, or becomes `failed`\n(\"Worker stopped while running (attempt N of M)\") once it has used all its attempts. Safe to call\nfrom every instance at any time: a task a live worker holds stays where it is. Every worker\n(`runWorker`) calls it periodically; `pnpm manage worker` and the server also call it on start.\nResolves with the number of tasks released (requeued or failed).",
       "params": [
         {
           "name": "db",
@@ -7300,19 +7339,19 @@
         {
           "name": "options",
           "type": "{ host: string; alive: (pid: number) => boolean; staleBefore: Date; }",
-          "summary": "`host`: this machine's hostname; `alive(pid)`: whether a local process still runs;\n`staleBefore`: tasks started before this are requeued wherever they run."
+          "summary": "`host`: this machine's hostname; `alive(pid)`: whether a local process still runs;\n`staleBefore`: rows without a lease started before this are released wherever they run."
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L101"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L208"
     },
     {
       "name": "requeueRunningTasks",
       "kind": "function",
       "importFrom": "`import { requeueRunningTasks } from '@knit-framework/core/tasks'`",
       "signature": "async function requeueRunningTasks(db: QueueDatabase, startedBefore?: Date): Promise<number>;",
-      "summary": "Puts every running task (or those started before `startedBefore`) back in the queue, whoever runs\nthem. Use only when no other worker can be running; startup code uses `requeueInterruptedTasks`.",
+      "summary": "Puts every running task (or those started before `startedBefore`) back in the queue, whoever runs\nthem, without counting the attempt. Use only when no other worker can be running; workers use\n`requeueInterruptedTasks`.",
       "params": [
         {
           "name": "db",
@@ -7327,7 +7366,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L129"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L236"
     },
     {
       "name": "runWorker",
@@ -7344,7 +7383,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L170"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L250"
     },
     {
       "name": "ScheduleClaim",
@@ -7355,7 +7394,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L23"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L24"
     },
     {
       "name": "Scheduler",
@@ -7373,7 +7412,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L17"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L18"
     },
     {
       "name": "TASK_STATUSES",
@@ -7401,7 +7440,7 @@
       "name": "TaskContext",
       "kind": "interface",
       "importFrom": "`import { TaskContext } from '@knit-framework/core/tasks'`",
-      "signature": "interface TaskContext {\n    name: string;\n    id: string | null;\n    attempt: number;\n    backend: TaskBackend;\n    db: TaskDatabase;\n    enqueue: <P>(task: string | KnitTask<P>, payload?: P, options?: EnqueueOptions) => Promise<TaskResultInfo>;\n    log: (...args: unknown[]) => void;\n}",
+      "signature": "interface TaskContext {\n    name: string;\n    id: string | null;\n    attempt: number;\n    backend: TaskBackend;\n    db: TaskDatabase;\n    enqueue: <P>(task: string | KnitTask<P>, payload?: P, options?: EnqueueOptions) => Promise<TaskResultInfo>;\n    log: (...args: unknown[]) => void;\n    signal: AbortSignal;\n}",
       "summary": "The second argument of a task's `run(payload, ctx)`.",
       "params": [],
       "members": [
@@ -7446,6 +7485,12 @@
           "type": "(...args: unknown[]) => void",
           "optional": false,
           "summary": "Prefixed logger."
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal",
+          "optional": false,
+          "summary": "Aborted when the worker gives up on this run: the task's `timeout` passed, or the worker lost\nthe task's lease. The run's result is ignored from then on; pass the signal to `fetch()` or\ncheck `signal.aborted` in long loops to stop early."
         }
       ],
       "examples": [],
@@ -7466,7 +7511,7 @@
       "name": "TaskDefinition",
       "kind": "interface",
       "importFrom": "`import { TaskDefinition } from '@knit-framework/core/tasks'`",
-      "signature": "interface TaskDefinition<P = unknown, R = unknown, N extends string = string> {\n    name: N;\n    description?: string;\n    schedule?: string;\n    timezone?: string;\n    schedulePayload?: P;\n    maxAttempts?: number;\n    retryDelay?: number;\n    run(payload: P, ctx: TaskContext): R | Promise<R>;\n}",
+      "signature": "interface TaskDefinition<P = unknown, R = unknown, N extends string = string> {\n    name: N;\n    description?: string;\n    schedule?: string;\n    timezone?: string;\n    schedulePayload?: P;\n    maxAttempts?: number;\n    retryDelay?: number;\n    timeout?: number;\n    run(payload: P, ctx: TaskContext): R | Promise<R>;\n}",
       "summary": "What `defineTask()` takes. `P` is the payload type, `R` the return type and `N` the literal name.",
       "params": [],
       "members": [
@@ -7513,6 +7558,12 @@
           "summary": "Base retry delay in seconds, doubled per attempt (default `knit.tasks.retryDelay`)."
         },
         {
+          "name": "timeout",
+          "type": "number",
+          "optional": true,
+          "summary": "Seconds one attempt may run (database backend). When it passes, the worker records the attempt\nas failed (\"Timed out after N s\"), retries or fails the task as usual, aborts `ctx.signal` and\nignores whatever the run returns later. JavaScript can't stop the run itself. Default: no limit."
+        },
+        {
           "name": "run",
           "type": "(payload: P, ctx: TaskContext) => R | Promise<R>",
           "optional": false,
@@ -7520,7 +7571,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L54"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L60"
     },
     {
       "name": "TaskOutcome",
@@ -7585,7 +7636,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L90"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L102"
     },
     {
       "name": "TaskResultOf",
@@ -7596,7 +7647,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L120"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L132"
     },
     {
       "name": "TaskRuntimeOptions",
@@ -7655,7 +7706,7 @@
       "name": "WorkerOptions",
       "kind": "interface",
       "importFrom": "`import { WorkerOptions } from '@knit-framework/core/tasks'`",
-      "signature": "interface WorkerOptions {\n    db: QueueDatabase;\n    workerId?: string;\n    pollInterval?: number;\n    concurrency?: number;\n    schedule?: boolean;\n    burst?: boolean;\n    signal?: AbortSignal;\n    retryDelay?: number;\n    log?: (...args: unknown[]) => void;\n}",
+      "signature": "interface WorkerOptions {\n    db: QueueDatabase;\n    workerId?: string;\n    leaseDuration?: number;\n    sweepInterval?: number;\n    staleAfter?: number;\n    unknownTaskGrace?: number;\n    pollInterval?: number;\n    concurrency?: number;\n    schedule?: boolean;\n    burst?: boolean;\n    signal?: AbortSignal;\n    retryDelay?: number;\n    log?: (...args: unknown[]) => void;\n}",
       "summary": "What `runWorker()` takes.",
       "params": [],
       "members": [
@@ -7670,7 +7721,35 @@
           "type": "string",
           "optional": true,
           "summary": "Recorded in `locked_by` on claimed rows; requeueing after a crash relies on this format.",
-          "default": "`${hostname}:${pid}`"
+          "default": "`${hostname}:${pid}:${random}` (`processWorkerId`)"
+        },
+        {
+          "name": "leaseDuration",
+          "type": "number",
+          "optional": true,
+          "summary": "Lease on a claimed task, in seconds. The worker renews it every quarter of this while the task\nruns; when a worker dies, any other worker requeues its tasks once their lease has passed.",
+          "default": "120"
+        },
+        {
+          "name": "sweepInterval",
+          "type": "number",
+          "optional": true,
+          "summary": "How often (seconds) this worker looks for interrupted tasks (expired leases, dead local\nprocesses) and requeues them, counting the attempt.",
+          "default": "30"
+        },
+        {
+          "name": "staleAfter",
+          "type": "number",
+          "optional": true,
+          "summary": "Rows claimed before Knit 0.7.1 have no lease: they count as interrupted once they have been\nrunning this many seconds (`knit.tasks.staleAfter`).",
+          "default": "3600"
+        },
+        {
+          "name": "unknownTaskGrace",
+          "type": "number",
+          "optional": true,
+          "summary": "A task name no layer defines is put back for a minute at a time (another worker, e.g. a newer\nversion mid-deploy, may know it) and failed once it is this many seconds old.",
+          "default": "3600"
         },
         {
           "name": "pollInterval",
@@ -7720,7 +7799,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L106"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L148"
     },
     {
       "name": "WorkerStats",
@@ -7740,7 +7819,7 @@
           "name": "failed",
           "type": "number",
           "optional": false,
-          "summary": "Tasks that failed for good (no attempts left, or an unknown task name)."
+          "summary": "Tasks that failed for good (no attempts left, or an unknown task name past its grace period)."
         },
         {
           "name": "retried",
@@ -7750,7 +7829,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L143"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L209"
     },
     {
       "name": "authorizeChannel",
@@ -7782,7 +7861,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L240"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L279"
     },
     {
       "name": "broadcastModel",
@@ -7806,7 +7885,7 @@
       "examples": [
         "broadcastModel(comment, {\n  channel: row => `comments:post:${row.postId}`,\n  events: ['created', 'deleted'],\n  serialize: row => ({ id: row.id, authorId: row.authorId, approved: row.approved }),\n})"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L62"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L81"
     },
     {
       "name": "BroadcastModelOptions",
@@ -7837,7 +7916,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L26"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L45"
     },
     {
       "name": "ChannelContext",
@@ -7891,7 +7970,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L35"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L74"
     },
     {
       "name": "ChannelDefinition",
@@ -7927,7 +8006,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L83"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L122"
     },
     {
       "name": "ChannelEvent",
@@ -7951,7 +8030,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L27"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L66"
     },
     {
       "name": "ChannelFilterResult",
@@ -7962,7 +8041,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L67"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L106"
     },
     {
       "name": "ChannelOptions",
@@ -7993,7 +8072,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L70"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L109"
     },
     {
       "name": "ChannelPattern",
@@ -8057,7 +8136,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L57"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L96"
     },
     {
       "name": "ChannelVerdict",
@@ -8068,7 +8147,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L232"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L271"
     },
     {
       "name": "checkChannelRule",
@@ -8090,7 +8169,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L208"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L247"
     },
     {
       "name": "clearChannels",
@@ -8101,7 +8180,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L160"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L199"
     },
     {
       "name": "closeRealtime",
@@ -8112,7 +8191,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L346"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L379"
     },
     {
       "name": "configureRealtime",
@@ -8131,7 +8210,7 @@
       "examples": [
         "await configureRealtime({ backend: 'memory', history: 0 })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L319"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L352"
     },
     {
       "name": "createChannelContext",
@@ -8163,7 +8242,18 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L188"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L227"
+    },
+    {
+      "name": "DEFAULT_MAX_QUEUE",
+      "kind": "const",
+      "importFrom": "`import { DEFAULT_MAX_QUEUE } from '@knit-framework/core/realtime'`",
+      "signature": "const DEFAULT_MAX_QUEUE: 1000",
+      "summary": "Messages one connection may have waiting before it is closed.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L26"
     },
     {
       "name": "DEFAULT_REALTIME_SETTINGS",
@@ -8174,7 +8264,18 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L75"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L78"
+    },
+    {
+      "name": "DEFAULT_REVALIDATE_MS",
+      "kind": "const",
+      "importFrom": "`import { DEFAULT_REVALIDATE_MS } from '@knit-framework/core/realtime'`",
+      "signature": "const DEFAULT_REVALIDATE_MS: 60000",
+      "summary": "How often the session behind a connection is re-checked.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L28"
     },
     {
       "name": "defineChannel",
@@ -8198,7 +8299,7 @@
       "examples": [
         "// layers/blog/server/channels/comments.ts\nexport const announcements = defineChannel('site:announcements', { authorize: 'public' })\nexport const inbox = defineChannel('inbox:{userId}', {\n  authorize: ctx => ctx.user?.id === ctx.params.userId,\n})\nexport const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L107"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L146"
     },
     {
       "name": "filterForSubscriber",
@@ -8225,7 +8326,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L263"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L302"
     },
     {
       "name": "getBroker",
@@ -8236,7 +8337,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L338"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L371"
     },
     {
       "name": "getChannels",
@@ -8247,7 +8348,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L155"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L194"
     },
     {
       "name": "isTrustedOrigin",
@@ -8340,7 +8441,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L70"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L73"
     },
     {
       "name": "ModelEvent",
@@ -8351,7 +8452,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L72"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L75"
     },
     {
       "name": "publish",
@@ -8380,7 +8481,7 @@
       "examples": [
         "await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })\n\n// Send ids and small display fields; clients fetch the rest through the API\nawait publish(`comments:post:${post.id}`, 'created', { id: comment.id })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L368"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L401"
     },
     {
       "name": "REALTIME_BASE",
@@ -8391,7 +8492,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L13"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L14"
     },
     {
       "name": "REALTIME_SSE_PATH",
@@ -8402,7 +8503,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L15"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L16"
     },
     {
       "name": "REALTIME_WS_PATH",
@@ -8413,13 +8514,13 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L17"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L18"
     },
     {
       "name": "RealtimeBackend",
       "kind": "interface",
       "importFrom": "`import { RealtimeBackend } from '@knit-framework/core/realtime'`",
-      "signature": "interface RealtimeBackend {\n    readonly name: RealtimeBackendName;\n    publish(message: RealtimeMessage, encoded: string): Promise<void>;\n    start(deliver: (message: RealtimeMessage) => void): Promise<void>;\n    close(): Promise<void>;\n}",
+      "signature": "interface RealtimeBackend {\n    readonly name: RealtimeBackendName;\n    publish(message: RealtimeMessage, encoded: string): Promise<void>;\n    start(deliver: (message: RealtimeMessage) => void, resync?: () => void): Promise<void>;\n    close(): Promise<void>;\n}",
       "summary": "How a broker moves messages between processes. Knit ships the `memory` and `postgres` backends.",
       "params": [],
       "members": [
@@ -8437,9 +8538,9 @@
         },
         {
           "name": "start",
-          "type": "(deliver: (message: RealtimeMessage) => void) => Promise<void>",
+          "type": "(deliver: (message: RealtimeMessage) => void, resync?: () => void) => Promise<void>",
           "optional": false,
-          "summary": "Starts receiving; called once, on the first local subscription."
+          "summary": "Starts receiving; called once, on the first local subscription. A backend that can lose\nmessages (a dropped connection) calls `resync` once it receives again, so subscribers refresh."
         },
         {
           "name": "close",
@@ -8466,12 +8567,12 @@
       "name": "RealtimeBroker",
       "kind": "class",
       "importFrom": "`import { RealtimeBroker } from '@knit-framework/core/realtime'`",
-      "signature": "class RealtimeBroker {\n    constructor(readonly backend: RealtimeBackend, readonly settings: RealtimeSettings);\n    start(): Promise<void>;\n    async publish<T>(channel: string, event: string, data: T, local?: object): Promise<RealtimeMessage>;\n    subscribe(channel: string, listener: RealtimeListener): () => void;\n    get listenerCount(): number {\n        let n = 0;\n        for (const set of this.listeners.values())\n            n += set.size;\n        return n;\n    }\n    since(lastId: string, channels: ReadonlySet<string>): RealtimeMessage[] | null;\n    async close(): Promise<void>;\n}",
+      "signature": "class RealtimeBroker {\n    constructor(readonly backend: RealtimeBackend, readonly settings: RealtimeSettings);\n    start(): Promise<void>;\n    async publish<T>(channel: string, event: string, data: T, local?: object, model?: RealtimeModelMarker): Promise<RealtimeMessage>;\n    subscribe(channel: string, listener: RealtimeListener): () => void;\n    get listenerCount(): number {\n        let n = 0;\n        for (const set of this.listeners.values())\n            n += set.size;\n        return n;\n    }\n    since(lastId: string, channels: ReadonlySet<string>): RealtimeMessage[] | null;\n    onResync(listener: () => void): () => void;\n    async close(): Promise<void>;\n}",
       "summary": "Publishes messages through a backend and delivers them to this process's subscribers, keeping a\nshort history for replay. There is one per process: get it with `getBroker()`.",
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L186"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L189"
     },
     {
       "name": "RealtimeEnvelope",
@@ -8507,7 +8608,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L31"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L32"
     },
     {
       "name": "RealtimeError",
@@ -8518,7 +8619,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L84"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L87"
     },
     {
       "name": "RealtimeListener",
@@ -8529,18 +8630,54 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L39"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L42"
     },
     {
       "name": "RealtimeMessage",
       "kind": "type",
       "importFrom": "`import { RealtimeMessage } from '@knit-framework/core/realtime'`",
-      "signature": "type RealtimeMessage<T = unknown> = RealtimeEnvelope<T>;",
-      "summary": "A message as the broker passes it around (the same shape subscribers receive).",
+      "signature": "type RealtimeMessage<T = unknown> = RealtimeEnvelope<T> & {\n    model?: RealtimeModelMarker;\n};",
+      "summary": "A message as the broker passes it around: what subscribers receive, plus `model` on\n`broadcastModel()` messages (never sent to subscribers).",
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L21"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L40"
+    },
+    {
+      "name": "RealtimeModelMarker",
+      "kind": "interface",
+      "importFrom": "`import { RealtimeModelMarker } from '@knit-framework/core/realtime'`",
+      "signature": "interface RealtimeModelMarker {\n    table: string;\n    key: string;\n    id: string | number;\n    policy: boolean;\n}",
+      "summary": "Marks a `broadcastModel()` message, so any process that delivers it (a replay, another instance\nthrough the postgres backend) can apply the model's row-level policy. Server-side only: it is\nremoved before a message is sent to a subscriber.",
+      "params": [],
+      "members": [
+        {
+          "name": "table",
+          "type": "string",
+          "optional": false,
+          "summary": "The table name (`getTableName`)."
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "optional": false,
+          "summary": "The primary key's property name."
+        },
+        {
+          "name": "id",
+          "type": "string | number",
+          "optional": false,
+          "summary": "The row's primary key value."
+        },
+        {
+          "name": "policy",
+          "type": "boolean",
+          "optional": false,
+          "summary": "Whether the model had a row-level policy when the message was published."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L25"
     },
     {
       "name": "RealtimeSettings",
@@ -8599,7 +8736,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L42"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L45"
     },
     {
       "name": "RealtimeTransport",
@@ -8610,7 +8747,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L64"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67"
     },
     {
       "name": "resolveChannel",
@@ -8632,7 +8769,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L176"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L215"
     },
     {
       "name": "ResolvedChannel",
@@ -8656,7 +8793,18 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L165"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L204"
+    },
+    {
+      "name": "RevokedChannel",
+      "kind": "type",
+      "importFrom": "`import { RevokedChannel } from '@knit-framework/core/realtime'`",
+      "signature": "type RevokedChannel = Extract<ChannelVerdict, {\n    ok: false;\n}>;",
+      "summary": "A denied channel, as `onRevoked` receives it.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L31"
     },
     {
       "name": "CHANNEL_NAME_RE",
@@ -8667,7 +8815,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L20"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L21"
     },
     {
       "name": "isValidChannelName",
@@ -8684,7 +8832,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L26"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L27"
     },
     {
       "name": "MODEL_EVENTS",
@@ -8695,7 +8843,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L70"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L73"
     },
     {
       "name": "ModelEvent",
@@ -8706,7 +8854,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L72"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L75"
     },
     {
       "name": "REALTIME_BASE",
@@ -8717,7 +8865,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L13"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L14"
     },
     {
       "name": "REALTIME_SSE_PATH",
@@ -8728,7 +8876,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L15"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L16"
     },
     {
       "name": "REALTIME_WS_PATH",
@@ -8739,7 +8887,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L17"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L18"
     },
     {
       "name": "RealtimeClientMessage",
@@ -8750,18 +8898,18 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L51"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L52"
     },
     {
       "name": "RealtimeControlMessage",
       "kind": "type",
       "importFrom": "`import { RealtimeControlMessage } from '@knit-framework/core/realtime/types'`",
-      "signature": "type RealtimeControlMessage = {\n    type: 'subscribed' | 'unsubscribed';\n    channel: string;\n} | {\n    type: 'error';\n    channel?: string;\n    status: 400 | 401 | 403;\n    message: string;\n} | {\n    type: 'ping';\n} | {\n    type: 'pong';\n};",
+      "signature": "type RealtimeControlMessage = {\n    type: 'subscribed' | 'unsubscribed';\n    channel: string;\n} | {\n    type: 'error';\n    channel?: string;\n    status: 400 | 401 | 403;\n    message: string;\n} | {\n    type: 'ping';\n} | {\n    type: 'pong';\n} | {\n    type: 'resync';\n};",
       "summary": "A WebSocket frame from the server that is not an envelope: subscription results, errors, heartbeats.",
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L57"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L58"
     },
     {
       "name": "RealtimeEnvelope",
@@ -8797,7 +8945,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L31"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L32"
     },
     {
       "name": "RealtimeReady",
@@ -8821,7 +8969,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L43"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L44"
     },
     {
       "name": "RealtimeStatus",
@@ -8832,7 +8980,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L70"
     },
     {
       "name": "RealtimeTransport",
@@ -8843,7 +8991,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L64"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67"
     },
     {
       "name": "clearOutbox",
@@ -9781,6 +9929,56 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L27"
     },
     {
+      "name": "boundedMemoryDriver",
+      "kind": "function",
+      "importFrom": "`import { boundedMemoryDriver } from '@knit-framework/core/cache'`",
+      "signature": "function boundedMemoryDriver(options: BoundedMemoryOptions = {}): Driver;",
+      "summary": "An in-memory unstorage driver with a size bound and TTL: entries written with `{ ttl }`\n(seconds) expire, expired entries are dropped on read and by a periodic sweep, and past\n`maxEntries` the least recently used entry is evicted.",
+      "params": [
+        {
+          "name": "options",
+          "type": "BoundedMemoryOptions",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "const storage = createStorage({ driver: boundedMemoryDriver({ maxEntries: 1000 }) })",
+        "const storage = createStorage({ driver: boundedMemoryDriver({ maxEntries: 1000 }) })"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L82"
+    },
+    {
+      "name": "BoundedMemoryOptions",
+      "kind": "interface",
+      "importFrom": "`import { BoundedMemoryOptions } from '@knit-framework/core/cache'`",
+      "signature": "interface BoundedMemoryOptions {\n    maxEntries?: number;\n    sweepInterval?: number;\n    now?: () => number;\n}",
+      "summary": "Options for `boundedMemoryDriver()`.",
+      "params": [],
+      "members": [
+        {
+          "name": "maxEntries",
+          "type": "number",
+          "optional": true,
+          "summary": "Most entries kept; past it, the least recently used one is dropped. Default 10 000."
+        },
+        {
+          "name": "sweepInterval",
+          "type": "number",
+          "optional": true,
+          "summary": "How often expired entries are dropped, in ms (an unref'd timer); `0` turns the sweep off. Default 60 s."
+        },
+        {
+          "name": "now",
+          "type": "() => number",
+          "optional": true,
+          "summary": "Clock, for tests."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L52"
+    },
+    {
       "name": "CACHE_PREFIX",
       "kind": "const",
       "importFrom": "`import { CACHE_PREFIX } from '@knit-framework/core/cache'`",
@@ -9789,7 +9987,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L57"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L214"
     },
     {
       "name": "CacheDriverName",
@@ -9800,7 +9998,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L12"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L11"
     },
     {
       "name": "CacheSetOptions",
@@ -9818,13 +10016,13 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L71"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L228"
     },
     {
       "name": "CacheSettings",
       "kind": "interface",
       "importFrom": "`import { CacheSettings } from '@knit-framework/core/cache'`",
-      "signature": "interface CacheSettings {\n    driver: CacheDriverName;\n    base: string;\n    url: string;\n    ttl: number;\n}",
+      "signature": "interface CacheSettings {\n    driver: CacheDriverName;\n    base: string;\n    url: string;\n    ttl: number;\n    maxEntries: number;\n}",
       "summary": "Cache settings (`NUXT_KNIT_CACHE_*`).",
       "params": [],
       "members": [
@@ -9853,17 +10051,24 @@
           "optional": false,
           "summary": "Default TTL in seconds; `0` keeps values until they are deleted.",
           "default": "300"
+        },
+        {
+          "name": "maxEntries",
+          "type": "number",
+          "optional": false,
+          "summary": "Most entries the `memory` driver keeps before dropping the least recently used.",
+          "default": "10000"
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L15"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L14"
     },
     {
       "name": "createCache",
       "kind": "function",
       "importFrom": "`import { createCache } from '@knit-framework/core/cache'`",
       "signature": "function createCache(storage: Storage, defaultTtl: number): KnitCache;",
-      "summary": "A cache API over an unstorage instance. Concurrent misses for a key share one computation.\nInside the server, use `useCache()` or `cached()`, which wrap the project's cache.",
+      "summary": "A cache API over an unstorage instance. Concurrent misses for a key share one computation\nwithin this process; with a shared driver (redis, fs) and N server processes, a cold key may\nbe computed up to N times.\nInside the server, use `useCache()` or `cached()`, which wrap the project's cache.",
       "params": [
         {
           "name": "storage",
@@ -9881,24 +10086,35 @@
         "import { createStorage } from 'unstorage'\n\nconst cache = createCache(createStorage(), 60)\nconst stats = await cache.getOrSet('blog:stats', () => computeStats(), { ttl: 300 })\nawait cache.delete('blog:stats')",
         "import { createStorage } from 'unstorage'\n\nconst cache = createCache(createStorage(), 60)\nconst stats = await cache.getOrSet('blog:stats', () => computeStats(), { ttl: 300 })\nawait cache.delete('blog:stats')"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L103"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L262"
     },
     {
       "name": "createCacheDriver",
       "kind": "function",
       "importFrom": "`import { createCacheDriver } from '@knit-framework/core/cache'`",
-      "signature": "async function createCacheDriver(settings: Pick<CacheSettings, 'driver' | 'base' | 'url'>): Promise<Driver>;",
+      "signature": "async function createCacheDriver(settings: Pick<CacheSettings, 'driver' | 'base' | 'url'> & Partial<Pick<CacheSettings, 'maxEntries'>>): Promise<Driver>;",
       "summary": "Creates the unstorage driver for the configured backend.",
       "params": [
         {
           "name": "settings",
-          "type": "Pick<CacheSettings, \"url\" | \"driver\" | \"base\">",
+          "type": "Pick<CacheSettings, \"url\" | \"driver\" | \"base\"> & Partial<Pick<CacheSettings, \"maxEntries\">>",
           "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L41"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L198"
+    },
+    {
+      "name": "DEFAULT_CACHE_MAX_ENTRIES",
+      "kind": "const",
+      "importFrom": "`import { DEFAULT_CACHE_MAX_ENTRIES } from '@knit-framework/core/cache'`",
+      "signature": "const DEFAULT_CACHE_MAX_ENTRIES: 10000",
+      "summary": "Default for `maxEntries`.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L37"
     },
     {
       "name": "KnitCache",
@@ -9946,7 +10162,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L77"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L234"
     },
     {
       "name": "openCacheStorage",
@@ -9963,7 +10179,29 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L164"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L323"
+    },
+    {
+      "name": "sweepExpiredEntries",
+      "kind": "function",
+      "importFrom": "`import { sweepExpiredEntries } from '@knit-framework/core/cache'`",
+      "signature": "async function sweepExpiredEntries(driver: Driver, now: number = Date.now()): Promise<number>;",
+      "summary": "Deletes the expired `useCache()` entries (key prefix `knit:`) a driver holds, reading the expiry\nfrom each entry's envelope. Drivers without TTL support (fs) never expire unread keys on their own.",
+      "params": [
+        {
+          "name": "driver",
+          "type": "Driver<any, any>",
+          "summary": ""
+        },
+        {
+          "name": "now",
+          "type": "number",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/cache/index.ts#L152"
     },
     {
       "name": "absoluteUrl",
@@ -12160,7 +12398,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L602"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L610"
     },
     {
       "name": "ConfigProblem",
@@ -12202,7 +12440,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L358"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L366"
     },
     {
       "name": "enabledSignInMethods",
@@ -12219,7 +12457,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L575"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L583"
     },
     {
       "name": "ENV_PREFIXES",
@@ -12230,7 +12468,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L183"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L186"
     },
     {
       "name": "envName",
@@ -12264,13 +12502,13 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L630"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L638"
     },
     {
       "name": "KnitConfig",
       "kind": "interface",
       "importFrom": "`import { KnitConfig } from '@knit-framework/core/config'`",
-      "signature": "interface KnitConfig {\n    databaseUrl: string;\n    databaseDirectUrl: string;\n    knit: {\n        database: {\n            poolMax: number;\n            idleTimeout: number;\n            statementTimeout: number;\n            ssl: '' | 'require' | 'no-verify';\n        };\n        dataDir: string;\n        rootDir: string;\n        devToken: string;\n        migrationsDir: string;\n        autoMigrate: Toggle;\n        allowSetup: Toggle;\n        log: {\n            level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';\n            format: '' | 'pretty' | 'json';\n            requests: boolean;\n            redact: string[];\n        };\n        siteUrl: string;\n        auth: {\n            providers: Record<SocialProviderId, {\n                clientId: string;\n                clientSecret: string;\n            }>;\n            oidc: {\n                discoveryUrl: string;\n                clientId: string;\n                clientSecret: string;\n                label: string;\n            };\n            twoFactor: TwoFactorMode;\n            passkeys: boolean;\n        };\n        telemetry: {\n            enabled: boolean;\n            serviceName: string;\n        };\n        security: {\n            csrf: boolean;\n            trustedOrigins: string[];\n            csrfExempt: string[];\n            csp: boolean;\n            cspReportOnly: boolean;\n            cspExtra: string;\n            frameOptions: '' | 'DENY' | 'SAMEORIGIN';\n            referrerPolicy: string;\n            crossOriginOpenerPolicy: string;\n            hstsSeconds: number;\n            hstsIncludeSubdomains: boolean;\n            hstsPreload: boolean;\n            trustProxy: boolean;\n        };\n        tasks: {\n            backend: 'immediate' | 'database';\n            serverWorker: Toggle;\n            pollInterval: number;\n            maxAttempts: number;\n            retryDelay: number;\n            staleAfter: number;\n        };\n        cache: {\n            driver: 'memory' | 'fs' | 'redis';\n            base: string;\n            url: string;\n            ttl: number;\n        };\n        realtime: {\n            backend: 'memory' | 'postgres';\n            heartbeat: number;\n            history: number;\n            maxPayload: number;\n            maxChannels: number;\n        };\n        storage: {\n            driver: 'fs' | 's3';\n            dir: string;\n            maxSize: number;\n            allowedTypes: string[];\n            s3: {\n                endpoint: string;\n                region: string;\n                bucket: string;\n                accessKeyId: string;\n                secretAccessKey: string;\n            };\n        };\n    };\n    betterAuth: {\n        secret: string;\n        url: string;\n        appName: string;\n        requireEmailVerification: boolean;\n        rateLimit: boolean;\n        trustProxy: boolean;\n    };\n    mail: {\n        mailer: '' | 'console' | 'smtp' | 'memory';\n        url: string;\n        from: string;\n    };\n}",
+      "signature": "interface KnitConfig {\n    databaseUrl: string;\n    databaseDirectUrl: string;\n    knit: {\n        database: {\n            poolMax: number;\n            idleTimeout: number;\n            statementTimeout: number;\n            ssl: '' | 'require' | 'no-verify';\n        };\n        dataDir: string;\n        rootDir: string;\n        devToken: string;\n        migrationsDir: string;\n        autoMigrate: Toggle;\n        allowSetup: Toggle;\n        log: {\n            level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';\n            format: '' | 'pretty' | 'json';\n            requests: boolean;\n            redact: string[];\n        };\n        siteUrl: string;\n        auth: {\n            providers: Record<SocialProviderId, {\n                clientId: string;\n                clientSecret: string;\n            }>;\n            oidc: {\n                discoveryUrl: string;\n                clientId: string;\n                clientSecret: string;\n                label: string;\n            };\n            twoFactor: TwoFactorMode;\n            passkeys: boolean;\n        };\n        telemetry: {\n            enabled: boolean;\n            serviceName: string;\n        };\n        security: {\n            csrf: boolean;\n            trustedOrigins: string[];\n            csrfExempt: string[];\n            csp: boolean;\n            cspReportOnly: boolean;\n            cspExtra: string;\n            frameOptions: '' | 'DENY' | 'SAMEORIGIN';\n            referrerPolicy: string;\n            crossOriginOpenerPolicy: string;\n            hstsSeconds: number;\n            hstsIncludeSubdomains: boolean;\n            hstsPreload: boolean;\n            trustProxy: boolean;\n            maxBodySize: number;\n            maxBodySizeExempt: string[];\n        };\n        tasks: {\n            backend: 'immediate' | 'database';\n            serverWorker: Toggle;\n            pollInterval: number;\n            maxAttempts: number;\n            retryDelay: number;\n            staleAfter: number;\n        };\n        cache: {\n            driver: 'memory' | 'fs' | 'redis';\n            base: string;\n            url: string;\n            ttl: number;\n            maxEntries: number;\n        };\n        realtime: {\n            backend: 'memory' | 'postgres';\n            heartbeat: number;\n            history: number;\n            maxPayload: number;\n            maxChannels: number;\n        };\n        storage: {\n            driver: 'fs' | 's3';\n            dir: string;\n            maxSize: number;\n            allowedTypes: string[];\n            s3: {\n                endpoint: string;\n                region: string;\n                bucket: string;\n                accessKeyId: string;\n                secretAccessKey: string;\n            };\n        };\n    };\n    betterAuth: {\n        secret: string;\n        url: string;\n        appName: string;\n        requireEmailVerification: boolean;\n        rateLimit: boolean;\n        trustProxy: boolean;\n    };\n    mail: {\n        mailer: '' | 'console' | 'smtp' | 'memory';\n        url: string;\n        from: string;\n    };\n}",
       "summary": "Every setting, checked and normalised: booleans are booleans, lists are arrays, enums are their choice.",
       "params": [],
       "members": [
@@ -12288,7 +12526,7 @@
         },
         {
           "name": "knit",
-          "type": "{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string migrationsDir: string autoMigrate: Toggle allowSetup: Toggle log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }",
+          "type": "{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string migrationsDir: string autoMigrate: Toggle allowSetup: Toggle log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean maxBodySize: number maxBodySizeExempt: string[] } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number, maxEntries: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }",
           "optional": false,
           "summary": "Knit's own settings (`NUXT_KNIT_*`): database, logging, security, tasks, cache, realtime, storage."
         },
@@ -12306,7 +12544,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L301"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L307"
     },
     {
       "name": "ParseConfigOptions",
@@ -12330,7 +12568,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L372"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L380"
     },
     {
       "name": "ParsedConfig",
@@ -12354,7 +12592,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L380"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L388"
     },
     {
       "name": "parseKnitConfig",
@@ -12376,7 +12614,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L519"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L527"
     },
     {
       "name": "runtimeConfigDefaults",
@@ -12387,7 +12625,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L190"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L193"
     },
     {
       "name": "SETTING_GROUPS",
@@ -12442,7 +12680,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L180"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L183"
     },
     {
       "name": "settingsMarkdown",
@@ -12453,7 +12691,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L653"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L662"
     },
     {
       "name": "SettingSpec",
@@ -12536,7 +12774,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L612"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L620"
     },
     {
       "name": "withSettingsTables",
@@ -12553,7 +12791,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L670"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L679"
     },
     {
       "name": "assertAdminPermission",
@@ -12580,7 +12818,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L48"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L53"
     },
     {
       "name": "useAdminDB",
@@ -12591,7 +12829,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L110"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L115"
     },
     {
       "name": "getAuthAccess",
@@ -12608,7 +12846,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L65"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L66"
     },
     {
       "name": "getAuthSession",
@@ -12625,7 +12863,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L55"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L56"
     },
     {
       "name": "hasPerm",
@@ -12650,7 +12888,7 @@
         "if (await hasPerm(session, 'blog.change_post')) { … }",
         "if (await hasPerm(session, 'blog.change_post')) { … }"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L156"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L157"
     },
     {
       "name": "hasPerms",
@@ -12672,7 +12910,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L163"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L164"
     },
     {
       "name": "requireAdmin",
@@ -12689,7 +12927,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L78"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L79"
     },
     {
       "name": "requireAdminAccess",
@@ -12706,7 +12944,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L101"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L102"
     },
     {
       "name": "requireAdminPermission",
@@ -12728,7 +12966,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L141"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L142"
     },
     {
       "name": "requireAuth",
@@ -12745,7 +12983,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L70"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L71"
     },
     {
       "name": "requirePermission",
@@ -12770,7 +13008,7 @@
         "```ts\n// server/api/posts/[id]/publish.post.ts\nexport default defineEventHandler(async (event) => {\n  await requirePermission(event, 'blog.publish_post')\n  const id = Number(getRouterParam(event, 'id'))\n  return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })\n})\n```",
         "```ts\n// server/api/posts/[id]/publish.post.ts\nexport default defineEventHandler(async (event) => {\n  await requirePermission(event, 'blog.publish_post')\n  const id = Number(getRouterParam(event, 'id'))\n  return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L131"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L132"
     },
     {
       "name": "requireStaff",
@@ -12787,7 +13025,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L90"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L91"
     },
     {
       "name": "requireSuperuser",
@@ -12804,7 +13042,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L87"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L88"
     },
     {
       "name": "useServerAuth",
@@ -13008,7 +13246,7 @@
       "examples": [
         "```ts\ndefineModelMeta(post, {\n  ordering: ['-createdAt'],\n  perPage: 20,\n  validators: { slug: [v => (v && !/^[a-z0-9-]+$/.test(v) ? 'Lowercase letters, digits and hyphens.' : undefined)] },\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L43"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L44"
     },
     {
       "name": "DoesNotExistError",
@@ -13036,7 +13274,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L49"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L54"
     },
     {
       "name": "MultipleObjectsReturnedError",
@@ -13078,7 +13316,7 @@
         "```ts\nexport default defineEventHandler(async (event) => {\n  const posts = useModel(tables.post).as(await requestActor(event))\n  return posts.find()   // only the posts the policy lets this user see\n})\n```",
         "```ts\nexport default defineEventHandler(async (event) => {\n  const posts = useModel(tables.post).as(await requestActor(event))\n  return posts.find()   // only the posts the policy lets this user see\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L49"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L50"
     },
     {
       "name": "signals",
@@ -13370,7 +13608,7 @@
       "examples": [
         "broadcastModel(comment, {\n  channel: row => `comments:post:${row.postId}`,\n  events: ['created', 'deleted'],\n  serialize: row => ({ id: row.id, authorId: row.authorId, approved: row.approved }),\n})"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L62"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L81"
     },
     {
       "name": "defineChannel",
@@ -13394,7 +13632,7 @@
       "examples": [
         "// layers/blog/server/channels/comments.ts\nexport const announcements = defineChannel('site:announcements', { authorize: 'public' })\nexport const inbox = defineChannel('inbox:{userId}', {\n  authorize: ctx => ctx.user?.id === ctx.params.userId,\n})\nexport const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L107"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L146"
     },
     {
       "name": "getRealtimeSession",
@@ -13440,7 +13678,7 @@
       "examples": [
         "await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })\n\n// Send ids and small display fields; clients fetch the rest through the API\nawait publish(`comments:post:${post.id}`, 'created', { id: comment.id })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L368"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L401"
     },
     {
       "name": "useRealtimeChannels",
@@ -13948,7 +14186,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L31"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L32"
     },
     {
       "name": "RealtimeStatus",
@@ -13959,7 +14197,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L70"
     },
     {
       "name": "RealtimeTransport",
@@ -13970,7 +14208,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L64"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67"
     },
     {
       "name": "useRealtime",
@@ -13995,7 +14233,7 @@
         "```ts\nconst live = useRealtime<{ id: number }>(() => `comments:post:${postId.value}`, {\n  onEvent: e => console.info(e.channel, e.event, e.data),\n})\nlive.on('created', e => toast.add({ title: `Comment #${e.data.id}` }))\nlive.status.value  // 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'\n```",
         "```ts\nconst live = useRealtime<{ id: number }>(() => `comments:post:${postId.value}`, {\n  onEvent: e => console.info(e.channel, e.event, e.data),\n})\nlive.on('created', e => toast.add({ title: `Comment #${e.data.id}` }))\nlive.status.value  // 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useRealtime.ts#L93"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useRealtime.ts#L98"
     },
     {
       "name": "useRealtimeModel",
@@ -14022,7 +14260,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useRealtime.ts#L285"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useRealtime.ts#L294"
     },
     {
       "name": "ResourceInput",
@@ -15272,6 +15510,22 @@
       "group": "Security"
     },
     {
+      "env": "NUXT_KNIT_SECURITY_MAX_BODY_SIZE",
+      "path": "knit.security.maxBodySize",
+      "default": 1048576,
+      "description": "Largest request body, in bytes, for every route except uploads (`NUXT_KNIT_STORAGE_MAX_SIZE` sets theirs); bigger bodies get 413, chunked ones included. 0 turns the limit off.",
+      "example": "5242880",
+      "group": "Security"
+    },
+    {
+      "env": "NUXT_KNIT_SECURITY_MAX_BODY_SIZE_EXEMPT",
+      "path": "knit.security.maxBodySizeExempt",
+      "default": "",
+      "description": "Path prefixes the body size limit skips (your own upload or import endpoints, which must then limit what they read), comma-separated.",
+      "example": "/api/imports/",
+      "group": "Security"
+    },
+    {
       "env": "NUXT_KNIT_LOG_LEVEL",
       "path": "knit.log.level",
       "default": "",
@@ -15355,7 +15609,7 @@
       "env": "NUXT_KNIT_TASKS_STALE_AFTER",
       "path": "knit.tasks.staleAfter",
       "default": 3600,
-      "description": "A task running longer than this many seconds is treated as interrupted (its worker died) and queued again when a worker starts. Set it above your longest task.",
+      "description": "Only for tasks claimed before 0.7.1 (without a lease): one running longer than this many seconds is treated as interrupted and released by the next periodic check. Newer tasks hold a lease that their worker renews, and are released soon after it lapses.",
       "example": "7200",
       "group": "Tasks"
     },
@@ -15397,6 +15651,14 @@
       "default": 300,
       "description": "Default lifetime of a cached value, in seconds; 0 keeps it until it is deleted.",
       "example": "60",
+      "group": "Cache"
+    },
+    {
+      "env": "NUXT_KNIT_CACHE_MAX_ENTRIES",
+      "path": "knit.cache.maxEntries",
+      "default": 10000,
+      "description": "Most entries the `memory` driver keeps; past it, the least recently used entry is dropped.",
+      "example": "50000",
       "group": "Cache"
     },
     {

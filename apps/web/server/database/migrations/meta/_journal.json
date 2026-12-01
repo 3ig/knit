@@ -43,6 +43,13 @@
       "when": 1796139772141,
       "tag": "0005_auth_sign_in_options",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796155889111,
+      "tag": "0006_knit_tasks_lease",
+      "breakpoints": true
     }
   ]
 }

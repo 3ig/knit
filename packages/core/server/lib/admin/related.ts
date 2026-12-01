@@ -4,6 +4,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AdminChangeMessage, AdminRelatedPayload, AdminValidationIssue } from '../../../shared/admin'
+import { atomic, useModel, ValidationError, type ModelActor, type ModelDatabase } from '../models'
 import type { InlineRuntime, IntrospectedModel, ManyToManyRuntime } from './introspect'
 import type { AdminDatabase } from './registry'
 import { adminSchemas, toIssues } from './validation'
@@ -20,8 +21,9 @@ export const relatedPayloadSchema = z.object({
 
 interface InlinePlan {
   inline: InlineRuntime
-  inserts: Record<string, unknown>[]
-  updates: { pk: string | number, values: Record<string, unknown> }[]
+  /** `index`: the row's position in the payload, for error paths. */
+  inserts: { index: number, values: Record<string, unknown> }[]
+  updates: { index: number, pk: string | number, values: Record<string, unknown> }[]
   deleted: (string | number)[]
 }
 
@@ -72,8 +74,8 @@ export function planRelated(info: IntrospectedModel, payload: AdminRelatedPayloa
         }
         return
       }
-      if (row.pk === undefined) step.inserts.push(parsed.data)
-      else step.updates.push({ pk: toKey(inline.info.primaryColumn, row.pk), values: parsed.data })
+      if (row.pk === undefined) step.inserts.push({ index, values: parsed.data })
+      else step.updates.push({ index, pk: toKey(inline.info.primaryColumn, row.pk), values: parsed.data })
     })
     step.deleted = input.deleted.map(pk => toKey(inline.info.primaryColumn, pk))
     plan.inlines.push(step)
@@ -88,30 +90,60 @@ export function planRelated(info: IntrospectedModel, payload: AdminRelatedPayloa
   return { issues, plan }
 }
 
-/** Applies a plan in one transaction. Returns a change message (or `undefined` when nothing changed). */
-export async function applyRelated(db: AdminDatabase, parentId: string | number, plan: RelatedPlan): Promise<AdminChangeMessage | undefined> {
+/** A model error on one inline row, with paths like `inlines.<name>.<row>.<field>`. */
+function rowError(error: unknown, inline: InlineRuntime, index: number): unknown {
+  if (!(error instanceof ValidationError)) return error
+  return new ValidationError(error.issues.map(issue => ({ path: `inlines.${inline.meta.name}.${index}${issue.path ? `.${issue.path}` : ''}`, message: issue.message })))
+}
+
+/**
+ * Applies a plan in one transaction. Each inline row is written through its own model's service
+ * acting as `actor`, so the child model's validators, `clean()`, signals, `assignOwner` and row-level
+ * policy apply as they do on its own form. Returns a change message (or `undefined` when nothing changed).
+ */
+export async function applyRelated(db: AdminDatabase, parentId: string | number, plan: RelatedPlan, actor: ModelActor): Promise<AdminChangeMessage | undefined> {
   const message: AdminChangeMessage = {}
-  await db.transaction(async (tx) => {
+  await atomic(db as unknown as ModelDatabase, async (tx) => {
     for (const { inline, inserts, updates, deleted } of plan.inlines) {
       const { fkColumn, table, info, meta } = inline
       const pk = info.primaryColumn
+      const objects = useModel(table, { db: tx, actor })
+      // Only rows of this parent: ids from another parent are ignored, not moved.
+      const ofParent = async (ids: (string | number)[]): Promise<Map<string, Record<string, unknown>>> => {
+        if (!ids.length) return new Map()
+        const rows = await tx.select().from(table).where(and(eq(fkColumn, parentId), inArray(pk, ids))) as Record<string, unknown>[]
+        return new Map(rows.map(r => [String(r[info.meta.primaryKey]), r]))
+      }
+
       let removed = 0
-      if (deleted.length) {
-        removed = (await tx.delete(table).where(and(eq(fkColumn, parentId), inArray(pk, deleted))).returning({ id: pk })).length
+      const toDelete = await ofParent(deleted)
+      for (const id of deleted) {
+        if (!toDelete.has(String(id))) continue
+        await objects.delete(id)
+        removed++
       }
+
       let changed = 0
-      const existing = updates.length
-        ? await tx.select(info.columns).from(table).where(and(eq(fkColumn, parentId), inArray(pk, updates.map(u => u.pk))))
-        : []
-      const byPk = new Map(existing.map(r => [String((r as Record<string, unknown>)[info.meta.primaryKey]), r as Record<string, unknown>]))
-      for (const { pk: id, values } of updates) {
-        const before = byPk.get(String(id))
-        if (!before || !Object.keys(values).some(k => normalize(before[k]) !== normalize(values[k]))) continue
-        const rows = await tx.update(table).set(values).where(and(eq(fkColumn, parentId), eq(pk, id))).returning({ id: pk })
-        changed += rows.length
+      const before = await ofParent(updates.map(u => u.pk))
+      for (const { index, pk: id, values } of updates) {
+        const row = before.get(String(id))
+        if (!row || !Object.keys(values).some(k => normalize(row[k]) !== normalize(values[k]))) continue
+        try {
+          await objects.update(id, values, { fields: meta.fields.map(f => f.key) })
+        }
+        catch (error) {
+          throw rowError(error, inline, index)
+        }
+        changed++
       }
-      if (inserts.length) {
-        await tx.insert(table).values(inserts.map(values => ({ ...values, [meta.fkField]: parentId })))
+
+      for (const { index, values } of inserts) {
+        try {
+          await objects.create({ ...values, [meta.fkField]: parentId }, { fields: [...meta.fields.map(f => f.key), meta.fkField] })
+        }
+        catch (error) {
+          throw rowError(error, inline, index)
+        }
       }
       if (inserts.length || changed || removed) {
         message.inlines = { ...message.inlines, [meta.label]: { added: inserts.length, changed, deleted: removed } }

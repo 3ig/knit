@@ -81,6 +81,14 @@ export const UPGRADE_STEPS: UpgradeStep[] = [
       'Two-factor authentication is `optional` by default (users can turn it on at /accounts/security). For production, consider NUXT_KNIT_AUTH_TWO_FACTOR=staff so staff must enrol before using the admin; `pnpm manage check --deploy` reports it.',
     ],
   },
+  {
+    version: '0.7.1',
+    codemods: [],
+    manual: [
+      'Knit\'s `knit_task` table has a new `locked_until` column (task leases): the upgrade generated its migration; apply it with `pnpm manage migrate` (or `NUXT_KNIT_AUTO_MIGRATE=always`) before the new version runs tasks.',
+      'A task interrupted by a crash now counts as a failed attempt, and fails for good once it has used `maxAttempts`. Tasks whose worker can die mid-run on purpose (deploys) should be safe to run again, as before; give long tasks a `timeout` if they can hang.',
+    ],
+  },
 ]
 
 /** `1.2.3` → [1, 2, 3]; anything after the patch number (`-beta.1`) is ignored. */

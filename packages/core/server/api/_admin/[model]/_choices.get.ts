@@ -30,5 +30,6 @@ export default defineEventHandler(async (event): Promise<AdminChoice[]> => {
     .orderBy(asc(labelCol))
     .limit(query.limit)
 
-  return rows.map(r => ({ value: r.value as string | number, label: String(r.label ?? r.value) }))
+  const visible = await adminViewableRows(event, model.table, rows as Record<string, unknown>[], { rowKey: 'value', column: info.meta.primaryKey })
+  return visible.map(r => ({ value: r['value'] as string | number, label: String(r['label'] ?? r['value']) }))
 })

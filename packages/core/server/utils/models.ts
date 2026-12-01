@@ -4,7 +4,7 @@
 import type { H3Event } from 'h3'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { NO_ACCESS } from '../../shared/auth'
-import { useModel as createModelService, type ModelActor, type ModelService, type UseModelOptions } from '../lib/models'
+import { ambientTransaction, useModel as createModelService, type ModelActor, type ModelService, type UseModelOptions } from '../lib/models'
 
 export {
   defineModelMeta,
@@ -32,7 +32,8 @@ export {
  * ```
  */
 export function useModel<T extends PgTable>(table: T, options: UseModelOptions = {}): ModelService<T> {
-  return createModelService(table, { db: options.db ?? useDB(), ...(options.actor ? { actor: options.actor } : {}) })
+  // Inside a model write (clean(), validators, signal receivers), join its transaction.
+  return createModelService(table, { db: options.db ?? ambientTransaction() ?? useDB(), ...(options.actor ? { actor: options.actor } : {}) })
 }
 
 /**

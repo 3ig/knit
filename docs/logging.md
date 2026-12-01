@@ -57,6 +57,8 @@ The full LogLayer API is available: `withMetadata`, `withContext`, `withError`, 
 
 `password`, `newPassword`, `currentPassword`, `token`, `accessToken`, `refreshToken`, `secret`, `authorization`, `cookie` and `apiKey` are redacted at the top level and one level deep, whatever you configure.
 
+Request lines and the `path` field never carry secrets: the query string keeps only pagination and sorting keys (`page`, `limit`, `offset`, `sort`, …), so `?token=…` or an OAuth `?code=…&state=…` never reach the logs, and the token in `/api/auth/reset-password/<token>` is logged as `[redacted]`.
+
 The request id comes from an incoming `X-Request-Id` header when a proxy sets one, so logs line up across services.
 
 ## Traces

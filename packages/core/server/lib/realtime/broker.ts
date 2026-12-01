@@ -14,7 +14,7 @@
  * which is how a `manage worker` process publishes.
  */
 import { getLogger } from '../logger'
-import type { RealtimeMessage } from './channels'
+import type { RealtimeMessage, RealtimeModelMarker } from './channels'
 import type { KnitChannelInput } from '../../../shared/knit-types'
 import { isValidChannelName } from '../../../shared/realtime'
 import { KnitError, type KnitErrorCode } from '../../../shared/errors'
@@ -29,8 +29,11 @@ export interface RealtimeBackend {
   readonly name: RealtimeBackendName
   /** Sends a message to every process (including this one, through `deliver`). */
   publish(message: RealtimeMessage, encoded: string): Promise<void>
-  /** Starts receiving; called once, on the first local subscription. */
-  start(deliver: (message: RealtimeMessage) => void): Promise<void>
+  /**
+   * Starts receiving; called once, on the first local subscription. A backend that can lose
+   * messages (a dropped connection) calls `resync` once it receives again, so subscribers refresh.
+   */
+  start(deliver: (message: RealtimeMessage) => void, resync?: () => void): Promise<void>
   /** Stops receiving and releases connections. */
   close(): Promise<void>
 }
@@ -185,6 +188,7 @@ export class MemoryBackend implements RealtimeBackend {
  */
 export class RealtimeBroker {
   private readonly listeners = new Map<string, Set<RealtimeListener>>()
+  private readonly resyncListeners = new Set<() => void>()
   private readonly history: RealtimeMessage[] = []
   private started: Promise<void> | undefined
   private closed = false
@@ -196,7 +200,7 @@ export class RealtimeBroker {
 
   /** Starts the backend's receiving side (idempotent). */
   start(): Promise<void> {
-    this.started ??= this.backend.start(message => this.deliver(message)).catch((error: unknown) => {
+    this.started ??= this.backend.start(message => this.deliver(message), () => this.resync()).catch((error: unknown) => {
       this.started = undefined
       throw error
     })
@@ -207,12 +211,12 @@ export class RealtimeBroker {
    * Publishes `event` with `data` (anything JSON-serializable; it is sent as JSON, so subscribers
    * see dates as ISO strings) to everyone subscribed to `channel`.
    */
-  async publish<T>(channel: string, event: string, data: T, local?: object): Promise<RealtimeMessage> {
+  async publish<T>(channel: string, event: string, data: T, local?: object, model?: RealtimeModelMarker): Promise<RealtimeMessage> {
     if (this.closed) throw new RealtimeError('KNIT_E1604', 'The broker is closed.')
     if (!isValidChannelName(channel)) throw new RealtimeError('KNIT_E1602', `Invalid channel name "${channel}".`)
     if (!event || event.length > 100) throw new RealtimeError('KNIT_E1602', 'Event names must be 1–100 characters.')
     const json = JSON.stringify(data ?? null)
-    const message: RealtimeMessage = { channel, event, data: JSON.parse(json) as unknown, id: nextMessageId() }
+    const message: RealtimeMessage = { channel, event, data: JSON.parse(json) as unknown, id: nextMessageId(), ...(model ? { model: JSON.parse(JSON.stringify(model)) as RealtimeModelMarker } : {}) }
     const encoded = JSON.stringify(message)
     const size = Buffer.byteLength(encoded)
     if (size > this.settings.maxPayload) {
@@ -221,7 +225,10 @@ export class RealtimeBroker {
     // The memory backend only needs the receiving side when someone listens; for postgres the
     // publisher does not have to listen at all (a worker process only sends).
     if (this.backend.name === 'memory') await this.start()
-    if (local) rememberLocal(message.id, local)
+    // The context only saves database queries at delivery time (without it, a model message is
+    // checked against the database), so it is kept only when something here can use it: a local
+    // listener now, or the replay history.
+    if (local && (this.settings.history > 0 || this.listeners.has(channel))) rememberLocal(message.id, local)
     await withSpan(`realtime.publish ${channel}`, { 'knit.realtime.channel': channel, 'knit.realtime.event': event, 'knit.realtime.bytes': size, 'knit.realtime.backend': this.backend.name }, () => this.backend.publish(message, encoded), { kind: 'producer' })
     return message
   }
@@ -262,10 +269,34 @@ export class RealtimeBroker {
     return this.history.slice(index + 1).filter(m => channels.has(m.channel))
   }
 
+  /**
+   * Calls `listener` when the backend may have dropped messages (a lost Postgres LISTEN connection
+   * came back). Returns the function that removes it.
+   */
+  onResync(listener: () => void): () => void {
+    this.resyncListeners.add(listener)
+    return () => this.resyncListeners.delete(listener)
+  }
+
+  /** Messages may have been missed: the history has a gap, so it can't replay any more. */
+  private resync(): void {
+    forgetLocal(this.history.splice(0))
+    for (const listener of [...this.resyncListeners]) {
+      try {
+        listener()
+      }
+      catch (error) {
+        getLogger('realtime').withError(error).error('A realtime resync listener failed')
+      }
+    }
+  }
+
   private deliver(message: RealtimeMessage): void {
     if (this.settings.history > 0) {
       this.history.push(message)
-      if (this.history.length > this.settings.history) this.history.splice(0, this.history.length - this.settings.history)
+      // The context of a message published here now lives exactly as long as its history entry.
+      keepLocal(message.id)
+      if (this.history.length > this.settings.history) forgetLocal(this.history.splice(0, this.history.length - this.settings.history))
     }
     const set = this.listeners.get(message.channel)
     if (!set) return
@@ -283,6 +314,8 @@ export class RealtimeBroker {
     if (this.closed) return
     this.closed = true
     this.listeners.clear()
+    this.resyncListeners.clear()
+    forgetLocal(this.history.splice(0))
     await this.backend.close()
   }
 }
@@ -370,17 +403,47 @@ export async function publish<T, const C extends string = string>(channel: KnitC
 }
 
 // Server-side context for a message published in this process (the row behind a model broadcast),
-// looked up by message id when it is delivered here. Never sent anywhere; kept for a minute.
+// looked up by message id when it is delivered here. Never sent anywhere. It lives as long as the
+// message is in the replay history; a message that is not (history off, or its NOTIFY never came
+// back) drops it after a minute. Losing it is safe: delivery then checks the database instead.
 const LOCAL_KEY = Symbol.for('knit.realtime.local')
-function localStore(): Map<string, object> {
-  const g = globalThis as typeof globalThis & { [LOCAL_KEY]?: Map<string, object> }
+interface LocalEntry {
+  local: object
+  timer: ReturnType<typeof setTimeout> | undefined
+}
+function localStore(): Map<string, LocalEntry> {
+  const g = globalThis as typeof globalThis & { [LOCAL_KEY]?: Map<string, LocalEntry> }
   return (g[LOCAL_KEY] ??= new Map())
 }
 
+/** How long the context of a message that is not in the history is kept. */
+const LOCAL_TTL_MS = 60_000
+
 function rememberLocal(id: string, local: object): void {
   const store = localStore()
-  store.set(id, local)
-  setTimeout(() => store.delete(id), 60_000).unref?.()
+  const timer = setTimeout(() => store.delete(id), LOCAL_TTL_MS)
+  timer.unref?.()
+  store.set(id, { local, timer })
+}
+
+/** The message entered the history: keep its context until it leaves it. */
+function keepLocal(id: string): void {
+  const entry = localStore().get(id)
+  if (entry?.timer) {
+    clearTimeout(entry.timer)
+    entry.timer = undefined
+  }
+}
+
+/** The messages left the history: drop their context. */
+function forgetLocal(messages: readonly RealtimeMessage[]): void {
+  const store = localStore()
+  for (const message of messages) {
+    const entry = store.get(message.id)
+    if (!entry) continue
+    if (entry.timer) clearTimeout(entry.timer)
+    store.delete(message.id)
+  }
 }
 
 /**
@@ -388,7 +451,7 @@ function rememberLocal(id: string, local: object): void {
  * @internal
  */
 export function localMessageContext(id: string): object | undefined {
-  return localStore().get(id)
+  return localStore().get(id)?.local
 }
 
 /**
@@ -396,6 +459,6 @@ export function localMessageContext(id: string): object | undefined {
  * keeps the row, so each subscriber only gets rows the model's policy lets them see).
  * @internal
  */
-export async function publishWithContext<T>(channel: string, event: string, data: T, local: object): Promise<RealtimeMessage> {
-  return (await getBroker()).publish(channel, event, data, local)
+export async function publishWithContext<T>(channel: string, event: string, data: T, local: object | undefined, model?: RealtimeModelMarker): Promise<RealtimeMessage> {
+  return (await getBroker()).publish(channel, event, data, local, model)
 }

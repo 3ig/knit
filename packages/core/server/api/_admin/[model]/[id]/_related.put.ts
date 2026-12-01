@@ -22,12 +22,12 @@ export default defineEventHandler(async (event): Promise<{ saved: true }> => {
 
   const { issues, plan } = planRelated(info, body.data)
   if (issues.length) throw adminValidationError(issues)
-  // Each inline child is also a row of its own model, with its own policy.
-  await assertAdminInlinesAllowed(event, plan.inlines)
+  // Each inline child is a row of its own model: its permissions apply here, its row-level policy in the writes.
+  await assertAdminRelatedAllowed(event, plan)
 
   let changeMessage
   try {
-    changeMessage = await applyRelated(db, id, plan)
+    changeMessage = await applyRelated(db, id, plan, await requestActor(event))
   }
   catch (error) {
     const child = plan.inlines[0]?.inline.info

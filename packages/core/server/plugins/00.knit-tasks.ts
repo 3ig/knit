@@ -2,6 +2,7 @@ import { taskModules } from '#knit/tasks'
 import {
   configureTasks,
   listTasks,
+  processAlive,
   registerTaskModules,
   requeueInterruptedTasks,
   runWorker,
@@ -10,16 +11,6 @@ import {
 } from '../lib/tasks'
 import { hostname } from 'node:os'
 import { formatLogArgs, getLogger } from '../lib/logger'
-
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  }
-  catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
 
 // Resolved per call: plugins/0.logger.ts configures the logger first.
 const tasksLog = { info: (msg: string) => getLogger('tasks').info(msg), withError: (e: unknown) => getLogger('tasks').withError(e) }
@@ -55,17 +46,19 @@ export default defineNitroPlugin((nitroApp) => {
   const controller = new AbortController()
   const worker = useKnitReady()
     .then(async () => {
-      // Only tasks whose worker is gone: other instances may be running theirs right now.
+      // Only tasks whose worker is gone: other instances may be running theirs right now. The worker
+      // repeats this sweep every 30 s (expired leases, dead local processes).
       const requeued = await requeueInterruptedTasks(db(), {
         host: hostname(),
         alive: processAlive,
         staleBefore: new Date(Date.now() - config.staleAfter * 1000),
       })
-      if (requeued) tasksLog.info(`Requeued ${requeued} interrupted task(s).`)
+      if (requeued) tasksLog.info(`Released ${requeued} interrupted task(s) (requeued, or failed when out of attempts).`)
       return runWorker({
         db: db(),
         schedule: false, // Nitro's scheduledTasks drives the schedule while the server runs.
         pollInterval: config.pollInterval,
+        staleAfter: config.staleAfter,
         signal: controller.signal,
         log: (...args) => tasksLog.info(formatLogArgs(args)),
       })

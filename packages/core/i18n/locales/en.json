@@ -473,7 +473,8 @@
       "providers": {
         "continueWith": "Continue with {provider}",
         "or": "or",
-        "failed": "Signing in with the provider failed. Try again or use another way to sign in."
+        "failed": "Signing in with the provider failed. Try again or use another way to sign in.",
+        "staffUseCode": "Staff accounts on this site sign in with their password and authenticator code, or a passkey: provider sign-in skips the code."
       },
       "passkey": {
         "signIn": "Sign in with a passkey",
@@ -691,7 +692,9 @@
           "error": "Error",
           "lockedBy": "Locked by",
           "createdAt": "Created at",
-          "updatedAt": "Updated at"
+          "updatedAt": "Updated at",
+          "lockedUntil": "Locked until",
+          "traceContext": "Trace context"
         },
         "help": {
           "payload": "JSON passed to the task. Editable while the task is pending."

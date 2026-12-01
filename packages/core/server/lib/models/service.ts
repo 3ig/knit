@@ -159,6 +159,16 @@ function sameValue(a: unknown, b: unknown): boolean {
   return Object.is(a, b)
 }
 
+/**
+ * @internal A row-level policy's `scope` as SQL. Unlike an ordinary filter, a field whose value is
+ * `undefined` matches nothing (not everything): `{ authorId: ctx.user?.id }` hides every row from a
+ * visitor instead of showing them all.
+ */
+export function buildScopeWhere<T extends PgTable>(table: T, scope: WhereInput<T> | undefined): SQL | undefined {
+  if (scope !== null && typeof scope === 'object' && !is(scope, SQL) && Object.values(scope as AnyRow).some(value => value === undefined)) return sql`false`
+  return buildWhere(table, scope)
+}
+
 /** @internal Translates a `WhereInput` into SQL. */
 export function buildWhere<T extends PgTable>(table: T, where: WhereInput<T> | undefined): SQL | undefined {
   if (where === undefined) return undefined
@@ -223,11 +233,34 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
   const policy: ModelPolicy<PgTable> | undefined = policyApplies(rawMeta.policy, actor) ? rawMeta.policy : undefined
   const scoped = async (where: SQL | undefined): Promise<SQL | undefined> => {
     if (!policy?.scope) return where
-    const scope = buildWhere(table, await policy.scope(policyContext(actor!)) as WhereInput<T> | undefined)
+    const scope = buildScopeWhere(table, await policy.scope(policyContext(actor!)) as WhereInput<T> | undefined)
     return scope && where ? and(scope, where) : (scope ?? where)
   }
-  const allowed = async (action: 'view' | 'change' | 'delete', row: AnyRow): Promise<boolean> =>
-    policy ? checkPolicyRule(policy[action], policyContext(actor!, { row: row as Row<PgTable> })) : true
+  const allowed = async (action: 'view' | 'change' | 'delete', row: AnyRow, values?: AnyRow): Promise<boolean> =>
+    policy ? checkPolicyRule(policy[action], policyContext(actor!, { row: row as Row<PgTable>, ...(values ? { values: values as Partial<NewRow<PgTable>> } : {}) })) : true
+
+  /**
+   * After a write, inside its transaction: the row must still be one the actor may see (its scope and
+   * `view`), so a write can't move a row out of the actor's own reach (into another team, say).
+   */
+  const assertStillVisible = async (tx: ModelDatabase, row: AnyRow, action: 'create' | 'change'): Promise<void> => {
+    if (!policy) return
+    if (policy.scope) {
+      const [hit] = await tx.select({ pk: pkColumn as PgColumn }).from(t).where(await scoped(eq(pkColumn, row[pkKey] as PrimaryKeyValue))).limit(1)
+      if (!hit) throw new PermissionDeniedError(name, action)
+    }
+    if (!(await allowed('view', row))) throw new PermissionDeniedError(name, action)
+  }
+
+  /**
+   * Giving a row to someone else (its `assignOwner` field set to another user) needs the `change` rule
+   * to pass for the row as it would be: editors who may change any row can, owners alone can't.
+   */
+  const assertOwnerChange = async (row: AnyRow, values: AnyRow, action: 'create' | 'change'): Promise<void> => {
+    const owner = policy?.assignOwner
+    if (!policy || !owner || !(owner in values) || values[owner] === actor?.user?.id) return
+    if (!(await allowed('change', row, values))) throw new PermissionDeniedError(name, action)
+  }
 
   const run = async <R>(work: (tx: ModelDatabase) => Promise<R>): Promise<R> => {
     try {
@@ -262,10 +295,11 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
    * Loads the row being changed and locks it until the transaction ends. Acting as someone, a row
    * outside the policy's scope is not found, and `action`'s rule must allow it.
    */
-  const lockRow = async (tx: ModelDatabase, id: PrimaryKeyValue, action?: 'change' | 'delete'): Promise<AnyRow> => {
+  const lockRow = async (tx: ModelDatabase, id: PrimaryKeyValue, action?: 'change' | 'delete', values?: AnyRow): Promise<AnyRow> => {
     const [row] = await tx.select().from(t).where(await scoped(eq(pkColumn, id))).for('update') as AnyRow[]
     if (!row || (action && !(await allowed('view', row)))) throw new DoesNotExistError(name)
-    if (action && !(await allowed(action, row))) throw new PermissionDeniedError(name, action)
+    // A `change` rule sees the stored row and the incoming `values`, so it can refuse a change (a role, a status).
+    if (action && !(await allowed(action, row, values))) throw new PermissionDeniedError(name, action)
     return row
   }
 
@@ -273,7 +307,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     // Typed callers are validated too.
     const data = parseWrite(t, 'insert', values, fields)
     return run(async (tx) => {
-      const issues = await runFieldValidators(rawMeta, data, Object.keys(rawMeta.validators ?? {}))
+      const issues = await runFieldValidators(rawMeta, data, Object.keys(rawMeta.validators ?? {}), { db: tx })
       if (issues.length) throw new ValidationError(issues)
       const owner = rawMeta.policy?.assignOwner
       if (owner && actor?.user && (data[owner] === undefined || data[owner] === null)) data[owner] = actor.user.id
@@ -282,8 +316,10 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
       if (policy && !(await checkPolicyRule(policy.create, policyContext(actor!, { values: data as Partial<NewRow<PgTable>> })))) {
         throw new PermissionDeniedError(name, 'create')
       }
+      await assertOwnerChange(data, data, 'create')
       await signals.preSave.send(t, { table: t, instance: data, created: true, db: tx })
       const [row] = await tx.insert(t).values(data).returning() as AnyRow[]
+      await assertStillVisible(tx, row!, 'create')
       await signals.postSave.send(t, { table: t, instance: row!, created: true, db: tx })
       return row as Row<T>
     })
@@ -295,9 +331,9 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
       throw new ValidationError([{ path: '', message: 'No editable fields were provided.' }])
     }
     return run(async (tx) => {
-      const existing = await lockRow(tx, id, 'change')
+      const existing = await lockRow(tx, id, 'change', data)
       const merged: AnyRow = { ...existing, ...data }
-      const issues = await runFieldValidators(rawMeta, merged, Object.keys(data))
+      const issues = await runFieldValidators(rawMeta, merged, Object.keys(data), { db: tx })
       if (issues.length) throw new ValidationError(issues)
       const cleaned = await rawMeta.clean?.(merged, { created: false, existing, db: tx })
       if (cleaned) Object.assign(merged, cleaned)
@@ -308,10 +344,13 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
         if (!(key in columns)) continue
         if (key in data || !sameValue(merged[key], existing[key])) set[key] = merged[key]
       }
+      const owner = policy?.assignOwner
+      if (owner && owner in set && !sameValue(set[owner], existing[owner])) await assertOwnerChange(merged, set, 'change')
       let row = existing
       if (Object.keys(set).length) {
         const [updated] = await tx.update(t).set(set).where(eq(pkColumn, id)).returning() as AnyRow[]
         row = updated!
+        await assertStillVisible(tx, row, 'change')
       }
       await signals.postSave.send(t, { table: t, instance: row, created: false, db: tx })
       return row as Row<T>
@@ -342,6 +381,8 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     count,
 
     async exists(where) {
+      // With a `view` rule, a row it hides doesn't exist (as for `get`).
+      if (policy?.view) return (await find(where === undefined ? {} : { where })).length > 0
       const rows = await db.select({ pk: pkColumn as PgColumn }).from(t).where(await scoped(buildWhere(table, where))).limit(1)
       return rows.length > 0
     },
@@ -376,10 +417,12 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
         ? (target.length ? inArray(pkColumn, [...target]) : sql`false`)
         : buildWhere(table, target as WhereInput<T>)
       return run(async (tx) => {
-        const rows = await selectWhere(tx, await scoped(where))
+        // Locked like a single delete, so a rule checks the rows as they are deleted.
+        const rows = await tx.select().from(t).where(await scoped(where)).for('update') as AnyRow[]
         if (!rows.length) return 0
-        // All or nothing: one row the actor may not delete refuses the whole batch.
+        // All or nothing: one row the actor may not see or delete refuses the whole batch.
         for (const row of rows) {
+          if (!(await allowed('view', row))) throw new DoesNotExistError(name)
           if (!(await allowed('delete', row))) throw new PermissionDeniedError(name, 'delete')
         }
         for (const row of rows) await signals.preDelete.send(t, { table: t, instance: row, db: tx })

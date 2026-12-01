@@ -132,6 +132,8 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.security.hstsIncludeSubdomains', group: 'Security', kind: boolean, default: true, description: 'Add `includeSubDomains` to HSTS.', example: 'false' }),
   spec({ path: 'knit.security.hstsPreload', group: 'Security', kind: boolean, default: false, description: 'Add `preload` to HSTS.', example: 'true' }),
   spec({ path: 'knit.security.trustProxy', group: 'Security', kind: boolean, default: false, description: 'Trust `X-Forwarded-Proto` and `X-Forwarded-Host` from a reverse proxy.', example: 'true' }),
+  spec({ path: 'knit.security.maxBodySize', group: 'Security', kind: { type: 'integer', min: 0 }, default: 1024 * 1024, description: 'Largest request body, in bytes, for every route except uploads (`NUXT_KNIT_STORAGE_MAX_SIZE` sets theirs); bigger bodies get 413, chunked ones included. 0 turns the limit off.', example: '5242880' }),
+  spec({ path: 'knit.security.maxBodySizeExempt', group: 'Security', kind: { type: 'list', item: 'path' }, default: '', description: 'Path prefixes the body size limit skips (your own upload or import endpoints, which must then limit what they read), comma-separated.', example: '/api/imports/' }),
 
   // --- Logging ---
   spec({ path: 'knit.log.level', group: 'Logging', kind: { type: 'enum', choices: ['trace', 'debug', 'info', 'warn', 'error', 'fatal', ''] }, default: '', description: 'Lowest level logged. Empty: `debug` in development, `info` in production.', example: 'warn' }),
@@ -148,7 +150,7 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.tasks.serverWorker', group: 'Tasks', kind: toggle, default: 'always', description: 'Let the web server process the database queue itself: `dev`, `always` or `never` (run `pnpm manage worker` separately).', example: 'never' }),
   spec({ path: 'knit.tasks.pollInterval', group: 'Tasks', kind: { type: 'integer', min: 50 }, default: 1000, description: 'How often the worker checks the queue, in milliseconds.', example: '500' }),
   spec({ path: 'knit.tasks.maxAttempts', group: 'Tasks', kind: { type: 'integer', min: 1 }, default: 3, description: 'Default attempts per task (1 means no retries).', example: '5' }),
-  spec({ path: 'knit.tasks.staleAfter', group: 'Tasks', kind: { type: 'integer', min: 60 }, default: 3600, description: 'A task running longer than this many seconds is treated as interrupted (its worker died) and queued again when a worker starts. Set it above your longest task.', example: '7200' }),
+  spec({ path: 'knit.tasks.staleAfter', group: 'Tasks', kind: { type: 'integer', min: 60 }, default: 3600, description: 'Only for tasks claimed before 0.7.1 (without a lease): one running longer than this many seconds is treated as interrupted and released by the next periodic check. Newer tasks hold a lease that their worker renews, and are released soon after it lapses.', example: '7200' }),
   spec({ path: 'knit.tasks.retryDelay', group: 'Tasks', kind: { type: 'integer', min: 0 }, default: 10, description: 'Base delay before a retry, in seconds; doubles with each attempt.', example: '30' }),
 
   // --- Cache ---
@@ -156,6 +158,7 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.cache.base', group: 'Cache', kind: string, default: '', description: 'Folder for the `fs` driver. Empty: `.data/cache` in the app folder.', example: '/data/cache' }),
   spec({ path: 'knit.cache.url', group: 'Cache', kind: { type: 'url', protocols: ['redis', 'rediss'] }, default: '', secret: true, description: 'Redis URL for the `redis` driver.', example: 'redis://localhost:6379/0' }),
   spec({ path: 'knit.cache.ttl', group: 'Cache', kind: { type: 'integer', min: 0 }, default: 300, description: 'Default lifetime of a cached value, in seconds; 0 keeps it until it is deleted.', example: '60' }),
+  spec({ path: 'knit.cache.maxEntries', group: 'Cache', kind: { type: 'integer', min: 1 }, default: 10_000, description: 'Most entries the `memory` driver keeps; past it, the least recently used entry is dropped.', example: '50000' }),
 
   // --- Realtime ---
   spec({ path: 'knit.realtime.backend', group: 'Realtime', kind: { type: 'enum', choices: ['memory', 'postgres'], aliases: { postgresql: 'postgres', pg: 'postgres' } }, default: 'memory', description: '`memory` delivers within one process; `postgres` uses LISTEN/NOTIFY on `DATABASE_URL` so every instance gets every message.', example: 'postgres' }),
@@ -243,6 +246,8 @@ export function runtimeConfigDefaults() {
         hstsIncludeSubdomains: knit('security.hstsIncludeSubdomains') as boolean,
         hstsPreload: knit('security.hstsPreload') as boolean,
         trustProxy: knit('security.trustProxy') as boolean,
+        maxBodySize: knit('security.maxBodySize') as number,
+        maxBodySizeExempt: knit('security.maxBodySizeExempt') as string,
       },
       tasks: {
         backend: knit('tasks.backend') as string,
@@ -257,6 +262,7 @@ export function runtimeConfigDefaults() {
         base: knit('cache.base') as string,
         url: knit('cache.url') as string,
         ttl: knit('cache.ttl') as number,
+        maxEntries: knit('cache.maxEntries') as number,
       },
       realtime: {
         backend: knit('realtime.backend') as string,
@@ -336,9 +342,11 @@ export interface KnitConfig {
       hstsIncludeSubdomains: boolean
       hstsPreload: boolean
       trustProxy: boolean
+      maxBodySize: number
+      maxBodySizeExempt: string[]
     }
     tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number }
-    cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number }
+    cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number, maxEntries: number }
     realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number }
     storage: {
       driver: 'fs' | 's3'
@@ -641,6 +649,7 @@ function formatDefault(s: SettingSpec): string {
     return '—'
   }
   if (s.path === 'knit.storage.maxSize') return '`10485760` (10 MiB)'
+  if (s.path === 'knit.security.maxBodySize') return '`1048576` (1 MiB)'
   if (s.path === 'knit.storage.allowedTypes') return 'images, PDF, text, CSV, zip'
   return `\`${String(s.default)}\``
 }

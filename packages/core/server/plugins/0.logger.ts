@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { H3Event } from 'h3'
 import { configureLogger, loggerSettingsFrom, usePrettyTransport } from '../lib/logger'
 import { errorHelp } from '../lib/logger/hints'
+import { sanitizeRequestPath } from '../lib/logger/request-path'
 import { errorReference } from '../../shared/errors'
 import { enableRecent, recordRecent } from '../lib/dev/recent'
 import { prettyTransport } from '../lib/logger/pretty'
@@ -28,7 +29,7 @@ export default defineNitroPlugin((nitroApp) => {
     const requestId = getRequestHeader(event, 'x-request-id') || randomUUID().slice(0, 8)
     event.context.requestId = requestId
     setResponseHeader(event, 'x-request-id', requestId)
-    event.context.logger = log.child().withContext({ requestId, method: event.method, path: event.path.split('?')[0] })
+    event.context.logger = log.child().withContext({ requestId, method: event.method, path: sanitizeRequestPath(event.path.split('?')[0] ?? event.path) })
     event.context.requestStart = performance.now()
     // Server-side fetches made while rendering a page ($fetch/useFetch during SSR) run in-process
     // on unenv's request object (marked `__unenv__`). They keep request context but don't get
@@ -41,16 +42,18 @@ export default defineNitroPlugin((nitroApp) => {
     if (event.context.requestLogged) return
     event.context.requestLogged = true
     const logger = event.context.logger ?? log
+    // Query strings and some path segments carry tokens (password reset, email verification, OAuth codes).
+    const path = sanitizeRequestPath(event.path)
     if (error && status >= 500) {
       const { hint, code } = errorHelp(error)
-      logger.withError(error).withMetadata({ status, ...(code ? { code } : {}) }).error(`${event.method} ${event.path} ${status}: ${error.message}`)
+      logger.withError(error).withMetadata({ status, ...(code ? { code } : {}) }).error(`${event.method} ${path} ${status}: ${error.message}`)
       if (hint) logger.warn(`Hint: ${hint}`)
       if (code) logger.warn(`See ${errorReference(code)}`)
       recordRecent('errors', {
         time: new Date().toISOString(),
         status,
         method: event.method,
-        path: event.path,
+        path,
         ...(event.context.requestId ? { requestId: event.context.requestId } : {}),
         message: error.message,
         ...(error.stack ? { stack: error.stack } : {}),
@@ -62,7 +65,7 @@ export default defineNitroPlugin((nitroApp) => {
     if (!logRequests || event.context.internalRequest || QUIET.test(event.path)) return
     const ms = Math.round(performance.now() - (event.context.requestStart ?? performance.now()))
     const line = logger.withMetadata({ status, ms })
-    const message = `${event.method} ${event.path} ${status} ${ms}ms`
+    const message = `${event.method} ${path} ${status} ${ms}ms`
     if (status >= 500) line.error(message)
     else if (status >= 400) line.warn(message)
     else line.info(message)

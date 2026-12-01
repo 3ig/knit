@@ -1,6 +1,31 @@
 import { eq, inArray } from 'drizzle-orm'
-import { AdminActionError, registerAdminModel } from './server/lib/admin'
+import { ADMIN_ROLE, adminModelAccess, hasRole } from './shared/auth'
+import { AdminActionError, getAdminModels, registerAdminModel } from './server/lib/admin'
+import { defineModelMeta, getModelMeta, policyApplies } from './server/lib/models'
 import { adminLogEntry, authGroup, knitTask, passkey, session, twoFactor, user } from './server/database/schema'
+
+// Only superusers manage superusers. Staff who may change users (`auth.change_user`) can't edit a
+// superuser, make anyone one, or act on one (reset two-factor, remove passkeys, sign out): the
+// generic admin, its actions and `useModel(user).as(actor)` all apply this policy.
+defineModelMeta(user, {
+  policy: {
+    change: ctx => !hasRole(ctx.row?.role ?? null, ADMIN_ROLE) && (ctx.values?.role === undefined || !hasRole(ctx.values.role ?? null, ADMIN_ROLE)),
+    delete: ctx => !hasRole(ctx.row?.role ?? null, ADMIN_ROLE),
+  },
+})
+
+// The admin history names the objects it changed. Staff see entries only for models they may view
+// and that have no row-level policy for them (those entries show in each object's own history,
+// which checks the row, and on the dashboard).
+defineModelMeta(adminLogEntry, {
+  policy: {
+    scope: ctx => ({
+      model: getAdminModels()
+        .filter(model => adminModelAccess(ctx.access, model.tableName).view && !policyApplies(getModelMeta(model.table).policy, { user: ctx.user, access: ctx.access }))
+        .map(model => model.slug),
+    }),
+  },
+})
 
 const isBanned = (row: { banned: boolean | null, banExpires: Date | null }): boolean =>
   Boolean(row.banned) && (!row.banExpires || new Date(row.banExpires).getTime() > Date.now())
@@ -189,7 +214,7 @@ registerAdminModel(knitTask, {
   displayField: 'name',
   listFilter: ['status', 'name', 'runAt'],
   dateHierarchy: 'createdAt',
-  readonlyFields: ['id', 'name', 'status', 'attempts', 'result', 'error', 'startedAt', 'finishedAt', 'lockedBy', 'createdAt', 'updatedAt'],
+  readonlyFields: ['id', 'name', 'status', 'attempts', 'result', 'error', 'startedAt', 'finishedAt', 'lockedBy', 'lockedUntil', 'traceContext', 'createdAt', 'updatedAt'],
   help: { payload: 'JSON passed to the task. Editable while the task is pending.' },
   permissions: { create: false },
   actions: [

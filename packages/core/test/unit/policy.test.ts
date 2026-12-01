@@ -127,3 +127,80 @@ describe('admin handlers under a policy', () => {
     expect(unguarded).toEqual([])
   })
 })
+
+describe('policy fixes', () => {
+  it('treats an undefined scope value as "no rows", not "no filter"', async () => {
+    setPolicy({ ...basePolicy, scope: (ctx: { user: { id: string } | null }) => ({ authorId: ctx.user?.id }) })
+    try {
+      await useModel(post).as(ada).create({ title: 'Scoped for Ada', slug: 'scoped-for-ada' })
+      expect(await useModel(post).as(anonymous).count()).toBe(0)
+      expect(await useModel(post).as(anonymous).find()).toEqual([])
+    }
+    finally {
+      setPolicy(basePolicy)
+    }
+  })
+
+  it('gives a change rule the incoming values', async () => {
+    setPolicy({ ...basePolicy, change: (ctx: { values?: { published?: boolean } }) => ctx.values?.published !== true })
+    try {
+      const draft = await useModel(post).as(ada).create({ title: 'Not yet', slug: 'not-yet' })
+      await expect(useModel(post).as(ada).update(draft.id, { published: true, body: 'x' })).rejects.toBeInstanceOf(PermissionDeniedError)
+      expect((await useModel(post).as(ada).update(draft.id, { title: 'Still a draft' })).title).toBe('Still a draft')
+    }
+    finally {
+      setPolicy(basePolicy)
+    }
+  })
+
+  it('refuses giving a row to someone else unless the change rule allows it afterwards', async () => {
+    const mine = await useModel(post).as(ada).create({ title: 'Ada keeps this', slug: 'ada-keeps-this' })
+    await expect(useModel(post).as(ada).update(mine.id, { authorId: 'bob' })).rejects.toBeInstanceOf(PermissionDeniedError)
+    await expect(useModel(post).as(ada).create({ title: 'For Bob', slug: 'for-bob', authorId: 'bob' })).rejects.toBeInstanceOf(PermissionDeniedError)
+    // The chief may change any post, so may hand one over.
+    expect((await useModel(post).as(chief).update(mine.id, { authorId: 'bob' })).authorId).toBe('bob')
+  })
+
+  it('refuses a write that moves a row out of the actor\'s scope', async () => {
+    setPolicy({ ...basePolicy, change: undefined, scope: (ctx: { user: { id: string } | null }) => ({ authorId: ctx.user?.id }) })
+    try {
+      const own = await useModel(post).as(ada).create({ title: 'Ada scoped', slug: 'ada-scoped' })
+      // Not the owner field rule (change is open here): the scope check after the write.
+      setPolicy({ ...basePolicy, assignOwner: undefined, change: undefined, scope: (ctx: { user: { id: string } | null }) => ({ authorId: ctx.user?.id }) })
+      await expect(useModel(post).as(ada).update(own.id, { authorId: 'bob' })).rejects.toBeInstanceOf(PermissionDeniedError)
+      expect((await useModel(post).get(own.id)).authorId).toBe('ada')
+    }
+    finally {
+      setPolicy(basePolicy)
+    }
+  })
+
+  it('applies the view rule to exists', async () => {
+    const hidden = await useModel(post).as(bob).create({ title: 'Hidden from Ada', slug: 'hidden-from-ada' })
+    setPolicy({ ...basePolicy, view: (ctx: { user: { id: string } | null, row?: { authorId: string | null } }) => ctx.row?.authorId === ctx.user?.id })
+    try {
+      expect(await useModel(post).as(ada).exists({ id: hidden.id })).toBe(false)
+      expect(await useModel(post).as(bob).exists({ id: hidden.id })).toBe(true)
+    }
+    finally {
+      setPolicy(basePolicy)
+    }
+  })
+
+  it('lets validators and receivers query inside the write (no second connection)', async () => {
+    const original2 = getModelMeta(post)
+    defineModelMeta(post, {
+      validators: {
+        // Without a db, useModel joins the write's transaction (on PGlite, a second connection would never get the lock).
+        slug: [async value => ((await useModel(post).exists({ slug: value as string })) ? 'taken' : undefined)],
+      },
+    })
+    try {
+      await useModel(post).create({ title: 'Unique slug', slug: 'unique-slug' })
+      await expect(useModel(post).create({ title: 'Same slug', slug: 'unique-slug' })).rejects.toMatchObject({ issues: [{ path: 'slug', message: 'taken' }] })
+    }
+    finally {
+      defineModelMeta(post, { validators: original2.validators })
+    }
+  }, 10_000)
+})

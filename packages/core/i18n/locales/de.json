@@ -473,7 +473,8 @@
       "providers": {
         "continueWith": "Weiter mit {provider}",
         "or": "oder",
-        "failed": "Die Anmeldung über den Anbieter ist fehlgeschlagen. Versuche es erneut oder melde dich anders an."
+        "failed": "Die Anmeldung über den Anbieter ist fehlgeschlagen. Versuche es erneut oder melde dich anders an.",
+        "staffUseCode": "Mitarbeiterkonten auf dieser Website melden sich mit Passwort und Authenticator-Code oder mit einem Passkey an: Die Anmeldung über einen Anbieter überspringt den Code."
       },
       "passkey": {
         "signIn": "Mit Passkey anmelden",
@@ -691,7 +692,9 @@
           "error": "Fehler",
           "lockedBy": "Gesperrt von",
           "createdAt": "Erstellt am",
-          "updatedAt": "Aktualisiert am"
+          "updatedAt": "Aktualisiert am",
+          "lockedUntil": "Gesperrt bis",
+          "traceContext": "Trace-Kontext"
         },
         "help": {
           "payload": "JSON, das an die Aufgabe übergeben wird. Bearbeitbar, solange die Aufgabe aussteht."

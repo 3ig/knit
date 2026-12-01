@@ -530,7 +530,7 @@ const authUserPermissions: PgTable // auth_user_permissions: id, userId, permiss
 `knit_task`: the database task queue (one row per enqueued task run).
 
 ```ts
-const knitTask: PgTable // knit_task: id, name, payload, status, attempts, maxAttempts, result, error, runAt, startedAt, finishedAt, lockedBy, createdAt, updatedAt
+const knitTask: PgTable // knit_task: id, name, payload, status, attempts, maxAttempts, result, error, runAt, startedAt, finishedAt, lockedBy, lockedUntil, traceContext, createdAt, updatedAt
 ```
 
 `import { knitTask } from '@knit-framework/core/schema'`
@@ -548,7 +548,7 @@ const knitTaskSchedule: PgTable // knit_task_schedule: name, runAt, claimedBy, c
 
 `import { knitTaskSchedule } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L46)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L53)
 
 ### passkey
 

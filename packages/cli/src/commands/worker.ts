@@ -21,7 +21,8 @@ export default defineCommand({
     try {
       const tasks = listTasks()
       const scheduled = tasks.filter(t => t.definition.schedule)
-      // Only tasks whose worker is gone: other workers and servers may be running theirs.
+      // Only tasks whose worker is gone: other workers and servers may be running theirs. The worker
+      // repeats this sweep every 30 s (expired leases, dead local processes).
       const requeued = await requeueInterruptedTasks(env.db, {
         host: hostname(),
         alive: processAlive,
@@ -34,7 +35,7 @@ export default defineCommand({
           ? `Scheduled: ${scheduled.map(t => `${t.definition.name} (${t.definition.schedule})`).join(', ')}`
           : 'Scheduled: (none)',
         `Queue: ${stats.pending} pending · ${stats.running} running · ${stats.succeeded} succeeded · ${stats.failed} failed`,
-        requeued ? `Requeued ${requeued} interrupted task(s).` : '',
+        requeued ? `Released ${requeued} interrupted task(s) (requeued, or failed when out of attempts).` : '',
         args.burst ? 'Burst mode: exits when the queue is empty.' : 'Ctrl+C to stop (running tasks finish first).',
       ].filter(Boolean).join('\n'))
 
@@ -56,6 +57,7 @@ export default defineCommand({
         db: env.db,
         concurrency: Number(args.concurrency) || 1,
         pollInterval: Number(args.interval) || env.config.knit.tasks.pollInterval,
+        staleAfter: env.config.knit.tasks.staleAfter,
         schedule: args.schedule,
         burst: args.burst,
         signal: controller.signal,

@@ -29,13 +29,14 @@ export default defineEventHandler(async (event): Promise<AdminListResponse> => {
   const scope = and(await adminScope(event, model.table), ownerColumn ? eq(ownerColumn, actor?.user?.id ?? '') : undefined)
   const where = and(buildAdminWhere(info, query), scope)
   const [totalRow] = await db.select({ value: count() }).from(model.table).where(where)
-  const items = (await db
+  // The policy's `view` rule, row by row (counts follow the scope alone).
+  const items = await adminViewableRows(event, model.table, (await db
     .select(columns)
     .from(model.table)
     .where(where)
     .orderBy(...buildAdminOrderBy(info, query.sort))
     .limit(perPage)
-    .offset((query.page - 1) * perPage)) as AdminRow[]
+    .offset((query.page - 1) * perPage)) as AdminRow[], { rowKey: meta.primaryKey, column: meta.primaryKey })
 
   // Resolve display labels for relation columns shown in the list (avoids N+1 in the UI).
   const labels: AdminListResponse['labels'] = {}

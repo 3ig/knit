@@ -9,13 +9,18 @@
  *
  * Postgres delivers notifications only when the sending transaction commits, and only to
  * connections listening at that moment: a listener that is reconnecting misses what was sent
- * meanwhile. Notifications are not persisted.
+ * meanwhile. Notifications are not persisted, so after a reconnect the backend calls `resync` and
+ * the broker tells subscribers to refresh.
+ *
+ * The LISTEN connection uses TCP keepalive and is probed with `SELECT 1` every 30 s; a probe that
+ * fails or takes longer than 10 s counts as a lost connection. A failed first connection is retried
+ * with the same backoff as a lost one.
  */
 import type pg from 'pg'
 import { parseEnvelope } from '../../../shared/realtime'
 import { getLogger } from '../logger'
 import type { RealtimeBackend } from './broker'
-import type { RealtimeMessage } from './channels'
+import { parseModelMarker, type RealtimeMessage } from './channels'
 
 /** The Postgres notification channel all Knit realtime traffic goes through. */
 export const NOTIFY_CHANNEL = 'knit_realtime'
@@ -24,6 +29,17 @@ export const NOTIFY_LIMIT = 8000
 /** Base64 characters per chunk (leaves room for the chunk envelope). */
 export const CHUNK_SIZE = 7000
 const CHUNK_TTL_MS = 30_000
+/** How often the LISTEN connection is probed, and how long a probe may take. */
+const PROBE_INTERVAL_MS = 30_000
+const PROBE_TIMEOUT_MS = 10_000
+
+/** An envelope plus the server-side `model` marker, when it carries one. */
+function parseMessage(value: unknown): RealtimeMessage | null {
+  const envelope = parseEnvelope(value)
+  if (!envelope) return null
+  const model = parseModelMarker((value as Record<string, unknown>)['model'])
+  return model ? { ...envelope, model } : envelope
+}
 
 interface ChunkFrame {
   /** Message id. */
@@ -76,7 +92,7 @@ export class NotificationDecoder {
       return null
     }
     const chunk = parseChunk(parsed)
-    if (!chunk) return parseEnvelope(parsed)
+    if (!chunk) return parseMessage(parsed)
     let entry = this.partial.get(chunk.c)
     if (!entry) {
       entry = { parts: Array.from({ length: chunk.n }), received: 0, at: now }
@@ -88,7 +104,7 @@ export class NotificationDecoder {
     if (entry.received < chunk.n) return null
     this.partial.delete(chunk.c)
     try {
-      return parseEnvelope(JSON.parse(Buffer.from(entry.parts.join(''), 'base64').toString('utf8')))
+      return parseMessage(JSON.parse(Buffer.from(entry.parts.join(''), 'base64').toString('utf8')))
     }
     catch {
       return null
@@ -119,9 +135,12 @@ export class PostgresBackend implements RealtimeBackend {
   private pool: pg.Pool | undefined
   private listener: pg.Client | undefined
   private deliver: ((message: RealtimeMessage) => void) | undefined
+  private resync: (() => void) | undefined
   private readonly decoder = new NotificationDecoder()
   private closed = false
+  private connecting = false
   private retryTimer: ReturnType<typeof setTimeout> | undefined
+  private probeTimer: ReturnType<typeof setInterval> | undefined
   private attempts = 0
 
   constructor(private readonly options: PostgresBackendOptions) {}
@@ -150,16 +169,43 @@ export class PostgresBackend implements RealtimeBackend {
     }
   }
 
-  async start(deliver: (message: RealtimeMessage) => void): Promise<void> {
+  /**
+   * Connects the LISTEN session. A failure is logged and retried with backoff (it does not throw),
+   * so receiving starts as soon as the database is reachable.
+   */
+  async start(deliver: (message: RealtimeMessage) => void, resync?: () => void): Promise<void> {
     this.deliver = deliver
-    await this.connect()
+    this.resync = resync
+    try {
+      await this.connect()
+    }
+    catch (error) {
+      getLogger('realtime').withError(error).warn('Realtime LISTEN connection failed; retrying')
+      this.scheduleReconnect()
+    }
   }
 
   private async connect(): Promise<void> {
-    if (this.closed) return
+    if (this.closed || this.connecting || this.listener) return
+    this.connecting = true
+    try {
+      await this.open()
+    }
+    finally {
+      this.connecting = false
+    }
+  }
+
+  private async open(): Promise<void> {
     const { Client } = await this.pg()
     // LISTEN belongs to one server session: behind a transaction pooler, use the direct URL.
-    const client = new Client({ connectionString: this.options.listenUrl ?? this.options.url, application_name: 'knit-realtime' })
+    // keepAlive: a peer that vanished without closing the socket is noticed by the OS.
+    const client = new Client({
+      connectionString: this.options.listenUrl ?? this.options.url,
+      application_name: 'knit-realtime',
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
+    })
     client.on('notification', (notification) => {
       if (notification.channel !== NOTIFY_CHANNEL || !notification.payload) return
       const message = this.decoder.push(notification.payload)
@@ -168,6 +214,7 @@ export class PostgresBackend implements RealtimeBackend {
     const lost = (error?: Error): void => {
       if (this.listener !== client) return
       this.listener = undefined
+      this.stopProbe()
       client.removeAllListeners('notification')
       client.end().catch(() => undefined)
       if (this.closed) return
@@ -183,19 +230,49 @@ export class PostgresBackend implements RealtimeBackend {
       await client.query(`LISTEN ${NOTIFY_CHANNEL}`)
     }
     catch (error) {
+      client.removeAllListeners('notification')
       client.end().catch(() => undefined)
-      if (this.attempts === 0) throw error
-      getLogger('realtime').withError(error).warn('Realtime LISTEN reconnect failed')
-      this.scheduleReconnect()
-      return
+      throw error
     }
     if (this.closed) {
       await client.end().catch(() => undefined)
       return
     }
     this.listener = client
-    if (this.attempts > 0) getLogger('realtime').info('Realtime LISTEN connection restored')
+    this.startProbe(client, lost)
+    const missed = this.attempts > 0
     this.attempts = 0
+    if (missed) {
+      getLogger('realtime').info('Realtime LISTEN connection restored')
+      // Notifications sent while disconnected are gone: subscribers must refresh.
+      this.resync?.()
+    }
+  }
+
+  /** Probes the connection; a failed or hanging probe drops it, which reconnects. */
+  private startProbe(client: pg.Client, lost: (error?: Error) => void): void {
+    this.stopProbe()
+    let probing = false
+    this.probeTimer = setInterval(() => {
+      if (probing || this.listener !== client) return
+      probing = true
+      let timeout: ReturnType<typeof setTimeout> | undefined
+      const deadline = new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error(`No answer to the realtime LISTEN probe within ${PROBE_TIMEOUT_MS / 1000} s`)), PROBE_TIMEOUT_MS)
+      })
+      Promise.race([client.query('SELECT 1'), deadline])
+        .catch((error: unknown) => lost(error instanceof Error ? error : new Error(String(error))))
+        .finally(() => {
+          clearTimeout(timeout)
+          probing = false
+        })
+    }, PROBE_INTERVAL_MS)
+    this.probeTimer.unref?.()
+  }
+
+  private stopProbe(): void {
+    if (this.probeTimer) clearInterval(this.probeTimer)
+    this.probeTimer = undefined
   }
 
   private scheduleReconnect(): void {
@@ -209,15 +286,18 @@ export class PostgresBackend implements RealtimeBackend {
         this.scheduleReconnect()
       })
     }, delay)
+    this.retryTimer.unref?.()
   }
 
   async close(): Promise<void> {
     this.closed = true
     if (this.retryTimer) clearTimeout(this.retryTimer)
     this.retryTimer = undefined
+    this.stopProbe()
     const listener = this.listener
     this.listener = undefined
     this.deliver = undefined
+    this.resync = undefined
     await Promise.all([
       listener?.end().catch(() => undefined),
       this.pool?.end().catch(() => undefined),
