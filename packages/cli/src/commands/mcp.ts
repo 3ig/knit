@@ -8,7 +8,8 @@
  *   returns `structuredContent` next to the same JSON as text.
  * - The describe document is kept in memory and rebuilt when a file it is made from changes
  *   (see `describeCacheKey`). Migration status is read fresh every time.
- * - Resources: `knit://describe`, `knit://docs/{topic}` (every guide) and `knit://agents`
+ * - Resources: `knit://describe`, `knit://docs/{topic}` (every guide, `errors/KNIT_E1203` for a page
+ *   in a section) and `knit://agents`
  *   (the project's AGENTS.md).
  * - Tools are read-only by default. `manage mcp --allow-writes` adds `knit_makemigrations`,
  *   `knit_migrate`, `knit_generate` and `knit_startapp`.
@@ -26,6 +27,7 @@ import { appPaths, resolveSettings } from '@knit-framework/core/kernel/settings'
 import { defineCommand } from 'citty'
 import { basename, dirname, join, resolve } from 'pathe'
 import { z } from 'zod'
+import { knitError } from '@knit-framework/core/errors'
 
 /** The `knit` bin: it registers tsx itself, so children need no loader flags. */
 const CLI_BIN = fileURLToPath(new URL('../../bin/knit.mjs', import.meta.url))
@@ -42,11 +44,13 @@ export const READ_TOOLS = [
   'knit_routes',
   'knit_openapi',
   'knit_check',
+  'knit_doctor',
   'knit_migrations',
   'knit_migration_plan',
   'knit_pending_migration_sql',
   'knit_sqlmigrate',
   'knit_docs',
+  'knit_reference',
 ] as const
 export const WRITE_TOOLS = ['knit_makemigrations', 'knit_migrate', 'knit_generate', 'knit_startapp'] as const
 
@@ -85,15 +89,96 @@ export function guidesDir(root: string): string | undefined {
   return core && existsSync(core) ? core : undefined
 }
 
-/** Guide names (file names without `.md`), sorted. */
-export function listGuides(dir: string | undefined): string[] {
+/** Folders that hold files, not guides. */
+const NOT_GUIDE_DIRS = new Set(['screenshots', 'assets', 'files'])
+
+/**
+ * Guide names, sorted: `models` for `models.md`, `reference/models` for a page in a section, and
+ * `reference` for the section's overview (`reference/index.md`). `README.md` files are skipped.
+ */
+export function listGuides(dir: string | undefined, prefix = ''): string[] {
   if (!dir || !existsSync(dir)) return []
-  return readdirSync(dir).filter(f => f.endsWith('.md')).map(f => basename(f, '.md')).sort()
+  const names: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (!NOT_GUIDE_DIRS.has(entry.name) && !entry.name.startsWith('.')) names.push(...listGuides(join(dir, entry.name), `${prefix}${entry.name}/`))
+      continue
+    }
+    if (!entry.name.endsWith('.md') || entry.name === 'README.md') continue
+    const name = basename(entry.name, '.md')
+    if (name === 'index') {
+      if (prefix) names.push(prefix.slice(0, -1))
+    }
+    else {
+      names.push(`${prefix}${name}`)
+    }
+  }
+  return names.sort()
+}
+
+/** The file a guide name lives in: `<name>.md`, or `<name>/index.md` for a section's overview. */
+export function guideFile(dir: string, name: string): string {
+  const file = join(dir, `${name}.md`)
+  return existsSync(file) ? file : join(dir, name, 'index.md')
+}
+
+/** Top-level guides and section overviews, plus each section's pages. */
+export function groupGuideNames(guides: readonly string[]): { guides: string[], sections: Record<string, string[]> } {
+  const sections: Record<string, string[]> = {}
+  for (const name of guides) {
+    const cut = name.lastIndexOf('/')
+    if (cut !== -1) (sections[name.slice(0, cut)] ??= []).push(name)
+  }
+  return { guides: guides.filter(name => !name.includes('/')), sections }
+}
+
+/** One entry of docs/reference/reference.json, flattened for searching. */
+export interface ReferenceEntry {
+  name: string
+  kind: string
+  importFrom: string
+  signature: string
+  summary: string
+  [key: string]: unknown
+}
+
+/** Every symbol, component, setting and command in the generated reference, or undefined. */
+export function readReference(dir: string | undefined): ReferenceEntry[] | undefined {
+  const file = dir && join(dir, 'reference', 'reference.json')
+  if (!file || !existsSync(file)) return undefined
+  const data = JSON.parse(readFileSync(file, 'utf8')) as {
+    symbols: ReferenceEntry[]
+    components: { name: string, summary: string, props: unknown[], emits: unknown[] }[]
+    commands: { name: string, description: string, args: unknown[] }[]
+    settings: { env: string, path: string, description: string, default: unknown, example?: string }[]
+  }
+  return [
+    ...data.symbols,
+    ...data.components.map(c => ({ ...c, name: c.name, kind: 'component', importFrom: 'Auto-imported component', signature: `<${c.name}>`, summary: c.summary })),
+    ...data.commands.map(c => ({ ...c, name: c.name, kind: 'command', importFrom: `pnpm manage ${c.name}`, signature: `pnpm manage ${c.name}`, summary: c.description })),
+    ...data.settings.map(s => ({ ...s, name: s.env, kind: 'setting', importFrom: s.path.startsWith('env:') ? 'Environment variable' : `runtimeConfig.${s.path}`, signature: `${s.env}=${s.example ?? ''}`, summary: s.description })),
+  ]
+}
+
+/** Exact name matches first (case-insensitive), else entries whose name or summary contain every query word. */
+export function searchReference(entries: readonly ReferenceEntry[], options: { symbol?: string | undefined, query?: string | undefined }): ReferenceEntry[] {
+  if (options.symbol) {
+    const wanted = options.symbol.replace(/^Knit\./, '').toLowerCase()
+    const exact = entries.filter(e => e.name.toLowerCase() === wanted || e.name.toLowerCase() === `<${wanted}>`)
+    if (exact.length) return exact
+  }
+  const words = (options.query ?? options.symbol ?? '').toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  return entries
+    .map(e => ({ e, text: `${e.name} ${e.summary}`.toLowerCase() }))
+    .filter(({ text }) => words.every(w => text.includes(w)))
+    .sort((a, b) => Number(b.e.name.toLowerCase().includes(words[0]!)) - Number(a.e.name.toLowerCase().includes(words[0]!)))
+    .map(({ e }) => e)
 }
 
 /** The guide's first heading, or its name. */
 function guideTitle(dir: string, name: string): string {
-  const heading = readFileSync(join(dir, `${name}.md`), 'utf8').split('\n').find(line => line.startsWith('# '))
+  const heading = readFileSync(guideFile(dir, name), 'utf8').split('\n').find(line => line.startsWith('# '))
   return heading ? heading.slice(2).trim() : name
 }
 
@@ -301,7 +386,13 @@ const resourceOutput = z.looseObject({
 })
 const openApiOutput = z.looseObject({ openapi: z.string(), info: open, paths: z.record(z.string(), z.unknown()) })
 const checkOutput = z.looseObject({
-  results: z.array(z.looseObject({ level: z.enum(['ok', 'warn', 'error']), message: z.string(), hint: z.string().optional() })),
+  results: z.array(z.looseObject({
+    level: z.enum(['ok', 'warn', 'error']),
+    message: z.string(),
+    hint: z.string().optional(),
+    code: z.string().optional().describe('Error code; read its page with knit_docs { topic: "errors/<code>" }'),
+    docs: z.string().optional(),
+  })),
   errors: z.number(),
   warnings: z.number(),
 })
@@ -309,8 +400,13 @@ const migrationsOutput = z.looseObject({ migrations: z.array(z.looseObject({ nam
 const migrationSqlOutput = z.looseObject({ name: z.string(), statements: names })
 const migrationPlanOutput = z.looseObject({ pending: z.array(migrationSqlOutput), via: z.string() })
 const pendingSqlOutput = z.looseObject({ changes: z.boolean(), files: z.array(z.looseObject({ file: z.string(), sql: z.string() })) })
+const referenceOutput = z.looseObject({
+  matches: z.array(z.looseObject({ name: z.string(), kind: z.string(), importFrom: z.string(), signature: z.string(), summary: z.string() })),
+  hint: z.string().optional(),
+})
 const docsOutput = z.looseObject({
   guides: names.optional(),
+  sections: z.record(z.string(), names).optional(),
   hint: z.string().optional(),
   topic: z.string().optional(),
   markdown: z.string().optional(),
@@ -332,7 +428,7 @@ export interface McpOptions {
 
 export function createKnitMcpServer(root: string, options: McpOptions): McpServer {
   const settings = resolveSettings(root)
-  if (!settings) throw new Error('Run `manage mcp` inside a Knit project.')
+  if (!settings) throw knitError('KNIT_E1106', 'Run `manage mcp` inside a Knit project.')
   const appDir = resolve(root, settings.settings.app)
   const layersDir = resolve(root, settings.settings.layersDir)
   const { migrationsDir } = appPaths(appDir, settings.settings)
@@ -342,8 +438,10 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
   const readGuide = (topic: string): { name: string, markdown: string } | undefined => {
     const wanted = topic.replace(/\.md$/, '').toLowerCase()
     const name = guides.find(g => g.toLowerCase() === wanted)
-    return name && docsDir ? { name, markdown: readFileSync(join(docsDir, `${name}.md`), 'utf8') } : undefined
+    return name && docsDir ? { name, markdown: readFileSync(guideFile(docsDir, name), 'utf8') } : undefined
   }
+  const guideIndex = groupGuideNames(guides)
+  const sectionNames = Object.keys(guideIndex.sections)
 
   /** Local layer folders named by a describe document (installed layers are named by package). */
   const layerDirsOf = (doc: Json | undefined): string[] => {
@@ -389,7 +487,9 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
         '(models with columns and relations, resources with permissions, routes, tasks); knit_model, knit_resource and',
         'knit_routes return one part of it, knit_openapi the REST contract. knit_docs has the how-to guides (also',
         'readable as knit://docs/{topic}), knit://agents the project\'s AGENTS.md. Run knit_check after changes, and',
-        'knit_migration_plan to see what `migrate` would apply.',
+        'knit_migration_plan to see what `migrate` would apply. An error with a code (KNIT_E1203) has a page that explains',
+        'the fix: read knit_docs { topic: "errors/KNIT_E1203" } before guessing. When the environment seems broken, run knit_doctor.',
+        'For an exact signature, import path or option, ask knit_reference ({ symbol: "defineResource" }) instead of reading Knit\'s source.',
         options.allowWrites
           ? 'Write tools are enabled: knit_generate and knit_startapp scaffold files, knit_makemigrations writes a migration'
           + ' for the current schema and knit_migrate applies pending migrations. Edit everything else with your editor.'
@@ -477,6 +577,16 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
     annotations: readOnly,
   }, ({ deploy }) => attempt(async () => ok(await manageJson(['check', '--json', ...(deploy ? ['--deploy'] : [])], root, true))))
 
+  server.registerTool('knit_doctor', {
+    title: 'Check the machine and the project',
+    description: 'Runs `pnpm manage doctor`: Node and pnpm versions, installed packages, one drizzle-orm, stale generated types, '
+      + 'env files, the database (PGlite lock, dev server, Postgres reachability), ports, uncommitted migrations, then every '
+      + '`check`. Use it when something "doesn\'t work" before reading code. Slower than knit_check.',
+    inputSchema: {},
+    outputSchema: checkOutput,
+    annotations: readOnly,
+  }, () => attempt(async () => ok(await manageJson(['doctor', '--json'], root, true))))
+
   server.registerTool('knit_migrations', {
     title: 'Migration status',
     description: 'Every migration and whether it is applied (works while `pnpm dev` runs).',
@@ -507,16 +617,36 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
     annotations: readOnly,
   }, ({ name }) => attempt(async () => ok(await manageJson(['sqlmigrate', name, '--json'], root))))
 
+  server.registerTool('knit_reference', {
+    title: 'Knit API reference',
+    description: 'Exact signature, import path, parameters, options and example of a Knit function, type, component, setting or '
+      + 'command, from the reference generated from the source of the installed version. `symbol` for an exact name '
+      + '(defineResource, useModel, KnitModelForm, NUXT_KNIT_TASKS_BACKEND, makemigrations); `query` to search names and summaries.',
+    inputSchema: {
+      symbol: z.string().optional().describe('Exact name, e.g. defineResource'),
+      query: z.string().optional().describe('Words to search for, e.g. "permission rule"'),
+    },
+    outputSchema: referenceOutput,
+    annotations: readOnly,
+  }, ({ symbol, query }) => attempt(async () => {
+    const data = readReference(docsDir)
+    if (!data) return fail('No API reference found (docs/reference/reference.json in @knit-framework/core). Update @knit-framework/core.')
+    const matches = searchReference(data, { symbol, query })
+    if (!matches.length) return fail(`Nothing in the reference matches ${symbol ? `"${symbol}"` : `"${query ?? ''}"`}. Try { "query": "<words>" }, or knit_docs for the guides.`)
+    return ok({ matches: matches.slice(0, 10), ...(matches.length > 10 ? { hint: `${matches.length - 10} more; narrow the query.` } : {}) })
+  }))
+
   server.registerTool('knit_docs', {
     title: 'Knit guides',
-    description: `Knit's guides (Markdown). Without \`topic\`, lists them. Topics: ${guides.join(', ')}.`,
-    inputSchema: { topic: z.string().optional().describe('Guide name, e.g. models, admin, resources, testing') },
+    description: `Knit's guides (Markdown). Without \`topic\`, lists them. Topics: ${guideIndex.guides.join(', ')}.`
+      + (sectionNames.length ? ` Sections, read as "<section>/<page>": ${sectionNames.map(name => `${name} (${guideIndex.sections[name]?.length ?? 0} pages)`).join(', ')}.` : ''),
+    inputSchema: { topic: z.string().optional().describe('Guide name, e.g. models, admin, testing; a page in a section, e.g. errors/KNIT_E1203') },
     outputSchema: docsOutput,
     annotations: readOnly,
   }, ({ topic }) => attempt(async () => {
-    if (!topic) return ok({ guides, hint: 'Call knit_docs with a topic, e.g. { "topic": "models" }.' })
+    if (!topic) return ok({ ...guideIndex, hint: 'Call knit_docs with a topic, e.g. { "topic": "models" }; a section\'s overview, e.g. { "topic": "errors" }, lists its pages.' })
     const guide = readGuide(topic)
-    if (!guide) return fail(`No guide "${topic}". Guides: ${guides.join(', ')}`)
+    if (!guide) return fail(`No guide "${topic}". Guides: ${guideIndex.guides.join(', ')}${sectionNames.length ? `; sections: ${sectionNames.join(', ')}` : ''}`)
     // The text is the guide itself: Markdown reads better than Markdown inside a JSON string.
     return ok({ topic: guide.name, markdown: guide.markdown }, guide.markdown)
   }))
@@ -585,7 +715,8 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
     contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(await describe(true), null, 2) }],
   }))
 
-  server.registerResource('docs', new ResourceTemplate('knit://docs/{topic}', {
+  // `{+topic}`: reserved expansion, so a topic may contain `/` (`knit://docs/errors/KNIT_E1203`).
+  server.registerResource('docs', new ResourceTemplate('knit://docs/{+topic}', {
     list: () => ({
       resources: guides.map(name => ({
         uri: `knit://docs/${name}`,
@@ -594,7 +725,7 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
         mimeType: 'text/markdown',
       })),
     }),
-    complete: { topic: value => guides.filter(g => g.startsWith(value.toLowerCase())) },
+    complete: { topic: value => guides.filter(g => g.toLowerCase().startsWith(value.toLowerCase())) },
   }), {
     title: 'Knit guides',
     description: 'One of Knit\'s guides, by name (the same text knit_docs returns).',
@@ -602,7 +733,7 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
   }, (uri, variables) => {
     const topic = variables['topic']
     const guide = readGuide(decodeURIComponent(Array.isArray(topic) ? (topic[0] ?? '') : (topic ?? '')))
-    if (!guide) throw new Error(`No guide at ${uri.href}. Guides: ${guides.join(', ')}`)
+    if (!guide) throw knitError('KNIT_E2001', `No guide at ${uri.href}. Guides: ${guides.join(', ')}`)
     return { contents: [{ uri: uri.href, mimeType: 'text/markdown', text: guide.markdown }] }
   })
 
@@ -634,7 +765,7 @@ export default defineCommand({
   },
   async run({ args }) {
     const settings = resolveSettings(process.cwd())
-    if (!settings) throw new Error('Run `manage mcp` inside a Knit project.')
+    if (!settings) throw knitError('KNIT_E1106', 'Run `manage mcp` inside a Knit project.')
     const server = createKnitMcpServer(settings.root, { allowWrites: args['allow-writes'] })
     await server.connect(new StdioServerTransport())
     // Keep running until the client closes stdin.

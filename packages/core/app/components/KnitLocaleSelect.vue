@@ -8,7 +8,9 @@
 import type { SelectMenuProps } from '@nuxt/ui'
 
 withDefaults(defineProps<{
+  /** Nuxt UI select size. */
   size?: SelectMenuProps['size']
+  /** Nuxt UI select variant. */
   variant?: SelectMenuProps['variant']
 }>(), { size: 'sm', variant: 'ghost' })
 

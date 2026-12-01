@@ -1,0 +1,48 @@
+# fly.toml: Knit on Fly.io with Postgres, S3 storage and a separate worker.
+# Copy to the repository root, change `app` and `primary_region`, then `fly deploy`.
+# Secrets (fly secrets set …): DATABASE_URL, NUXT_BETTER_AUTH_SECRET, NUXT_BETTER_AUTH_URL,
+# NUXT_MAIL_URL, NUXT_KNIT_STORAGE_S3_* . See docs/deployment/fly.md.
+
+app = "my-knit-app"
+primary_region = "fra"
+
+[build]
+  dockerfile = "docker/Dockerfile"
+  # The `tools` stage has the built server and the `manage` CLI: the release command and the
+  # worker need the CLI. The default `runtime` stage is smaller but has only the server.
+  build-target = "tools"
+
+[deploy]
+  # Runs once per deploy, before the new version starts. It has no volume: Postgres only.
+  release_command = "pnpm manage migrate"
+
+[env]
+  NODE_ENV = "production"
+  HOST = "0.0.0.0"
+  PORT = "3000"
+  NUXT_KNIT_AUTO_MIGRATE = "never"
+  NUXT_KNIT_TASKS_BACKEND = "database"
+  NUXT_KNIT_TASKS_SERVER_WORKER = "never"
+  NUXT_KNIT_REALTIME_BACKEND = "postgres"
+  NUXT_KNIT_STORAGE_DRIVER = "s3"
+  NUXT_KNIT_SECURITY_TRUST_PROXY = "true"
+  NUXT_BETTER_AUTH_TRUST_PROXY = "true"
+
+[processes]
+  app = "node apps/web/.output/server/index.mjs"
+  worker = "pnpm manage worker"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Open SSE and WebSocket connections, and the in-process cron, need a running machine.
+  auto_stop_machines = "off"
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    method = "GET"
+    path = "/api/_knit/health"
+    timeout = "5s"

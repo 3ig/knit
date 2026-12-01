@@ -1,0 +1,720 @@
+# Tasks
+
+Background tasks: `defineTask`, `enqueue`, the queue and the worker. For concepts and examples, read the [guide](../tasks.md).
+
+<!-- Generated from the source by scripts/reference. Do not edit: change the TSDoc comments and run `pnpm docs:reference`. -->
+
+## `@knit-framework/core/tasks`
+
+### configureTasks
+
+Sets up the task runtime for this process: the backend, the database and the retry defaults.
+The server and `pnpm manage worker` / `runtask` call it for you; call it yourself in a test or
+a standalone script before `enqueue()`. A later call replaces the earlier one.
+
+```ts
+function configureTasks(options: TaskRuntimeOptions): void;
+```
+
+`import { configureTasks } from '@knit-framework/core/tasks'`
+
+**Example**
+
+```ts
+configureTasks({ backend: 'immediate', db: () => t.db, maxAttempts: 1, retryDelay: 1 })
+const info = await enqueue(wordCount, { postId: 1 })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L38)
+
+### createScheduler
+
+Cron scheduler over the registered tasks. Runs missed while the process was down are skipped.
+Each due run is claimed first (`claim`, default: the database), so it is enqueued once in total.
+
+```ts
+function createScheduler(start: Date = new Date(), claim: ScheduleClaim = databaseClaim): Scheduler;
+```
+
+`import { createScheduler } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L52)
+
+### defineTask
+
+Defines a task. Export it from a layer's `server/tasks/*.ts` and it is
+discovered by the server and by `manage worker` / `manage runtask`.
+
+The literal `name` and the payload / return types of `run` end up in `Knit.Tasks`, which types
+`enqueue('blog.word-count', { postId: 1 })`.
+
+```ts
+function defineTask<P, R>(definition: TaskDefinition<P, R>): KnitTask<P, R>
+```
+
+`import { defineTask } from '@knit-framework/core/tasks'`
+
+**Example**
+
+```ts
+// layers/blog/server/tasks/blog.ts
+export const wordCount = defineTask({
+  name: 'blog.word-count',
+  maxAttempts: 5,
+  async run(payload: { postId: number }, ctx) {
+    const [row] = await ctx.db.select().from(post).where(eq(post.id, payload.postId))
+    return { words: row?.body.split(/\s+/).length ?? 0 }
+  },
+})
+```
+
+**Example**
+
+```ts
+// A scheduled task: enqueued every night at 03:00
+export const purgeDrafts = defineTask({
+  name: 'blog.purge-drafts',
+  schedule: '0 3 * * *',
+  async run(_payload, ctx) { ctx.log('purging old drafts') },
+})
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/registry.ts#L42)
+
+### enqueue
+
+Enqueues a task.
+- `immediate` backend: runs it now, in this process, once, and returns the outcome. A future
+  `runAt` schedules an in-memory timer instead (not durable; use the database backend for that).
+- `database` backend: inserts a `knit_task` row for a worker and returns it as `pending`.
+
+By name, the payload and the result are typed from the task's `defineTask()` and a string
+literal must be a registered name (inside a project; elsewhere, e.g. the CLI, names are plain
+strings). A task object, or a name computed at runtime (a non-literal `string`), works as well.
+
+```ts
+function enqueue(task: KnitTaskName | KnitTask, payload?, options?: EnqueueOptions): Promise<TaskResultInfo>
+```
+
+`import { enqueue } from '@knit-framework/core/tasks'`
+
+**Example**
+
+```ts
+const info = await enqueue('blog.word-count', { postId: post.id })
+info.result?.words // typed from the task; null until it has succeeded
+
+// Run in an hour, with more retries than the task's default
+await enqueue(wordCount, { postId: post.id }, { runAt: new Date(Date.now() + 3_600_000), maxAttempts: 5 })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L132)
+
+### EnqueueArgs
+
+`enqueue('name', …)`'s remaining arguments. The payload may be left out when the task accepts
+`{}` (what a missing payload becomes) or `undefined`.
+
+```ts
+type EnqueueArgs<P> = unknown extends P ? [
+    payload?: unknown,
+    options?: EnqueueOptions
+] : Record<never, never> extends P ? [
+    payload?: P,
+    options?: EnqueueOptions
+] : undefined extends P ? [
+    payload?: P,
+    options?: EnqueueOptions
+] : [
+    payload: P,
+    options?: EnqueueOptions
+];
+```
+
+`import { EnqueueArgs } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L111)
+
+### EnqueueOptions
+
+Options for `enqueue()` and `ctx.enqueue()`.
+
+```ts
+interface EnqueueOptions {
+    runAt?: Date;
+    maxAttempts?: number;
+}
+```
+
+`import { EnqueueOptions } from '@knit-framework/core/tasks'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `runAt?` | `Date` |  | Earliest time the task may run. |
+| `maxAttempts?` | `number` |  | Override the task's `maxAttempts`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L28)
+
+### executeTask
+
+Runs a task once, in this process. Never throws: failures come back as `{ ok: false }`.
+
+```ts
+async function executeTask(task: AnyTask, payload: unknown, meta: {
+    id: string | null;
+    attempt: number;
+}): Promise<TaskOutcome>;
+```
+
+`import { executeTask } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L81)
+
+### getTask
+
+The registered task with this name, or `undefined`.
+
+```ts
+function getTask(name: string): AnyTask | undefined;
+```
+
+`import { getTask } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/registry.ts#L90)
+
+### isKnitTask
+
+True when `value` is a task made by `defineTask()`.
+
+```ts
+function isKnitTask(value: unknown): value is AnyTask;
+```
+
+`import { isKnitTask } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/registry.ts#L58)
+
+### KnitDynamicString
+
+Accepts a non-literal `string` only: lets a name computed at runtime through, while a string
+literal has to be one of the known names (see the overloads of `enqueue`, `useResource`).
+
+```ts
+type KnitDynamicString<S extends string> = string extends S ? S : never;
+```
+
+`import { KnitDynamicString } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/knit-types.ts#L184)
+
+### KnitJson
+
+A value after `JSON.parse(JSON.stringify(value))`: what crosses the task queue.
+Dates become strings and `undefined` becomes `null`, recursively.
+
+```ts
+type KnitJson<V> = V // with Date → string and undefined → null, recursively
+```
+
+`import { KnitJson } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/knit-types.ts#L128)
+
+### knitTask
+
+The `knit_task` table behind the `database` backend: one row per enqueued task, with its
+payload, status, attempts, result and error.
+
+```ts
+const knitTask: PgTableWithColumns<{ name: "knit_task"; schema: undefined; columns: { id: PgColumn<{ name: "id"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; name: PgColumn<{ name: "name"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; payload: PgColumn<{ name: "payload"; tableName: "knit_task"; dataType: "json"; columnType: "PgJsonb"; data: unknown; driverParam: unknown; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; status: PgColumn<{ name: "status"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: "pending" | "running" | "succeeded" | "failed"; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: ["pending", "running", "succeeded", "failed"]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; attempts: PgColumn<{ name: "attempts"; tableName: "knit_task"; dataType: "number"; columnType: "PgInteger"; data: number; driverParam: string | number; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; maxAttempts: PgColumn<{ name: "max_attempts"; tableName: "knit_task"; dataType: "number"; columnType: "PgInteger"; data: number; driverParam: string | number; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; result: PgColumn<{ name: "result"; tableName: "knit_task"; dataType: "json"; columnType: "PgJsonb"; data: unknown; driverParam: unknown; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; error: PgColumn<{ name: "error"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; runAt: PgColumn<{ name: "run_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; startedAt: PgColumn<{ name: "started_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; finishedAt: PgColumn<{ name: "finished_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; lockedBy: PgColumn<{ name: "locked_by"; tableName: "knit_task"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; createdAt: PgColumn<{ name: "created_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; updatedAt: PgColumn<{ name: "updated_at"; tableName: "knit_task"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; }; dialect: "pg"; }>
+```
+
+`import { knitTask } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L13)
+
+### KnitTask
+
+A defined task. Also a valid Nitro task (`meta` + `run(event)`), so Nitro DevTools can run it.
+
+```ts
+interface KnitTask<P = unknown, R = unknown, N extends string = string> {
+    readonly kind: 'knit-task';
+    readonly definition: TaskDefinition<P, R, N>;
+    readonly meta: {
+        name: string;
+        description?: string | undefined;
+    };
+    run(event: {
+        payload?: Record<string, unknown>;
+    }): Promise<{
+        result: TaskResultInfo;
+    }>;
+}
+```
+
+`import { KnitTask } from '@knit-framework/core/tasks'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `kind` | `'knit-task'` |  | Always `'knit-task'`; how Knit recognises task exports. |
+| `definition` | `TaskDefinition<P, R, N>` |  | The object passed to `defineTask()`. |
+| `meta` | `{ name: string, description?: string | undefined }` |  | Name and description, in the shape Nitro expects. |
+| `run` | `(event: { payload?: Record<string, unknown>; }) => Promise<{ result: TaskResultInfo; }>` |  | Nitro's entry point: enqueues the task with `event.payload` and resolves with the outcome. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L74)
+
+### KnitTaskName
+
+A registered task name; `string` when the project has no tasks (or outside a project).
+
+```ts
+type KnitTaskName = OrString<keyof KnitTasks & string>;
+```
+
+`import { KnitTaskName } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/knit-types.ts#L162)
+
+### KnitTaskPayload
+
+Payload of a task by name (`unknown` for names that are not known at compile time).
+
+```ts
+type KnitTaskPayload<Name extends string> = KnitTasks[Name]['payload'] // or unknown
+```
+
+`import { KnitTaskPayload } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/knit-types.ts#L168)
+
+### KnitTaskResult
+
+Return value of a task by name (`unknown` for names that are not known at compile time).
+
+```ts
+type KnitTaskResult<Name extends string> = KnitTasks[Name]['result'] // or unknown
+```
+
+`import { KnitTaskResult } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/knit-types.ts#L176)
+
+### KnitTaskRow
+
+A row of `knit_task`.
+
+```ts
+type KnitTaskRow = typeof knitTask.$inferSelect;
+```
+
+`import { KnitTaskRow } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L38)
+
+### KnitTasks
+
+The project's tasks by name: `KnitTasks['blog.stats']['payload' | 'result']`.
+
+```ts
+type KnitTasks = { [taskName: string]: { payload: unknown, result: unknown } }
+```
+
+`import { KnitTasks } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/knit-types.ts#L159)
+
+### knitTaskSchedule
+
+`knit_task_schedule`: one row per scheduled run (task name + the cron time it was due). Every
+process runs the scheduler; inserting this row is how exactly one of them claims each run.
+
+```ts
+const knitTaskSchedule: PgTableWithColumns<{ name: "knit_task_schedule"; schema: undefined; columns: { name: PgColumn<{ name: "name"; tableName: "knit_task_schedule"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; runAt: PgColumn<{ name: "run_at"; tableName: "knit_task_schedule"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; claimedBy: PgColumn<{ name: "claimed_by"; tableName: "knit_task_schedule"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: false; hasDefault: false; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [string, ...string[]]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; createdAt: PgColumn<{ name: "created_at"; tableName: "knit_task_schedule"; dataType: "date"; columnType: "PgTimestamp"; data: Date; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: false; isAutoincrement: false; hasRuntimeDefault: false; enumValues: undefined; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>; }; dialect: "pg"; }>
+```
+
+`import { knitTaskSchedule } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L44)
+
+### listTasks
+
+Every registered task, sorted by name.
+
+```ts
+function listTasks(): AnyTask[];
+```
+
+`import { listTasks } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/registry.ts#L95)
+
+### QueueDatabase
+
+What queue operations need: any PGlite Drizzle instance (the schema is irrelevant to them).
+
+```ts
+type QueueDatabase = PgliteDatabase<Record<string, unknown>>;
+```
+
+`import { QueueDatabase } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L25)
+
+### queueStats
+
+Counts per status, e.g. for `manage worker` start-up output.
+
+```ts
+async function queueStats(db: QueueDatabase): Promise<Record<TaskStatus, number>>;
+```
+
+`import { queueStats } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L145)
+
+### requeueInterruptedTasks
+
+Puts tasks interrupted by a dead worker back in the queue, and only those: tasks claimed by a
+process on this host that no longer runs (`alive` says so), and tasks that have been running since
+before `staleBefore` (their worker, on any host, is assumed gone). Safe to call from every
+instance at startup: a task another live instance is running stays where it is. Resolves with
+the number of tasks requeued.
+
+`pnpm manage worker` and the server call it on start; call it yourself only from a custom worker
+process.
+
+```ts
+async function requeueInterruptedTasks(db: QueueDatabase, options: {
+    host: string;
+    alive: (pid: number) => boolean;
+    staleBefore: Date;
+}): Promise<number>;
+```
+
+`import { requeueInterruptedTasks } from '@knit-framework/core/tasks'`
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `db` | `QueueDatabase` |  |
+| `options` | `{ host: string; alive: (pid: number) => boolean; staleBefore: Date; }` | `host`: this machine's hostname; `alive(pid)`: whether a local process still runs; `staleBefore`: tasks started before this are requeued wherever they run. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L98)
+
+### requeueRunningTasks
+
+Puts every running task (or those started before `startedBefore`) back in the queue, whoever runs
+them. Use only when no other worker can be running; startup code uses `requeueInterruptedTasks`.
+
+```ts
+async function requeueRunningTasks(db: QueueDatabase, startedBefore?: Date): Promise<number>;
+```
+
+`import { requeueRunningTasks } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L126)
+
+### runWorker
+
+Processes the `knit_task` queue until `signal` aborts (or, in burst mode, until it is empty).
+`pnpm manage worker` is built on it; the tasks runtime (`configureTasks()`) and the task registry
+must be set up first. Resolves with what it processed.
+
+```ts
+async function runWorker(options: WorkerOptions): Promise<WorkerStats>;
+```
+
+`import { runWorker } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L170)
+
+### ScheduleClaim
+
+Decides whether this process enqueues one scheduled run (see `claimScheduledRun`).
+
+```ts
+type ScheduleClaim = (name: string, runAt: Date) => Promise<boolean>;
+```
+
+`import { ScheduleClaim } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L23)
+
+### Scheduler
+
+A cron scheduler made by `createScheduler()`. Call `tick()` about once a minute.
+
+```ts
+interface Scheduler {
+    tick: (now?: Date) => Promise<string[]>;
+}
+```
+
+`import { Scheduler } from '@knit-framework/core/tasks'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tick` | `(now?: Date) => Promise<string[]>` |  | Enqueues every scheduled task with a run due in (lastTick, now]; returns their names. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L17)
+
+### TASK_STATUSES
+
+Every status a queued task can have, in lifecycle order.
+
+```ts
+const TASK_STATUSES: readonly ["pending", "running", "succeeded", "failed"]
+```
+
+`import { TASK_STATUSES } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L5)
+
+### TaskBackend
+
+Where enqueued tasks run: `immediate` runs them in-process right away, `database` queues them in
+`knit_task` for a worker (`NUXT_KNIT_TASKS_BACKEND`).
+
+```ts
+type TaskBackend = 'immediate' | 'database';
+```
+
+`import { TaskBackend } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L12)
+
+### TaskContext
+
+The second argument of a task's `run(payload, ctx)`.
+
+```ts
+interface TaskContext {
+    name: string;
+    id: string | null;
+    attempt: number;
+    backend: TaskBackend;
+    db: TaskDatabase;
+    enqueue: <P>(task: string | KnitTask<P>, payload?: P, options?: EnqueueOptions) => Promise<TaskResultInfo>;
+    log: (...args: unknown[]) => void;
+}
+```
+
+`import { TaskContext } from '@knit-framework/core/tasks'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` |  | Task name. |
+| `id` | `string | null` |  | Queue row id (`null` for the immediate backend). |
+| `attempt` | `number` |  | 1-based attempt number. |
+| `backend` | `TaskBackend` |  | The backend this run came from. |
+| `db` | `TaskDatabase` |  | Project database. Works both in Nitro and in `manage worker`/`runtask`. |
+| `enqueue` | `<P>(task: string | KnitTask<P>, payload?: P, options?: EnqueueOptions) => Promise<TaskResultInfo>` |  | Enqueue follow-up tasks. |
+| `log` | `(...args: unknown[]) => void` |  | Prefixed logger. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L36)
+
+### TaskDatabase
+
+The database handed to tasks: the merged project schema inside a Nuxt project.
+
+```ts
+type TaskDatabase = KnitTaskTypes extends {
+    db: infer D;
+} ? D : PgliteDatabase<Record<string, unknown>>;
+```
+
+`import { TaskDatabase } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L22)
+
+### TaskDefinition
+
+What `defineTask()` takes. `P` is the payload type, `R` the return type and `N` the literal name.
+
+```ts
+interface TaskDefinition<P = unknown, R = unknown, N extends string = string> {
+    name: N;
+    description?: string;
+    schedule?: string;
+    timezone?: string;
+    schedulePayload?: P;
+    maxAttempts?: number;
+    retryDelay?: number;
+    run(payload: P, ctx: TaskContext): R | Promise<R>;
+}
+```
+
+`import { TaskDefinition } from '@knit-framework/core/tasks'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `N` |  | Unique name, conventionally `<app>.<action>`, e.g. `blog.word-count`. |
+| `description?` | `string` |  | Shown by `manage tasks` and in Nitro DevTools. |
+| `schedule?` | `string` |  | Cron expression (5 or 6 fields); the worker / Nitro scheduler enqueues the task on schedule. |
+| `timezone?` | `string` |  | IANA time zone for `schedule` (default: the server's). |
+| `schedulePayload?` | `P` |  | Payload passed to scheduled runs. |
+| `maxAttempts?` | `number` |  | Attempts before the task is marked failed (default `knit.tasks.maxAttempts`). |
+| `retryDelay?` | `number` |  | Base retry delay in seconds, doubled per attempt (default `knit.tasks.retryDelay`). |
+| `run` | `(payload: P, ctx: TaskContext) => R | Promise<R>` |  | The work. Payload and return value must be JSON-serialisable. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L54)
+
+### TaskOutcome
+
+What `executeTask()` resolves with: the JSON result, or the error message and stack.
+
+```ts
+type TaskOutcome = {
+    ok: true;
+    result: unknown;
+} | {
+    ok: false;
+    error: string;
+};
+```
+
+`import { TaskOutcome } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L78)
+
+### TaskResultInfo
+
+The state of an enqueued task, as `enqueue()` and `getTaskResult()` return it.
+`R` is what the task returns and `N` its name. The result crossed a JSON boundary (dates are
+strings) and is `null` until the task has succeeded.
+
+```ts
+interface TaskResultInfo<R = unknown, N extends string = string> {
+    id: string | null;
+    name: N;
+    status: TaskStatus;
+    attempts: number;
+    result: unknown extends R ? unknown : KnitJson<R> | null;
+    error: string | null;
+    runAt: Date;
+}
+```
+
+`import { TaskResultInfo } from '@knit-framework/core/tasks'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `id` | `string | null` |  | Queue row id (`null` for the immediate backend). |
+| `name` | `N` |  | Task name. |
+| `status` | `TaskStatus` |  | `pending`, `running`, `succeeded` or `failed`. |
+| `attempts` | `number` |  | Attempts made so far. |
+| `result` | `unknown extends R ? unknown : KnitJson<R> | null` |  | The task's return value after a JSON round trip; `null` until it has succeeded. |
+| `error` | `string | null` |  | The last error (message and stack), or `null`. |
+| `runAt` | `Date` |  | When the task is (or was) due to run. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L90)
+
+### TaskResultOf
+
+The outcome of a task known by name: `name` narrows `result` when `N` is a union.
+
+```ts
+type TaskResultOf<N extends string = KnitTaskName> = N extends unknown ? TaskResultInfo<KnitTaskResult<N>, N> : never;
+```
+
+`import { TaskResultOf } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L120)
+
+### TaskRuntimeOptions
+
+What `configureTasks()` takes.
+
+```ts
+interface TaskRuntimeOptions {
+    backend: TaskBackend;
+    db: () => QueueDatabase;
+    maxAttempts: number;
+    retryDelay: number;
+    log?: (...args: unknown[]) => void;
+}
+```
+
+`import { TaskRuntimeOptions } from '@knit-framework/core/tasks'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `backend` | `TaskBackend` |  | `immediate` or `database`. |
+| `db` | `() => QueueDatabase` |  | Lazily returns the project database. |
+| `maxAttempts` | `number` |  | Default attempts per task. |
+| `retryDelay` | `number` |  | Default base retry delay (seconds). |
+| `log?` | `(...args: unknown[]) => void` |  | Receives task log lines (`ctx.log`) and failures. Default: Knit's logger, scope `tasks`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L15)
+
+### TaskStatus
+
+A queued task's status: `pending`, `running`, `succeeded` or `failed`.
+
+```ts
+type TaskStatus = (typeof TASK_STATUSES)[number];
+```
+
+`import { TaskStatus } from '@knit-framework/core/tasks'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L7)
+
+### WorkerOptions
+
+What `runWorker()` takes.
+
+```ts
+interface WorkerOptions {
+    db: QueueDatabase;
+    workerId?: string;
+    pollInterval?: number;
+    concurrency?: number;
+    schedule?: boolean;
+    burst?: boolean;
+    signal?: AbortSignal;
+    retryDelay?: number;
+    log?: (...args: unknown[]) => void;
+}
+```
+
+`import { WorkerOptions } from '@knit-framework/core/tasks'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `db` | `QueueDatabase` |  | The database holding `knit_task`. |
+| `workerId?` | `string` | `'${hostname}:${pid}'` | Recorded in `locked_by` on claimed rows; requeueing after a crash relies on this format. |
+| `pollInterval?` | `number` | `1000` | Poll interval in ms when the queue is empty (minimum 50). |
+| `concurrency?` | `number` | `1` | Parallel task slots. |
+| `schedule?` | `boolean` | `true` | Also run the cron scheduler. |
+| `burst?` | `boolean` | `false` | Exit once the queue is empty instead of polling ("burst" mode). |
+| `signal?` | `AbortSignal` |  | Abort to stop gracefully: running tasks finish, no new ones are claimed. |
+| `retryDelay?` | `number` |  | Base retry delay (seconds) for tasks that don't set their own. |
+| `log?` | `(...args: unknown[]) => void` |  | Receives one line per task run. Default: Knit's logger, scope `tasks`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L106)
+
+### WorkerStats
+
+Counts of what a `runWorker()` call processed.
+
+```ts
+interface WorkerStats {
+    succeeded: number;
+    failed: number;
+    retried: number;
+}
+```
+
+`import { WorkerStats } from '@knit-framework/core/tasks'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `succeeded` | `number` |  | Tasks that succeeded. |
+| `failed` | `number` |  | Tasks that failed for good (no attempts left, or an unknown task name). |
+| `retried` | `number` |  | Failed attempts put back in the queue for a retry. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L143)
+
+## See also
+
+- [API reference](index.md)

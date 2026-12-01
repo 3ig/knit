@@ -5,7 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { dirname, join } from 'pathe'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { cliVersion, describeCacheKey, guidesDir, KeyedCache, listGuides, READ_TOOLS, WRITE_TOOLS, type DescribeCachePaths } from '../../src/commands/mcp'
+import { cliVersion, describeCacheKey, guideFile, groupGuideNames, guidesDir, KeyedCache, listGuides, readReference, READ_TOOLS, searchReference, WRITE_TOOLS, type DescribeCachePaths } from '../../src/commands/mcp'
 
 const repoRoot = join(import.meta.dirname, '../../../..')
 const CLI_BIN = fileURLToPath(new URL('../../bin/knit.mjs', import.meta.url))
@@ -55,6 +55,22 @@ describe('guides directory', () => {
     expect(listGuides(guidesDir(dir))).not.toContain('our-runbook')
     expect(listGuides(undefined)).toEqual([])
     expect(listGuides(join(dir, 'missing'))).toEqual([])
+  })
+
+  it('lists the pages of sections (folders) by path, with the overview as the section itself', () => {
+    const docs = join(dir, 'docs')
+    write(join(docs, 'models.md'), '# Models\n')
+    write(join(docs, 'README.md'), '# Index\n')
+    write(join(docs, 'errors', 'index.md'), '# Errors\n')
+    write(join(docs, 'errors', 'KNIT_E1001.md'), '# E1001\n')
+    write(join(docs, 'errors', 'README.md'), '# not a guide\n')
+    write(join(docs, 'deployment', 'files', 'fly.md'), '# a config file, not a guide\n')
+    write(join(docs, 'screenshots', 'x.md'), '# no\n')
+    const guides = listGuides(docs)
+    expect(guides).toEqual(['errors', 'errors/KNIT_E1001', 'models'])
+    expect(groupGuideNames(guides)).toEqual({ guides: ['errors', 'models'], sections: { errors: ['errors/KNIT_E1001'] } })
+    expect(guideFile(docs, 'errors')).toBe(join(docs, 'errors', 'index.md'))
+    expect(guideFile(docs, 'errors/KNIT_E1001')).toBe(join(docs, 'errors', 'KNIT_E1001.md'))
   })
 
   it('uses <root>/docs in the Knit repository itself', () => {
@@ -261,7 +277,7 @@ describe('MCP server (this repository, over stdio)', () => {
 
   it('serves the guides as Markdown resources', async () => {
     const { resourceTemplates } = await client.listResourceTemplates()
-    expect(resourceTemplates.map(t => t.uriTemplate)).toContain('knit://docs/{topic}')
+    expect(resourceTemplates.map(t => t.uriTemplate)).toContain('knit://docs/{+topic}')
     const { resources } = await client.listResources()
     const uris = resources.map(r => r.uri)
     expect(uris).toEqual(expect.arrayContaining(['knit://describe', 'knit://agents', 'knit://docs/models', 'knit://docs/resources']))
@@ -269,6 +285,11 @@ describe('MCP server (this repository, over stdio)', () => {
 
     const { contents } = await client.readResource({ uri: 'knit://docs/models' })
     expect(contents[0]).toMatchObject({ uri: 'knit://docs/models', mimeType: 'text/markdown' })
+    // A page inside a section (a folder under docs/), e.g. errors/KNIT_E1001.
+    const page = listGuides(guidesDir(repoRoot)).find(name => name.includes('/'))
+    expect(page, 'the repository\'s docs have at least one section').toBeDefined()
+    const nested = await client.readResource({ uri: `knit://docs/${page}` })
+    expect(nested.contents[0]).toMatchObject({ uri: `knit://docs/${page}`, mimeType: 'text/markdown' })
     expect((contents[0] as { text: string }).text).toMatch(/^# /m)
 
     const agents = await client.readResource({ uri: 'knit://agents' })
@@ -288,4 +309,23 @@ describe('MCP server (this repository, over stdio)', () => {
       expect(tools.find(t => t.name === name)?.annotations, name).toMatchObject({ readOnlyHint: false, destructiveHint: false })
     }
   }, 30_000)
+})
+
+describe('API reference lookups', () => {
+  const entries = readReference(guidesDir(repoRoot))
+
+  it('reads the generated reference: symbols, components, commands and settings', () => {
+    expect(entries?.length).toBeGreaterThan(100)
+    expect(searchReference(entries!, { symbol: 'defineResource' })[0]).toMatchObject({ name: 'defineResource', kind: 'function' })
+    expect(searchReference(entries!, { symbol: 'KnitModelForm' })[0]).toMatchObject({ kind: 'component' })
+    expect(searchReference(entries!, { symbol: 'makemigrations' })[0]).toMatchObject({ kind: 'command' })
+    expect(searchReference(entries!, { symbol: 'NUXT_KNIT_TASKS_BACKEND' })[0]).toMatchObject({ kind: 'setting' })
+  })
+
+  it('searches names and summaries for every word', () => {
+    const found = searchReference(entries!, { query: 'permission' })
+    expect(found.length).toBeGreaterThan(0)
+    expect(found.every(e => `${e.name} ${e.summary}`.toLowerCase().includes('permission'))).toBe(true)
+    expect(searchReference(entries!, { query: '' })).toEqual([])
+  })
 })

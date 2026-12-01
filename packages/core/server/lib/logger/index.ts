@@ -13,12 +13,18 @@ import { serializeError } from 'serialize-error'
 
 export type { ILogLayer as Logger } from 'loglayer'
 
+/** The log levels, from most to least verbose. */
 export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const
+/** A log level: `trace`, `debug`, `info`, `warn`, `error` or `fatal`. */
 export type LogLevelName = (typeof LOG_LEVELS)[number]
+/** Log output: `pretty` (readable, colourful lines) or `json` (one JSON object per line). */
 export type LogFormat = 'pretty' | 'json'
 
+/** What `createLogger()` and `configureLogger()` take. */
 export interface LoggerSettings {
+  /** Lowest level logged. `loggerSettingsFrom()` defaults it to `debug` in development and `info` in production. */
   level: LogLevelName
+  /** Output format. `loggerSettingsFrom()` defaults it to `pretty` in development and `json` in production. */
   format: LogFormat
   /** Extra redaction paths (fast-redact syntax), on top of `DEFAULT_REDACT_PATHS`. */
   redact?: readonly string[]
@@ -43,6 +49,10 @@ export function usePrettyTransport(factory: () => LogLayerTransport): void {
   ;(globalThis as PrettyStore)[PRETTY] = factory
 }
 
+/**
+ * Creates a standalone LogLayer logger with Knit's transports and secret redaction. Most code
+ * wants the shared one instead: `getLogger()`, or `useLogger()` in Nitro.
+ */
 export function createLogger(settings: LoggerSettings): ILogLayer {
   const pretty = settings.format === 'pretty' ? (globalThis as PrettyStore)[PRETTY] : undefined
   const log = new LogLayer({
@@ -63,14 +73,14 @@ function parseLevel(value: string | undefined, fallback: LogLevelName): LogLevel
 
 /** Settings from `runtimeConfig.knit.log` (or env), with dev/prod defaults. */
 export function loggerSettingsFrom(
-  config: { level?: string | undefined, format?: string | undefined, redact?: string | undefined } | undefined,
+  config: { level?: string | undefined, format?: string | undefined, redact?: string | readonly string[] | undefined } | undefined,
   dev: boolean,
 ): LoggerSettings {
   const format = config?.format === 'json' || config?.format === 'pretty' ? config.format : dev ? 'pretty' : 'json'
   return {
     level: parseLevel(config?.level, dev ? 'debug' : 'info'),
     format,
-    redact: (config?.redact ?? '').split(',').map(s => s.trim()).filter(Boolean),
+    redact: (typeof config?.redact === 'string' ? config.redact.split(',') : [...(config?.redact ?? [])]).map(s => s.trim()).filter(Boolean),
   }
 }
 

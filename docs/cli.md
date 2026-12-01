@@ -53,8 +53,9 @@ pnpm manage …     # management commands (the `knit` command; `pnpm manage --ve
 
 | Command | Description |
 | --- | --- |
-| `pnpm manage check` (or `pnpm check`) | Health check: Node version, layers (and folders in `layers/` missing from `extends`), schema clashes and app prefixes, admin field names (with "did you mean"), Knit package versions, names left over from before 0.4, `app.vue`, secret, pending migrations, admin user |
-| `pnpm manage check --deploy` | Adds production checks: secret, HTTPS URL, CSP/CSRF/HSTS, setup wizard, auto-migrate, mail, tasks, storage |
+| `pnpm manage check` (or `pnpm check`) | Health check: Node version, layers (and folders in `layers/` missing from `extends`), schema clashes and app prefixes, admin field names (with "did you mean"), Knit package versions, names left over from before 0.4, `app.vue`, every setting (see [Configuration](configuration.md)), secret, pending migrations, admin user. Problems carry an [error code](errors/index.md) |
+| `pnpm manage check --deploy` | Adds production checks: secret, HTTPS URL, CSP/CSRF/HSTS, setup wizard, auto-migrate, mail, tasks, storage; variables that set nothing become errors |
+| `pnpm manage doctor` | When something doesn't work: checks the machine and the environment, then runs everything `check` does. Node against Knit's and Nuxt's supported versions, pnpm against `packageManager`, `node_modules` against the lockfile, one copy of `drizzle-orm`, stale generated types in `.nuxt`, `.env` files (a root `.env` is ignored; misspelt variables), the embedded database's lock and dev-server files, whether `DATABASE_URL` answers, the dev server port, uncommitted migrations. `--json` for agents; paste the output into an issue |
 | `pnpm manage describe [--section <name>] [--no-migrations]` | The whole project: apps and labels, models (columns, foreign keys, relations), admin, resources and permissions, tasks, channels, routes, commands, migrations. Sections: `apps`, `models`, `admin`, `resources`, `tasks`, `channels`, `routes`, `commands`, `migrations`, `settings`, `warnings` |
 | `pnpm manage routes [--kind pages\|api\|resources]` | Pages, server API routes and every resource endpoint with its permission |
 | `pnpm manage openapi [-o <file>]` | The OpenAPI 3.1 document of the project's resources, without a running server |
@@ -189,4 +190,4 @@ Migrations for the whole project live in one folder, `apps/web/server/database/m
 
 - [Models & data](models.md)
 - [Testing](testing.md)
-- [Deployment](deployment.md)
+- [Deployment](deployment/index.md)

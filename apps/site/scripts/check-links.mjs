@@ -116,7 +116,7 @@ for (const file of files) {
       for (const candidate of (match[1] ?? '').split(',')) check(file, pagePath, candidate.trim().split(/\s+/)[0] ?? '')
     }
   }
-  else if (/(^|\/)llms(-full)?\.txt$/.test(rel) || /^docs\/[^/]+\.md$/.test(rel)) {
+  else if (/(^|\/)llms(-full)?\.txt$/.test(rel) || /^docs\/.+\.md$/.test(rel)) {
     // Markdown served as text: check the links that point back at the site.
     const text = readFileSync(file, 'utf8')
     for (const match of text.matchAll(/\]\(([^)\s]+)\)/g)) {

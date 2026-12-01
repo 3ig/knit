@@ -18,6 +18,7 @@ import type { ManageLayer, ManageProject } from '@knit-framework/core/commands'
 import { resolveDatabaseUrl } from '@knit-framework/core/db'
 import { setAppLabels } from '@knit-framework/core/auth/types'
 import { join, resolve } from 'pathe'
+import { knitError } from '@knit-framework/core/errors'
 
 export type { KnitSettings }
 
@@ -50,11 +51,11 @@ function loadAppEnv(appDir: string): void {
 export function resolveProject(cwd: string = process.cwd()): Project {
   const resolved = resolveSettings(cwd)
   if (!resolved) {
-    throw new Error(`Could not find a Knit project above ${cwd}. Run \`pnpm manage\` inside the project.`)
+    throw knitError('KNIT_E1106', `Could not find a Knit project above ${cwd}. Run \`pnpm manage\` inside the project.`)
   }
   const { root, settings } = resolved
   const appDir = resolve(root, settings.app)
-  if (!existsSync(appDir)) throw new Error(`Configured app "${settings.app}" does not exist at ${appDir}.`)
+  if (!existsSync(appDir)) throw knitError('KNIT_E1107', `Configured app "${settings.app}" does not exist at ${appDir}.`)
   loadAppEnv(appDir)
   return {
     root,
@@ -72,7 +73,7 @@ export async function loadProject(cwd?: string): Promise<LoadedProject> {
   const options = await loadNuxtConfig({ cwd: project.appDir })
   const schemas = discoverLayerSchemas(options._layers)
   if (schemas.length === 0) {
-    throw new Error('No layer schemas found. Is `@knit-framework/core` in the app\'s `extends`?')
+    throw knitError('KNIT_E1108', 'No layer schemas found. Is `@knit-framework/core` in the app\'s `extends`?')
   }
   // Before any admin.ts or schema module is imported: they derive apps from these labels.
   setAppLabels(appLabelsOf(schemas))

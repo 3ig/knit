@@ -30,7 +30,7 @@ function restrict(schema: AnyObjectSchema, fields: readonly string[]): AnyObject
   return schema.omit(omit)
 }
 
-/** Insert/update schemas for `table`, optionally limited to `fields`. Cached. */
+/** @internal Insert/update schemas for `table`, optionally limited to `fields`. Cached. */
 export function modelSchemas(table: PgTable, fields?: readonly string[]): { insert: AnyObjectSchema, update: AnyObjectSchema } {
   let schemas = cache.get(table)
   if (!schemas) {
@@ -51,11 +51,12 @@ export function modelSchemas(table: PgTable, fields?: readonly string[]): { inse
   return restricted
 }
 
+/** @internal Converts a Zod error into field issues (`path` joined with dots). */
 export function zodIssues(error: z.ZodError): FieldIssue[] {
   return error.issues.map(issue => ({ path: issue.path.map(String).join('.'), message: issue.message }))
 }
 
-/** Parses `input` with the insert or update schema, or throws a `ValidationError`. */
+/** @internal Parses `input` with the insert or update schema, or throws a `ValidationError`. */
 export function parseWrite(
   table: PgTable,
   mode: 'insert' | 'update',
@@ -68,7 +69,7 @@ export function parseWrite(
   return Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v !== undefined))
 }
 
-/** Runs the meta's field validators for `keys`, collecting every issue. */
+/** @internal Runs the meta's field validators for `keys`, collecting every issue. */
 export async function runFieldValidators(
   meta: ModelMeta<PgTable>,
   row: Record<string, unknown>,

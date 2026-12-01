@@ -1,18 +1,25 @@
 /**
  * Admin history writer.
  */
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { adminLogEntry, user } from '../../database/schema'
 import type { AdminActionFlag, AdminChangeMessage, AdminLogEntry } from '../../../shared/admin'
 import { getAdminModel, type AdminDatabase } from './registry'
 import { getLogger } from '../logger'
 
+/** One history entry to write with `logAdminEntries`. */
 export interface AdminLogInput {
+  /** The acting user, or `null` (e.g. a script). */
   userId: string | null
+  /** Admin slug of the model. */
   model: string
+  /** Primary key of the object. */
   objectId: string | number
+  /** How the object is shown in the history; cut to 200 characters. */
   objectRepr: string
+  /** What happened: `add`, `change`, `delete` or `action`. */
   actionFlag: AdminActionFlag
+  /** Details: changed fields, action name, inline counts. */
   changeMessage?: AdminChangeMessage
 }
 
@@ -21,11 +28,14 @@ const REPR_LIMIT = 200
 /** Reads history entries, newest first, with user and model labels. */
 export async function readAdminLog(
   db: AdminDatabase,
-  filter: { model?: string, objectId?: string | number },
+  filter: { model?: string, objectId?: string | number, models?: readonly string[] },
   limit: number,
 ): Promise<AdminLogEntry[]> {
+  // `models`: only entries for these admin slugs (the ones the reader may view); empty means none.
+  if (filter.models && !filter.models.length) return []
   const conditions = [
     filter.model ? eq(adminLogEntry.model, filter.model) : undefined,
+    filter.models ? inArray(adminLogEntry.model, [...filter.models]) : undefined,
     filter.objectId !== undefined ? eq(adminLogEntry.objectId, String(filter.objectId)) : undefined,
   ].filter(c => c !== undefined)
   const rows = await db

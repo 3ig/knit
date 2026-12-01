@@ -7,10 +7,16 @@ import { columnKeyForName } from './table'
 
 /** One field-level problem. `path` is the field key (`''` for errors not tied to one field). */
 export interface FieldIssue {
+  /** Field key the issue belongs to (`''` for a row-level error; dotted for nested JSON paths). */
   path: string
+  /** Human-readable message, shown next to the field. */
   message: string
 }
 
+/**
+ * What `new ValidationError(…)` accepts: a message (row-level error), a list of issues, or a
+ * `{ field: message | messages }` record.
+ */
 export type ValidationErrorInput =
   | string
   | readonly FieldIssue[]
@@ -40,7 +46,19 @@ export abstract class ModelError extends Error {
   }
 }
 
-/** Thrown when a write fails validation; carries one issue per invalid field. */
+/**
+ * Thrown when a write fails validation; carries one issue per invalid field. Thrown from a route
+ * it becomes a 422 response with `data.issues`, the same shape the admin API returns.
+ *
+ * @example
+ * ```ts
+ * defineModelMeta(tables.post, {
+ *   clean(row) {
+ *     if (row.published && !row.body) throw new ValidationError({ body: 'Required before publishing.' })
+ *   },
+ * })
+ * ```
+ */
 export class ValidationError extends ModelError {
   readonly statusCode = 422
   readonly statusMessage = 'Validation failed'
@@ -110,6 +128,7 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
 }
 
 /**
+ * @internal
  * Maps Postgres constraint violations (unique, foreign key, not null, check) to a field-level
  * `ValidationError`. Returns `undefined` for any other error. Walks `cause` chains because
  * Drizzle wraps driver errors.

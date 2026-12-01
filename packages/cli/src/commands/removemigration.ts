@@ -5,6 +5,7 @@ import { readMigrationState } from '../dev-bridge'
 import { latestMigration, matchesMigration, removeLatestMigration } from '../migration-files'
 import { loadProject } from '../project'
 import { withStdoutOnStderr } from './migrate'
+import { knitError } from '@knit-framework/core/errors'
 
 export default defineCommand({
   meta: {
@@ -25,12 +26,12 @@ export default defineCommand({
       return
     }
     if (args.name && !matchesMigration(latest, args.name)) {
-      throw new Error(`Only the newest migration can be removed; that is ${latest}, not "${args.name}".`)
+      throw knitError('KNIT_E1204', `Only the newest migration can be removed; that is ${latest}, not "${args.name}".`)
     }
     if (!args.force) {
       const { result } = await withStdoutOnStderr(() => readMigrationState(project))
       if (result.migrations.find(m => m.name === latest)?.applied) {
-        throw new Error(
+        throw knitError('KNIT_E1205',
           `${latest} is already applied to this database. Knit migrations only go forward: `
           + 'change the schema and run `pnpm manage makemigrations` to undo it with a new migration '
           + '(or, for a throwaway dev database, delete apps/web/.data and use --force).',

@@ -58,8 +58,7 @@ export interface ResourceListOptions<FilterKey extends string = string> {
 type Id = string | number
 
 function createResourceClient<Row, Input extends object, FilterKey extends string>(slug: string) {
-  const config = useRuntimeConfig()
-  const prefix = (config.public as { knitResources?: { prefix?: string } }).knitResources?.prefix || DEFAULT_RESOURCE_PREFIX
+  const prefix = (useAppConfig() as { knitResources?: { prefix?: string } }).knitResources?.prefix || DEFAULT_RESOURCE_PREFIX
   const base = resourceUrl(prefix, slug)
   // Forward the visitor's cookies during SSR so scoped/permissioned reads match the browser.
   const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined
@@ -135,7 +134,28 @@ function createResourceClient<Row, Input extends object, FilterKey extends strin
 export type ResourceClient<Row, Input extends object = Record<string, unknown>, FilterKey extends string = string>
   = ReturnType<typeof createResourceClient<Row, Input, FilterKey>>
 
-/** By slug: everything is typed from the resource's `defineResource()` (`Knit.Resources`). */
+/**
+ * Typed client for a public resource. By slug, everything is typed from the resource's
+ * `defineResource()` (`Knit.Resources`): rows are what it serializes (as JSON, so dates are
+ * strings), `create`/`update` take the table's insert type and `filters` keys are its
+ * `filterFields`. An unknown literal slug is a compile error.
+ *
+ * `list()` wraps `useFetch` (SSR, reactive `page`/`q`/`sort`/filters), so call it in `setup`.
+ * `get`, `fetchPage`, `create`, `update`, `remove`, `schema` and `choices` are plain `$fetch`
+ * calls; read their errors with `resourceParseError`.
+ * @param slug The resource's slug.
+ * @signature function useResource(slug: KnitResourceSlug): ResourceClient<Knit.Resources[slug]['row'], Knit.Resources[slug]['input']>
+ * @example
+ * ```ts
+ * const comments = useResource('comments')
+ * const { items, total, page, q, pending, refresh } = comments.list({
+ *   filters: () => ({ postId: post.value?.id }),
+ *   perPage: 20,
+ * })
+ * await comments.create({ postId: 3, body: 'Nice!' })
+ * await comments.update(3, { body: 'Nicer!' })
+ * ```
+ */
 export function useResource<const Slug extends KnitResourceSlug>(
   slug: Slug,
 ): ResourceClient<KnitResourceRow<Slug>, KnitResourceInput<Slug>, KnitResourceFilterKey<KnitResourceFilterField<Slug>>>

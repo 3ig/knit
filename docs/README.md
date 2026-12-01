@@ -25,10 +25,13 @@ New to Knit? Start with **[Getting started](getting-started.md)**: it installs K
 | [Testing](testing.md) | Test databases, factories, the HTTP client, `pnpm test` |
 | [`manage` CLI](cli.md) | Every command, seeds, custom commands |
 | [Configuration](configuration.md) | Every environment variable and setting |
-| [Deployment](deployment.md) | Production checklist, build and run |
+| [Deployment](deployment/index.md) | Production checklist, what Knit needs from a host, one page per host: Docker, VPS, Fly.io, Railway, Render, Vercel, Netlify, Cloudflare |
+| [Postgres in production](postgres.md) | Moving off the embedded database, pooling, zero-downtime migrations, backups, several instances |
 | [Upgrading](upgrading.md) | `pnpm up "@knit-framework/*"`, migrating Knit's tables, removing the examples |
 | [How Knit works](architecture.md) | Discovery, generated modules, request lifecycle |
 | [Working with AI agents](ai-agents.md) | AGENTS.md, MCP servers, conventions |
 | [Coming from Django](coming-from-django.md) | Every Django concept and where it lives in Knit |
 | [Troubleshooting](troubleshooting.md) | Common errors and fixes |
+| [API reference](reference/index.md) | Every public function, type, component, setting and command, generated from the source |
+| [Error codes](errors/index.md) | Every `KNIT_E…` code: what it means and how to fix it |
 | [Roadmap](roadmap.md) | What's proposed next, and why |

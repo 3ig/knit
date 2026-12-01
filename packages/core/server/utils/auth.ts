@@ -12,12 +12,10 @@ const DEV_SECRET = 'knit-insecure-dev-secret-change-me-0123456789'
 /** Singleton BetterAuth instance bound to `useDB()`. */
 export function useServerAuth(): ServerAuth {
   if (!_auth) {
-    const config = useRuntimeConfig()
+    const config = useKnitConfig()
+    // Production without a secret never gets here: server/plugins/0.config.ts stops startup.
     let secret = config.betterAuth.secret
     if (!secret) {
-      if (!import.meta.dev) {
-        throw new Error('[knit] NUXT_BETTER_AUTH_SECRET must be set in production.')
-      }
       useLogger('auth').warn('NUXT_BETTER_AUTH_SECRET is not set; using an insecure development secret.')
       secret = DEV_SECRET
     }
@@ -27,8 +25,8 @@ export function useServerAuth(): ServerAuth {
       secret,
       baseURL: config.betterAuth.url,
       siteName: config.betterAuth.appName,
-      requireEmailVerification: Boolean(config.betterAuth.requireEmailVerification),
-      rateLimit: Boolean(config.betterAuth.rateLimit),
+      requireEmailVerification: config.betterAuth.requireEmailVerification,
+      rateLimit: config.betterAuth.rateLimit,
       disableSignUp: !(accounts?.allowSignup ?? true),
       // BetterAuth's lines in Knit's log format. Without NUXT_BETTER_AUTH_URL, dev derives the URL
       // from each request (as intended), so its "Base URL is not set" warning is dropped there;
@@ -101,7 +99,17 @@ export async function requireAdminAccess(event: H3Event): Promise<AuthSession> {
 /**
  * Throws 401/403 unless the signed-in user holds every given permission. Superusers always pass.
  * Model permissions autocomplete (`Knit.Permission`); custom permissions are accepted as strings.
- * @example await requirePermission(event, 'blog.publish_post')
+ * @param event The request event.
+ * @param perm One permission, or an array that must all be held.
+ * @example
+ * ```ts
+ * // server/api/posts/[id]/publish.post.ts
+ * export default defineEventHandler(async (event) => {
+ *   await requirePermission(event, 'blog.publish_post')
+ *   const id = Number(getRouterParam(event, 'id'))
+ *   return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })
+ * })
+ * ```
  */
 export async function requirePermission(event: H3Event, perm: KnitPermissionInput | readonly KnitPermissionInput[]): Promise<AuthSession> {
   const session = await requireAuth(event)

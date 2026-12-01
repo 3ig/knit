@@ -1,5 +1,6 @@
 // The one place that knows how links in the repo's Markdown (docs/*.md, CHANGELOG.md, llms.txt)
-// are rewritten when that Markdown is shown somewhere else:
+// are rewritten when that Markdown is shown somewhere else. Guides may be nested one or more folders
+// deep (`docs/reference/models.md`); `docs/<section>/index.md` is that section's overview.
 //   - scripts/copy-docs.mjs: the guides copied into the @knit-framework/core npm package (`packageLink`);
 //   - apps/site: the documentation site, its llms.txt and the raw `.md` it serves (`siteLink`).
 // Plain Node, no dependencies: it is imported by build scripts, nuxt.config.ts and Nitro routes.
@@ -53,11 +54,18 @@ export function rewriteLinks(markdown, resolve, options = {}) {
  * exist there, so they point at GitHub. Links between guides stay relative.
  * @param {string} target
  * @param {LinkKind} kind
+ * @param {string} [from] repo-relative path of the file containing the link (default: a top-level guide)
  * @returns {string}
  */
-export function packageLink(target, kind) {
-  if (kind === 'markdown' && target.startsWith('../')) return REPO_BLOB_URL + target.slice(3)
-  if (kind !== 'href' && target.startsWith('screenshots/')) return `${REPO_RAW_URL}docs/${target}`
+export function packageLink(target, kind, from = 'docs/index.md') {
+  if (/^([a-z][a-z0-9+.-]*:|\/\/|#|\/)/i.test(target)) return target
+  const cut = target.search(/[?#]/)
+  const path = cut === -1 ? target : target.slice(0, cut)
+  const suffix = cut === -1 ? '' : target.slice(cut)
+  const repoPath = resolveRepoPath(from, path)
+  if (repoPath === null) return target
+  if (kind !== 'href' && repoPath.startsWith('docs/screenshots/')) return `${REPO_RAW_URL}${repoPath}${suffix}`
+  if (kind === 'markdown' && repoPath !== 'docs' && !repoPath.startsWith('docs/')) return `${REPO_BLOB_URL}${repoPath}${suffix}`
   return target
 }
 
@@ -81,14 +89,38 @@ export function resolveRepoPath(from, target) {
   return parts.join('/')
 }
 
+/** Folders under `docs/` that hold files, not guides. */
+const NOT_GUIDES = new Set(['screenshots', 'assets', 'files'])
+
 /**
- * `docs/models.md` → `models`; anything that isn't a guide → null. `docs/README.md` is the index, not a guide.
+ * The guide a repository file is, as a slug; anything that isn't a guide → null.
+ *
+ * - `docs/models.md` → `models`
+ * - `docs/reference/models.md` → `reference/models` (a page in a section)
+ * - `docs/reference/index.md` → `reference` (the section's overview)
+ *
+ * `README.md` files are indexes for GitHub, not guides; `screenshots/`, `assets/` and `files/` hold
+ * no guides.
  * @param {string} repoPath
  * @returns {string | null}
  */
 export function guideSlug(repoPath) {
-  const match = /^docs\/([^/]+)\.md$/.exec(repoPath)
-  return match?.[1] && match[1] !== 'README' ? match[1] : null
+  const match = /^docs\/((?:[\w-]+\/)*[\w.-]+)\.md$/.exec(repoPath)
+  if (!match?.[1]) return null
+  const parts = match[1].split('/')
+  if (parts.at(-1) === 'README' || parts.slice(0, -1).some(part => NOT_GUIDES.has(part))) return null
+  if (parts.length > 1 && parts.at(-1) === 'index') parts.pop()
+  return parts.join('/')
+}
+
+/**
+ * The repository files a guide slug can live in, most likely first: `docs/<slug>.md`, then
+ * `docs/<slug>/index.md` (a section's overview).
+ * @param {string} slug
+ * @returns {string[]}
+ */
+export function guideFiles(slug) {
+  return [`docs/${slug}.md`, `docs/${slug}/index.md`]
 }
 
 /**
@@ -97,6 +129,7 @@ export function guideSlug(repoPath) {
  * | In the repo                         | On the site                               |
  * | ----------------------------------- | ----------------------------------------- |
  * | `other.md#anchor` (a guide)         | `/docs/other#anchor`                      |
+ * | `reference/index.md` (a section)    | `/docs/reference`                         |
  * | `docs/README.md`                    | `/docs`                                   |
  * | `CHANGELOG.md`                      | `/changelog`                              |
  * | `docs/screenshots/x.png`            | `/screenshots/x.png` (copied at build)    |

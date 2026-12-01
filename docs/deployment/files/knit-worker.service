@@ -1,0 +1,33 @@
+# /etc/systemd/system/knit-worker.service: the task worker (queue and scheduled tasks).
+# Needs Postgres: the embedded database allows one process. Same environment as knit.service.
+# `node packages/cli/bin/knit.mjs worker` is what `pnpm manage worker` runs.
+# See docs/deployment/vps.md.
+
+[Unit]
+Description=Knit task worker
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=knit
+Group=knit
+WorkingDirectory=/srv/knit
+Environment=NODE_ENV=production
+Environment=NUXT_KNIT_TASKS_BACKEND=database
+Environment=NUXT_KNIT_STORAGE_DIR=/var/lib/knit/uploads
+EnvironmentFile=/etc/knit/knit.env
+ExecStart=/usr/bin/node packages/cli/bin/knit.mjs worker
+Restart=on-failure
+RestartSec=5
+# The worker finishes running tasks on SIGTERM; give them time.
+TimeoutStopSec=120
+
+StateDirectory=knit
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

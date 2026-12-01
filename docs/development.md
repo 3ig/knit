@@ -69,7 +69,7 @@ NUXT_MAIL_URL=smtp://localhost:51025
 docker compose --profile app up
 ```
 
-The first start builds a small Node 24 image ([`docker/dev.Dockerfile`](../docker/dev.Dockerfile); everything Docker-related lives in [`docker/`](../docker), and production images are covered in [Deployment](deployment.md#docker)) and runs `pnpm install` inside it, which takes a few minutes. Then the app runs at http://localhost:3000, connected to the Postgres and Mailpit containers, with hot reload from your bind-mounted source.
+The first start builds a small Node 24 image ([`docker/dev.Dockerfile`](../docker/dev.Dockerfile); everything Docker-related lives in [`docker/`](../docker), and production images are covered in [Deployment](deployment/docker.md)) and runs `pnpm install` inside it, which takes a few minutes. Then the app runs at http://localhost:3000, connected to the Postgres and Mailpit containers, with hot reload from your bind-mounted source.
 
 Run management commands inside the container:
 
@@ -108,4 +108,4 @@ More in [Troubleshooting](troubleshooting.md).
 
 - [Getting started](getting-started.md)
 - [Configuration](configuration.md)
-- [Deployment](deployment.md)
+- [Deployment](deployment/index.md)

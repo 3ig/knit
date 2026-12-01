@@ -73,6 +73,23 @@ type ChannelSource<C extends string, G extends string>
 /** With the event data type named (`useRealtime<MyEvent>(…)`): channel names are not checked. */
 type ExplicitDataSource<T> = [T] extends [never] ? never : MaybeRefOrGetter<ChannelInput>
 
+/**
+ * Subscribes to one or more realtime channels and returns reactive connection state plus event
+ * handlers. Client-only: during SSR it returns inert refs (`status: 'idle'`). It connects on mount,
+ * reconnects with exponential backoff, follows reactive channel names and closes when the component
+ * or effect scope is disposed. Literal channel names are checked against `Knit.Channels`.
+ * @param channels A channel name, an array of names, a ref or a getter; `null`/empty disconnects.
+ * @param options Transport, a catch-all `onEvent`, `immediate` and `maxBackoff`.
+ * @signature function useRealtime<T = unknown>(channels: MaybeRefOrGetter<string | string[] | null>, options?: UseRealtimeOptions<T>): RealtimeHandle<T>
+ * @example
+ * ```ts
+ * const live = useRealtime<{ id: number }>(() => `comments:post:${postId.value}`, {
+ *   onEvent: e => console.info(e.channel, e.event, e.data),
+ * })
+ * live.on('created', e => toast.add({ title: `Comment #${e.data.id}` }))
+ * live.status.value  // 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'
+ * ```
+ */
 export function useRealtime<const C extends string, const G extends string>(channels: ChannelSource<C, G>, options?: UseRealtimeOptions): RealtimeHandle
 export function useRealtime<T = never>(channels: ExplicitDataSource<T>, options?: UseRealtimeOptions<T>): RealtimeHandle<T>
 export function useRealtime<T = unknown>(channels: MaybeRefOrGetter<ChannelInput>, options: UseRealtimeOptions<T> = {}): RealtimeHandle<T> {
@@ -262,6 +279,8 @@ export type UseRealtimeModelOptions<T = unknown> = UseRealtimeOptions<T> & { eve
  *
  *   const { items, refresh } = useResource('comments').list({ … })
  *   useRealtimeModel({ refresh }, () => `comments:post:${post.value?.id}`)
+ *
+ * @signature function useRealtimeModel<T = unknown>(list: { refresh(): unknown }, channels: MaybeRefOrGetter<string | string[] | null>, options?: UseRealtimeModelOptions<T>): RealtimeHandle<T>
  */
 export function useRealtimeModel<const C extends string, const G extends string>(list: RealtimeModelList, channels: ChannelSource<C, G>, options?: UseRealtimeModelOptions): RealtimeHandle
 export function useRealtimeModel<T = never>(list: RealtimeModelList, channels: ExplicitDataSource<T>, options?: UseRealtimeModelOptions<T>): RealtimeHandle<T>

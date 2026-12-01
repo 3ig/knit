@@ -1,9 +1,15 @@
 /** `knit_task`: the database task queue. */
 import { index, integer, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 
+/** Every status a queued task can have, in lifecycle order. */
 export const TASK_STATUSES = ['pending', 'running', 'succeeded', 'failed'] as const
+/** A queued task's status: `pending`, `running`, `succeeded` or `failed`. */
 export type TaskStatus = (typeof TASK_STATUSES)[number]
 
+/**
+ * The `knit_task` table behind the `database` backend: one row per enqueued task, with its
+ * payload, status, attempts, result and error.
+ */
 export const knitTask = pgTable(
   'knit_task',
   {
@@ -28,6 +34,7 @@ export const knitTask = pgTable(
   t => [index('knit_task_status_run_at_idx').on(t.status, t.runAt)],
 )
 
+/** A row of `knit_task`. */
 export type KnitTaskRow = typeof knitTask.$inferSelect
 
 /**

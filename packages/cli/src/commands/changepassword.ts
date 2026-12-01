@@ -5,6 +5,7 @@ import { defineCommand } from 'citty'
 import { eq } from 'drizzle-orm'
 import { assertAuthTables, createCliAuth, MIN_PASSWORD, NO_INPUT_ARGS, promptNewPassword, requireTerminal, wantsInput } from '../auth'
 import { loadProject } from '../project'
+import { knitError } from '@knit-framework/core/errors'
 
 const CANCELLED = 'Password change cancelled.'
 
@@ -28,7 +29,7 @@ export default defineCommand({
     try {
       await assertAuthTables(db)
       const user = await db.query.user.findFirst({ where: eq(coreSchema.user.email, email) })
-      if (!user) throw new Error(`No user with email "${email}".`)
+      if (!user) throw knitError('KNIT_E1905', `No user with email "${email}".`)
 
       let password: string
       if (interactive) {
@@ -37,9 +38,9 @@ export default defineCommand({
       }
       else {
         password = process.env.KNIT_NEW_PASSWORD ?? ''
-        if (!password) throw new Error('KNIT_NEW_PASSWORD must be set with --no-input.')
+        if (!password) throw knitError('KNIT_E2003', 'KNIT_NEW_PASSWORD must be set with --no-input.')
       }
-      if (password.length < MIN_PASSWORD) throw new Error(`Password must be at least ${MIN_PASSWORD} characters.`)
+      if (password.length < MIN_PASSWORD) throw knitError('KNIT_E1906', `Password must be at least ${MIN_PASSWORD} characters.`)
 
       // BetterAuth's own hasher and adapter, so the result is exactly what sign-in expects.
       const ctx = await createCliAuth(db).$context

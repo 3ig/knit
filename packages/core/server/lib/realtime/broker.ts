@@ -17,34 +17,60 @@ import { getLogger } from '../logger'
 import type { RealtimeMessage } from './channels'
 import type { KnitChannelInput } from '../../../shared/knit-types'
 import { isValidChannelName } from '../../../shared/realtime'
+import { KnitError, type KnitErrorCode } from '../../../shared/errors'
 
+/** The realtime backends: `memory` (one process) or `postgres` (`LISTEN/NOTIFY`, every process). */
 export type RealtimeBackendName = 'memory' | 'postgres'
 
+/** How a broker moves messages between processes. Knit ships the `memory` and `postgres` backends. */
 export interface RealtimeBackend {
+  /** Which backend this is. */
   readonly name: RealtimeBackendName
   /** Sends a message to every process (including this one, through `deliver`). */
   publish(message: RealtimeMessage, encoded: string): Promise<void>
   /** Starts receiving; called once, on the first local subscription. */
   start(deliver: (message: RealtimeMessage) => void): Promise<void>
+  /** Stops receiving and releases connections. */
   close(): Promise<void>
 }
 
+/** A local subscriber, as passed to `RealtimeBroker.subscribe()`. */
 export type RealtimeListener = (message: RealtimeMessage) => void
 
+/** Broker settings (`NUXT_KNIT_REALTIME_*`), as `configureRealtime()` takes them. */
 export interface RealtimeSettings {
+  /**
+   * `memory` or `postgres`.
+   * @default 'memory'
+   */
   backend: RealtimeBackendName
-  /** Postgres URL for the `postgres` backend. */
+  /** Postgres URL for the `postgres` backend (publishing; a pooled URL is fine). */
   url?: string | undefined
-  /** Messages kept for `Last-Event-ID` replay. */
+  /** URL for the LISTEN connection, which needs a session of its own (`DATABASE_DIRECT_URL`); default `url`. */
+  listenUrl?: string | undefined
+  /**
+   * Messages kept for `Last-Event-ID` replay.
+   * @default 200
+   */
   history: number
-  /** Largest serialized message, in bytes. */
+  /**
+   * Largest serialized message, in bytes.
+   * @default 65536
+   */
   maxPayload: number
-  /** Seconds between heartbeats on open connections. */
+  /**
+   * Seconds between heartbeats on open connections.
+   * @default 25
+   */
   heartbeat: number
-  /** Channels one connection may subscribe to. */
+  /**
+   * Channels one connection may subscribe to.
+   * @default 20
+   */
   maxChannels: number
 }
 
+/** The settings used for anything `configureRealtime()` is not given. */
 export const DEFAULT_REALTIME_SETTINGS: RealtimeSettings = {
   backend: 'memory',
   history: 200,
@@ -53,18 +79,24 @@ export const DEFAULT_REALTIME_SETTINGS: RealtimeSettings = {
   maxChannels: 20,
 }
 
-export class RealtimeError extends Error {
-  constructor(message: string) {
-    super(`[knit:realtime] ${message}`)
+/** Thrown by the broker: invalid channel or event names, oversized messages, a closed broker, bad settings. */
+export class RealtimeError extends KnitError {
+  constructor(code: KnitErrorCode, message: string) {
+    super(code, `[knit:realtime] ${message}`)
     this.name = 'RealtimeError'
   }
 }
 
+/**
+ * Reads a backend name (`memory`, `postgres`, `postgresql`, `pg`); empty means `memory`.
+ * Throws `RealtimeError` for anything else.
+ * @internal
+ */
 export function parseRealtimeBackend(value: unknown): RealtimeBackendName {
   const raw = typeof value === 'string' ? value.trim().toLowerCase() : ''
   if (raw === '' || raw === 'memory') return 'memory'
   if (raw === 'postgres' || raw === 'postgresql' || raw === 'pg') return 'postgres'
-  throw new RealtimeError(`Unknown realtime backend "${String(value)}" (use "memory" or "postgres").`)
+  throw new RealtimeError('KNIT_E1001', `Unknown realtime backend "${String(value)}" (use "memory" or "postgres").`)
 }
 
 function positive(value: unknown, fallback: number): number {
@@ -72,10 +104,14 @@ function positive(value: unknown, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback
 }
 
-/** Normalises settings from runtimeConfig or env strings. */
+/**
+ * Normalises settings from runtimeConfig or env strings.
+ * @internal
+ */
 export function resolveRealtimeSettings(input: {
   backend?: unknown
   url?: string | undefined
+  listenUrl?: string | undefined
   history?: unknown
   maxPayload?: unknown
   heartbeat?: unknown
@@ -85,6 +121,7 @@ export function resolveRealtimeSettings(input: {
   return {
     backend: parseRealtimeBackend(input.backend),
     url: input.url || undefined,
+    listenUrl: input.listenUrl || undefined,
     history: input.history === 0 || input.history === '0' ? 0 : positive(input.history, d.history),
     maxPayload: positive(input.maxPayload, d.maxPayload),
     heartbeat: positive(input.heartbeat, d.heartbeat),
@@ -92,11 +129,15 @@ export function resolveRealtimeSettings(input: {
   }
 }
 
-/** Settings from `NUXT_KNIT_REALTIME_*` and `DATABASE_URL` (processes without Nitro). */
+/**
+ * Settings from `NUXT_KNIT_REALTIME_*` and `DATABASE_URL` (processes without Nitro).
+ * @internal
+ */
 export function realtimeSettingsFromEnv(env: Record<string, string | undefined> = process.env): RealtimeSettings {
   return resolveRealtimeSettings({
     backend: env['NUXT_KNIT_REALTIME_BACKEND'],
     url: env['DATABASE_URL'],
+    listenUrl: env['DATABASE_DIRECT_URL'],
     history: env['NUXT_KNIT_REALTIME_HISTORY'],
     maxPayload: env['NUXT_KNIT_REALTIME_MAX_PAYLOAD'],
     heartbeat: env['NUXT_KNIT_REALTIME_HEARTBEAT'],
@@ -107,13 +148,19 @@ export function realtimeSettingsFromEnv(env: Record<string, string | undefined> 
 const PROCESS_TAG = Math.random().toString(36).slice(2, 6).padEnd(4, '0')
 let sequence = 0
 
-/** Unique, time-ordered within a process: `<ms base36>-<seq base36>-<process tag>`. */
+/**
+ * Unique, time-ordered within a process: `<ms base36>-<seq base36>-<process tag>`.
+ * @internal
+ */
 export function nextMessageId(now = Date.now()): string {
   sequence = (sequence + 1) % 1_679_616 // 36^4
   return `${now.toString(36)}-${sequence.toString(36).padStart(4, '0')}-${PROCESS_TAG}`
 }
 
-/** In-process backend: delivery is a function call. */
+/**
+ * In-process backend: delivery is a function call.
+ * @internal
+ */
 export class MemoryBackend implements RealtimeBackend {
   readonly name = 'memory'
   private deliver: ((message: RealtimeMessage) => void) | undefined
@@ -131,6 +178,10 @@ export class MemoryBackend implements RealtimeBackend {
   }
 }
 
+/**
+ * Publishes messages through a backend and delivers them to this process's subscribers, keeping a
+ * short history for replay. There is one per process: get it with `getBroker()`.
+ */
 export class RealtimeBroker {
   private readonly listeners = new Map<string, Set<RealtimeListener>>()
   private readonly history: RealtimeMessage[] = []
@@ -156,15 +207,15 @@ export class RealtimeBroker {
    * see dates as ISO strings) to everyone subscribed to `channel`.
    */
   async publish<T>(channel: string, event: string, data: T): Promise<RealtimeMessage> {
-    if (this.closed) throw new RealtimeError('The broker is closed.')
-    if (!isValidChannelName(channel)) throw new RealtimeError(`Invalid channel name "${channel}".`)
-    if (!event || event.length > 100) throw new RealtimeError('Event names must be 1–100 characters.')
+    if (this.closed) throw new RealtimeError('KNIT_E1604', 'The broker is closed.')
+    if (!isValidChannelName(channel)) throw new RealtimeError('KNIT_E1602', `Invalid channel name "${channel}".`)
+    if (!event || event.length > 100) throw new RealtimeError('KNIT_E1602', 'Event names must be 1–100 characters.')
     const json = JSON.stringify(data ?? null)
     const message: RealtimeMessage = { channel, event, data: JSON.parse(json) as unknown, id: nextMessageId() }
     const encoded = JSON.stringify(message)
     const size = Buffer.byteLength(encoded)
     if (size > this.settings.maxPayload) {
-      throw new RealtimeError(`Message on "${channel}" is ${size} bytes, over the ${this.settings.maxPayload}-byte limit (NUXT_KNIT_REALTIME_MAX_PAYLOAD). Publish ids and let clients fetch the rest.`)
+      throw new RealtimeError('KNIT_E1603', `Message on "${channel}" is ${size} bytes, over the ${this.settings.maxPayload}-byte limit (NUXT_KNIT_REALTIME_MAX_PAYLOAD). Publish ids and let clients fetch the rest.`)
     }
     // The memory backend only needs the receiving side when someone listens; for postgres the
     // publisher does not have to listen at all (a worker process only sends).
@@ -249,14 +300,20 @@ function store(): BrokerStore {
 async function createBackend(settings: RealtimeSettings): Promise<RealtimeBackend> {
   if (settings.backend === 'memory') return new MemoryBackend()
   if (!settings.url) {
-    throw new RealtimeError('The postgres realtime backend needs DATABASE_URL (a postgres:// URL). PGlite is single-process: use the memory backend with it.')
+    throw new RealtimeError('KNIT_E1002', 'The postgres realtime backend needs DATABASE_URL (a postgres:// URL). PGlite is single-process: use the memory backend with it.')
   }
   // Loaded lazily so that layer schema files importing this module do not pull in `pg`.
   const { PostgresBackend } = await import('./postgres')
-  return new PostgresBackend({ url: settings.url })
+  return new PostgresBackend({ url: settings.url, ...(settings.listenUrl ? { listenUrl: settings.listenUrl } : {}) })
 }
 
-/** Replaces the process broker (closing the previous one). */
+/**
+ * Replaces the process broker (closing the previous one). The server calls it at startup from
+ * `runtimeConfig`; other processes get a broker configured from the environment on first use, so
+ * call it yourself only to use different settings, e.g. in a test.
+ * @example
+ * await configureRealtime({ backend: 'memory', history: 0 })
+ */
 export async function configureRealtime(settings: Partial<RealtimeSettings> = {}): Promise<RealtimeBroker> {
   const resolved: RealtimeSettings = { ...DEFAULT_REALTIME_SETTINGS, ...settings }
   const s = store()
@@ -298,6 +355,13 @@ export async function closeRealtime(): Promise<void> {
  *
  * Inside a project a literal channel name has to match a declared channel (`Knit.Channels`); a
  * non-literal `string` is not checked at compile time.
+ *
+ * @signature function publish<T>(channel: KnitChannelInput, event: string, data: T): Promise<RealtimeMessage>
+ * @example
+ * await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
+ *
+ * // Send ids and small display fields; clients fetch the rest through the API
+ * await publish(`comments:post:${post.id}`, 'created', { id: comment.id })
  */
 export async function publish<T, const C extends string = string>(channel: KnitChannelInput<C>, event: string, data: T): Promise<RealtimeMessage> {
   return (await getBroker()).publish(channel, event, data)

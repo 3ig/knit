@@ -5,6 +5,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { basename, join, resolve } from 'pathe'
 import type { LayerLike } from './discover'
 import { renderModulesBarrel, type DiscoveredModule } from './platform'
+import { knitError } from '../shared/errors'
 
 /** Folder scanned in every layer's server directory. */
 export const RESOURCES_DIR = 'resources'
@@ -40,10 +41,10 @@ export function renderResourcesBarrel(modules: readonly DiscoveredModule[]): str
 export function normalizeResourcePrefix(prefix: string): string {
   const cleaned = `/${prefix.trim().replace(/^\/+|\/+$/g, '')}`
   if (!cleaned.startsWith('/api/') || cleaned === '/api/') {
-    throw new Error(`[knit:resources] prefix "${prefix}" must be below /api/ (so the CSRF guard and API error handling apply).`)
+    throw knitError('KNIT_E1501', `[knit:resources] prefix "${prefix}" must be below /api/ (so the CSRF guard and API error handling apply).`)
   }
   if (cleaned.startsWith('/api/_admin') || cleaned.startsWith('/api/_knit') || cleaned.startsWith('/api/auth')) {
-    throw new Error(`[knit:resources] prefix "${prefix}" collides with a built-in API.`)
+    throw knitError('KNIT_E1501', `[knit:resources] prefix "${prefix}" collides with a built-in API.`)
   }
   return cleaned
 }

@@ -1,4 +1,4 @@
-import { createCache, createCacheDriver, parseCacheDriver, type CacheSetOptions, type KnitCache } from '../lib/cache'
+import { createCache, createCacheDriver, type CacheSetOptions, type KnitCache } from '../lib/cache'
 
 let mounted: Promise<void> | undefined
 
@@ -8,8 +8,8 @@ let mounted: Promise<void> | undefined
  */
 export function mountKnitCache(): Promise<void> {
   mounted ??= (async () => {
-    const settings = useRuntimeConfig().knit.cache
-    const driver = await createCacheDriver({ driver: parseCacheDriver(settings.driver), base: resolveAppPath(settings.base), url: settings.url })
+    const settings = useKnitConfig().knit.cache
+    const driver = await createCacheDriver({ driver: settings.driver, base: resolveAppPath(settings.base), url: settings.url })
     const root = useStorage()
     await root.unmount('cache')
     root.mount('cache', driver)
@@ -25,7 +25,7 @@ let _cache: KnitCache | undefined
 /** The project's cache: `get`, `set(key, value, { ttl })`, `has`, `delete`, `clear`, `getOrSet`. */
 export function useCache(): KnitCache {
   if (_cache) return _cache
-  const inner = (): KnitCache => createCache(useStorage('cache'), Number(useRuntimeConfig().knit.cache.ttl) || 0)
+  const inner = (): KnitCache => createCache(useStorage('cache'), useKnitConfig().knit.cache.ttl)
   let cache: KnitCache | undefined
   const ready = async (): Promise<KnitCache> => {
     await mountKnitCache()

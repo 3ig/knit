@@ -1,6 +1,6 @@
 {
   "name": "@knit-framework/core",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Knit, the batteries-included full-stack framework for TypeScript: the core layer (models, admin, auth, REST resources, tasks, realtime) on Nuxt.",
   "license": "MIT",
   "repository": {
@@ -36,6 +36,8 @@
     "./package.json": "./package.json",
     "./admin/types": "./shared/admin.ts",
     "./kernel/settings": "./kernel/settings.ts",
+    "./config": "./shared/config-schema.ts",
+    "./errors": "./shared/errors.ts",
     "./kernel/schema-check": "./kernel/schema-check.ts",
     "./migrations": "./server/lib/migrations.ts",
     "./setup": "./server/lib/setup.ts",

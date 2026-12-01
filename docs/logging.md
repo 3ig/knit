@@ -62,5 +62,5 @@ The request id comes from an incoming `X-Request-Id` header when a proxy sets on
 ## See also
 
 - [Configuration](configuration.md)
-- [Deployment](deployment.md)
+- [Deployment](deployment/index.md)
 - [Background tasks](tasks.md)

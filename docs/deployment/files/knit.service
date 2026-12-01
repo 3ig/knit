@@ -1,0 +1,38 @@
+# /etc/systemd/system/knit.service: the Knit web server.
+# Secrets go in /etc/knit/knit.env (DATABASE_URL, NUXT_BETTER_AUTH_SECRET, NUXT_MAIL_URL…).
+# See docs/deployment/vps.md.
+
+[Unit]
+Description=Knit web server
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=knit
+Group=knit
+WorkingDirectory=/srv/knit
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+Environment=NUXT_KNIT_AUTO_MIGRATE=never
+Environment=NUXT_KNIT_TASKS_BACKEND=database
+Environment=NUXT_KNIT_TASKS_SERVER_WORKER=never
+Environment=NUXT_KNIT_STORAGE_DIR=/var/lib/knit/uploads
+Environment=NUXT_KNIT_SECURITY_TRUST_PROXY=true
+Environment=NUXT_BETTER_AUTH_TRUST_PROXY=true
+EnvironmentFile=/etc/knit/knit.env
+ExecStart=/usr/bin/node apps/web/.output/server/index.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+# The app writes only to /var/lib/knit (created by systemd, owned by the knit user).
+StateDirectory=knit
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

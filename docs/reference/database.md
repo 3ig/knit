@@ -1,0 +1,615 @@
+# Database and migrations
+
+Opening a database, applying migrations, and Knit's own tables. For concepts and examples, read the [guide](../models.md#databases).
+
+<!-- Generated from the source by scripts/reference. Do not edit: change the TSDoc comments and run `pnpm docs:reference`. -->
+
+## `@knit-framework/core/db`
+
+### closeDatabase
+
+Closes the underlying client (PGlite flush + close, or the pg pool). Safe to call twice.
+
+```ts
+async function closeDatabase(db: KnitClient): Promise<void>;
+```
+
+`import { closeDatabase } from '@knit-framework/core/db'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L247)
+
+### createDatabase
+
+Opens a Drizzle database on Postgres (when `url` is set) or on PGlite in `dataDir`. A PGlite
+directory is guarded by a lock file, so a second process gets `DatabaseLockedError`. On the
+server use `useDB()` instead; this is for scripts and tools outside Nitro.
+
+```ts
+function createDatabase<TSchema extends Record<string, unknown>>(options: CreateDatabaseOptions<TSchema>): KnitDatabase<TSchema>;
+```
+
+`import { createDatabase } from '@knit-framework/core/db'`
+
+**Example**
+
+```ts
+import * as schema from './server/database/schema'
+const db = createDatabase({ dataDir: '.data/db', url: resolveDatabaseUrl(), schema })
+try {
+  const posts = await db.select().from(schema.post)
+}
+finally {
+  await closeDatabase(db)
+}
+```
+
+**Example**
+
+```ts
+import * as schema from './server/database/schema'
+const db = createDatabase({ dataDir: '.data/db', url: resolveDatabaseUrl(), schema })
+try {
+  const posts = await db.select().from(schema.post)
+}
+finally {
+  await closeDatabase(db)
+}
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L205)
+
+### CreateDatabaseOptions
+
+Options for `createDatabase`.
+
+```ts
+interface CreateDatabaseOptions<TSchema extends Record<string, unknown>> {
+    dataDir: string;
+    url?: string;
+    postgres?: PostgresOptions;
+    schema: TSchema;
+    logger?: boolean;
+}
+```
+
+`import { CreateDatabaseOptions } from '@knit-framework/core/db'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataDir` | `string` |  | Directory for PGlite's on-disk storage. Use `memory://` for an in-memory database. |
+| `url?` | `string` |  | `postgres://…` connection string. When set, node-postgres is used instead of PGlite and `dataDir` is ignored. Typically `process.env.DATABASE_URL` (see `resolveDatabaseUrl`). |
+| `postgres?` | `PostgresOptions` |  | Pool size, timeouts, TLS and the direct URL (Postgres only). |
+| `schema` | `TSchema` |  | The merged Drizzle schema (every layer's tables), used for relational queries. |
+| `logger?` | `boolean` | `false` | Logs every SQL statement with Drizzle's logger. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L82)
+
+### DatabaseBackend
+
+Which driver a database runs on: embedded PGlite or a Postgres server.
+
+```ts
+type DatabaseBackend = 'pglite' | 'postgres';
+```
+
+`import { DatabaseBackend } from '@knit-framework/core/db'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L23)
+
+### DatabaseLockedError
+
+Thrown when another live process holds the PGlite data directory (error `KNIT_E1201`). PGlite
+is single-process: stop the dev server or the other `manage` command and retry.
+
+```ts
+class DatabaseLockedError extends KnitError {
+    constructor(readonly dataDir: string, readonly pid: number);
+}
+```
+
+`import { DatabaseLockedError } from '@knit-framework/core/db'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L105)
+
+### DEFAULT_DATA_DIR
+
+Default PGlite data directory, relative to the consuming app's rootDir.
+
+```ts
+const DEFAULT_DATA_DIR: ".data/pglite"
+```
+
+`import { DEFAULT_DATA_DIR } from '@knit-framework/core/db'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/kernel/constants.ts#L2)
+
+### describeDatabaseUrl
+
+Host/database part of a connection string with the password stripped, for log lines.
+
+```ts
+function describeDatabaseUrl(url: string): string;
+```
+
+`import { describeDatabaseUrl } from '@knit-framework/core/db'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L140)
+
+### isPostgresUrl
+
+True for `postgres://` / `postgresql://` URLs.
+
+```ts
+function isPostgresUrl(url: string | undefined): boolean;
+```
+
+`import { isPostgresUrl } from '@knit-framework/core/db'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L122)
+
+### KnitClient
+
+Driver-specific handle, discriminated by `$backend`.
+
+```ts
+type KnitClient = {
+    $backend: 'pglite';
+    $client: PGlite;
+} | {
+    $backend: 'postgres';
+    $client: pg.Pool;
+    $direct: pg.ClientConfig;
+};
+```
+
+`import { KnitClient } from '@knit-framework/core/db'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L40)
+
+### KnitDatabase
+
+The pg-core Drizzle database, independent of the driver behind it.
+
+```ts
+type KnitDatabase<TSchema extends Record<string, unknown>> = PgDatabase<KnitQueryResultHKT, TSchema> & KnitClient;
+```
+
+`import { KnitDatabase } from '@knit-framework/core/db'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L78)
+
+### KnitQueryResult
+
+Query-result shape shared by both drivers: PGlite's `Results` and node-postgres' `QueryResult`
+both expose `rows`, so `db.execute<T>(sql).rows` is typed identically on either backend.
+
+```ts
+interface KnitQueryResult<TRow> {
+    rows: TRow[];
+}
+```
+
+`import { KnitQueryResult } from '@knit-framework/core/db'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rows` | `TRow[]` |  | The returned rows. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L29)
+
+### postgresClientConfig
+
+node-postgres settings for `url` with `options` applied.
+
+```ts
+function postgresClientConfig(url: string, options: PostgresOptions = {}): pg.ClientConfig;
+```
+
+`import { postgresClientConfig } from '@knit-framework/core/db'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L67)
+
+### PostgresOptions
+
+Connection settings for Postgres (`runtimeConfig.knit.database`).
+
+```ts
+interface PostgresOptions {
+    poolMax?: number;
+    idleTimeout?: number;
+    statementTimeout?: number;
+    ssl?: '' | 'require' | 'no-verify';
+    directUrl?: string;
+}
+```
+
+`import { PostgresOptions } from '@knit-framework/core/db'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `poolMax?` | `number` |  | Most connections in the pool (default 10). |
+| `idleTimeout?` | `number` |  | Seconds an idle connection stays open; 0 keeps it (default 10). |
+| `statementTimeout?` | `number` |  | Milliseconds before a query is cancelled; 0 means no limit (default). |
+| `ssl?` | `'' | 'require' | 'no-verify'` |  | `require` (verify the certificate), `no-verify`, or `''` (as the URL's sslmode says). |
+| `directUrl?` | `string` |  | A direct, non-pooled URL to the same database, for work that needs a session of its own (the migration lock). Set it when `url` goes through a transaction pooler. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L50)
+
+### resolveDatabaseUrl
+
+The Postgres URL to use, or `undefined` for PGlite. Reads `DATABASE_URL`; any other scheme
+is rejected loudly rather than silently falling back to PGlite.
+
+```ts
+function resolveDatabaseUrl(env: Record<string, string | undefined> = process.env): string | undefined;
+```
+
+`import { resolveDatabaseUrl } from '@knit-framework/core/db'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L130)
+
+## `@knit-framework/core/migrations`
+
+### applyMigrations
+
+Applies pending migrations; returns the names that were applied. On Postgres it holds an
+advisory lock for the duration, and re-reads the applied state once the lock is held, so
+concurrent callers wait for each other instead of applying the same migration twice.
+
+```ts
+async function applyMigrations<T extends Record<string, unknown>>(db: KnitDatabase<T>, migrations: MigrationsInput): Promise<string[]>;
+```
+
+`import { applyMigrations } from '@knit-framework/core/migrations'`
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `db` | `KnitDatabase<T>` |  |
+| `migrations` | `MigrationsInput` | A migrations folder (the one `makemigrations` writes), or a `MigrationSource`. |
+
+**Example**
+
+```ts
+const applied = await applyMigrations(db, 'server/database/migrations')
+console.log(applied.length ? `Applied ${applied.join(', ')}` : 'No migrations to apply.')
+```
+
+**Example**
+
+```ts
+const applied = await applyMigrations(db, 'server/database/migrations')
+console.log(applied.length ? `Applied ${applied.join(', ')}` : 'No migrations to apply.')
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L165)
+
+### directoryMigrations
+
+Migrations in a folder on disk (what `makemigrations` writes).
+
+```ts
+function directoryMigrations(migrationsDir: string): MigrationSource;
+```
+
+`import { directoryMigrations } from '@knit-framework/core/migrations'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L59)
+
+### MigrationEntry
+
+One migration and whether it has been applied, as listed by `migrationStatus`.
+
+```ts
+interface MigrationEntry {
+    name: string;
+    when: number;
+    applied: boolean;
+}
+```
+
+`import { MigrationEntry } from '@knit-framework/core/migrations'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` |  | File name without extension, e.g. `0000_initial`. |
+| `when` | `number` |  | Generation timestamp (ms), as recorded in the journal. |
+| `applied` | `boolean` |  | `true` when the database already has it. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L30)
+
+### MigrationJournal
+
+drizzle-kit's `meta/_journal.json`: the ordered list of migrations.
+
+```ts
+interface MigrationJournal {
+    entries: {
+        idx: number;
+        when: number;
+        tag: string;
+        breakpoints?: boolean;
+    }[];
+}
+```
+
+`import { MigrationJournal } from '@knit-framework/core/migrations'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `entries` | `{ idx: number, when: number, tag: string, breakpoints?: boolean }[]` |  | One entry per migration; `tag` is the SQL file name without `.sql`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L40)
+
+### MigrationsInput
+
+A migrations folder path, or any `MigrationSource`.
+
+```ts
+type MigrationsInput = string | MigrationSource;
+```
+
+`import { MigrationsInput } from '@knit-framework/core/migrations'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L56)
+
+### MigrationSource
+
+Where migrations are read from: drizzle-kit's `meta/_journal.json` plus one `<tag>.sql` per entry.
+
+```ts
+interface MigrationSource {
+    label: string;
+    journal(): Promise<MigrationJournal | undefined>;
+    read(tag: string): Promise<string>;
+}
+```
+
+`import { MigrationSource } from '@knit-framework/core/migrations'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | `string` |  | Human-readable location, for error messages. |
+| `journal` | `() => Promise<MigrationJournal | undefined>` |  | The journal, or `undefined` when there are no migrations yet. |
+| `read` | `(tag: string) => Promise<string>` |  | The SQL of one migration. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L46)
+
+### migrationStatus
+
+Every migration in the source, marked applied/pending.
+
+```ts
+async function migrationStatus<T extends Record<string, unknown>>(db: KnitDatabase<T>, migrations: MigrationsInput): Promise<MigrationEntry[]>;
+```
+
+`import { migrationStatus } from '@knit-framework/core/migrations'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L116)
+
+### readMigrationSql
+
+Reads `<migrationsDir>/<tag>.sql` split into statements.
+
+```ts
+function readMigrationSql(migrationsDir: string, name: string): {
+    name: string;
+    statements: string[];
+};
+```
+
+`import { readMigrationSql } from '@knit-framework/core/migrations'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L82)
+
+## `@knit-framework/core/schema`
+
+### account
+
+`auth_account`: a user's sign-in methods (the email/password hash, or a social provider's tokens).
+
+```ts
+const account: PgTable // auth_account: id, accountId, providerId, userId, accessToken, refreshToken, idToken, accessTokenExpiresAt, refreshTokenExpiresAt, scope, password, createdAt, updatedAt
+```
+
+`import { account } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L60)
+
+### adminLogEntry
+
+Admin history. Written by the admin's write
+endpoints and actions; read by the dashboard's "Recent actions" and each object's History page.
+
+```ts
+const adminLogEntry: PgTable // admin_log_entry: id, actionTime, userId, model, objectId, objectRepr, actionFlag, changeMessage
+```
+
+`import { adminLogEntry } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L201)
+
+### AdminLogEntryRow
+
+A row of `admin_log_entry` (the admin history).
+
+```ts
+type AdminLogEntryRow = typeof adminLogEntry.$inferSelect;
+```
+
+`import { AdminLogEntryRow } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L244)
+
+### authGroup
+
+A named set of permissions that users can belong to.
+
+```ts
+const authGroup: PgTable // auth_group: id, name, createdAt, updatedAt
+```
+
+`import { authGroup } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L105)
+
+### AuthGroup
+
+A row of `auth_group`.
+
+```ts
+type AuthGroup = typeof authGroup.$inferSelect;
+```
+
+`import { AuthGroup } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L240)
+
+### authGroupPermissions
+
+`auth_group_permissions`: the permissions each group grants.
+
+```ts
+const authGroupPermissions: PgTable // auth_group_permissions: id, groupId, permissionId
+```
+
+`import { authGroupPermissions } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L158)
+
+### authPermission
+
+One permission, addressed as `<app>.<codename>`, e.g. `blog.change_post`.
+Rows for registered admin models are created automatically at startup.
+
+```ts
+const authPermission: PgTable // auth_permission: id, app, model, codename, name, createdAt
+```
+
+`import { authPermission } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L116)
+
+### AuthPermission
+
+A row of `auth_permission`.
+
+```ts
+type AuthPermission = typeof authPermission.$inferSelect;
+```
+
+`import { AuthPermission } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L242)
+
+### authUserGroups
+
+`auth_user_groups`: which groups each user belongs to.
+
+```ts
+const authUserGroups: PgTable // auth_user_groups: id, userId, groupId
+```
+
+`import { authUserGroups } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L137)
+
+### authUserPermissions
+
+`auth_user_permissions`: permissions granted to a user directly, besides those of their groups.
+
+```ts
+const authUserPermissions: PgTable // auth_user_permissions: id, userId, permissionId
+```
+
+`import { authUserPermissions } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L179)
+
+### knitTask
+
+`knit_task`: the database task queue (one row per enqueued task run).
+
+```ts
+const knitTask: PgTable // knit_task: id, name, payload, status, attempts, maxAttempts, result, error, runAt, startedAt, finishedAt, lockedBy, createdAt, updatedAt
+```
+
+`import { knitTask } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L13)
+
+### knitTaskSchedule
+
+`knit_task_schedule`: one row per scheduled run (task name and the cron time it was due); inserting
+the row is how exactly one process claims each run.
+
+```ts
+const knitTaskSchedule: PgTable // knit_task_schedule: name, runAt, claimedBy, createdAt
+```
+
+`import { knitTaskSchedule } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L44)
+
+### session
+
+`auth_session`: Better Auth sign-in sessions, one row per signed-in browser or device.
+
+```ts
+const session: PgTable // auth_session: id, expiresAt, token, ipAddress, userAgent, userId, impersonatedBy, createdAt, updatedAt
+```
+
+`import { session } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L38)
+
+### Session
+
+A row of `auth_session`.
+
+```ts
+type Session = typeof session.$inferSelect;
+```
+
+`import { Session } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L238)
+
+### user
+
+`auth_user`: Better Auth users, with the admin plugin's `role` and ban fields.
+
+```ts
+const user: PgTable // auth_user: id, name, email, emailVerified, image, role, banned, banReason, banExpires, createdAt, updatedAt
+```
+
+`import { user } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L20)
+
+### User
+
+A row of `auth_user`.
+
+```ts
+type User = typeof user.$inferSelect;
+```
+
+`import { User } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L236)
+
+### verification
+
+`auth_verification`: short-lived Better Auth tokens (email verification, password reset).
+
+```ts
+const verification: PgTable // auth_verification: id, identifier, value, expiresAt, createdAt, updatedAt
+```
+
+`import { verification } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L85)
+
+## See also
+
+- [API reference](index.md)

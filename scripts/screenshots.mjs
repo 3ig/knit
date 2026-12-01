@@ -89,14 +89,14 @@ for (const name of ['typescript', 'nuxt', 'drizzle', 'release', 'postgres']) awa
 const day = 24 * 3600 * 1000
 const now = Date.now()
 const posts = [
-  ['Introducing Knit 0.1', 'announcements', 'Knit is a batteries-included full-stack framework for TypeScript: apps, models, an auto-generated admin, auth with groups and permissions, background tasks and a manage CLI, all built on Nuxt.', 1],
+  ['Introducing Knit', 'announcements', 'Knit is a batteries-included full-stack framework for TypeScript: apps, models, an auto-generated admin, auth with groups and permissions, background tasks and a manage CLI, all built on Nuxt.', 1],
   ['Why we chose Drizzle for models', 'engineering', 'Plain TypeScript tables, real SQL migrations and fully typed relational queries across every app in the project.', 3],
   ['Designing the auto-admin', 'product', 'List filters, date drill-down, inlines, bulk actions and change history, generated from your tables without a single template.', 6],
   ['Background tasks without Redis', 'engineering', 'Knit ships a task queue with an immediate backend for development and a database queue with cron for production.', 9],
   ['Permissions that staff understand', 'product', 'Groups bundle view, add, change and delete rights per model. Staff only see what their groups allow.', 13],
   ['Postgres in WebAssembly', 'engineering', 'PGlite gives every clone a real Postgres database with zero setup. Switch to a server with one environment variable.', 18],
   ['Translating the admin', 'product', 'English, German and Spanish out of the box, and every app can translate its own models.', 24],
-  ['Draft: roadmap for 0.2', 'announcements', 'Ideas we are exploring next.', 0],
+  ['Draft: what we are building next', 'announcements', 'Ideas we are exploring next.', 0],
 ]
 const postIds = []
 for (const [title, cat, body, ago] of posts) {

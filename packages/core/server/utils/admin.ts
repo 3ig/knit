@@ -11,12 +11,13 @@ import {
 } from '../lib/admin'
 import { introspectModel, type IntrospectedModel } from '../lib/admin/introspect'
 
+/** @internal A registered admin model and its introspection, for the admin API handlers. */
 export interface ResolvedAdminModel {
   model: RegisteredAdminModel
   info: IntrospectedModel
 }
 
-/** Resolves `/api/_admin/[model]` to a registered model, or throws 404. */
+/** @internal Resolves `/api/_admin/[model]` to a registered model, or throws 404. */
 export function resolveAdminModel(event: H3Event): ResolvedAdminModel {
   const slug = getRouterParam(event, 'model') ?? ''
   const model = getAdminModel(slug)
@@ -24,7 +25,7 @@ export function resolveAdminModel(event: H3Event): ResolvedAdminModel {
   return { model, info: introspectModel(model) }
 }
 
-/** Parses a path id into the primary key's JS type. */
+/** @internal Parses a path id into the primary key's JS type. */
 export function parseAdminId(event: H3Event, column: PgColumn): string | number {
   const raw = decodeURIComponent(getRouterParam(event, 'id') ?? '')
   if (column.dataType === 'number') {
@@ -68,11 +69,12 @@ export function assertAdminPermission(
   }
 }
 
+/** @internal A 422 error carrying field `issues`, in the admin API's error shape. */
 export function adminValidationError(issues: AdminValidationIssue[]): Error {
   return createError({ statusCode: 422, statusMessage: 'Validation failed', data: { issues } })
 }
 
-/** Maps Postgres constraint violations to friendly 4xx errors. */
+/** @internal Maps Postgres constraint violations to friendly 4xx errors. */
 export function translateDbError(error: unknown, info: IntrospectedModel): never {
   const seen = new Set<unknown>()
   let current: unknown = error
@@ -107,14 +109,18 @@ export function useAdminDB(): AdminDatabase {
   return useDB() as unknown as AdminDatabase
 }
 
-/** The signed-in admin (cached per request by `getAuthSession`). */
+/**
+ * @internal
+ * The signed-in user acting in the admin (cached per request by `getAuthSession`): a superuser, or
+ * staff whose permissions the admin guard has already checked for this request.
+ */
 export async function adminActor(event: H3Event): Promise<AdminActionUser> {
-  const { user } = await requireAdmin(event)
+  const { user } = await requireAdminAccess(event)
   return { id: user.id, email: user.email, name: user.name, ...(user.role !== undefined ? { role: user.role } : {}) }
 }
 
-/** How a row is labelled in history and messages. */
 /**
+ * @internal
  * Trims a full row (e.g. from `useModel`) to the columns the admin shows, so `exclude`d
  * fields never leave the server.
  */
@@ -123,18 +129,19 @@ export function adminRowView(info: IntrospectedModel, row: object): AdminRow {
   return Object.fromEntries(Object.keys(info.columns).map(key => [key, source[key]])) as AdminRow
 }
 
+/** @internal How a row is labelled in history and messages: its display field, else `<Label> <id>`. */
 export function adminRowRepr(info: IntrospectedModel, row: Record<string, unknown> | undefined, fallbackId: unknown): string {
   const value = row?.[info.meta.displayField]
   return value === null || value === undefined || value === '' ? `${info.meta.label} ${String(fallbackId)}` : String(value)
 }
 
-/** Writes history entries for the signed-in admin. */
+/** @internal Writes history entries for the signed-in admin. */
 export async function adminLog(event: H3Event, entries: Omit<AdminLogInput, 'userId'>[]): Promise<void> {
   const actor = await adminActor(event)
   await logAdminEntries(useAdminDB(), entries.map(e => ({ ...e, userId: actor.id })))
 }
 
-/** Parses ids from a request body into the primary key's JS type. */
+/** @internal Parses ids from a request body into the primary key's JS type. */
 export function parseAdminIds(raw: (string | number)[], column: PgColumn): (string | number)[] {
   const numeric = column.dataType === 'number'
   const ids = raw.map(id => (numeric ? Number(id) : String(id)))
@@ -144,7 +151,7 @@ export function parseAdminIds(raw: (string | number)[], column: PgColumn): (stri
   return ids
 }
 
-/** Field keys whose values differ between two rows (dates compared by time). */
+/** @internal Field keys whose values differ between two rows (dates compared by time). */
 export function adminChangedFields(before: Record<string, unknown>, after: Record<string, unknown>, keys: string[]): string[] {
   const norm = (v: unknown): string => (v instanceof Date ? v.toISOString() : JSON.stringify(v ?? null))
   return keys.filter(k => k in after && norm(before[k]) !== norm(after[k]))

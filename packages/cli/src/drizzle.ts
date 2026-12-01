@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'pathe'
 import type { LoadedProject } from './project'
+import { KnitError } from '@knit-framework/core/errors'
 
 const require = createRequire(import.meta.url)
 
@@ -71,9 +72,10 @@ const NEEDS_TTY = /Interactive prompts require a TTY/i
  * Thrown when drizzle-kit needs an answer (a rename or a new + dropped column/table?) and runs
  * without a terminal (CI, an agent's shell). Says how to proceed instead of drizzle-kit's stack.
  */
-export class DrizzleKitNeedsTerminalError extends Error {
+export class DrizzleKitNeedsTerminalError extends KnitError {
   constructor() {
     super(
+      'KNIT_E1208',
       'drizzle-kit has to ask whether a table or column was renamed, and there is no interactive terminal. '
       + 'Run `pnpm manage makemigrations` in a terminal and answer the prompt, or split the change: '
       + 'add the new column/table, run makemigrations, then remove the old one and run it again.',

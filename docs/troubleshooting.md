@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with `pnpm check`. It catches most of the problems below. Knit also logs a **Hint** line next to the errors marked ★, in the `pnpm dev` terminal and in `pnpm manage` output.
+Start with `pnpm manage doctor`: it checks the machine (Node, pnpm, installed packages, ports, the database) and then the project, and catches most of the problems below. An error with a code like `KNIT_E1203` has its own page in [Error codes](errors/index.md). Knit also logs a **Hint** line next to the errors marked ★, in the `pnpm dev` terminal and in `pnpm manage` output.
 
 | Symptom | Fix |
 | --- | --- |

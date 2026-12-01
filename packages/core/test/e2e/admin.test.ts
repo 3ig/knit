@@ -189,6 +189,20 @@ describe('first run → admin API', () => {
     expect((await staff.post('/api/_admin/blog_post', { title: 'Nope', slug: 'nope' })).status).toBe(403)
     expect((await staff.get('/api/_admin/users')).status).toBe(403)
     expect((await staff.get('/api/_admin/blog_category/_meta')).status).toBe(403)
+
+    // A staff edit succeeds and is recorded under the staff user (history used to require a superuser).
+    const hello = (await admin.post<{ id: number }>('/api/_admin/blog_post', { title: 'For staff', slug: 'for-staff' })).data
+    const edited = await staff.patch<{ title: string }>(`/api/_admin/blog_post/${hello.id}`, { title: 'Hello (edited by staff)' })
+    expect(edited.status).toBe(200)
+    expect(edited.data.title).toBe('Hello (edited by staff)')
+    const history = await staff.get<{ entries: { userLabel: string | null, actionFlag: string }[] }>(`/api/_admin/blog_post/${hello.id}/history`)
+    expect(history.data.entries[0]).toMatchObject({ userLabel: 'Ed', actionFlag: 'change' })
+
+    // Recent actions list only the models the staff user may view (no category or user entries).
+    const recent = await staff.get<{ entries: { model: string }[] }>('/api/_admin/_log?limit=100')
+    expect(recent.status).toBe(200)
+    expect(recent.data.entries.length).toBeGreaterThan(0)
+    expect(new Set(recent.data.entries.map(e => e.model))).toEqual(new Set(['blog_post']))
   })
 
   it('rejects cross-site state-changing requests (CSRF guard)', async () => {

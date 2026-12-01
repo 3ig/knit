@@ -1,11 +1,9 @@
 import { MIGRATIONS_ASSETS } from '../../kernel/constants'
 import { applyMigrations, directoryMigrations, type MigrationJournal, type MigrationSource } from '../lib/migrations'
+import { knitError } from '../../shared/errors'
 
-type Toggle = 'dev' | 'always' | 'never'
-
-/** `'dev'` (default) enables a feature only under `nuxt dev`. */
-export function knitToggle(value: string | undefined): boolean {
-  const mode = (value || 'dev') as Toggle
+/** A `dev | always | never` setting (validated by shared/config-schema.ts): `dev` means only under `nuxt dev`. */
+export function knitToggle(mode: 'dev' | 'always' | 'never'): boolean {
   return mode === 'always' || (mode === 'dev' && import.meta.dev)
 }
 
@@ -17,8 +15,7 @@ let _ready: Promise<void> | undefined
  */
 export function useKnitReady(): Promise<void> {
   _ready ??= (async () => {
-    const { knit } = useRuntimeConfig()
-    if (!knitToggle(knit.autoMigrate)) return
+    if (!knitToggle(useKnitConfig().knit.autoMigrate)) return
     const applied = await applyMigrations(useDB(), useMigrationSource())
     if (applied.length) {
       useLogger('db').info(`Applied ${applied.length} migration(s): ${applied.join(', ')}`)
@@ -35,7 +32,7 @@ export function useKnitReady(): Promise<void> {
  * live from the folder under `nuxt dev`), or `NUXT_KNIT_MIGRATIONS_DIR` when set.
  */
 export function useMigrationSource(): MigrationSource {
-  const dir = useRuntimeConfig().knit.migrationsDir
+  const dir = useKnitConfig().knit.migrationsDir
   if (dir) return directoryMigrations(resolveAppPath(dir))
   const assets = useStorage(`assets:${MIGRATIONS_ASSETS}`)
   return {
@@ -48,7 +45,7 @@ export function useMigrationSource(): MigrationSource {
     },
     async read(tag) {
       const raw = await assets.getItemRaw(`${tag}.sql`)
-      if (raw === null || raw === undefined) throw new Error(`[knit:db] Migration ${tag}.sql is listed in the journal but missing from the build. Rebuild the app (pnpm build) so its migrations are bundled again.`)
+      if (raw === null || raw === undefined) throw knitError('KNIT_E1202', `[knit:db] Migration ${tag}.sql is listed in the journal but missing from the build. Rebuild the app (pnpm build) so its migrations are bundled again.`)
       return typeof raw === 'string' ? raw : new TextDecoder().decode(raw as Uint8Array)
     },
   }

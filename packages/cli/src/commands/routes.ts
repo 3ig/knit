@@ -1,5 +1,6 @@
 import { defineCommand } from 'citty'
 import { describeProject, type ProjectDescription } from '../describe'
+import { knitError } from '@knit-framework/core/errors'
 
 type Routes = ProjectDescription['routes']
 
@@ -47,7 +48,7 @@ export default defineCommand({
   async run({ args }) {
     const kind = args.kind
     if (kind !== undefined && !isRouteKind(kind)) {
-      throw new Error(`Unknown kind "${kind}". Kinds: ${ROUTE_KINDS.join(', ')}.`)
+      throw knitError('KNIT_E2001', `Unknown kind "${kind}". Kinds: ${ROUTE_KINDS.join(', ')}.`)
     }
     const description = await describeProject({ migrations: false })
     const routes = selectRoutes(description.routes, kind)

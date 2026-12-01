@@ -23,6 +23,7 @@ import {
   authUserPermissions,
 } from '../../database/schema'
 import type { AdminCustomPermission, RegisteredAdminModel } from '../admin/registry'
+import { knitError } from '../../../shared/errors'
 
 export {
   ADMIN_ROLE,
@@ -47,15 +48,23 @@ type Db<T extends Record<string, unknown>> = PgDatabase<PgQueryResultHKT, T>
 
 /** The subset of a BetterAuth user that decides access. */
 export interface PermissionSubject {
+  /** The user's id. */
   id: string
+  /** Better Auth role string (comma-separated roles); `admin` makes a superuser, `staff` a staff user. */
   role?: string | null | undefined
+  /** Banned users have no access at all. */
   banned?: boolean | null | undefined
 }
 
+/** A permission to create in `auth_permission`, as computed by `permissionDefinitions`. */
 export interface PermissionDefinition {
+  /** App label, e.g. `blog`. */
   app: string
+  /** Model name within the app, e.g. `post`; `null` for app-wide permissions. */
   model: string | null
+  /** e.g. `change_post`, `publish_post`. */
   codename: string
+  /** Human description, e.g. "Can change post". */
   name: string
 }
 
@@ -63,7 +72,7 @@ export interface PermissionDefinition {
 export function parsePerm(perm: string): { app: string, codename: string } {
   const dot = perm.indexOf('.')
   if (dot <= 0 || dot === perm.length - 1) {
-    throw new Error(`[knit:permissions] "${perm}" is not a permission; use "<app>.<codename>", e.g. "blog.change_post".`)
+    throw knitError('KNIT_E1901', `[knit:permissions] "${perm}" is not a permission; use "<app>.<codename>", e.g. "blog.change_post".`)
   }
   return { app: perm.slice(0, dot), codename: perm.slice(dot + 1) }
 }
@@ -73,7 +82,7 @@ const CODENAME_RE = /^[a-z][a-z0-9_]*$/
 function customDefinition(app: string, model: string, label: string, custom: AdminCustomPermission): PermissionDefinition {
   const spec = typeof custom === 'string' ? { codename: custom } : custom
   if (!CODENAME_RE.test(spec.codename)) {
-    throw new Error(`[knit:permissions] Invalid custom permission codename "${spec.codename}" on ${app}_${model}; use snake_case.`)
+    throw knitError('KNIT_E1902', `[knit:permissions] Invalid custom permission codename "${spec.codename}" on ${app}_${model}; use snake_case.`)
   }
   return {
     app,
@@ -209,13 +218,22 @@ export async function permissionIds<T extends Record<string, unknown>>(db: Db<T>
   const ids: number[] = []
   for (const w of wanted) {
     const row = rows.find(r => r.app === w.app && r.codename === w.codename)
-    if (!row) throw new Error(`[knit:permissions] Unknown permission "${w.app}.${w.codename}".`)
+    if (!row) throw knitError('KNIT_E1903', `[knit:permissions] Unknown permission "${w.app}.${w.codename}".`)
     ids.push(row.id)
   }
   return ids
 }
 
-/** Replaces a group's permissions. */
+/**
+ * Replaces a group's permissions with `ids` (in one transaction).
+ *
+ * @param ids - Permission ids; resolve `<app>.<codename>` strings with `permissionIds`.
+ * @example
+ * ```ts
+ * const [editors] = await db.insert(authGroup).values({ name: 'Editors' }).returning()
+ * await setGroupPermissions(db, editors.id, await permissionIds(db, ['blog.change_post', 'blog.publish_post']))
+ * ```
+ */
 export async function setGroupPermissions<T extends Record<string, unknown>>(
   db: Db<T>,
   groupId: number,
@@ -257,7 +275,15 @@ export async function setUserGroups<T extends Record<string, unknown>>(
   })
 }
 
-/** Adds one group membership if missing. */
+/**
+ * Adds one group membership if missing.
+ *
+ * @example
+ * ```ts
+ * await addUserToGroup(db, user.id, editors.id)
+ * await userHasPerm(db, user, 'blog.publish_post') // true
+ * ```
+ */
 export async function addUserToGroup<T extends Record<string, unknown>>(db: Db<T>, userId: string, groupId: number): Promise<void> {
   await db.insert(authUserGroups).values({ userId, groupId }).onConflictDoNothing()
 }

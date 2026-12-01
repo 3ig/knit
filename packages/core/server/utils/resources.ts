@@ -30,7 +30,7 @@ export function findResource(slug: string): ResourceDefinition | undefined {
 
 /** The configured URL prefix (default `/api/r`). */
 export function resourcePrefix(): string {
-  const config = useRuntimeConfig().public as { knitResources?: { prefix?: string } }
+  const config = useAppConfig() as { knitResources?: { prefix?: string } }
   return config.knitResources?.prefix || DEFAULT_RESOURCE_PREFIX
 }
 

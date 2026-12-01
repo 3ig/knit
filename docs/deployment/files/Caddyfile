@@ -1,0 +1,11 @@
+# /etc/caddy/Caddyfile: HTTPS for example.com (Caddy gets the certificate), proxied to Knit.
+# Caddy sets X-Forwarded-For/-Proto/-Host and passes WebSockets and SSE through.
+# See docs/deployment/vps.md.
+
+example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000 {
+		# Matching request ids in Caddy's and Knit's logs.
+		header_up X-Request-Id {http.request.uuid}
+	}
+}

@@ -23,7 +23,7 @@ import { BUILTIN_COMMANDS } from './builtins'
 import { discoverCommands } from './custom-commands'
 import { loadMergedSchema } from './database'
 import { readMigrationState } from './dev-bridge'
-import { configString, loadProjectConfig, type ProjectConfig } from './platform'
+import { loadProjectConfig, type ProjectConfig } from './platform'
 
 export const DESCRIBE_FORMAT = 1
 
@@ -186,9 +186,9 @@ export interface ResourceSettings {
 
 /**
  * `knitResources` as the app sees it: the first layer that sets a key wins (the app comes first),
- * then Nuxt's env override for the prefix, then the defaults.
+ * then the defaults. The prefix is fixed at build time (routes are mounted then); no env override.
  */
-export function resourceSettings(loaded: Pick<ProjectConfig, 'layers' | 'runtimeConfig'>): ResourceSettings {
+export function resourceSettings(loaded: Pick<ProjectConfig, 'layers'>): ResourceSettings {
   const configured: { prefix?: string, title?: string, docs?: boolean } = {}
   for (const layer of loaded.layers) {
     const options = (layer.config as { knitResources?: { prefix?: unknown, title?: unknown, docs?: unknown } }).knitResources
@@ -197,10 +197,7 @@ export function resourceSettings(loaded: Pick<ProjectConfig, 'layers' | 'runtime
     if (configured.title === undefined && typeof options.title === 'string' && options.title) configured.title = options.title
     if (configured.docs === undefined && typeof options.docs === 'boolean') configured.docs = options.docs
   }
-  const prefix = configured.prefix
-    || configString(loaded.runtimeConfig, 'public.knitResources.prefix', '')
-    || configString(loaded.runtimeConfig, 'knitResources.prefix', '')
-    || DEFAULT_RESOURCE_PREFIX
+  const prefix = configured.prefix || DEFAULT_RESOURCE_PREFIX
   return {
     prefix: normalizeResourcePrefix(prefix),
     ...(configured.title === undefined ? {} : { title: configured.title }),
@@ -251,7 +248,7 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
   // Admin, task and resource modules log while registering; describe reports problems itself.
   configureLogger({ level: 'error', format: 'json' })
   const loaded: ProjectConfig = await loadProjectConfig()
-  const { project, layers, runtimeConfig } = loaded
+  const { project, layers, config } = loaded
   const warnings: string[] = []
   const rel = (path: string): string => relative(project.root, path)
 
@@ -417,11 +414,11 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
       ? { backend: 'postgres', location: new URL(project.databaseUrl).host }
       : { backend: 'pglite', location: rel(project.dataDir) },
     settings: {
-      'knit.tasks.backend': configString(runtimeConfig, 'knit.tasks.backend', 'immediate'),
-      'knit.realtime.backend': configString(runtimeConfig, 'knit.realtime.backend', 'memory'),
-      'knit.cache.driver': configString(runtimeConfig, 'knit.cache.driver', 'memory'),
-      'knit.storage.driver': configString(runtimeConfig, 'knit.storage.driver', 'fs'),
-      'mail.mailer': configString(runtimeConfig, 'mail.mailer', '') || (configString(runtimeConfig, 'mail.url') ? 'smtp' : 'console'),
+      'knit.tasks.backend': config.knit.tasks.backend,
+      'knit.realtime.backend': config.knit.realtime.backend,
+      'knit.cache.driver': config.knit.cache.driver,
+      'knit.storage.driver': config.knit.storage.driver,
+      'mail.mailer': config.mail.mailer || (config.mail.url ? 'smtp' : 'console'),
       'knitResources.prefix': prefix,
     },
     apps: layers.length

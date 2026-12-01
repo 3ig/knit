@@ -6,11 +6,17 @@ const repo = fileURLToPath(new URL('../..', import.meta.url))
 
 export default defineContentConfig({
   collections: {
-    // The guides, read straight from the repository's docs/ folder (no copies).
+    // The guides, read straight from the repository's docs/ folder (no copies), sections included
+    // (docs/reference/models.md is /docs/reference/models; docs/reference/index.md is /docs/reference).
     // They have no frontmatter: the title is the H1, the description the first paragraph.
     docs: defineCollection({
       type: 'page',
-      source: { cwd: `${repo}docs`, include: '*.md', exclude: ['README.md'], prefix: '/docs' },
+      source: {
+        cwd: `${repo}docs`,
+        include: '**/*.md',
+        exclude: ['**/README.md', 'screenshots/**', 'assets/**', '**/files/**'],
+        prefix: '/docs',
+      },
     }),
     // The repository's CHANGELOG.md. A custom source, not `cwd: repo`: that would make the dev
     // server watch the whole repository. Restart `nuxt dev` to see a changelog edit.

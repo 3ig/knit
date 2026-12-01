@@ -8,13 +8,17 @@
  * Segments are separated by `:`. `*` and `{name}` each match one whole, non-empty segment.
  */
 import { isValidChannelName } from '../../../shared/realtime'
+import { KnitError } from '../../../shared/errors'
 
+/** A compiled channel pattern, as `ChannelDefinition.pattern` holds it. */
 export interface ChannelPattern {
+  /** The pattern as declared, e.g. `comments:post:{id}`. */
   readonly source: string
   /** True when the pattern has no wildcard or parameter. */
   readonly exact: boolean
   /** Number of literal segments; more literal = more specific. */
   readonly specificity: number
+  /** Names of the `{name}` segments, in order. */
   readonly paramNames: readonly string[]
   /** Parameters when `name` matches, else `null`. */
   match(name: string): Record<string, string> | null
@@ -23,13 +27,18 @@ export interface ChannelPattern {
 const PARAM_RE = /^\{([A-Za-z_]\w*)\}$/
 const LITERAL_RE = /^[\w\-.@]+$/
 
-export class ChannelPatternError extends Error {
+/** Thrown (`KNIT_E1601`) by `defineChannel()` for an invalid pattern. */
+export class ChannelPatternError extends KnitError {
   constructor(source: string, reason: string) {
-    super(`[knit:realtime] Invalid channel pattern "${source}": ${reason}`)
+    super('KNIT_E1601', `[knit:realtime] Invalid channel pattern "${source}": ${reason}`)
     this.name = 'ChannelPatternError'
   }
 }
 
+/**
+ * Compiles a pattern such as `comments:post:{id}` into a matcher. `defineChannel()` calls it.
+ * @internal
+ */
 export function compileChannelPattern(source: string): ChannelPattern {
   if (!source || source.length > 200) throw new ChannelPatternError(source, 'use 1–200 characters.')
   const segments = source.split(':')

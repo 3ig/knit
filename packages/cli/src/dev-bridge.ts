@@ -16,6 +16,7 @@ import { applyMigrations, migrationStatus } from '@knit-framework/core/migration
 import { authTablesExist, hasAdminUser } from '@knit-framework/core/setup'
 import { closeProjectDatabase, openProjectDatabase } from './database'
 import type { LoadedProject } from './project'
+import { knitError } from '@knit-framework/core/errors'
 
 function alive(pid: number): boolean {
   try {
@@ -46,11 +47,11 @@ async function callBridge<T>(info: DevBridgeInfo, method: 'GET' | 'POST'): Promi
     res = await fetch(new URL(DEV_BRIDGE_ROUTE, info.url), { method, headers: { [DEV_BRIDGE_TOKEN_HEADER]: info.token } })
   }
   catch (error) {
-    throw new Error(`The dev server at ${info.url} did not answer (${(error as Error).message}).`, { cause: error })
+    throw knitError('KNIT_E2009', `The dev server at ${info.url} did not answer (${(error as Error).message}).`, { cause: error })
   }
   if (!res.ok) {
     const body = await res.text()
-    throw new Error(`The dev server answered ${res.status}: ${body.slice(0, 300)}`)
+    throw knitError('KNIT_E2009', `The dev server answered ${res.status}: ${body.slice(0, 300)}`)
   }
   return await res.json() as T
 }

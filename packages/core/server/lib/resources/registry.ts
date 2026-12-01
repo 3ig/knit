@@ -2,6 +2,7 @@ import { getTableName } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { isResource } from './define'
 import type { ResourceDefinition } from './types'
+import { knitError } from '../../../shared/errors'
 
 const REGISTRY_KEY = Symbol.for('knit.resources.registry')
 
@@ -17,7 +18,7 @@ function registry(): Registry {
 export function registerResource<T extends PgTable>(resource: ResourceDefinition<T>): void {
   const existing = registry().get(resource.slug)
   if (existing && existing.table !== resource.table && getTableName(existing.table) !== getTableName(resource.table)) {
-    throw new Error(`[knit:resources] Slug "${resource.slug}" is already used by table "${getTableName(existing.table)}".`)
+    throw knitError('KNIT_E1503', `[knit:resources] Slug "${resource.slug}" is already used by table "${getTableName(existing.table)}".`)
   }
   registry().set(resource.slug, resource as unknown as ResourceDefinition)
 }
@@ -40,10 +41,12 @@ export function registerResourceModules(modules: Record<string, Record<string, u
   return count
 }
 
+/** The resource registered under `slug`, or `undefined`. */
 export function getResource(slug: string): ResourceDefinition | undefined {
   return registry().get(slug)
 }
 
+/** Every registered resource. */
 export function getResources(): ResourceDefinition[] {
   return [...registry().values()]
 }

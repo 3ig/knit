@@ -10,6 +10,7 @@ import type { PgDatabase, PgQueryResultHKT, PgTable } from 'drizzle-orm/pg-core'
 /** Any pg-core Drizzle database (PGlite or node-postgres). */
 type AnyPgDatabase<S extends Record<string, unknown>> = PgDatabase<PgQueryResultHKT, S>
 
+/** A model factory returned by `defineFactory()`. */
 export interface Factory<T extends PgTable> {
   /** Builds an insert payload without touching the database. */
   build(overrides?: Partial<T['$inferInsert']>): T['$inferInsert']
@@ -23,6 +24,20 @@ export interface Factory<T extends PgTable> {
   ): Promise<T['$inferSelect'][]>
 }
 
+/**
+ * Defines a factory that builds and inserts rows of `table`, typed against it. Inserts go
+ * straight to the database (no model validation or signals).
+ * @param table The Drizzle table.
+ * @param defaults Returns default values; `sequence` counts up from 1 on every build, for unique values.
+ * @example
+ * ```ts
+ * const posts = defineFactory(blogSchema.post, n => ({ title: `Post ${n}`, slug: `post-${n}` }))
+ *
+ * const draft = posts.build({ published: false })
+ * const post = await posts.create(t.db, { published: true })
+ * await posts.createMany(t.db, 3)
+ * ```
+ */
 export function defineFactory<T extends PgTable>(
   table: T,
   defaults: (sequence: number) => T['$inferInsert'],

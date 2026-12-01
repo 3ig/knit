@@ -69,6 +69,15 @@ export default defineNuxtModule({
     })
 
     nuxt.hook('nitro:config', (nitroConfig) => {
+      // Serverless and edge hosts: no long-running process and no writable disk (docs/deployment).
+      const preset = String(nitroConfig.preset ?? process.env['NITRO_PRESET'] ?? '').toLowerCase()
+      if (!nuxt.options.dev && /vercel|netlify|cloudflare|aws-lambda|azure|deno-deploy|firebase/.test(preset)) {
+        logger.warn(
+          `Building for "${preset}": serverless hosts have no writable disk and stop the process between requests. `
+          + 'Set DATABASE_URL (Postgres), NUXT_KNIT_STORAGE_DRIVER=s3, NUXT_KNIT_TASKS_SERVER_WORKER=never with a worker elsewhere, '
+          + 'and expect SSE only (no WebSockets). See https://3ig.github.io/knit/docs/deployment',
+        )
+      }
       nitroConfig.alias ||= {}
       nitroConfig.alias['#knit/tasks'] = tasksBarrel.dst
       nitroConfig.alias['#knit/sitemaps'] = sitemapsBarrel.dst

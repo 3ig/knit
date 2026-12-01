@@ -13,12 +13,15 @@ import { isStoredFile, type StoredFile } from '#knit/files-types'
 import { KNIT_FIELD_INPUT_LABELS, type KnitFieldInputLabels } from '#knit/resources-types'
 
 const props = defineProps<{
+  /** The field's metadata (a `ResourceSchema` or admin field): its widget, label and constraints. */
   field: AdminFieldMeta
   /** Options endpoint for `relation` / `rawId` fields; without it they are plain id inputs. */
   choicesUrl?: string | undefined
+  /** Render the input disabled. */
   disabled?: boolean | undefined
   /** Placeholder for text-like inputs. */
   placeholder?: string | undefined
+  /** UI strings to override; the defaults follow the active locale. `{label}` is replaced by the field label. */
   labels?: Partial<KnitFieldInputLabels> | undefined
 }>()
 

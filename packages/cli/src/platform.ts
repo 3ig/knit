@@ -4,17 +4,20 @@
  */
 import { pathToFileURL } from 'node:url'
 import { loadNuxtConfig } from '@nuxt/kit'
+import type { ConfigProblem, KnitConfig } from '@knit-framework/core/config'
 import { discoverLayerModules } from '@knit-framework/core/kernel/platform'
 import {
   configureTasks,
   listTasks,
-  parseBackend,
   registerTaskModules,
   type QueueDatabase,
   type TaskBackend,
 } from '@knit-framework/core/tasks'
 import { resolve } from 'pathe'
 import { closeProjectDatabase, openProjectDatabase } from './database'
+import { projectSettings } from './settings'
+
+export { configNumber, configString, configValue, configWithEnv, projectSettings } from './settings'
 import { loadProject, type LoadedProject } from './project'
 
 type Config = Record<string, unknown>
@@ -22,37 +25,20 @@ type Config = Record<string, unknown>
 export interface ProjectConfig {
   project: LoadedProject
   layers: Awaited<ReturnType<typeof loadNuxtConfig>>['_layers']
-  /** `runtimeConfig` from nuxt.config (env overrides are applied by `env()`). */
+  /** `runtimeConfig` from nuxt.config, before env overrides (read values with `config`, or `configValue`). */
   runtimeConfig: Config
+  /** Knit's settings as the server would see them (env overrides applied), checked and normalised. */
+  config: KnitConfig
+  /** What is wrong with them (development rules; `knit check --deploy` adds the production ones). */
+  configProblems: ConfigProblem[]
 }
 
 export async function loadProjectConfig(): Promise<ProjectConfig> {
   const project = await loadProject()
   const options = await loadNuxtConfig({ cwd: project.appDir })
-  return { project, layers: options._layers, runtimeConfig: options.runtimeConfig as unknown as Config }
-}
-
-/** Reads `runtimeConfig.<path>` with Nuxt's env override rule (`NUXT_` + SNAKE_CASE path). */
-export function configValue(config: Config, path: string): unknown {
-  const envName = `NUXT_${path.replace(/\./g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase()}`
-  const fromEnv = process.env[envName]
-  if (fromEnv !== undefined && fromEnv !== '') return fromEnv
-  let current: unknown = config
-  for (const key of path.split('.')) {
-    if (!current || typeof current !== 'object') return undefined
-    current = (current as Config)[key]
-  }
-  return current
-}
-
-export function configString(config: Config, path: string, fallback = ''): string {
-  const value = configValue(config, path)
-  return value === undefined || value === null ? fallback : String(value)
-}
-
-export function configNumber(config: Config, path: string, fallback: number): number {
-  const value = Number(configValue(config, path))
-  return Number.isFinite(value) && value > 0 ? value : fallback
+  const runtimeConfig = options.runtimeConfig as unknown as Config
+  const { config, problems } = projectSettings(runtimeConfig)
+  return { project, layers: options._layers, runtimeConfig, config, configProblems: problems }
 }
 
 export interface TaskEnvironment extends ProjectConfig {
@@ -73,12 +59,12 @@ export async function openTaskEnvironment(options: { backend?: TaskBackend } = {
 
   const { db } = await openProjectDatabase(loaded.project)
   const queueDb = db as unknown as QueueDatabase
-  const backend = options.backend ?? parseBackend(configValue(loaded.runtimeConfig, 'knit.tasks.backend'))
+  const backend = options.backend ?? loaded.config.knit.tasks.backend
   configureTasks({
     backend,
     db: () => queueDb,
-    maxAttempts: configNumber(loaded.runtimeConfig, 'knit.tasks.maxAttempts', 3),
-    retryDelay: configNumber(loaded.runtimeConfig, 'knit.tasks.retryDelay', 10),
+    maxAttempts: loaded.config.knit.tasks.maxAttempts,
+    retryDelay: loaded.config.knit.tasks.retryDelay,
     log: (...args) => console.log(...args),
   })
   return {

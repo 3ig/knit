@@ -1,5 +1,6 @@
 import { defineCommand } from 'citty'
 import { DESCRIBE_SECTIONS, describeProject, isDescribeSection, selectSection, type DescribeSection, type ProjectDescription } from '../describe'
+import { knitError } from '@knit-framework/core/errors'
 
 type Block = { title: string, items: string[] }
 
@@ -66,7 +67,7 @@ export default defineCommand({
   async run({ args }) {
     const section = args.section
     if (section !== undefined && !isDescribeSection(section)) {
-      throw new Error(`Unknown section "${section}". Sections: ${DESCRIBE_SECTIONS.join(', ')}.`)
+      throw knitError('KNIT_E2001', `Unknown section "${section}". Sections: ${DESCRIBE_SECTIONS.join(', ')}.`)
     }
     // Only the full document and the sections that report on it need the database.
     const migrations = args.migrations && (section === undefined || section === 'migrations' || section === 'warnings')

@@ -18,6 +18,7 @@ interface OperationLike {
   parameters?: { name: string, in: string, description?: string }[]
 }
 
+/** @internal Renders the `<prefix>/docs` HTML page from an OpenAPI document. */
 export function renderResourceDocs(doc: OpenApiDocument, openapiUrl: string): string {
   const byTag = new Map<string, string[]>()
   for (const [path, item] of Object.entries(doc.paths)) {

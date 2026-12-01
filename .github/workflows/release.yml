@@ -39,6 +39,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm manage check
       - run: pnpm manage makemigrations --check
+      - run: pnpm docs:reference --check
       - run: pnpm test
       - run: node scripts/verify-packages.mjs
       # Trusted publishing (OIDC), with provenance. Core first: the CLI depends on that exact core

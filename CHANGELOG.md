@@ -4,8 +4,34 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-01
+
+Knit explains itself: every setting is checked at startup, every error has a code and a page, one command diagnoses the machine, and the API reference is generated from the source.
+
+### Added
+
+- **Validated configuration.** Every setting is described once (type, default, environment variable, meaning, example) and checked when the server starts and in `pnpm manage check`. A value Knit can't use stops startup with the variable's name, what it does and an example, instead of failing at the first request that needs it or silently falling back. Variables with Knit's prefixes that set nothing are reported with the closest real name. `useKnitConfig()` returns every setting typed. The tables in [Configuration](docs/configuration.md) are generated from the schema.
+- **Error codes with a page each.** Errors you can fix carry a stable code (`KNIT_E1203`) printed with a link next to the message, in the server log, in `pnpm manage` output and in `check --json`. Each code has a page in [Error codes](docs/errors/index.md): what you see, why, how to fix it. `KnitError` and `getErrorCode()` are exported from `@knit-framework/core/errors`.
+- **`pnpm manage doctor`.** Checks the machine and the environment (Node against Knit's and Nuxt's supported versions, pnpm, `node_modules` against the lockfile, one copy of `drizzle-orm`, stale generated types, `.env` files, the embedded database's lock and dev-server files, whether `DATABASE_URL` answers, ports, uncommitted migrations), then runs every `check`. `--json` for agents.
+- **API reference** generated from the source: every public function, type, component, setting and command, with signatures, options and examples ([API reference](docs/reference/index.md)). CI fails when a public export has no documentation.
+- **MCP tools:** `knit_reference` (exact signatures, options and examples from the reference of the installed version) and `knit_doctor`. `knit_docs` reads pages in sections (`errors/KNIT_E1203`, `reference/models`).
+- **Postgres in production:** `DATABASE_DIRECT_URL` (a direct connection for migrations and the realtime listener when `DATABASE_URL` goes through a transaction pooler), pool size, idle and statement timeouts and TLS settings (`NUXT_KNIT_DATABASE_*`), and a guide: [Postgres in production](docs/postgres.md) (moving off the embedded database, managed providers, pooling, zero-downtime migrations, backups, several instances). `check --deploy` warns about a pooled URL without a direct one and about per-instance settings with Postgres.
+- **Deployment guides** for Docker, a VPS with systemd, Fly.io, Railway and Render, and what works on Vercel and Netlify ([Deployment](docs/deployment/index.md)). A host without a writable disk now fails with a clear error (`KNIT_E1213`) instead of a database stack trace, and building for a serverless preset warns about what it needs.
+- The docs site and the npm package's docs support sections (folders of pages).
+
+### Changed
+
+- **An invalid setting stops the server at startup** (it used to fall back silently, or fail later). **Upgrade note:** run `pnpm manage check --deploy` with your production environment before deploying; it lists every value the new check would reject. A production server without `NUXT_BETTER_AUTH_SECRET` now stops at startup instead of at the first sign-in.
+- **No database migration** is needed for this release: Knit's tables are unchanged.
+
 ### Fixed
 
+- **Staff can edit in the admin.** Saving a change as a staff user (not a superuser) returned 403 after the row had been written, because recording the change in the history required a superuser.
+- **The admin's recent actions list** showed staff users entries for every model; it now shows only models they may view.
+- **Restarting one instance no longer requeues other instances' running tasks.** At startup a server or worker requeues only tasks whose worker is gone: claimed by an exited process on the same host, or running longer than the new `NUXT_KNIT_TASKS_STALE_AFTER` (default one hour).
+- **Settings that silently did the wrong thing:** `NUXT_KNIT_AUTO_MIGRATE=true` meant "never", an invalid upload size limit removed the limit, an invalid cache lifetime kept entries forever, an unreadable boolean such as `disabled` counted as true. These are errors now.
+- **The resources URL prefix** is fixed at build time (it is where the routes are mounted); an environment variable could change it on the client only.
+- `pnpm manage check` reports an unreachable database as an error instead of crashing.
 - **Quieter builds and test runs.** The `addCustomTab is deprecated` warning is gone (`@nuxt/icon` 2.6.4), and Nitro no longer prints Rollup's "annotation that Rollup cannot interpret" warning, which two dependencies (Vue's runtime and zod) trigger on every build without affecting the output.
 
 ## [0.4.1] - 2026-12-01
@@ -183,7 +209,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/3ig/knit/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/3ig/knit/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/3ig/knit/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/3ig/knit/compare/v0.3.1...v0.3.2

@@ -9,7 +9,9 @@ import { buildAdminEntry, type AdminModelConfig } from '../admin/registry'
 import { introspectModel, type IntrospectedModel } from '../admin/introspect'
 import { getModelMeta } from '../models'
 import type { ResourceDefinition } from './types'
+import { knitError } from '../../../shared/errors'
 
+/** @internal Resolved field lists and paging settings of a resource, used by the resource handlers. */
 export interface ResourceInfo {
   /** Admin-style introspection limited to the visible fields (drives search/filter/sort SQL). */
   model: IntrospectedModel
@@ -37,6 +39,7 @@ const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 const UNSORTABLE = new Set(['json', 'file'])
 
+/** @internal Resolves (and caches) a resource's visible fields, labels and paging settings. */
 export function resourceInfo(resource: ResourceDefinition): ResourceInfo {
   const cached = cache.get(resource)
   if (cached) return cached
@@ -45,7 +48,7 @@ export function resourceInfo(resource: ResourceDefinition): ResourceInfo {
   const all = getTableColumns(table) as Record<string, PgColumn>
   const allKeys = Object.keys(all)
   const pk = allKeys.find(k => all[k]!.primary)
-  if (!pk) throw new Error(`[knit:resources] "${resource.slug}" needs a single-column primary key.`)
+  if (!pk) throw knitError('KNIT_E1301', `[knit:resources] "${resource.slug}" needs a single-column primary key.`)
 
   const listed = options.fields ? new Set<string>([pk, ...options.fields]) : undefined
   const excluded = new Set<string>(options.exclude ?? [])

@@ -1,7 +1,8 @@
-// `/docs/<slug>.md`: a guide's Markdown (agents prefer it to HTML). A middleware rather than a
-// route file, because a `/docs/:slug` server route would shadow the guide pages themselves.
+// `/docs/<slug>.md`: a guide's Markdown (agents prefer it to HTML), sections included
+// (`/docs/reference/models.md`). A middleware rather than a route file, because a `/docs/**`
+// server route would shadow the guide pages themselves.
 export default defineEventHandler(async (event) => {
-  const slug = /\/docs\/([\w-]+)\.md$/.exec(event.path.split('?')[0] ?? '')?.[1]
+  const slug = /\/docs\/([\w-]+(?:\/[\w.-]+)*)\.md$/.exec(event.path.split('?')[0] ?? '')?.[1]
   if (!slug) return
   const guide = await readGuide(slug)
   if (!guide) throw createError({ statusCode: 404, statusMessage: 'Guide not found' })

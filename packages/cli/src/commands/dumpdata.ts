@@ -7,6 +7,7 @@ import { dirname, relative, resolve } from 'pathe'
 import { closeProjectDatabase, openProjectDatabase } from '../database'
 import { selectTables, serializeValue, type FixtureRecord } from '../fixtures'
 import { loadProject } from '../project'
+import { knitError } from '@knit-framework/core/errors'
 
 export default defineCommand({
   meta: {
@@ -24,7 +25,7 @@ export default defineCommand({
   },
   async run({ args }) {
     const indent = Number.parseInt(args.indent, 10)
-    if (!Number.isInteger(indent) || indent < 0) throw new Error('--indent must be a non-negative integer.')
+    if (!Number.isInteger(indent) || indent < 0) throw knitError('KNIT_E2001', '--indent must be a non-negative integer.')
 
     const project = await loadProject()
     const { db, schema } = await openProjectDatabase(project)

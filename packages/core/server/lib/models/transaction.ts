@@ -8,6 +8,7 @@
 import { getLogger } from '../logger'
 import type { ModelDatabase } from './types'
 
+/** A function deferred with `onCommit`, run once the transaction commits. */
 export type CommitCallback = () => void | Promise<void>
 
 const QUEUES_KEY = Symbol.for('knit.models.commitQueues')
@@ -34,6 +35,14 @@ async function runCallbacks(callbacks: readonly CommitCallback[]): Promise<void>
  * Runs `work` in a transaction. Callbacks registered with `onCommit(tx, …)` run after the
  * outermost `atomic()` commits, and are dropped if it rolls back. Nested calls (a model write made
  * with `{ db: tx }` from a signal receiver) become savepoints whose callbacks join the outer queue.
+ *
+ * @example
+ * ```ts
+ * await atomic(useDB(), async (tx) => {
+ *   const order = await useModel(tables.order, { db: tx }).create({ customerId, total: '20.00' })
+ *   await useModel(tables.orderLine, { db: tx }).create({ orderId: order.id, sku: 'mug', quantity: 2 })
+ * })
+ * ```
  */
 export async function atomic<R>(db: ModelDatabase, work: (tx: ModelDatabase) => Promise<R>): Promise<R> {
   const outer = queues().get(db)

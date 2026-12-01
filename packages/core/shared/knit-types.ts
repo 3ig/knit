@@ -13,6 +13,7 @@
  */
 
 /**
+ * @internal
  * Filled in by the generated `knit-project.d.ts`:
  * `appLabel` (union of labels), `schema` (the merged Drizzle schema) and `taskModules` /
  * `channelModules` / `resourceModules` (the types of the generated barrels).
@@ -36,10 +37,16 @@ type BarrelExports<Modules> = Modules[keyof Modules] extends infer Module
 /** The four actions every model gets a permission for (same as `MODEL_ACTIONS`). */
 export type KnitModelAction = 'view' | 'add' | 'change' | 'delete'
 
-/** Union of the project's app labels (`'auth' | 'blog' | …`); `string` outside a project. */
+/**
+ * Union of the project's app labels (`'auth' | 'blog' | …`); `string` outside a project.
+ * @signature type KnitAppLabel = 'auth' | 'blog' | … // string outside a project
+ */
 export type KnitAppLabel = OrString<ProjectType<'appLabel', string>>
 
-/** Database table names of a Drizzle schema object (relations and enums are skipped). */
+/**
+ * Database table names of a Drizzle schema object (relations and enums are skipped).
+ * @signature type KnitTableNames<Schema> = string // union of the table names in Schema
+ */
 export type KnitTableNames<Schema> = {
   [K in keyof Schema]: Schema[K] extends { _: { brand: 'Table', name: infer Name extends string } } ? Name : never
 }[keyof Schema]
@@ -62,6 +69,7 @@ type FallbackIdentity<Table extends string> = Table extends `${infer App}_${infe
 /**
  * `'blog_post'` → `{ app: 'blog', model: 'post' }`: the type-level twin of `modelIdentity()`.
  * The app is the longest label the table name starts with.
+ * @signature type KnitModelIdentity<Table extends string, Label extends string = KnitAppLabel> = { app: Label, model: string }
  */
 export type KnitModelIdentity<Table extends string, Label extends string = KnitAppLabel> = Table extends unknown
   ? string extends Label
@@ -73,7 +81,10 @@ export type KnitModelIdentity<Table extends string, Label extends string = KnitA
           : never
   : never
 
-/** `'blog_post'` → `'blog.view_post' | 'blog.add_post' | 'blog.change_post' | 'blog.delete_post'`. */
+/**
+ * `'blog_post'` → `'blog.view_post' | 'blog.add_post' | 'blog.change_post' | 'blog.delete_post'`.
+ * @signature type KnitModelPermissions<Table extends string, Label extends string = KnitAppLabel> = `${app}.${KnitModelAction}_${model}`
+ */
 export type KnitModelPermissions<Table extends string, Label extends string = KnitAppLabel>
   = KnitModelIdentity<Table, Label> extends infer Identity
     ? Identity extends { app: infer App extends string, model: infer Model extends string }
@@ -84,6 +95,7 @@ export type KnitModelPermissions<Table extends string, Label extends string = Kn
 /**
  * Every model permission of the project (`<label>.<view|add|change|delete>_<model>`), from the
  * table names of the merged schema. `string` outside a project.
+ * @signature type KnitPermission = 'blog.view_post' | 'blog.add_post' | … // string outside a project
  */
 export type KnitPermission = OrString<
   string extends KnitTableNames<ProjectType<'schema', unknown>>
@@ -108,7 +120,11 @@ export type KnitPermissionRule = KnitPermission | (`${string}.${string}` & {})
 // Tasks
 // ---------------------------------------------------------------------------------------------
 
-/** A value after `JSON.parse(JSON.stringify(value))`: what crosses the task queue. */
+/**
+ * A value after `JSON.parse(JSON.stringify(value))`: what crosses the task queue.
+ * Dates become strings and `undefined` becomes `null`, recursively.
+ * @signature type KnitJson<V> = V // with Date → string and undefined → null, recursively
+ */
 export type KnitJson<V> = V extends Date
   ? string
   : V extends undefined | void
@@ -128,23 +144,35 @@ type TaskTypes<Export> = Export extends {
   ? { payload: Payload, result: Awaited<Result> }
   : never
 
-/** `{ '<task name>': { payload, result } }` for every `defineTask()` exported from a tasks barrel. */
+/**
+ * `{ '<task name>': { payload, result } }` for every `defineTask()` exported from a tasks barrel.
+ * @signature type KnitTasksOf<Modules> = { [taskName: string]: { payload: unknown, result: unknown } }
+ */
 export type KnitTasksOf<Modules> = {
   [Export in BarrelExports<Modules> as TaskName<Export>]: TaskTypes<Export>
 }
 
-/** The project's tasks by name: `KnitTasks['blog.stats']['payload' | 'result']`. */
+/**
+ * The project's tasks by name: `KnitTasks['blog.stats']['payload' | 'result']`.
+ * @signature type KnitTasks = { [taskName: string]: { payload: unknown, result: unknown } }
+ */
 export type KnitTasks = KnitTasksOf<ProjectType<'taskModules', Record<never, never>>>
 
 /** A registered task name; `string` when the project has no tasks (or outside a project). */
 export type KnitTaskName = OrString<keyof KnitTasks & string>
 
-/** Payload of a task by name (`unknown` for names that are not known at compile time). */
+/**
+ * Payload of a task by name (`unknown` for names that are not known at compile time).
+ * @signature type KnitTaskPayload<Name extends string> = KnitTasks[Name]['payload'] // or unknown
+ */
 export type KnitTaskPayload<Name extends string> = Name extends keyof KnitTasks
   ? KnitTasks[Name] extends { payload: infer Payload } ? Payload : unknown
   : unknown
 
-/** Return value of a task by name (`unknown` for names that are not known at compile time). */
+/**
+ * Return value of a task by name (`unknown` for names that are not known at compile time).
+ * @signature type KnitTaskResult<Name extends string> = KnitTasks[Name]['result'] // or unknown
+ */
 export type KnitTaskResult<Name extends string> = Name extends keyof KnitTasks
   ? KnitTasks[Name] extends { result: infer Result } ? Result : unknown
   : unknown
@@ -165,14 +193,20 @@ type ChannelParamNames<Pattern extends string> = Pattern extends `${infer Head}:
   ? ChannelParamName<Head> | ChannelParamNames<Tail>
   : ChannelParamName<Pattern>
 
-/** `'comments:post:{id}'` → `{ id: string }`; `*` segments add nothing. */
+/**
+ * `'comments:post:{id}'` → `{ id: string }`; `*` segments add nothing.
+ * @signature type KnitChannelParams<Pattern extends string> = Record<param, string> // one key per {param} in Pattern
+ */
 export type KnitChannelParams<Pattern extends string> = string extends Pattern
   ? Record<string, string>
   : { [Name in ChannelParamNames<Pattern>]: string }
 
 type ChannelSegment<Segment extends string> = Segment extends '*' | `{${string}}` ? string : Segment
 
-/** `'comments:post:{id}'` → `` `comments:post:${string}` ``: the names a pattern stands for. */
+/**
+ * `'comments:post:{id}'` → `` `comments:post:${string}` ``: the names a pattern stands for.
+ * @signature type KnitChannelNameOf<Pattern extends string> = string // Pattern with each {param} and * segment replaced by ${string}
+ */
 export type KnitChannelNameOf<Pattern extends string> = string extends Pattern
   ? string
   : Pattern extends `${infer Head}:${infer Tail}`
@@ -181,12 +215,18 @@ export type KnitChannelNameOf<Pattern extends string> = string extends Pattern
 
 type ChannelPatternOf<Export> = Export extends { readonly kind: 'knit-channel', readonly name: infer Pattern extends string } ? Pattern : never
 
-/** `{ '<pattern>': params }` for every `defineChannel()` exported from a channels barrel. */
+/**
+ * `{ '<pattern>': params }` for every `defineChannel()` exported from a channels barrel.
+ * @signature type KnitChannelsOf<Modules> = { [pattern: string]: KnitChannelParams<pattern> }
+ */
 export type KnitChannelsOf<Modules> = {
   [Export in BarrelExports<Modules> as ChannelPatternOf<Export>]: KnitChannelParams<ChannelPatternOf<Export>>
 }
 
-/** The project's channels by pattern: `KnitChannels['comments:post:{id}']` is `{ id: string }`. */
+/**
+ * The project's channels by pattern: `KnitChannels['comments:post:{id}']` is `{ id: string }`.
+ * @signature type KnitChannels = { [pattern: string]: KnitChannelParams<pattern> }
+ */
 export type KnitChannels = KnitChannelsOf<ProjectType<'channelModules', Record<never, never>>>
 
 /** A registered channel pattern; `string` when the project declares none. */
@@ -201,6 +241,7 @@ export type KnitChannelName = KnitChannelNameOf<KnitChannelPattern>
 /**
  * Parameter type for a channel name `C` (a `const` type parameter): a string literal or template
  * has to match a declared pattern, a non-literal `string` passes unchecked.
+ * @signature type KnitChannelInput<C extends string> = C // when C matches KnitChannelName, or is a plain string
  */
 export type KnitChannelInput<C extends string> = string extends C ? string : C extends KnitChannelName ? C : KnitChannelName
 
@@ -210,11 +251,16 @@ export type KnitChannelInput<C extends string> = string extends C ? string : C e
 
 /** Anything with Drizzle's inferred row types (a `pgTable(...)`). */
 export interface ResourceTableLike {
+  /** The row type the table returns. */
   $inferSelect: object
+  /** The values the table accepts on insert. */
   $inferInsert: object
 }
 
-/** JSON over the wire: dates arrive as ISO strings. */
+/**
+ * JSON over the wire: dates arrive as ISO strings.
+ * @signature type ResourceJson<V> = V // with Date → string, recursively
+ */
 export type ResourceJson<V> = V extends Date
   ? string
   : V extends readonly (infer I)[]
@@ -226,7 +272,10 @@ export type ResourceJson<V> = V extends Date
 /** A row as the resource returns it. `Extra` adds fields that `serialize()` puts on top. */
 export type ResourceRow<T extends ResourceTableLike, Extra extends object = Record<never, never>> = ResourceJson<T['$inferSelect']> & Extra
 
-/** Request body for create/update (dates may be ISO strings). */
+/**
+ * Request body for create/update (dates may be ISO strings).
+ * @signature type ResourceInput<T extends ResourceTableLike> = Partial<T['$inferInsert']> // Date fields also accept string
+ */
 export type ResourceInput<T extends ResourceTableLike> = {
   [K in keyof T['$inferInsert']]?: T['$inferInsert'][K] extends Date | null | undefined
     ? T['$inferInsert'][K] | string
@@ -238,7 +287,9 @@ export type ResourceInput<T extends ResourceTableLike> = {
  * its literal `filterFields` and what `serialize()` returns (`never` without a serializer).
  */
 export interface KnitResourceTypeInfo<Filter extends string = string, Serialized = never> {
+  /** Union of the resource's `filterFields`. */
   filterFields: Filter
+  /** The return type of `serialize()`, or `never`. */
   serialized: Serialized
 }
 
@@ -259,12 +310,18 @@ type ResourceEntry<Export> = Export extends { readonly kind: 'knit-resource', re
     }
   : never
 
-/** `{ '<slug>': { table, row, input, filterFields } }` for every exported `defineResource()`. */
+/**
+ * `{ '<slug>': { table, row, input, filterFields } }` for every exported `defineResource()`.
+ * @signature type KnitResourcesOf<Modules> = { [slug: string]: { table: PgTable, row: object, input: object, filterFields: string } }
+ */
 export type KnitResourcesOf<Modules> = {
   [Export in BarrelExports<Modules> as ResourceSlugOf<Export>]: ResourceEntry<Export>
 }
 
-/** The project's public resources by slug. */
+/**
+ * The project's public resources by slug: `Knit.Resources['comments']['row']` is a comment as the API returns it.
+ * @signature type KnitResources = { [slug: string]: { table: PgTable, row: object, input: object, filterFields: string } }
+ */
 export type KnitResources = KnitResourcesOf<ProjectType<'resourceModules', Record<never, never>>>
 
 /** A registered resource slug; `string` when the project has no resources. */

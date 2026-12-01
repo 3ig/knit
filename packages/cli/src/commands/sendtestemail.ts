@@ -3,6 +3,7 @@ import { testEmail } from '@knit-framework/core/mail/templates'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { resolveProject } from '../project'
+import { knitError } from '@knit-framework/core/errors'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -19,7 +20,7 @@ export default defineCommand({
     resolveProject() // loads <app>/.env
     const to = String(args.to).split(',').map(a => a.trim()).filter(Boolean)
     const invalid = to.filter(a => !EMAIL_RE.test(a))
-    if (!to.length || invalid.length) throw new Error(`Invalid recipient: ${invalid.join(', ') || '(none)'}`)
+    if (!to.length || invalid.length) throw knitError('KNIT_E2001', `Invalid recipient: ${invalid.join(', ') || '(none)'}`)
 
     const settings = mailSettingsFrom({
       mailer: args.mailer ?? process.env.NUXT_MAIL_MAILER,

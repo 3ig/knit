@@ -1,5 +1,5 @@
 import { knitSchema } from '#knit/schema'
-import { closeDatabase, createDatabase, resolveDatabaseUrl } from '../lib/db'
+import { closeDatabase, createDatabase } from '../lib/db'
 
 let _db: Knit.Database | undefined
 
@@ -10,9 +10,12 @@ let _db: Knit.Database | undefined
  */
 export function useDB(): Knit.Database {
   if (!_db) {
-    const { knit } = useRuntimeConfig()
-    const url = resolveDatabaseUrl()
-    _db = createDatabase({ dataDir: resolveAppPath(knit.dataDir), schema: knitSchema, ...(url !== undefined ? { url } : {}) })
+    const { knit, databaseUrl, databaseDirectUrl } = useKnitConfig()
+    _db = createDatabase({
+      dataDir: resolveAppPath(knit.dataDir),
+      schema: knitSchema,
+      ...(databaseUrl ? { url: databaseUrl, postgres: { ...knit.database, directUrl: databaseDirectUrl } } : {}),
+    })
   }
   return _db
 }

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { H3Event } from 'h3'
 import { configureLogger, loggerSettingsFrom, usePrettyTransport } from '../lib/logger'
-import { errorHint } from '../lib/logger/hints'
+import { errorHelp } from '../lib/logger/hints'
+import { errorReference } from '../../shared/errors'
 import { prettyTransport } from '../lib/logger/pretty'
 
 /** Paths that would only add noise to request logs. */
@@ -13,10 +14,12 @@ const QUIET = /^\/(?:_nuxt|__nuxt|_ipx|favicon|api\/_nuxt_icon|_i18n|api\/_knit\
  * duration) plus every unhandled 5xx error with its stack.
  */
 export default defineNitroPlugin((nitroApp) => {
-  const { knit } = useRuntimeConfig()
+  const { knit } = useKnitConfig()
   usePrettyTransport(prettyTransport)
   const log = configureLogger(loggerSettingsFrom(knit.log, import.meta.dev))
-  const logRequests = knit.log.requests !== false && String(knit.log.requests) !== 'false'
+  const logRequests = knit.log.requests
+  // 0.config.ts has stopped startup for errors; what is left are variables that set nothing.
+  for (const problem of useKnitConfigResult().problems) log.withPrefix('[knit:config]').warn(problem.message)
 
   nitroApp.hooks.hook('request', (event) => {
     const requestId = getRequestHeader(event, 'x-request-id') || randomUUID().slice(0, 8)
@@ -35,9 +38,10 @@ export default defineNitroPlugin((nitroApp) => {
     event.context.requestLogged = true
     const logger = event.context.logger ?? log
     if (error && status >= 500) {
-      logger.withError(error).withMetadata({ status }).error(`${event.method} ${event.path} ${status}: ${error.message}`)
-      const hint = errorHint(error)
+      const { hint, code } = errorHelp(error)
+      logger.withError(error).withMetadata({ status, ...(code ? { code } : {}) }).error(`${event.method} ${event.path} ${status}: ${error.message}`)
       if (hint) logger.warn(`Hint: ${hint}`)
+      if (code) logger.warn(`See ${errorReference(code)}`)
       return
     }
     if (!logRequests || event.context.internalRequest || QUIET.test(event.path)) return
@@ -57,7 +61,12 @@ export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('error', (error, { event }) => {
     const status = (error as { statusCode?: number }).statusCode ?? 500
     if (event) logRequest(event, status, error)
-    else if (status >= 500) log.withError(error).error(`Unhandled error: ${error.message}`)
+    else if (status >= 500) {
+      const { hint, code } = errorHelp(error)
+      log.withError(error).error(`Unhandled error: ${error.message}`)
+      if (hint) log.warn(`Hint: ${hint}`)
+      if (code) log.warn(`See ${errorReference(code)}`)
+    }
   })
 })
 

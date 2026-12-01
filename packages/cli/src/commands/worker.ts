@@ -1,7 +1,9 @@
-import { queueStats, requeueRunningTasks, runWorker } from '@knit-framework/core/tasks'
+import { hostname } from 'node:os'
+import { queueStats, requeueInterruptedTasks, runWorker } from '@knit-framework/core/tasks'
+import { processAlive } from '../doctor-checks'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
-import { configNumber, listTasks, openTaskEnvironment } from '../platform'
+import { listTasks, openTaskEnvironment } from '../platform'
 
 export default defineCommand({
   meta: {
@@ -19,7 +21,12 @@ export default defineCommand({
     try {
       const tasks = listTasks()
       const scheduled = tasks.filter(t => t.definition.schedule)
-      const requeued = await requeueRunningTasks(env.db)
+      // Only tasks whose worker is gone: other workers and servers may be running theirs.
+      const requeued = await requeueInterruptedTasks(env.db, {
+        host: hostname(),
+        alive: processAlive,
+        staleBefore: new Date(Date.now() - env.config.knit.tasks.staleAfter * 1000),
+      })
       const stats = await queueStats(env.db)
       consola.box([
         `Knit worker · ${tasks.length} task(s): ${tasks.map(t => t.definition.name).join(', ') || '(none)'}`,
@@ -48,7 +55,7 @@ export default defineCommand({
       const result = await runWorker({
         db: env.db,
         concurrency: Number(args.concurrency) || 1,
-        pollInterval: Number(args.interval) || configNumber(env.runtimeConfig, 'knit.tasks.pollInterval', 1000),
+        pollInterval: Number(args.interval) || env.config.knit.tasks.pollInterval,
         schedule: args.schedule,
         burst: args.burst,
         signal: controller.signal,

@@ -6,6 +6,7 @@ import { loadMergedSchema } from '../database'
 import { DrizzleKitNeedsTerminalError, runDrizzleKit } from '../drizzle'
 import type { LoadedProject } from '../project'
 import { loadProject } from '../project'
+import { knitError } from '@knit-framework/core/errors'
 
 /**
  * Generates into a scratch copy of the migrations folder and returns the SQL that `makemigrations`
@@ -19,7 +20,7 @@ async function previewMigration(project: LoadedProject, name: string | undefined
   try {
     const args = ['generate', ...(name ? ['--name', name] : [])]
     const code = await runDrizzleKit(project, args, { out: scratch, fileName: 'drizzle.preview.config.ts', quiet: true })
-    if (code !== 0) throw new Error(`drizzle-kit generate exited with code ${code}`)
+    if (code !== 0) throw knitError('KNIT_E1207', `drizzle-kit generate exited with code ${code}`)
     return readdirSync(scratch)
       .filter(f => f.endsWith('.sql') && !before.has(f))
       .map(file => ({ file, sql: readFileSync(join(scratch, file), 'utf8') }))
@@ -55,7 +56,7 @@ export default defineCommand({
     await loadMergedSchema(project)
 
     if (args.check || args['dry-run']) {
-      if (args.empty) throw new Error('--empty cannot be combined with --check or --dry-run.')
+      if (args.empty) throw knitError('KNIT_E2001', '--empty cannot be combined with --check or --dry-run.')
       let pending: { file: string, sql: string }[]
       try {
         pending = await previewMigration(project, args.name)
@@ -101,7 +102,7 @@ export default defineCommand({
       const sqlFiles = (): string[] => existsSync(project.migrationsDir) ? readdirSync(project.migrationsDir).filter(f => f.endsWith('.sql')) : []
       const before = new Set(sqlFiles())
       const quietCode = await runDrizzleKit(project, kitArgs, { quiet: true })
-      if (quietCode !== 0) throw new Error(`drizzle-kit generate exited with code ${quietCode}. Run \`pnpm manage makemigrations\` without --json to see its output.`)
+      if (quietCode !== 0) throw knitError('KNIT_E1207', `drizzle-kit generate exited with code ${quietCode}. Run \`pnpm manage makemigrations\` without --json to see its output.`)
       const created = sqlFiles().filter(f => !before.has(f)).sort().at(-1)
       print(created === undefined
         ? { created: null, sql: null }
@@ -110,6 +111,6 @@ export default defineCommand({
     }
 
     const code = await runDrizzleKit(project, kitArgs)
-    if (code !== 0) throw new Error(`drizzle-kit generate exited with code ${code}`)
+    if (code !== 0) throw knitError('KNIT_E1207', `drizzle-kit generate exited with code ${code}`)
   },
 })

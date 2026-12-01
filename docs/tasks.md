@@ -58,5 +58,5 @@ checked by name; pass the task object there (`ctx.enqueue(otherTask, payload)`).
 
 ## See also
 
-- [Deployment](deployment.md)
+- [Deployment](deployment/index.md)
 - [`manage` CLI](cli.md)

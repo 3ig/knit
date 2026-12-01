@@ -13,11 +13,15 @@ import { resolveAccess } from './permissions'
 /** Request header the Nitro auth route sets to the client IP (used by rate limiting). */
 export const CLIENT_IP_HEADER = 'x-knit-client-ip'
 
+/** @internal Options for `createAuth`, filled from `runtimeConfig` by `useAuth()` and by the CLI. */
 export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
   /** Any pg-core database: PGlite or node-postgres (see `KnitDatabase`). */
   db: PgDatabase<PgQueryResultHKT, TSchema>
+  /** Secret that signs session cookies and tokens (`BETTER_AUTH_SECRET`). */
   secret: string
+  /** Public origin of the site, used in links sent by email. Default: inferred from the request. */
   baseURL?: string
+  /** Extra origins allowed to call the auth API (CSRF protection). */
   trustedOrigins?: string[]
   /** Site name used in emails. Default: `Knit`. */
   siteName?: string
@@ -31,6 +35,12 @@ export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
   log?: (level: 'debug' | 'info' | 'warn' | 'error', message: string, ...args: unknown[]) => void
 }
 
+/**
+ * @internal
+ * Builds the Better Auth instance: email and password sign-in, email verification, rate limiting,
+ * the admin plugin, and the user's effective permissions on every session as `access`. The server
+ * calls it through `useAuth()`.
+ */
 export function createAuth<TSchema extends Record<string, unknown>>(options: CreateAuthOptions<TSchema>) {
   const siteName = options.siteName || 'Knit'
 
@@ -89,7 +99,9 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
   })
 }
 
+/** The Better Auth instance Knit configures, as returned by `useAuth()` on the server. */
 export type KnitAuth = ReturnType<typeof createAuth<Record<string, unknown>>>
+/** A signed-in session: `{ user, session, access }`, where `access` holds the user's effective permissions. */
 export type AuthSession = KnitAuth['$Infer']['Session']
 
 export { ADMIN_ROLE, STAFF_ROLE, hasRole }

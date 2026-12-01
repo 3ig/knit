@@ -7,6 +7,7 @@ import { getTableName, sql } from 'drizzle-orm'
 import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core'
 import { primaryKeyOf, sortByDependencies, tablesOf } from '@knit-framework/core/models'
 import type { LoadedProject } from './project'
+import { knitError } from '@knit-framework/core/errors'
 
 export interface FixtureRecord {
   model: string
@@ -60,7 +61,7 @@ export async function selectTables(
     const table = all[selector] ?? Object.values(all).find(t => getTableName(t) === selector)
     if (!table) {
       const known = Object.values(all).map(t => getTableName(t)).join(', ')
-      throw new Error(`Unknown table or layer "${selector}". Tables: ${known}. Layers: ${project.schemas.map(s => s.layer).join(', ')}.`)
+      throw knitError('KNIT_E2005', `Unknown table or layer "${selector}". Tables: ${known}. Layers: ${project.schemas.map(s => s.layer).join(', ')}.`)
     }
     picked.add(table)
   }

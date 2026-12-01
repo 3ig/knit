@@ -12,8 +12,14 @@ export function defineSitemap(urls: SitemapSource): KnitSitemap {
  * NUXT_BETTER_AUTH_URL, then the current request.
  */
 export function getSiteUrl(event: H3Event): string {
-  const config = useRuntimeConfig()
+  const config = useKnitConfig()
   const configured = config.knit.siteUrl || config.betterAuth.url
   if (configured) return configured.replace(/\/+$/, '')
   return toOrigin(getPublicRequestURL(event).href) ?? getPublicRequestURL(event).origin
+}
+
+// Inside the server a sitemap source receives the full h3 event (e.g. for `getSiteUrl(event)`);
+// the library type stays structural so it doesn't depend on h3.
+declare module '../lib/sitemap' {
+  interface SitemapEvent extends H3Event {}
 }

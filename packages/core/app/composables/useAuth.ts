@@ -27,6 +27,20 @@ let _client: AuthClient | undefined
 /**
  * Reactive BetterAuth state + actions. SSR-safe: the session is fetched with the
  * incoming request's cookies on the server and hydrated into `useState` on the client.
+ *
+ * Returns `user`, `loggedIn`, `isSuperuser`, `isStaff`, `canAccessAdmin`, `permissions`, `can()`,
+ * the actions (`signIn`, `signUp`, `signOut`, `requestPasswordReset`, `resetPassword`,
+ * `changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`) and
+ * `client`, the full BetterAuth Vue client. `can()` is for the UI only; the server always enforces.
+ * @example
+ * ```ts
+ * const { user, loggedIn, can, signIn, signOut } = useAuth()
+ *
+ * const result = await signIn('ada@example.com', password.value, { rememberMe: true })
+ * if (result.error) toast.add({ title: result.error.message, color: 'error' })
+ *
+ * const mayPublish = computed(() => can('blog.publish_post'))
+ * ```
  */
 export function useAuth() {
   const url = useRequestURL()

@@ -6,13 +6,20 @@ import { createStorage, type Storage } from 'unstorage'
 import fsDriver from 'unstorage/drivers/fs'
 import s3Driver from 'unstorage/drivers/s3'
 import type { StoredFile } from '../../../shared/files'
+import { knitError } from '../../../shared/errors'
 
 export type { StoredFile }
 
+/** File storage settings (`NUXT_KNIT_STORAGE_*`), as `createFileStorage()` takes them. */
 export interface StorageSettings {
+  /**
+   * `fs` (a local folder) or `s3` (any S3-compatible service).
+   * @default 'fs'
+   */
   driver: 'fs' | 's3'
   /** fs directory. */
   dir: string
+  /** Connection details for the `s3` driver; all five are required with it. */
   s3: {
     endpoint: string
     region: string
@@ -22,15 +29,18 @@ export interface StorageSettings {
   }
 }
 
-
+/**
+ * Opens an unstorage instance for the given settings. Inside the server, use `useFileStorage()`,
+ * which does this once with the project's settings.
+ */
 export function createFileStorage(settings: StorageSettings): Storage {
   if (settings.driver === 's3') {
     const { endpoint, region, bucket, accessKeyId, secretAccessKey } = settings.s3
     const missing = Object.entries({ endpoint, region, bucket, accessKeyId, secretAccessKey }).filter(([, v]) => !v).map(([k]) => k)
-    if (missing.length) throw new Error(`S3 storage is missing: ${missing.join(', ')} (NUXT_KNIT_STORAGE_S3_*).`)
+    if (missing.length) throw knitError('KNIT_E1002', `S3 storage is missing: ${missing.join(', ')} (NUXT_KNIT_STORAGE_S3_*).`)
     return createStorage({ driver: s3Driver({ endpoint, region, bucket, accessKeyId, secretAccessKey }) })
   }
-  if (!settings.dir) throw new Error('The fs storage driver needs a directory (NUXT_KNIT_STORAGE_DIR).')
+  if (!settings.dir) throw knitError('KNIT_E1002', 'The fs storage driver needs a directory (NUXT_KNIT_STORAGE_DIR).')
   return createStorage({ driver: fsDriver({ base: settings.dir }) })
 }
 
@@ -64,7 +74,18 @@ interface FileMeta extends StoredFile {
   uploadedBy: string | null
 }
 
-/** Stores the bytes plus a metadata sidecar; returns what a `fileColumn` should hold. */
+/**
+ * Stores the bytes plus a metadata sidecar; returns what a `fileColumn` should hold. The key is
+ * `<year>/<month>/<uuid>/<safe name>`, so names never collide.
+ * @example
+ * const file = await saveFile(useFileStorage(), {
+ *   data: new Uint8Array(await blob.arrayBuffer()),
+ *   name: 'report.pdf',
+ *   type: 'application/pdf',
+ *   uploadedBy: session.user.id,
+ * })
+ * await useModel(doc).update(id, { attachment: file })
+ */
 export async function saveFile(
   storage: Storage,
   input: { data: Uint8Array, name: string, type: string, uploadedBy?: string | null },
@@ -83,6 +104,7 @@ export async function saveFile(
   return file
 }
 
+/** Reads a stored file's metadata (no bytes), or `null` if it doesn't exist. */
 export async function readFileMeta(storage: Storage, key: string): Promise<StoredFile | null> {
   const raw = await storage.getItem(`${META_PREFIX}/${key}.json`)
   if (!raw) return null
@@ -100,6 +122,7 @@ export async function readFile(storage: Storage, key: string): Promise<{ file: S
   return { file, data }
 }
 
+/** Deletes a stored file and its metadata. Missing files are ignored. */
 export async function deleteFile(storage: Storage, key: string): Promise<void> {
   await storage.removeItem(key)
   await storage.removeItem(`${META_PREFIX}/${key}.json`)

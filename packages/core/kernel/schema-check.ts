@@ -6,6 +6,7 @@
 import { getTableName, is } from 'drizzle-orm'
 import { PgTable } from 'drizzle-orm/pg-core'
 import { setAppLabels } from '../shared/auth'
+import { errorDocsUrl, knitError, type KnitErrorCode } from '../shared/errors'
 
 export interface LayerSchemaModule {
   /** Layer name, for messages. */
@@ -16,9 +17,20 @@ export interface LayerSchemaModule {
   module: Record<string, unknown>
 }
 
+/** One problem in the merged schema. */
+export interface LayerSchemaIssue {
+  code: KnitErrorCode
+  message: string
+}
+
 /** Every problem in the merged schema, as human-readable lines (empty when it is fine). */
 export function layerSchemaProblems(layers: readonly LayerSchemaModule[]): string[] {
-  const problems: string[] = []
+  return layerSchemaIssues(layers).map(issue => issue.message)
+}
+
+/** Every problem in the merged schema, with the code of the page that explains it. */
+export function layerSchemaIssues(layers: readonly LayerSchemaModule[]): LayerSchemaIssue[] {
+  const problems: LayerSchemaIssue[] = []
   // Who exports each value: re-exporting another layer's table (same object) is fine.
   const exporters = new Map<unknown, LayerSchemaModule[]>()
   const byName = new Map<string, { layer: string, value: unknown }>()
@@ -33,7 +45,7 @@ export function layerSchemaProblems(layers: readonly LayerSchemaModule[]): strin
 
       const seen = byName.get(name)
       if (seen && seen.value !== value && seen.layer !== entry.layer) {
-        problems.push(`"${name}" is exported by both layer "${seen.layer}" and layer "${entry.layer}": rename one of them.`)
+        problems.push({ code: 'KNIT_E1103', message: `"${name}" is exported by both layer "${seen.layer}" and layer "${entry.layer}": rename one of them.` })
       }
       else if (!seen) {
         byName.set(name, { layer: entry.layer, value })
@@ -43,7 +55,7 @@ export function layerSchemaProblems(layers: readonly LayerSchemaModule[]): strin
       const sqlName = getTableName(value)
       const other = bySqlName.get(sqlName)
       if (other && other.table !== value) {
-        problems.push(`Table "${sqlName}" is defined twice (layers "${other.layer}" and "${entry.layer}").`)
+        problems.push({ code: 'KNIT_E1104', message: `Table "${sqlName}" is defined twice (layers "${other.layer}" and "${entry.layer}").` })
       }
       else if (!other) {
         bySqlName.set(sqlName, { layer: entry.layer, table: value })
@@ -57,10 +69,11 @@ export function layerSchemaProblems(layers: readonly LayerSchemaModule[]): strin
     const labels = owners.flatMap(o => o.apps)
     if (labels.some(l => sqlName.startsWith(`${l}_`) && sqlName.length > l.length + 1)) continue
     const expected = labels.map(l => `"${l}_<model>"`).join(' or ')
-    problems.push(
-      `Table "${sqlName}" (layer "${layer}") must be named ${expected}: Knit derives the app of its permissions `
-      + `and admin group from that prefix. Rename the table, or set \`knit: { app: '<prefix>' }\` in the layer's nuxt.config.ts.`,
-    )
+    problems.push({
+      code: 'KNIT_E1105',
+      message: `Table "${sqlName}" (layer "${layer}") must be named ${expected}: Knit derives the app of its permissions `
+        + `and admin group from that prefix. Rename the table, or set \`knit: { app: '<prefix>' }\` in the layer's nuxt.config.ts.`,
+    })
   }
   return problems
 }
@@ -70,9 +83,10 @@ export function layerSchemaProblems(layers: readonly LayerSchemaModule[]): strin
  * (typed as passed, so `Knit.Schema` stays precise).
  */
 export function checkLayerSchemas<T>(layers: readonly LayerSchemaModule[], schema: T): T {
-  const problems = layerSchemaProblems(layers)
-  if (problems.length) {
-    throw new Error(`[knit] The project schema has ${problems.length} problem(s):\n${problems.map(p => `  - ${p}`).join('\n')}`)
+  const problems = layerSchemaIssues(layers)
+  if (problems[0]) {
+    const lines = problems.map(p => `  - ${p.message} (${p.code}: ${errorDocsUrl(p.code)})`)
+    throw knitError(problems[0].code, `[knit] The project schema has ${problems.length} problem(s):\n${lines.join('\n')}`)
   }
   setAppLabels(layers.flatMap(l => l.apps))
   return schema

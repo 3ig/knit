@@ -29,29 +29,44 @@ export type WhereInput<T extends PgTable> =
 /** `'title'` ascending, `'-createdAt'` descending, or any SQL order expression. */
 export type OrderInput<T extends PgTable> = FieldKey<T> | `-${FieldKey<T>}` | SQL
 
+/** Query options for `find`, `filter`, `first` and `paginate`. */
 export interface FindOptions<T extends PgTable> {
+  /** Rows to match. Omitted: every row. */
   where?: WhereInput<T>
-  /** Defaults to the model's `ordering` meta. */
+  /** Sort order, one entry or several. Defaults to the model's `ordering` meta. */
   orderBy?: OrderInput<T> | readonly OrderInput<T>[]
+  /** Most rows to return. Omitted: no limit. */
   limit?: number
+  /** Rows to skip before the first one returned. */
   offset?: number
 }
 
+/** Page selection for `paginate`. */
 export interface PaginateOptions {
-  /** 1-based page number. Default 1. */
+  /**
+   * 1-based page number. Values below 1 become 1.
+   * @default 1
+   */
   page?: number
   /** Items per page (1–1000). Default: the model's `perPage` meta, else 25. */
   perPage?: number
 }
 
+/** One page of results, returned by `paginate`. */
 export interface Page<TItem> {
+  /** The rows on this page. */
   items: TItem[]
+  /** Rows matching the query, across every page. */
   total: number
+  /** This page's number (1-based). */
   page: number
+  /** Page size used. */
   perPage: number
+  /** Number of pages (at least 1, even with no rows). */
   pages: number
 }
 
+/** Options for `create`, `update` and their `FromInput` variants. */
 export interface WriteOptions {
   /**
    * Only these fields may be written; any other key in the payload is dropped before
@@ -71,13 +86,20 @@ export type FieldValidator<T extends PgTable, K extends FieldKey<T>> = (
   row: Partial<Row<T>>,
 ) => MaybePromise<string | undefined | void>
 
+/** The second argument of a model's `clean()` hook. */
 export interface CleanContext<T extends PgTable> {
+  /** `true` on create, `false` on update. */
   created: boolean
   /** The stored row, on update. */
   existing?: Row<T>
+  /** The transaction the write runs in. Use it for any query `clean()` makes. */
   db: ModelDatabase
 }
 
+/**
+ * Model options for one table, passed to `defineModelMeta`: names, default ordering and page
+ * size, field validators and a model-wide `clean()` hook.
+ */
 export interface ModelMeta<T extends PgTable> {
   /** Human-readable singular name. Default: the table name without its app prefix (`blog_post` -> `post`). */
   verboseName?: string
@@ -97,42 +119,62 @@ export interface ModelMeta<T extends PgTable> {
   clean?: (row: Partial<Row<T>>, context: CleanContext<T>) => MaybePromise<Partial<NewRow<T>> | undefined | void>
 }
 
+/** A table's `ModelMeta` with the names filled in from their defaults; see `getModelMeta`. */
 export interface ResolvedModelMeta<T extends PgTable> extends ModelMeta<T> {
   verboseName: string
   verboseNamePlural: string
 }
 
+/** What a `preSave` receiver gets. */
 export interface PreSaveArgs<T extends PgTable> {
+  /** The table being written. */
   table: T
   /** The values about to be written. Handlers may modify them. */
   instance: Partial<Row<T>>
+  /** `true` on create, `false` on update. */
   created: boolean
   /** The stored row, on update. */
   existing?: Row<T>
+  /** The transaction the write runs in. Use it for any query the receiver makes. */
   db: ModelDatabase
 }
 
+/** What a `postSave` receiver gets. */
 export interface PostSaveArgs<T extends PgTable> {
+  /** The table that was written. */
   table: T
   /** The row as stored (returned by the database). */
   instance: Row<T>
+  /** `true` on create, `false` on update. */
   created: boolean
+  /** The transaction the write runs in, still open. Use it for any query the receiver makes. */
   db: ModelDatabase
 }
 
+/** What a `preDelete` or `postDelete` receiver gets. */
 export interface DeleteArgs<T extends PgTable> {
+  /** The table the row belongs to. */
   table: T
+  /** The row being deleted, as it was stored. */
   instance: Row<T>
+  /** The transaction the delete runs in. Use it for any query the receiver makes. */
   db: ModelDatabase
 }
 
+/** The argument type of each signal's receivers, by signal name. */
 export interface SignalArgsMap<T extends PgTable> {
+  /** Arguments of `preSave` receivers. */
   preSave: PreSaveArgs<T>
+  /** Arguments of `postSave` receivers. */
   postSave: PostSaveArgs<T>
+  /** Arguments of `preDelete` receivers. */
   preDelete: DeleteArgs<T>
+  /** Arguments of `postDelete` receivers. */
   postDelete: DeleteArgs<T>
 }
 
+/** A model signal name: `preSave`, `postSave`, `preDelete` or `postDelete`. */
 export type SignalName = keyof SignalArgsMap<PgTable>
 
+/** A signal receiver for table `T` and signal `N`. It may be async; throwing rolls the write back. */
 export type SignalHandler<T extends PgTable, N extends SignalName> = (args: SignalArgsMap<T>[N]) => MaybePromise<void>

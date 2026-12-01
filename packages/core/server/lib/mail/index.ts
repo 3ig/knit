@@ -7,11 +7,16 @@
  * - `memory`: appends to an in-process `outbox` array, for tests and scripts
  */
 import type { Transporter } from 'nodemailer'
+import { knitError } from '../../../shared/errors'
 
+/** An email address, optionally with a display name: `ada@example.com` or `Ada <ada@example.com>`. */
 export type MailAddress = string
 
+/** What `sendMail()` takes. At least one of `to`, `cc` and `bcc` must name a recipient. */
 export interface MailMessage {
+  /** One or more recipients. */
   to: MailAddress | MailAddress[]
+  /** Subject line. */
   subject: string
   /** Plain-text body (always sent, so every client can read the message). */
   text: string
@@ -19,36 +24,58 @@ export interface MailMessage {
   html?: string | undefined
   /** Defaults to the configured `defaultFrom`. */
   from?: MailAddress
+  /** Carbon-copy recipients. */
   cc?: MailAddress | MailAddress[]
+  /** Blind carbon-copy recipients. */
   bcc?: MailAddress | MailAddress[]
+  /** The `Reply-To` address. */
   replyTo?: MailAddress
+  /** Extra headers, e.g. `{ 'List-Unsubscribe': '<https://example.com/unsubscribe>' }`. */
   headers?: Record<string, string>
 }
 
 /** A message after defaults are applied, as handed to a backend and stored in the outbox. */
 export interface SentMail {
+  /** The `Message-ID` header; the SMTP server's id when it returns one. */
   messageId: string
+  /** Name of the mailer that sent it. */
   mailer: string
+  /** Sender (the message's `from`, or the configured `defaultFrom`). */
   from: MailAddress
+  /** Recipients, trimmed, empty entries removed. */
   to: MailAddress[]
+  /** Carbon-copy recipients. */
   cc: MailAddress[]
+  /** Blind carbon-copy recipients. */
   bcc: MailAddress[]
+  /** The `Reply-To` address. */
   replyTo?: MailAddress | undefined
+  /** Subject line. */
   subject: string
+  /** Plain-text body. */
   text: string
+  /** HTML alternative, if any. */
   html?: string | undefined
+  /** Extra headers. */
   headers: Record<string, string>
+  /** When it was sent. */
   date: Date
 }
 
+/**
+ * One named mailer: `console` prints, `memory` appends to the outbox, `smtp` sends through a
+ * connection URL, and `custom` hands each message to your `send` function (an HTTP email API, say).
+ */
 export type MailerConfig =
   | { backend: 'console' }
   | { backend: 'memory' }
   | { backend: 'smtp', url: string }
   | { backend: 'custom', send: (message: SentMail) => Promise<void> }
 
+/** The mailer backends: `console`, `memory`, `smtp` or `custom`. */
 export type MailBackend = MailerConfig['backend']
 
+/** What `configureMail()` takes and `getMailSettings()` returns. */
 export interface MailSettings {
   /** Sender used when a message has no `from`. */
   defaultFrom: MailAddress
@@ -56,8 +83,12 @@ export interface MailSettings {
   mailers: Record<string, MailerConfig> & { default: MailerConfig }
 }
 
+/** The second argument of `sendMail()`. */
 export interface SendMailOptions {
-  /** Name of the mailer to use. Default: `default`. */
+  /**
+   * Name of the mailer to use.
+   * @default 'default'
+   */
   using?: string | undefined
 }
 
@@ -67,6 +98,7 @@ interface MailState {
   transports: Map<string, Promise<Transporter>>
 }
 
+/** The sender used when neither the message nor the settings name one. */
 export const DEFAULT_FROM = 'Knit <webmaster@localhost>'
 
 const STATE_KEY = Symbol.for('knit.mail.state')
@@ -91,6 +123,7 @@ export function configureMail(settings: MailSettings): void {
   s.transports.clear()
 }
 
+/** The mail settings in effect in this process. */
 export function getMailSettings(): MailSettings {
   return state().settings
 }
@@ -100,15 +133,18 @@ export function getOutbox(): readonly SentMail[] {
   return state().outbox
 }
 
+/** Empties the outbox of `memory` mailers (between tests, say). */
 export function clearOutbox(): void {
   state().outbox.length = 0
 }
 
+/** Flat mail config, as in `runtimeConfig.mail` or the `NUXT_MAIL_*` variables; see `mailSettingsFrom()`. */
 export interface MailEnvConfig {
   /** `console` | `smtp` | `memory`. Empty: `smtp` when `url` is set, otherwise `console`. */
   mailer?: string
   /** SMTP connection URL, e.g. `smtp://user:pass@smtp.example.com:587` or `smtps://…:465`. */
   url?: string
+  /** Default sender. Empty: `DEFAULT_FROM`. */
   from?: string
 }
 
@@ -119,7 +155,7 @@ export function mailSettingsFrom(config: MailEnvConfig): MailSettings {
   let mailer: MailerConfig
   switch (requested) {
     case 'smtp':
-      if (!url) throw new Error('[knit:mail] The smtp mailer needs NUXT_MAIL_URL (e.g. smtp://user:pass@host:587).')
+      if (!url) throw knitError('KNIT_E1002', '[knit:mail] The smtp mailer needs NUXT_MAIL_URL (e.g. smtp://user:pass@host:587).')
       mailer = { backend: 'smtp', url }
       break
     case 'memory':
@@ -129,7 +165,7 @@ export function mailSettingsFrom(config: MailEnvConfig): MailSettings {
       mailer = { backend: 'console' }
       break
     default:
-      throw new Error(`[knit:mail] Unknown mailer "${String(requested)}". Use console, smtp or memory.`)
+      throw knitError('KNIT_E1001', `[knit:mail] Unknown mailer "${String(requested)}". Use console, smtp or memory.`)
   }
   return { defaultFrom: config.from?.trim() || DEFAULT_FROM, mailers: { default: mailer } }
 }
@@ -181,14 +217,22 @@ async function smtpTransport(name: string, url: string): Promise<Transporter> {
 }
 
 /**
- * Sends one email through a configured mailer.
- * @example await sendMail({ to: 'ada@example.com', subject: 'Hi', text: 'Hello!' })
+ * Sends one email through a configured mailer and resolves with the message as sent.
+ * Throws `KNIT_E1801` for an unknown mailer and `KNIT_E1802` when there is no recipient.
+ * @example
+ * await sendMail({
+ *   to: user.email,
+ *   subject: 'Your export is ready',
+ *   text: `Download it here: ${url}`,
+ *   html: `<p><a href="${escapeMailHtml(url)}">Download your export</a></p>`,
+ * })
+ * await sendMail({ to: 'ops@example.com', subject: 'Nightly report', text: report }, { using: 'bulk' })
  */
 export async function sendMail(message: MailMessage, options: SendMailOptions = {}): Promise<SentMail> {
   const { settings, outbox } = state()
   const name = options.using ?? 'default'
   const config = settings.mailers[name]
-  if (!config) throw new Error(`[knit:mail] No mailer named "${name}" is configured.`)
+  if (!config) throw knitError('KNIT_E1801', `[knit:mail] No mailer named "${name}" is configured.`)
 
   const mail: SentMail = {
     messageId: messageId(),
@@ -205,7 +249,7 @@ export async function sendMail(message: MailMessage, options: SendMailOptions = 
     date: new Date(),
   }
   if (!mail.to.length && !mail.cc.length && !mail.bcc.length) {
-    throw new Error('[knit:mail] A message needs at least one recipient.')
+    throw knitError('KNIT_E1802', '[knit:mail] A message needs at least one recipient.')
   }
 
   switch (config.backend) {
@@ -240,20 +284,31 @@ export async function sendMail(message: MailMessage, options: SendMailOptions = 
   return mail
 }
 
+/** A template's output for one set of props. */
 export interface RenderedMail {
+  /** Subject line. */
   subject: string
+  /** Plain-text body. */
   text: string
+  /** HTML alternative, when the template has one. */
   html?: string | undefined
 }
 
+/** What `defineMailTemplate()` takes: render functions of the props `P`. */
 export interface MailTemplateDefinition<P> {
+  /** Subject line, fixed or built from the props. */
   subject: string | ((props: P) => string)
+  /** Builds the plain-text body. */
   text: (props: P) => string
+  /** Builds the HTML alternative. Escape interpolated values with `escapeMailHtml()`. */
   html?: (props: P) => string
 }
 
+/** A template made by `defineMailTemplate()`. */
 export interface MailTemplate<P> {
+  /** Renders the subject and bodies without sending (previews, tests). */
   render: (props: P) => RenderedMail
+  /** Renders and sends to `to`; `overrides` sets other message fields and the mailer (`using`). */
   send: (
     to: MailAddress | MailAddress[],
     props: P,

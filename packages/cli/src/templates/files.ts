@@ -3,6 +3,7 @@
  * in an existing app). Each function returns the file's source; paths are in `GENERATED_PATHS`.
  */
 import { displayColumnOf, primaryKeyOf, type ModelColumn, type ModelInfo } from './model'
+import { knitError } from '@knit-framework/core/errors'
 
 export interface AppNames {
   /** kebab-case directory / layer name, e.g. `shop-orders` */
@@ -36,7 +37,7 @@ export function namesOf(input: string): AppNames | undefined {
 
 function requireNames(input: string): AppNames {
   const names = namesOf(input)
-  if (!names) throw new Error(`Invalid name "${input}".`)
+  if (!names) throw knitError('KNIT_E2001', `Invalid name "${input}".`)
   return names
 }
 

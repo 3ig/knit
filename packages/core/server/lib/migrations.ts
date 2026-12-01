@@ -13,24 +13,32 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sql, type SQL } from 'drizzle-orm'
+import pg from 'pg'
 import { drizzle as drizzleNodePg } from 'drizzle-orm/node-postgres'
 import type { KnitDatabase } from './db'
+import { knitError } from '../../shared/errors'
 
+/** @internal Name of the migrations bookkeeping table (drizzle-kit's). */
 export const MIGRATIONS_TABLE = '__drizzle_migrations'
+/** @internal Postgres schema that holds the bookkeeping table. */
 export const MIGRATIONS_SCHEMA = 'drizzle'
 /** `pg_advisory_lock(KEY_CLASS, KEY_ID)`: "KNIT" / 1. Held while migrations are applied on Postgres. */
 const LOCK_CLASS = 0x4B4E4954
 const LOCK_ID = 1
 
+/** One migration and whether it has been applied, as listed by `migrationStatus`. */
 export interface MigrationEntry {
   /** File name without extension, e.g. `0000_initial`. */
   name: string
   /** Generation timestamp (ms), as recorded in the journal. */
   when: number
+  /** `true` when the database already has it. */
   applied: boolean
 }
 
+/** drizzle-kit's `meta/_journal.json`: the ordered list of migrations. */
 export interface MigrationJournal {
+  /** One entry per migration; `tag` is the SQL file name without `.sql`. */
   entries: { idx: number, when: number, tag: string, breakpoints?: boolean }[]
 }
 
@@ -78,7 +86,7 @@ export function readMigrationSql(migrationsDir: string, name: string): { name: s
     ?? entries.find(e => e.tag.startsWith(`${name}_`) || e.tag.split('_')[0] === name)
   if (!entry) {
     const known = entries.map(e => e.tag).join(', ') || 'none'
-    throw new Error(`Unknown migration "${name}". Known migrations: ${known}.`)
+    throw knitError('KNIT_E1203', `Unknown migration "${name}". Known migrations: ${known}.`)
   }
   const sqlText = readFileSync(join(migrationsDir, `${entry.tag}.sql`), 'utf8')
   const statements = sqlText.split('--> statement-breakpoint').map(s => s.trim()).filter(Boolean)
@@ -127,7 +135,7 @@ async function migrateWith(db: Executor, source: MigrationSource, journal: Migra
       return { entry, text: await source.read(entry.tag) }
     }
     catch (error) {
-      throw new Error(`Migration ${entry.tag}.sql is missing from ${source.label}.`, { cause: error })
+      throw knitError('KNIT_E1202', `Migration ${entry.tag}.sql is missing from ${source.label}.`, { cause: error })
     }
   }))
   await db.transaction(async (tx) => {
@@ -146,6 +154,13 @@ async function migrateWith(db: Executor, source: MigrationSource, journal: Migra
  * Applies pending migrations; returns the names that were applied. On Postgres it holds an
  * advisory lock for the duration, and re-reads the applied state once the lock is held, so
  * concurrent callers wait for each other instead of applying the same migration twice.
+ *
+ * @param migrations - A migrations folder (the one `makemigrations` writes), or a `MigrationSource`.
+ * @example
+ * ```ts
+ * const applied = await applyMigrations(db, 'server/database/migrations')
+ * console.log(applied.length ? `Applied ${applied.join(', ')}` : 'No migrations to apply.')
+ * ```
  */
 export async function applyMigrations<T extends Record<string, unknown>>(
   db: KnitDatabase<T>,
@@ -160,8 +175,11 @@ export async function applyMigrations<T extends Record<string, unknown>>(
 
   if (db.$backend === 'pglite') return migrateWith(db as unknown as Executor, source, journal)
 
-  // An advisory lock belongs to one connection: check one out of the pool for the whole run.
-  const client = await db.$client.connect()
+  // An advisory lock belongs to one session, so it gets a connection of its own, opened on the
+  // direct URL (DATABASE_DIRECT_URL): through a transaction pooler, the lock and the unlock could
+  // land on different server sessions and the lock would never be released.
+  const client = new pg.Client(db.$direct)
+  await client.connect()
   try {
     await client.query('select pg_advisory_lock($1, $2)', [LOCK_CLASS, LOCK_ID])
     try {
@@ -172,6 +190,6 @@ export async function applyMigrations<T extends Record<string, unknown>>(
     }
   }
   finally {
-    client.release()
+    await client.end()
   }
 }

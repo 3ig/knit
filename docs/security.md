@@ -12,5 +12,5 @@ Knit sets security headers, protects against CSRF and clickjacking, and sends a 
 
 ## See also
 
-- [Deployment](deployment.md)
+- [Deployment](deployment/index.md)
 - [Configuration](configuration.md)

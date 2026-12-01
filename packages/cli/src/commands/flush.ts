@@ -7,6 +7,7 @@ import { NO_INPUT_ARGS, requireTerminal, wantsInput } from '../auth'
 import { closeProjectDatabase, describeProjectDatabase, openProjectDatabase } from '../database'
 import { qualifiedName } from '../fixtures'
 import { loadProject } from '../project'
+import { knitError } from '@knit-framework/core/errors'
 
 export default defineCommand({
   meta: {
@@ -21,7 +22,7 @@ export default defineCommand({
   async run({ args }) {
     const interactive = wantsInput(args)
     if (interactive) {
-      if (args.json) throw new Error('--json prints only JSON, so it cannot ask for confirmation. Add --no-input (or --yes).')
+      if (args.json) throw knitError('KNIT_E2002', '--json prints only JSON, so it cannot ask for confirmation. Add --no-input (or --yes).')
       requireTerminal('flush', 'Pass --no-input (or --yes) to delete all data without confirmation.')
     }
     const project = await loadProject()

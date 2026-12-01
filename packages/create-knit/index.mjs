@@ -17,6 +17,9 @@ const versions = JSON.parse(readFileSync(join(template, 'versions.json'), 'utf8'
 const color = (code, text) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[${code}m${text}\x1b[0m` : text)
 const bold = text => color('1', text)
 const dim = text => color('2', text)
+// A coded error (KNIT_E2101…); this script runs before @knit-framework/core is installed.
+const fail = (code, message) => Object.assign(new Error(message), { code })
+const errorDocs = code => `https://3ig.github.io/knit/docs/errors/${code}`
 
 function usage() {
   return `Usage: pnpm create knit [dir] [--examples | --no-examples] [--no-install] [--no-git]
@@ -40,9 +43,9 @@ function parseArgs(argv) {
       console.log(usage())
       process.exit(0)
     }
-    else if (arg.startsWith('-')) throw new Error(`Unknown option ${arg}\n\n${usage()}`)
+    else if (arg.startsWith('-')) throw fail('KNIT_E2101', `Unknown option ${arg}\n\n${usage()}`)
     else if (!opts.dir) opts.dir = arg
-    else throw new Error(`Unexpected argument ${arg}\n\n${usage()}`)
+    else throw fail('KNIT_E2101', `Unexpected argument ${arg}\n\n${usage()}`)
   }
   return opts
 }
@@ -60,6 +63,7 @@ function localPackages() {
   const files = readdirSync(dir)
   const find = prefix => {
     const file = files.find(f => f.startsWith(prefix) && f.endsWith('.tgz'))
+    // internal: KNIT_CREATE_TARBALLS is only set by Knit's own tests
     if (!file) throw new Error(`KNIT_CREATE_TARBALLS: no ${prefix}*.tgz in ${dir}`)
     return `file:${resolve(dir, file)}`
   }
@@ -240,7 +244,7 @@ async function main() {
   try {
     const dir = opts.dir ?? await ask(rl, 'Project folder?', 'my-knit-app')
     const target = resolve(dir)
-    if (existsSync(target) && readdirSync(target).length) throw new Error(`${dir} already exists and is not empty.`)
+    if (existsSync(target) && readdirSync(target).length) throw fail('KNIT_E2102', `${dir} already exists and is not empty.`)
     const examples = opts.examples ?? (rl ? !/^n/i.test(await ask(rl, 'Include the example apps (blog, dashboard)?', 'Y/n')) : true)
     rl?.close()
 
@@ -257,8 +261,8 @@ async function main() {
         if (opts.git) initGit(target)
         return
       }
-      if (!run('pnpm', ['install'], target)) throw new Error('pnpm install failed (see above).')
-      if (!run('pnpm', ['manage', 'makemigrations', '--name', 'initial'], target)) throw new Error('Creating the initial migration failed (see above).')
+      if (!run('pnpm', ['install'], target)) throw fail('KNIT_E2010', 'pnpm install failed (see above).')
+      if (!run('pnpm', ['manage', 'makemigrations', '--name', 'initial'], target)) throw fail('KNIT_E2103', 'Creating the initial migration failed (see above).')
     }
 
     // Last, so the first commit holds the lockfile and the initial migration too.
@@ -277,5 +281,7 @@ async function main() {
 
 main().catch((error) => {
   console.error(`\n${color('31', 'Error:')} ${error instanceof Error ? error.message : String(error)}`)
+  const code = error?.code
+  if (typeof code === 'string' && /^KNIT_E\d{4}$/.test(code)) console.error(dim(`See ${code} · ${errorDocs(code)}`))
   process.exit(1)
 })

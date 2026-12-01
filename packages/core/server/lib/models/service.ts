@@ -31,36 +31,91 @@ import type {
   WriteOptions,
 } from './types'
 import { parseWrite, runFieldValidators } from './validation'
+import { knitError } from '../../../shared/errors'
 
+/** Options for `useModel`. */
 export interface UseModelOptions {
   /** Database or transaction to use. Default: the bound database (`useDB()` on the server). */
   db?: ModelDatabase
 }
 
+/**
+ * Reads and writes one table, returned by `useModel`. Every write is validated (the table's
+ * drizzle-zod schema, then the model's field validators and `clean()`), fires the model signals
+ * and runs in a transaction.
+ */
 export interface ModelService<T extends PgTable> {
+  /** The Drizzle table this service works on. */
   readonly table: T
+  /** The table's model options, with defaults filled in. */
   readonly meta: ResolvedModelMeta<T>
   /** JS key of the primary key column. */
   readonly pk: string
+  /** The database or transaction queries run on. */
   readonly db: ModelDatabase
 
-  /** One row by primary key or filter. Throws `DoesNotExistError` / `MultipleObjectsReturnedError`. */
+  /**
+   * One row by primary key or filter. Throws `DoesNotExistError` / `MultipleObjectsReturnedError`.
+   *
+   * @example
+   * ```ts
+   * const post = await useModel(tables.post).get(id)
+   * const bySlug = await useModel(tables.post).get({ slug: 'hello-world' })
+   * ```
+   */
   get(target: PrimaryKeyValue | WhereInput<T>): Promise<Row<T>>
   /** The first matching row, or `undefined`. */
   first(query?: FindOptions<T>): Promise<Row<T> | undefined>
-  /** Matching rows. */
+  /**
+   * Matching rows, in the given order (default: the `ordering` meta).
+   *
+   * @example
+   * ```ts
+   * const posts = useModel(tables.post)
+   * const latest = await posts.find({ where: { published: true }, orderBy: '-createdAt', limit: 10 })
+   * const drafts = await posts.find({ where: t => isNull(t.publishedAt) })
+   * ```
+   */
   find(query?: FindOptions<T>): Promise<Row<T>[]>
   /** Alias of `find`. */
   filter(query?: FindOptions<T>): Promise<Row<T>[]>
+  /** Number of matching rows (every row without a filter). */
   count(where?: WhereInput<T>): Promise<number>
+  /** True if at least one row matches. */
   exists(where?: WhereInput<T>): Promise<boolean>
+  /**
+   * One page of matching rows plus the total count. `perPage` is clamped to 1–1000 and defaults
+   * to the `perPage` meta, else 25.
+   *
+   * @example
+   * ```ts
+   * const { items, total, pages } = await useModel(tables.post).paginate({ where: { published: true } }, { page: 2 })
+   * ```
+   */
   paginate(query: FindOptions<T> | undefined, options?: PaginateOptions): Promise<Page<Row<T>>>
 
-  /** Validates and inserts a row. Throws `ValidationError` with field-level issues. */
+  /**
+   * Validates and inserts a row, firing `preSave` / `postSave`. Throws `ValidationError` with
+   * field-level issues (unique, foreign-key and not-null violations included).
+   *
+   * @example
+   * ```ts
+   * const post = await useModel(tables.post).create({ title: 'Hello', slug: 'hello' })
+   * ```
+   */
   create(data: NewRow<T>, options?: WriteOptions): Promise<Row<T>>
   /** Like `create`, for untrusted payloads (request bodies, fixtures): strings are coerced. */
   createFromInput(input: unknown, options?: WriteOptions): Promise<Row<T>>
-  /** Validates and updates the given fields of one row. Throws `DoesNotExistError` / `ValidationError`. */
+  /**
+   * Validates and updates the given fields of one row, locking it for the transaction. Field
+   * validators run for the changed fields; `clean()` sees the stored row merged with the changes.
+   * Throws `DoesNotExistError` / `ValidationError`.
+   *
+   * @example
+   * ```ts
+   * const post = await useModel(tables.post).update(id, { published: true })
+   * ```
+   */
   update(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions): Promise<Row<T>>
   /** Like `update`, for untrusted payloads. An empty payload is a `ValidationError`. */
   updateFromInput(id: PrimaryKeyValue, input: unknown, options?: WriteOptions): Promise<Row<T>>
@@ -84,7 +139,7 @@ function sameValue(a: unknown, b: unknown): boolean {
   return Object.is(a, b)
 }
 
-/** Translates a `WhereInput` into SQL. */
+/** @internal Translates a `WhereInput` into SQL. */
 export function buildWhere<T extends PgTable>(table: T, where: WhereInput<T> | undefined): SQL | undefined {
   if (where === undefined) return undefined
   if (is(where, SQL)) return where
@@ -94,7 +149,7 @@ export function buildWhere<T extends PgTable>(table: T, where: WhereInput<T> | u
   for (const [key, value] of Object.entries(where as AnyRow)) {
     if (value === undefined) continue
     const column = columns[key]
-    if (!column) throw new Error(`[knit:models] Unknown field "${key}" in filter for ${getModelMeta(table).verboseName}. Fields: ${Object.keys(columns).join(', ')}.`)
+    if (!column) throw knitError('KNIT_E1303', `[knit:models] Unknown field "${key}" in filter for ${getModelMeta(table).verboseName}. Fields: ${Object.keys(columns).join(', ')}.`)
     if (value === null) parts.push(isNull(column))
     else if (Array.isArray(value)) parts.push(value.length ? inArray(column, value) : sql`false`)
     else parts.push(eq(column, value))
@@ -116,12 +171,25 @@ function buildOrderBy<T extends PgTable>(
     const descending = item.startsWith('-')
     const key = descending ? item.slice(1) : item
     const column = columns[key]
-    if (!column) throw new Error(`[knit:models] Unknown field "${key}" in ordering for ${getModelMeta(table).verboseName}. Fields: ${Object.keys(columns).join(', ')} (prefix with - for descending).`)
+    if (!column) throw knitError('KNIT_E1303', `[knit:models] Unknown field "${key}" in ordering for ${getModelMeta(table).verboseName}. Fields: ${Object.keys(columns).join(', ')} (prefix with - for descending).`)
     return descending ? desc(column) : asc(column)
   })
 }
 
-/** Returns the model service for `table`. */
+/**
+ * Returns the model service for `table`: validated writes, signals and query helpers. Uses the
+ * bound database (`useDB()` on the server, the CLI's database in `manage`) unless `options.db`
+ * is given, e.g. a transaction.
+ *
+ * @signature useModel(table, options?: { db?: ModelDatabase }): ModelService<typeof table>
+ * @example
+ * ```ts
+ * const posts = useModel(tables.post)
+ * const post = await posts.create({ title: 'Hello', slug: 'hello' })
+ * await posts.update(post.id, { published: true })
+ * const page = await posts.paginate({ where: { published: true } }, { page: 1, perPage: 20 })
+ * ```
+ */
 export function useModel<T extends PgTable>(table: T, options: UseModelOptions = {}): ModelService<T> {
   const db = options.db ?? resolveModelDatabase()
   const meta = getModelMeta(table)

@@ -3,6 +3,7 @@ import * as p from '@clack/prompts'
 import { createAuth } from '@knit-framework/core/auth'
 import type { KnitDatabase } from '@knit-framework/core/db'
 import { authTablesExist } from '@knit-framework/core/setup'
+import { knitError } from '@knit-framework/core/errors'
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const MIN_PASSWORD = 8
@@ -29,7 +30,7 @@ export function wantsInput(args: { input: boolean, yes: boolean, noinput?: unkno
 /** Fails with one line instead of prompting when nobody can answer (CI, pipes, agents). */
 export function requireTerminal(command: string, instead: string): void {
   if (process.stdin.isTTY) return
-  throw new Error(`\`${command}\` needs to ask for input, but there is no terminal. ${instead}`)
+  throw knitError('KNIT_E2002', `\`${command}\` needs to ask for input, but there is no terminal. ${instead}`)
 }
 
 /** Exits with status 1 when a clack prompt is cancelled (Ctrl+C). */
@@ -51,13 +52,13 @@ export async function promptNewPassword(cancelMessage: string): Promise<string> 
     cancelMessage,
   )
   const again = unwrapPrompt(await p.password({ message: 'Password (again)' }), cancelMessage)
-  if (again !== password) throw new Error('Passwords didn\'t match.')
+  if (again !== password) throw knitError('KNIT_E1906', 'Passwords didn\'t match.')
   return password
 }
 
 export async function assertAuthTables<T extends Record<string, unknown>>(db: KnitDatabase<T>): Promise<void> {
   if (!(await authTablesExist(db))) {
-    throw new Error('The auth tables do not exist yet. Run `pnpm manage makemigrations && pnpm manage migrate`.')
+    throw knitError('KNIT_E1209', 'The auth tables do not exist yet. Run `pnpm manage makemigrations && pnpm manage migrate`.')
   }
 }
 

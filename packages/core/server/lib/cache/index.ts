@@ -5,19 +5,33 @@
 import { createStorage, type Driver, type Storage } from 'unstorage'
 import fsDriver from 'unstorage/drivers/fs'
 import memoryDriver from 'unstorage/drivers/memory'
+import { knitError } from '../../../shared/errors'
 
+/** The cache drivers: `memory` (one process), `fs` or `redis` (shared). */
 export type CacheDriverName = 'memory' | 'fs' | 'redis'
 
+/** Cache settings (`NUXT_KNIT_CACHE_*`). */
 export interface CacheSettings {
+  /**
+   * Where values are stored.
+   * @default 'memory'
+   */
   driver: CacheDriverName
   /** fs directory. */
   base: string
   /** redis URL. */
   url: string
-  /** Default TTL in seconds. */
+  /**
+   * Default TTL in seconds; `0` keeps values until they are deleted.
+   * @default 300
+   */
   ttl: number
 }
 
+/**
+ * Reads a driver name; anything unknown is `memory`.
+ * @internal
+ */
 export function parseCacheDriver(value: unknown): CacheDriverName {
   return value === 'fs' || value === 'redis' ? value : 'memory'
 }
@@ -26,10 +40,10 @@ export function parseCacheDriver(value: unknown): CacheDriverName {
 export async function createCacheDriver(settings: Pick<CacheSettings, 'driver' | 'base' | 'url'>): Promise<Driver> {
   switch (settings.driver) {
     case 'fs':
-      if (!settings.base) throw new Error('The fs cache driver needs a directory (NUXT_KNIT_CACHE_BASE).')
+      if (!settings.base) throw knitError('KNIT_E1002', 'The fs cache driver needs a directory (NUXT_KNIT_CACHE_BASE).')
       return fsDriver({ base: settings.base })
     case 'redis': {
-      if (!settings.url) throw new Error('The redis cache driver needs NUXT_KNIT_CACHE_URL (e.g. redis://localhost:6379/0).')
+      if (!settings.url) throw knitError('KNIT_E1002', 'The redis cache driver needs NUXT_KNIT_CACHE_URL (e.g. redis://localhost:6379/0).')
       const { default: redisDriver } = await import('unstorage/drivers/redis')
       return redisDriver({ url: settings.url, base: 'knit' })
     }
@@ -52,15 +66,21 @@ function isEnvelope(value: unknown): value is Envelope<unknown> {
   return !!value && typeof value === 'object' && 'v' in value && 'e' in value
 }
 
+/** Options for `set()`, `getOrSet()` and `cached()`. */
 export interface CacheSetOptions {
   /** Seconds until the entry expires; `0` means never. Default: the configured TTL. */
   ttl?: number
 }
 
+/** The cache API `useCache()` returns. Values are stored as JSON. */
 export interface KnitCache {
+  /** The value under `key`, or `undefined` when missing or expired. */
   get: <T = unknown>(key: string) => Promise<T | undefined>
+  /** Stores `value` under `key` for `options.ttl` seconds. */
   set: <T>(key: string, value: T, options?: CacheSetOptions) => Promise<void>
+  /** True when `key` holds a value that has not expired. */
   has: (key: string) => Promise<boolean>
+  /** Removes `key`. */
   delete: (key: string) => Promise<void>
   /** Removes every `useCache()` entry (Nitro's own cache entries are left alone). */
   clear: () => Promise<void>
@@ -68,7 +88,17 @@ export interface KnitCache {
   getOrSet: <T>(key: string, compute: () => T | Promise<T>, options?: CacheSetOptions) => Promise<T>
 }
 
-/** A cache API over an unstorage instance. Concurrent misses for a key share one computation. */
+/**
+ * A cache API over an unstorage instance. Concurrent misses for a key share one computation.
+ * Inside the server, use `useCache()` or `cached()`, which wrap the project's cache.
+ * @param defaultTtl Seconds an entry lives when `set` gets no `ttl`; `0` means forever.
+ * @example
+ * import { createStorage } from 'unstorage'
+ *
+ * const cache = createCache(createStorage(), 60)
+ * const stats = await cache.getOrSet('blog:stats', () => computeStats(), { ttl: 300 })
+ * await cache.delete('blog:stats')
+ */
 export function createCache(storage: Storage, defaultTtl: number): KnitCache {
   const inflight = new Map<string, Promise<unknown>>()
   const k = (key: string): string => `${CACHE_PREFIX}:${key}`

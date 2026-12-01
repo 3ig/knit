@@ -2,14 +2,24 @@ import { taskModules } from '#knit/tasks'
 import {
   configureTasks,
   listTasks,
-  parseBackend,
   registerTaskModules,
-  requeueRunningTasks,
+  requeueInterruptedTasks,
   runWorker,
   startProcessScheduler,
   type QueueDatabase,
 } from '../lib/tasks'
+import { hostname } from 'node:os'
 import { formatLogArgs, getLogger } from '../lib/logger'
+
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  }
+  catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
 
 // Resolved per call: plugins/0.logger.ts configures the logger first.
 const tasksLog = { info: (msg: string) => getLogger('tasks').info(msg), withError: (e: unknown) => getLogger('tasks').withError(e) }
@@ -25,14 +35,14 @@ const tasksLog = { info: (msg: string) => getLogger('tasks').info(msg), withErro
 export default defineNitroPlugin((nitroApp) => {
   // `taskModules` is used at runtime so production bundling keeps the generated barrel.
   registerTaskModules(taskModules)
-  const config = useRuntimeConfig().knit.tasks
-  const backend = parseBackend(config.backend)
+  const config = useKnitConfig().knit.tasks
+  const backend = config.backend
   const db = (): QueueDatabase => useDB() as unknown as QueueDatabase
   configureTasks({
     backend,
     db,
-    maxAttempts: Number(config.maxAttempts) || 3,
-    retryDelay: Number(config.retryDelay) || 10,
+    maxAttempts: config.maxAttempts,
+    retryDelay: config.retryDelay,
     log: (...args) => tasksLog.info(formatLogArgs(args)),
   })
   startProcessScheduler()
@@ -45,12 +55,17 @@ export default defineNitroPlugin((nitroApp) => {
   const controller = new AbortController()
   const worker = useKnitReady()
     .then(async () => {
-      const requeued = await requeueRunningTasks(db())
+      // Only tasks whose worker is gone: other instances may be running theirs right now.
+      const requeued = await requeueInterruptedTasks(db(), {
+        host: hostname(),
+        alive: processAlive,
+        staleBefore: new Date(Date.now() - config.staleAfter * 1000),
+      })
       if (requeued) tasksLog.info(`Requeued ${requeued} interrupted task(s).`)
       return runWorker({
         db: db(),
         schedule: false, // Nitro's scheduledTasks drives the schedule while the server runs.
-        pollInterval: Number(config.pollInterval) || 1000,
+        pollInterval: config.pollInterval,
         signal: controller.signal,
         log: (...args) => tasksLog.info(formatLogArgs(args)),
       })

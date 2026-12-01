@@ -1,0 +1,209 @@
+# Testing
+
+Test databases, factories and the HTTP test client. For concepts and examples, read the [guide](../testing.md).
+
+<!-- Generated from the source by scripts/reference. Do not edit: change the TSDoc comments and run `pnpm docs:reference`. -->
+
+## `@knit-framework/core/testing`
+
+### createTestClient
+
+Creates an HTTP client with a cookie jar for end-to-end tests. Requests send JSON, a same-origin
+`Origin` header (so the CSRF guard accepts them) and don't follow redirects.
+
+```ts
+function createTestClient(baseURL: string): TestClient;
+```
+
+`import { createTestClient } from '@knit-framework/core/testing'`
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `baseURL` | `string` | URL of a running Knit server, e.g. `url('/')` from `@nuxt/test-utils/e2e`. |
+
+**Example**
+
+```ts
+const client = createTestClient(url('/'))
+await client.signIn('admin@example.com', 'correct-horse-battery')
+const res = await client.post('/api/r/comments', { postId: 1, body: 'Nice!' })
+expect(res.status).toBe(201)
+await client.signOut()
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L50)
+
+### createTestDatabase
+
+Opens a fresh in-memory PGlite database and applies the project's migrations. Run
+`pnpm manage makemigrations` after a schema change before testing it.
+
+```ts
+async function createTestDatabase<TSchema extends Record<string, unknown>>(options: CreateTestDatabaseOptions<TSchema>): Promise<TestDatabase<TSchema>>;
+```
+
+`import { createTestDatabase } from '@knit-framework/core/testing'`
+
+**Example**
+
+```ts
+const schema = { ...coreSchema, ...blogSchema }
+let t: TestDatabase<typeof schema>
+beforeAll(async () => { t = await createTestDatabase({ schema }) })
+beforeEach(() => t.reset())
+afterAll(() => t.close())
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/database.ts#L50)
+
+### CreateTestDatabaseOptions
+
+Options for `createTestDatabase()`.
+
+```ts
+interface CreateTestDatabaseOptions<TSchema extends Record<string, unknown>> {
+    schema: TSchema;
+    migrationsDir?: string;
+    cwd?: string;
+}
+```
+
+`import { CreateTestDatabaseOptions } from '@knit-framework/core/testing'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `schema` | `TSchema` |  | Merged schema (tables + relations), e.g. `{ ...coreSchema, ...blogSchema }`. |
+| `migrationsDir?` | `string` |  | Migrations folder. Defaults to the project app's migrations (from package.json `knit`). |
+| `cwd?` | `string` |  | Directory to resolve project settings from. Defaults to `process.cwd()`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/database.ts#L23)
+
+### defineFactory
+
+Defines a factory that builds and inserts rows of `table`, typed against it. Inserts go
+straight to the database (no model validation or signals).
+
+```ts
+function defineFactory<T extends PgTable>(table: T, defaults: (sequence: number) => T['$inferInsert']): Factory<T>;
+```
+
+`import { defineFactory } from '@knit-framework/core/testing'`
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `table` | `T` | The Drizzle table. |
+| `defaults` | `(sequence: number) => T["$inferInsert"]` | Returns default values; `sequence` counts up from 1 on every build, for unique values. |
+
+**Example**
+
+```ts
+const posts = defineFactory(blogSchema.post, n => ({ title: `Post ${n}`, slug: `post-${n}` }))
+
+const draft = posts.build({ published: false })
+const post = await posts.create(t.db, { published: true })
+await posts.createMany(t.db, 3)
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/factory.ts#L41)
+
+### Factory
+
+A model factory returned by `defineFactory()`.
+
+```ts
+interface Factory<T extends PgTable> {
+    build(overrides?: Partial<T['$inferInsert']>): T['$inferInsert'];
+    create<S extends Record<string, unknown>>(db: AnyPgDatabase<S>, overrides?: Partial<T['$inferInsert']>): Promise<T['$inferSelect']>;
+    createMany<S extends Record<string, unknown>>(db: AnyPgDatabase<S>, count: number, overrides?: Partial<T['$inferInsert']>): Promise<T['$inferSelect'][]>;
+}
+```
+
+`import { Factory } from '@knit-framework/core/testing'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `build` | `(overrides?: Partial<T["$inferInsert"]>) => T["$inferInsert"]` |  | Builds an insert payload without touching the database. |
+| `create` | `<S extends Record<string, unknown>>(db: AnyPgDatabase<S>, overrides?: Partial<T["$inferInsert"]>) => Promise<T["$inferSelect"]>` |  | Inserts one row and returns it. |
+| `createMany` | `<S extends Record<string, unknown>>(db: AnyPgDatabase<S>, count: number, overrides?: Partial<T["$inferInsert"]>) => Promise<T["$inferSelect"][]>` |  | Inserts `count` rows and returns them. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/factory.ts#L14)
+
+### TestClient
+
+HTTP client returned by `createTestClient()`. Paths are resolved against its base URL.
+
+```ts
+interface TestClient {
+    get<T = unknown>(path: string): Promise<TestResponse<T>>;
+    post<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;
+    patch<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;
+    put<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;
+    delete<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;
+    signIn(email: string, password: string): Promise<void>;
+    signOut(): Promise<void>;
+    readonly cookies: string;
+}
+```
+
+`import { TestClient } from '@knit-framework/core/testing'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `get` | `<T = unknown>(path: string) => Promise<TestResponse<T>>` |  | Sends a GET request. |
+| `post` | `<T = unknown>(path: string, body?: unknown) => Promise<TestResponse<T>>` |  | Sends a POST request with `body` as JSON. |
+| `patch` | `<T = unknown>(path: string, body?: unknown) => Promise<TestResponse<T>>` |  | Sends a PATCH request with `body` as JSON. |
+| `put` | `<T = unknown>(path: string, body?: unknown) => Promise<TestResponse<T>>` |  | Sends a PUT request with `body` as JSON. |
+| `delete` | `<T = unknown>(path: string, body?: unknown) => Promise<TestResponse<T>>` |  | Sends a DELETE request, with `body` as JSON if given. |
+| `signIn` | `(email: string, password: string) => Promise<void>` |  | Signs in through BetterAuth; subsequent requests carry the session cookie. |
+| `signOut` | `() => Promise<void>` |  | Signs out and clears the cookie jar. |
+| `cookies` | `string` |  | Current cookie header (for debugging). |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L18)
+
+### TestDatabase
+
+A test database returned by `createTestDatabase()`.
+
+```ts
+interface TestDatabase<TSchema extends Record<string, unknown>> {
+    db: KnitDatabase<TSchema>;
+    reset(): Promise<void>;
+    close(): Promise<void>;
+}
+```
+
+`import { TestDatabase } from '@knit-framework/core/testing'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `db` | `KnitDatabase<TSchema>` |  | The Drizzle database, typed with the schema. |
+| `reset` | `() => Promise<void>` |  | Truncates every table in `schema` (fast reset between tests). |
+| `close` | `() => Promise<void>` |  | Closes the database; call it in `afterAll`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/database.ts#L13)
+
+### TestResponse
+
+A response from the test client. Errors are returned, not thrown.
+
+```ts
+interface TestResponse<T = unknown> {
+    status: number;
+    headers: Headers;
+    data: T;
+}
+```
+
+`import { TestResponse } from '@knit-framework/core/testing'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `status` | `number` |  | HTTP status code. |
+| `headers` | `Headers` |  | Response headers. |
+| `data` | `T` |  | The parsed JSON body, the raw text for other bodies, or `null` when empty. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L8)
+
+## See also
+
+- [API reference](index.md)

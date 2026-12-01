@@ -5,7 +5,7 @@
 #   docker build -f docker/Dockerfile -t knit .                       # the app (default target: runtime)
 #   docker build -f docker/Dockerfile -t knit-tools --target tools .  # one-off `pnpm manage …` commands
 #
-# See docs/deployment.md.
+# See docs/deployment/.
 
 ARG NODE_VERSION=24
 

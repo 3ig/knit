@@ -12,7 +12,7 @@ let _appRoot: string | undefined
  */
 export function useAppRoot(): string {
   if (_appRoot) return _appRoot
-  const { knit } = useRuntimeConfig()
+  const { knit } = useKnitConfig()
   if (import.meta.dev && knit.rootDir) return (_appRoot = knit.rootDir)
   const entry = process.argv[1]
   if (entry) {

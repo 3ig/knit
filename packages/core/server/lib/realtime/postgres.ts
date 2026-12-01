@@ -108,7 +108,10 @@ export class NotificationDecoder {
 }
 
 export interface PostgresBackendOptions {
+  /** For publishing (`pg_notify` works through a transaction pooler). */
   url: string
+  /** For the LISTEN connection, which must be a session of its own; default `url`. */
+  listenUrl?: string
 }
 
 export class PostgresBackend implements RealtimeBackend {
@@ -155,7 +158,8 @@ export class PostgresBackend implements RealtimeBackend {
   private async connect(): Promise<void> {
     if (this.closed) return
     const { Client } = await this.pg()
-    const client = new Client({ connectionString: this.options.url })
+    // LISTEN belongs to one server session: behind a transaction pooler, use the direct URL.
+    const client = new Client({ connectionString: this.options.listenUrl ?? this.options.url, application_name: 'knit-realtime' })
     client.on('notification', (notification) => {
       if (notification.channel !== NOTIFY_CHANNEL || !notification.payload) return
       const message = this.decoder.push(notification.payload)

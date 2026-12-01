@@ -1,0 +1,32 @@
+# API reference
+
+Every public function, type, component, setting and command in Knit, generated from the source. The guides explain how the pieces fit together; this reference answers "what exactly does this take and return".
+
+<!-- Generated from the source by scripts/reference. Do not edit: change the TSDoc comments and run `pnpm docs:reference`. -->
+
+| Page | What's on it |
+| --- | --- |
+| [Models](models.md) | The model service (`useModel`), model metadata, validation errors and signals. |
+| [Database and migrations](database.md) | Opening a database, applying migrations, and Knit's own tables. |
+| [Admin](admin.md) | Registering models in the admin, actions, inlines and the admin's data types. |
+| [Resources](resources.md) | REST APIs from models: `defineResource`, permission rules and the client types. |
+| [Auth and permissions](auth.md) | The BetterAuth instance, sessions, access checks and permission management. |
+| [Tasks](tasks.md) | Background tasks: `defineTask`, `enqueue`, the queue and the worker. |
+| [Realtime](realtime.md) | Channels, publishing, model broadcasts and the broker. |
+| [Email](mail.md) | Sending mail, mailers, templates and the test outbox. |
+| [Files and storage](files.md) | File columns, uploads and storage drivers. |
+| [Cache](cache.md) | The cache behind `cached()` and `useCache()`. |
+| [Sitemaps and feeds](sitemaps-and-feeds.md) | Sitemap sources and RSS/Atom feeds. |
+| [Logging](logging.md) | Knit's logger and its settings. |
+| [Security](security.md) | CSRF checks, security headers and Content-Security-Policy helpers. |
+| [Commands and seeds](commands.md) | Custom `pnpm manage` commands and seed files. |
+| [Testing](testing.md) | Test databases, factories and the HTTP test client. |
+| [Errors and settings](errors.md) | Coded errors (`KnitError`) and the settings schema. |
+| [Server utilities](server-utilities.md) | Auto-imported server functions: `useDB`, auth checks, permissions, cache, storage, realtime |
+| [Composables](composables.md) | Auto-imported Vue composables: `useAuth`, `useResource`, `useRealtime`, … |
+| [Components](components.md) | `<KnitModelForm>`, `<KnitFieldInput>`, `<KnitFileInput>`, `<KnitLocaleSelect>` |
+| [Project types](types.md) | `Knit.Permission`, `Knit.Tasks`, `Knit.Channels`, `Knit.Resources` |
+| [Configuration](configuration.md) | Every setting and its environment variable |
+| [Command line](cli.md) | Every `pnpm manage` command and its options |
+
+Agents: the `knit` MCP server answers from the same data with `knit_reference` (`{ "symbol": "defineResource" }`).

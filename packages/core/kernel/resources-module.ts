@@ -78,10 +78,10 @@ export default defineNuxtModule<KnitResourcesOptions>({
       { nuxt: true, nitro: true },
     )
 
-    // The client (`useResource`, `<KnitModelForm>`) reads the prefix from public runtime config.
-    const runtime = nuxt.options.runtimeConfig
-    runtime.public.knitResources = { prefix }
-    runtime.knitResources = { docs: options.docs, title: options.title }
+    // The routes are mounted here, at build time, so the prefix is app config (fixed in the build),
+    // not runtime config (which an environment variable could change after the fact).
+    nuxt.options.appConfig.knitResources = { prefix }
+    nuxt.options.runtimeConfig.knitResources = { docs: options.docs, title: options.title }
 
     const handler = resolveCore('../server/handlers/resources.ts')
     addServerHandler({ route: prefix, handler })

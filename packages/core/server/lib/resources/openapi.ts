@@ -15,14 +15,22 @@ import { findResourceForTable } from './registry'
 import { relationTargetKey } from '../admin/introspect'
 import type { ResourceDefinition, ResourceRule } from './types'
 
+/** A JSON Schema object, as embedded in the OpenAPI document. */
 export type JsonSchema = Record<string, unknown>
 
+/** The OpenAPI 3.1 document served at `<prefix>/openapi.json`. */
 export interface OpenApiDocument {
+  /** OpenAPI version. */
   openapi: '3.1.0'
+  /** API title, version and description. */
   info: { title: string, version: string, description?: string }
+  /** Base URL of the API, when `serverUrl` was given. */
   servers?: { url: string }[]
+  /** One tag per resource. */
   tags: { name: string, description?: string }[]
+  /** Operations by path and HTTP method. */
   paths: Record<string, Record<string, unknown>>
+  /** Shared schemas (`<Label>`, `<Label>Create`, `<Label>Update`, `<Label>Page`), security schemes and error responses. */
   components: {
     schemas: Record<string, JsonSchema>
     securitySchemes: Record<string, JsonSchema>
@@ -30,11 +38,21 @@ export interface OpenApiDocument {
   }
 }
 
+/** Options for `buildOpenApiDocument()`. */
 export interface OpenApiOptions {
   /** URL prefix of the resource endpoints, e.g. `/api/r`. */
   prefix: string
+  /**
+   * `info.title` of the document.
+   * @default 'Knit resources'
+   */
   title?: string
+  /**
+   * `info.version` of the document.
+   * @default '1.0.0'
+   */
   version?: string
+  /** `info.description` of the document. */
   description?: string
   /** Absolute base URL for `servers` (omitted when empty: paths are then relative to the host). */
   serverUrl?: string

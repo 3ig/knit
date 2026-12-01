@@ -1,9 +1,13 @@
 /** Small Drizzle table helpers shared by the model service and the CLI. */
 import { getTableColumns, getTableName, is } from 'drizzle-orm'
 import { getTableConfig, PgTable, type PgColumn } from 'drizzle-orm/pg-core'
+import { knitError } from '../../../shared/errors'
 
+/** A table's primary key, returned by `primaryKeyOf`. */
 export interface PrimaryKey {
+  /** JS property name of the column (`id`). */
   key: string
+  /** The Drizzle column. */
   column: PgColumn
 }
 
@@ -16,7 +20,7 @@ export function primaryKeyOf(table: PgTable): PrimaryKey {
   const columns = getTableColumns(table) as Record<string, PgColumn>
   const primaries = Object.entries(columns).filter(([, c]) => c.primary)
   if (primaries.length !== 1 || getTableConfig(table).primaryKeys.length) {
-    throw new Error(`[knit:models] Table "${getTableName(table)}" needs exactly one single-column primary key, e.g. \`id: serial('id').primaryKey()\`. Composite keys are not supported: add an id column and a unique index instead.`)
+    throw knitError('KNIT_E1301', `[knit:models] Table "${getTableName(table)}" needs exactly one single-column primary key, e.g. \`id: serial('id').primaryKey()\`. Composite keys are not supported: add an id column and a unique index instead.`)
   }
   const [key, column] = primaries[0]!
   const pk = { key, column }
@@ -30,6 +34,7 @@ export function columnsOf(table: PgTable): Record<string, PgColumn> {
 }
 
 /**
+ * @internal
  * JS key for an SQL column name (`created_at` -> `createdAt`). With `partial`, returns the
  * longest column name contained in `name` (used for constraint names).
  */

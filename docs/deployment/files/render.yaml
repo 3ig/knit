@@ -1,0 +1,96 @@
+# render.yaml: a Render Blueprint for Knit with Render Postgres, S3 storage and a worker.
+# Copy to the repository root and create a Blueprint from it in the Render Dashboard.
+# Render asks for the `sync: false` values when you create it. See docs/deployment/render.md.
+
+databases:
+  - name: knit-db
+    databaseName: knit
+    user: knit
+    postgresMajorVersion: "17"
+
+envVarGroups:
+  - name: knit-settings
+    envVars:
+      - key: NUXT_BETTER_AUTH_SECRET
+        generateValue: true
+      - key: NUXT_KNIT_TASKS_BACKEND
+        value: database
+      - key: NUXT_KNIT_REALTIME_BACKEND
+        value: postgres
+      - key: NUXT_KNIT_STORAGE_DRIVER
+        value: s3
+      - key: NUXT_KNIT_SECURITY_TRUST_PROXY
+        value: "true"
+      - key: NUXT_BETTER_AUTH_TRUST_PROXY
+        value: "true"
+
+services:
+  # The web server. The image applies pending migrations when it starts
+  # (NUXT_KNIT_AUTO_MIGRATE=always in docker/Dockerfile).
+  - type: web
+    name: knit
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/_knit/health
+    envVars:
+      - fromGroup: knit-settings
+      - key: DATABASE_URL
+        fromDatabase:
+          name: knit-db
+          property: connectionString
+      - key: NUXT_KNIT_TASKS_SERVER_WORKER
+        value: never
+      - key: PORT
+        value: "3000"
+      - key: NUXT_BETTER_AUTH_URL
+        sync: false
+      - key: NUXT_MAIL_URL
+        sync: false
+      - key: NUXT_MAIL_FROM
+        sync: false
+      - key: NUXT_KNIT_STORAGE_S3_ENDPOINT
+        sync: false
+      - key: NUXT_KNIT_STORAGE_S3_REGION
+        sync: false
+      - key: NUXT_KNIT_STORAGE_S3_BUCKET
+        sync: false
+      - key: NUXT_KNIT_STORAGE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: NUXT_KNIT_STORAGE_S3_SECRET_ACCESS_KEY
+        sync: false
+
+  # The worker: the same image, started as a server that gets no traffic and processes the
+  # task queue and the schedule (the image has no `manage` CLI).
+  - type: worker
+    name: knit-worker
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    dockerCommand: node apps/web/.output/server/index.mjs
+    envVars:
+      - fromGroup: knit-settings
+      - key: DATABASE_URL
+        fromDatabase:
+          name: knit-db
+          property: connectionString
+      - key: NUXT_KNIT_TASKS_SERVER_WORKER
+        value: always
+      - key: NUXT_BETTER_AUTH_URL
+        sync: false
+      - key: NUXT_MAIL_URL
+        sync: false
+      - key: NUXT_MAIL_FROM
+        sync: false
+      - key: NUXT_KNIT_STORAGE_S3_ENDPOINT
+        sync: false
+      - key: NUXT_KNIT_STORAGE_S3_REGION
+        sync: false
+      - key: NUXT_KNIT_STORAGE_S3_BUCKET
+        sync: false
+      - key: NUXT_KNIT_STORAGE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: NUXT_KNIT_STORAGE_S3_SECRET_ACCESS_KEY
+        sync: false

@@ -9,25 +9,18 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
 | **A full tutorial.** Build the example blog step by step: models, admin, a public API, forms, permissions, a background task, live comments, tests, deployment. | The guides are reference material. A tutorial is how most people decide whether a framework fits them. | M |
-| **API reference generated from the source.** Every exported function and option, from TSDoc, searchable on the site. | The guides explain concepts; the reference answers "what does this option do?" without reading source. Agents use it as ground truth. | M |
-| **A playground in the browser.** Knit's default database (PGlite) runs in the browser, so the admin and an example app can run with no install. Plus a StackBlitz starter. | Trying a framework should not need a terminal. | L |
 | **A cookbook.** Short, tested recipes: soft delete, slugs, image thumbnails, CSV import, webhooks, multi-step forms, a JSON API for a mobile app. | Recipes are the most searched-for kind of documentation, and the easiest for agents to apply. | M |
 
 ## Run it anywhere
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **Deployment guides beyond Docker.** Fly, Railway, Render, a plain VPS with systemd, and what works (and what doesn't) on Vercel, Netlify and Cloudflare. | Today only the Docker path is documented. | M |
-| **Production Postgres guide.** Managed providers, connection pooling, backups and restores, zero-downtime migrations. | The embedded database is for development and small sites; the path to production should be written down. | S |
 | **OpenTelemetry.** Traces for requests, queries, tasks and realtime messages, with the request id that logs already carry. | You can't operate what you can't see. | M |
-| **`knit doctor`.** One command that checks the machine and the project: Node and pnpm versions, ports, database reachability, mismatched package versions, stale generated files. | Most "it doesn't work" reports are environment problems. | S |
 
 ## Catch mistakes earlier
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **Validated configuration.** One typed schema for every setting; a missing or wrong environment variable fails at startup with the variable's name, what it does and an example. | Misconfiguration is the most common production failure, and today some of it only shows up at the first request that needs it. | M |
-| **Error codes with a page each.** Every Knit error carries a code (`KNIT_E1042`) and a link to a page that explains the cause and the fix. | A stable code can be searched, linked in an issue and looked up by an agent. | M |
 | **`knit upgrade`.** Bumps the packages, runs codemods for breaking changes, generates the migration for Knit's own tables and prints what's left to do by hand. | Upgrades should be one command, especially before 1.0 while names still change. | M |
 | **Lint rules for Knit conventions.** Writes that bypass `useModel`, a resource with no explicit `fields`, a channel without `authorize`, a missing translation key. | Conventions that are only written in a guide get broken; a lint rule teaches at the moment of the mistake. | M |
 

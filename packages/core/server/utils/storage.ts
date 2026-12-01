@@ -1,14 +1,13 @@
 import type { Storage } from 'unstorage'
 import { createFileStorage, type StorageSettings } from '../lib/storage'
-import { parseList } from '../lib/security'
 
 let _storage: Storage | undefined
 
-/** `runtimeConfig.knit.storage`, normalised. */
+/** `runtimeConfig.knit.storage`, validated (shared/config-schema.ts), with the folder resolved. */
 export function useStorageSettings(): StorageSettings & { maxSize: number, allowedTypes: string[] } {
-  const s = useRuntimeConfig().knit.storage
+  const s = useKnitConfig().knit.storage
   return {
-    driver: s.driver === 's3' ? 's3' : 'fs',
+    driver: s.driver,
     dir: resolveAppPath(s.dir),
     s3: {
       endpoint: s.s3.endpoint,
@@ -17,8 +16,8 @@ export function useStorageSettings(): StorageSettings & { maxSize: number, allow
       accessKeyId: s.s3.accessKeyId,
       secretAccessKey: s.s3.secretAccessKey,
     },
-    maxSize: Number(s.maxSize) || 0,
-    allowedTypes: parseList(s.allowedTypes),
+    maxSize: s.maxSize,
+    allowedTypes: s.allowedTypes,
   }
 }
 

@@ -1,0 +1,120 @@
+# Configuration
+
+Every setting, its environment variable, default and meaning. In server code, read them with `useKnitConfig()`. For concepts and examples, read the [guide](../configuration.md).
+
+<!-- Generated from the source by scripts/reference. Do not edit: change the TSDoc comments and run `pnpm docs:reference`. -->
+
+## Database
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | — | — | Postgres connection string. Empty: the embedded database (PGlite) in `knit.dataDir`. Example: `postgres://knit:secret@localhost:5432/knit`. |
+| `DATABASE_DIRECT_URL` | — | — | A direct (not pooled) connection to the same database, used for migrations and the realtime listener, which need a session of their own. Set it when `DATABASE_URL` goes through a transaction pooler (PgBouncer, a provider's pooled URL). Empty: `DATABASE_URL`. Example: `postgres://knit:secret@db.internal:5432/knit`. |
+| `NUXT_KNIT_DATABASE_POOL_MAX` | `knit.database.poolMax` | `10` | Most Postgres connections one server process opens. Instances × this must stay below the database's (or pooler's) connection limit. Example: `20`. |
+| `NUXT_KNIT_DATABASE_IDLE_TIMEOUT` | `knit.database.idleTimeout` | `10` | Seconds an unused Postgres connection stays open; 0 keeps it. Example: `30`. |
+| `NUXT_KNIT_DATABASE_STATEMENT_TIMEOUT` | `knit.database.statementTimeout` | `0` | Cancel a query that runs longer than this many milliseconds; 0 means no limit. Example: `15000`. |
+| `NUXT_KNIT_DATABASE_SSL` | `knit.database.ssl` | — | TLS to Postgres: `require` (encrypted, certificate verified), `no-verify` (encrypted, any certificate: some managed providers need it), or empty (as the URL's `sslmode` says). Example: `require`. |
+| `NUXT_KNIT_DATA_DIR` | `knit.dataDir` | — | Where the embedded database (PGlite) keeps its files; relative paths resolve against the app folder. Empty: `.data/pglite`. `memory://` keeps it in memory (tests). Example: `/data/pglite`. |
+| `NUXT_KNIT_MIGRATIONS_DIR` | `knit.migrationsDir` | — | Read migrations from this folder instead of the copy bundled into the build; relative paths resolve against the app folder. Example: `server/database/migrations`. |
+| `NUXT_KNIT_AUTO_MIGRATE` | `knit.autoMigrate` | `dev` | Apply pending migrations at startup: `dev` (only under `nuxt dev`), `always` or `never`. Example: `always`. |
+| `NUXT_KNIT_ALLOW_SETUP` | `knit.allowSetup` | `dev` | Allow the first-admin setup page at /admin/setup while no admin exists: `dev`, `always` or `never`. Example: `never`. |
+
+## Site
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_KNIT_SITE_URL` | `knit.siteUrl` | — | Public base URL for sitemaps and feeds. Empty: `NUXT_BETTER_AUTH_URL`, then the request. Example: `https://example.com`. |
+
+## Auth
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_BETTER_AUTH_SECRET` | `betterAuth.secret` | — | Signs sessions and tokens. Required in production: at least 32 random characters (`openssl rand -base64 32`). Example: `$(openssl rand -base64 32)`. |
+| `NUXT_BETTER_AUTH_URL` | `betterAuth.url` | — | The app's public URL, used in auth emails and to check request origins. Empty: taken from each request (fine in development). Example: `https://example.com`. |
+| `NUXT_BETTER_AUTH_APP_NAME` | `betterAuth.appName` | `Knit` | Site name in auth emails. Example: `Acme`. |
+| `NUXT_BETTER_AUTH_REQUIRE_EMAIL_VERIFICATION` | `betterAuth.requireEmailVerification` | `false` | Block sign-in until the email address is verified. Example: `true`. |
+| `NUXT_BETTER_AUTH_RATE_LIMIT` | `betterAuth.rateLimit` | `true` | Rate-limit sign-in, sign-up and password-reset requests. Example: `false`. |
+| `NUXT_BETTER_AUTH_TRUST_PROXY` | `betterAuth.trustProxy` | `false` | Read the client IP for rate limiting from `X-Forwarded-For` (only behind a proxy you control). Example: `true`. |
+
+## Email
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_MAIL_MAILER` | `mail.mailer` | — | How mail is sent: `console` (printed), `smtp` or `memory` (kept for tests). Empty: `smtp` when `NUXT_MAIL_URL` is set, else `console`. Example: `smtp`. |
+| `NUXT_MAIL_URL` | `mail.url` | — | SMTP connection URL. Example: `smtp://user:password@smtp.example.com:587`. |
+| `NUXT_MAIL_FROM` | `mail.from` | `Knit <webmaster@localhost>` | Default sender. Example: `Acme <hello@example.com>`. |
+
+## Security
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_KNIT_SECURITY_CSRF` | `knit.security.csrf` | `true` | Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to /api/**. Example: `true`. |
+| `NUXT_KNIT_SECURITY_TRUSTED_ORIGINS` | `knit.security.trustedOrigins` | — | More origins allowed to send state-changing requests, comma-separated. Example: `https://app.example.com,https://admin.example.com`. |
+| `NUXT_KNIT_SECURITY_CSRF_EXEMPT` | `knit.security.csrfExempt` | — | Path prefixes the CSRF check skips (webhooks), comma-separated. Example: `/api/webhooks/`. |
+| `NUXT_KNIT_SECURITY_CSP` | `knit.security.csp` | `true` | Send a Content-Security-Policy with per-request nonces. Example: `true`. |
+| `NUXT_KNIT_SECURITY_CSP_REPORT_ONLY` | `knit.security.cspReportOnly` | `false` | Send `Content-Security-Policy-Report-Only` instead of enforcing. Example: `true`. |
+| `NUXT_KNIT_SECURITY_CSP_EXTRA` | `knit.security.cspExtra` | — | Extra CSP sources merged into the defaults. Example: `img-src https://cdn.example.com; connect-src https://api.example.com`. |
+| `NUXT_KNIT_SECURITY_FRAME_OPTIONS` | `knit.security.frameOptions` | `DENY` | `X-Frame-Options`: `DENY`, `SAMEORIGIN` or empty (not sent). Development uses `SAMEORIGIN` so Nuxt DevTools can frame the app. Example: `SAMEORIGIN`. |
+| `NUXT_KNIT_SECURITY_REFERRER_POLICY` | `knit.security.referrerPolicy` | `same-origin` | `Referrer-Policy`; empty: not sent. Example: `strict-origin-when-cross-origin`. |
+| `NUXT_KNIT_SECURITY_CROSS_ORIGIN_OPENER_POLICY` | `knit.security.crossOriginOpenerPolicy` | `same-origin` | `Cross-Origin-Opener-Policy`; empty: not sent. Example: `same-origin-allow-popups`. |
+| `NUXT_KNIT_SECURITY_HSTS_SECONDS` | `knit.security.hstsSeconds` | `31536000` | `Strict-Transport-Security` max-age for HTTPS responses in production; 0 turns it off. Example: `63072000`. |
+| `NUXT_KNIT_SECURITY_HSTS_INCLUDE_SUBDOMAINS` | `knit.security.hstsIncludeSubdomains` | `true` | Add `includeSubDomains` to HSTS. Example: `false`. |
+| `NUXT_KNIT_SECURITY_HSTS_PRELOAD` | `knit.security.hstsPreload` | `false` | Add `preload` to HSTS. Example: `true`. |
+| `NUXT_KNIT_SECURITY_TRUST_PROXY` | `knit.security.trustProxy` | `false` | Trust `X-Forwarded-Proto` and `X-Forwarded-Host` from a reverse proxy. Example: `true`. |
+
+## Logging
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_KNIT_LOG_LEVEL` | `knit.log.level` | — | Lowest level logged. Empty: `debug` in development, `info` in production. Example: `warn`. |
+| `NUXT_KNIT_LOG_FORMAT` | `knit.log.format` | — | Output format. Empty: `pretty` in development, `json` in production. Example: `json`. |
+| `NUXT_KNIT_LOG_REQUESTS` | `knit.log.requests` | `true` | Log one line per request. Example: `false`. |
+| `NUXT_KNIT_LOG_REDACT` | `knit.log.redact` | — | More field paths to redact from logs, comma-separated. Example: `body.cardNumber,headers.x-api-key`. |
+
+## Tasks
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_KNIT_TASKS_BACKEND` | `knit.tasks.backend` | `immediate` | `immediate` runs a task in-process when it is enqueued; `database` queues it in `knit_task` for a worker (retries, schedules across processes). Example: `database`. |
+| `NUXT_KNIT_TASKS_SERVER_WORKER` | `knit.tasks.serverWorker` | `always` | Let the web server process the database queue itself: `dev`, `always` or `never` (run `pnpm manage worker` separately). Example: `never`. |
+| `NUXT_KNIT_TASKS_POLL_INTERVAL` | `knit.tasks.pollInterval` | `1000` | How often the worker checks the queue, in milliseconds. Example: `500`. |
+| `NUXT_KNIT_TASKS_MAX_ATTEMPTS` | `knit.tasks.maxAttempts` | `3` | Default attempts per task (1 means no retries). Example: `5`. |
+| `NUXT_KNIT_TASKS_STALE_AFTER` | `knit.tasks.staleAfter` | `3600` | A task running longer than this many seconds is treated as interrupted (its worker died) and queued again when a worker starts. Set it above your longest task. Example: `7200`. |
+| `NUXT_KNIT_TASKS_RETRY_DELAY` | `knit.tasks.retryDelay` | `10` | Base delay before a retry, in seconds; doubles with each attempt. Example: `30`. |
+
+## Cache
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_KNIT_CACHE_DRIVER` | `knit.cache.driver` | `memory` | Where `cached()` and `useCache()` store values: `memory` (one process), `fs` or `redis` (shared). Example: `redis`. |
+| `NUXT_KNIT_CACHE_BASE` | `knit.cache.base` | — | Folder for the `fs` driver. Empty: `.data/cache` in the app folder. Example: `/data/cache`. |
+| `NUXT_KNIT_CACHE_URL` | `knit.cache.url` | — | Redis URL for the `redis` driver. Example: `redis://localhost:6379/0`. |
+| `NUXT_KNIT_CACHE_TTL` | `knit.cache.ttl` | `300` | Default lifetime of a cached value, in seconds; 0 keeps it until it is deleted. Example: `60`. |
+
+## Realtime
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_KNIT_REALTIME_BACKEND` | `knit.realtime.backend` | `memory` | `memory` delivers within one process; `postgres` uses LISTEN/NOTIFY on `DATABASE_URL` so every instance gets every message. Example: `postgres`. |
+| `NUXT_KNIT_REALTIME_HEARTBEAT` | `knit.realtime.heartbeat` | `25` | Seconds between heartbeats on open SSE and WebSocket connections. Example: `15`. |
+| `NUXT_KNIT_REALTIME_HISTORY` | `knit.realtime.history` | `200` | Recent messages kept per process for SSE `Last-Event-ID` replay. Example: `500`. |
+| `NUXT_KNIT_REALTIME_MAX_PAYLOAD` | `knit.realtime.maxPayload` | `65536` | Largest serialized message, in bytes. Example: `131072`. |
+| `NUXT_KNIT_REALTIME_MAX_CHANNELS` | `knit.realtime.maxChannels` | `20` | Channels one connection may subscribe to. Example: `50`. |
+
+## Storage
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_KNIT_STORAGE_DRIVER` | `knit.storage.driver` | `fs` | Where uploads are stored: `fs` (a folder) or `s3` (any S3-compatible service). Example: `s3`. |
+| `NUXT_KNIT_STORAGE_DIR` | `knit.storage.dir` | — | Folder for the `fs` driver. Empty: `.data/uploads` in the app folder. Example: `/data/uploads`. |
+| `NUXT_KNIT_STORAGE_MAX_SIZE` | `knit.storage.maxSize` | `10485760` | Largest upload, in bytes. Example: `52428800`. |
+| `NUXT_KNIT_STORAGE_ALLOWED_TYPES` | `knit.storage.allowedTypes` | `image/png,image/jpeg,image/gif,image/webp,image/avif,application/pdf,text/plain,text/csv,application/zip` | MIME types accepted for upload, comma-separated; `type/*` wildcards work. Example: `image/*,application/pdf`. |
+| `NUXT_KNIT_STORAGE_S3_ENDPOINT` | `knit.storage.s3.endpoint` | — | S3 endpoint. Example: `https://s3.eu-central-1.amazonaws.com`. |
+| `NUXT_KNIT_STORAGE_S3_REGION` | `knit.storage.s3.region` | — | S3 region (`auto` for Cloudflare R2). Example: `eu-central-1`. |
+| `NUXT_KNIT_STORAGE_S3_BUCKET` | `knit.storage.s3.bucket` | — | S3 bucket. Example: `acme-uploads`. |
+| `NUXT_KNIT_STORAGE_S3_ACCESS_KEY_ID` | `knit.storage.s3.accessKeyId` | — | S3 access key id. Example: `AKIAIOSFODNN7EXAMPLE`. |
+| `NUXT_KNIT_STORAGE_S3_SECRET_ACCESS_KEY` | `knit.storage.s3.secretAccessKey` | — | S3 secret access key. Example: `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY`. |
+
+## See also
+
+- [API reference](index.md)

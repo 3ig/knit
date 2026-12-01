@@ -7,14 +7,19 @@ import { appPaths, resolveSettings } from '../kernel/settings'
 import { closeDatabase, createDatabase, type KnitDatabase } from '../server/lib/db'
 import { applyMigrations } from '../server/lib/migrations'
 import { resolve } from 'pathe'
+import { knitError } from '../shared/errors'
 
+/** A test database returned by `createTestDatabase()`. */
 export interface TestDatabase<TSchema extends Record<string, unknown>> {
+  /** The Drizzle database, typed with the schema. */
   db: KnitDatabase<TSchema>
   /** Truncates every table in `schema` (fast reset between tests). */
   reset(): Promise<void>
+  /** Closes the database; call it in `afterAll`. */
   close(): Promise<void>
 }
 
+/** Options for `createTestDatabase()`. */
 export interface CreateTestDatabaseOptions<TSchema extends Record<string, unknown>> {
   /** Merged schema (tables + relations), e.g. `{ ...coreSchema, ...blogSchema }`. */
   schema: TSchema
@@ -26,10 +31,22 @@ export interface CreateTestDatabaseOptions<TSchema extends Record<string, unknow
 
 function defaultMigrationsDir(cwd: string): string {
   const resolved = resolveSettings(cwd)
-  if (!resolved) throw new Error(`[knit:testing] No Knit project found above ${cwd}; pass migrationsDir.`)
+  if (!resolved) throw knitError('KNIT_E1106', `[knit:testing] No Knit project found above ${cwd}; pass migrationsDir.`)
   return appPaths(resolve(resolved.root, resolved.settings.app), resolved.settings).migrationsDir
 }
 
+/**
+ * Opens a fresh in-memory PGlite database and applies the project's migrations. Run
+ * `pnpm manage makemigrations` after a schema change before testing it.
+ * @example
+ * ```ts
+ * const schema = { ...coreSchema, ...blogSchema }
+ * let t: TestDatabase<typeof schema>
+ * beforeAll(async () => { t = await createTestDatabase({ schema }) })
+ * beforeEach(() => t.reset())
+ * afterAll(() => t.close())
+ * ```
+ */
 export async function createTestDatabase<TSchema extends Record<string, unknown>>(
   options: CreateTestDatabaseOptions<TSchema>,
 ): Promise<TestDatabase<TSchema>> {

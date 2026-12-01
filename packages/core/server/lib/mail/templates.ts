@@ -22,6 +22,11 @@ function actionHtml(intro: string, button: string, props: ActionEmailProps, outr
 </body></html>`
 }
 
+/**
+ * The password-reset email Knit's auth sends: a link to `url` that expires in one hour.
+ * @example
+ * await passwordResetEmail.send(user.email, { name: user.name, url: resetUrl, siteName: 'Acme' })
+ */
 export const passwordResetEmail = defineMailTemplate<ActionEmailProps>({
   subject: p => `Reset your ${p.siteName} password`,
   text: p => [
@@ -43,6 +48,7 @@ export const passwordResetEmail = defineMailTemplate<ActionEmailProps>({
   ),
 })
 
+/** The email-verification email Knit's auth sends: a link to `url` that confirms the address. */
 export const verifyEmailEmail = defineMailTemplate<ActionEmailProps>({
   subject: p => `Confirm your email for ${p.siteName}`,
   text: p => [
@@ -64,6 +70,7 @@ export const verifyEmailEmail = defineMailTemplate<ActionEmailProps>({
   ),
 })
 
+/** The message `pnpm manage sendtestemail` sends to check the mail setup. */
 export const testEmail = defineMailTemplate<{ siteName: string, mailer: string }>({
   subject: p => `Test email from ${p.siteName}`,
   text: p => [

@@ -8,6 +8,7 @@ import { resolve } from 'pathe'
 import { closeProjectDatabase, openProjectDatabase } from '../database'
 import { deserializeValue, sequenceResetSql, type FixtureRecord } from '../fixtures'
 import { loadProject } from '../project'
+import { knitError } from '@knit-framework/core/errors'
 
 const CHUNK = 500
 
@@ -17,13 +18,13 @@ function readFixture(file: string): FixtureRecord[] {
     data = JSON.parse(readFileSync(file, 'utf8'))
   }
   catch (error) {
-    throw new Error(`Could not read fixture ${file}: ${error instanceof Error ? error.message : String(error)}`)
+    throw knitError('KNIT_E2008', `Could not read fixture ${file}: ${error instanceof Error ? error.message : String(error)}`)
   }
-  if (!Array.isArray(data)) throw new Error(`Fixture ${file} must be a JSON array of { model, pk, fields }.`)
+  if (!Array.isArray(data)) throw knitError('KNIT_E2008', `Fixture ${file} must be a JSON array of { model, pk, fields }.`)
   return data.map((item: unknown, index): FixtureRecord => {
     const record = item as Partial<FixtureRecord> | null
     if (!record || typeof record.model !== 'string' || record.pk === undefined || typeof record.fields !== 'object' || record.fields === null) {
-      throw new Error(`Fixture ${file}, item ${index}: expected { model, pk, fields }.`)
+      throw knitError('KNIT_E2008', `Fixture ${file}, item ${index}: expected { model, pk, fields }.`)
     }
     return { model: record.model, pk: record.pk, fields: record.fields }
   })
@@ -52,7 +53,7 @@ export default defineCommand({
       const grouped = new Map<PgTable, FixtureRecord[]>()
       for (const record of records) {
         const table = byName.get(record.model)
-        if (!table) throw new Error(`Unknown model "${record.model}" in fixture.`)
+        if (!table) throw knitError('KNIT_E2008', `Unknown model "${record.model}" in fixture.`)
         const list = grouped.get(table) ?? []
         list.push(record)
         grouped.set(table, list)
@@ -67,7 +68,7 @@ export default defineCommand({
             const row: Record<string, unknown> = { [pkKey]: deserializeValue(pkColumn, record.pk) }
             for (const [key, value] of Object.entries(record.fields)) {
               const column = columns[key]
-              if (!column) throw new Error(`Unknown field "${key}" for model "${record.model}".`)
+              if (!column) throw knitError('KNIT_E2008', `Unknown field "${key}" for model "${record.model}".`)
               if (key !== pkKey) row[key] = deserializeValue(column, value)
             }
             return row

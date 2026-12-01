@@ -6,6 +6,7 @@ import { consola } from 'consola'
 import { dirname, join, relative } from 'pathe'
 import { resolveProject } from '../project'
 import { layerFiles, layerNames } from '../templates/layer'
+import { knitError } from '@knit-framework/core/errors'
 
 /** Adds the layer to the app's `extends` array (the list of installed apps). */
 function addToExtends(nuxtConfigPath: string, entry: string): boolean {
@@ -35,7 +36,7 @@ export default defineCommand({
     const names = layerNames(args.name)
     const layerDir = join(project.layersDir, names.kebab)
 
-    if (existsSync(layerDir)) throw new Error(`${relative(project.root, layerDir)} already exists.`)
+    if (existsSync(layerDir)) throw knitError('KNIT_E2004', `${relative(project.root, layerDir)} already exists.`)
 
     // @knit-framework/core as the app resolves it: a workspace package (the Knit repo) or an npm install.
     const corePkgPath = createRequire(join(project.appDir, 'package.json')).resolve('@knit-framework/core/package.json')
@@ -44,6 +45,7 @@ export default defineCommand({
     const fromWorkspace = !realpathSync(corePkgPath).split(/[\\/]/).includes('node_modules')
     const drizzleOrm = corePkg.dependencies?.['drizzle-orm']
     const nuxt = corePkg.dependencies?.nuxt
+    // internal: @knit-framework/core always depends on drizzle-orm and nuxt; a broken install
     if (!drizzleOrm || !nuxt) throw new Error('Could not read drizzle-orm/nuxt versions from @knit-framework/core.')
     const core = fromWorkspace ? 'workspace:*' : `^${corePkg.version}`
 
@@ -85,7 +87,7 @@ export default defineCommand({
     // A new app is a new workspace package, so the lockfile has to change: pnpm freezes it by
     // default when CI=true, which would refuse the install.
     const install = spawnSync('pnpm', ['install', '--no-frozen-lockfile'], { cwd: project.root, stdio: args.json ? ['inherit', 2, 2] : 'inherit', shell: process.platform === 'win32' })
-    if (install.status !== 0) throw new Error('pnpm install failed.')
+    if (install.status !== 0) throw knitError('KNIT_E2010', 'pnpm install failed.')
 
     if (args.json) {
       console.log(JSON.stringify({ ...result, installed: true }, null, 2))

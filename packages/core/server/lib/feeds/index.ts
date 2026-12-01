@@ -4,7 +4,9 @@
  */
 import { absoluteUrl, escapeXml } from '../sitemap'
 
+/** One entry of a feed. */
 export interface FeedItem {
+  /** Entry title. */
   title: string
   /** Absolute URL or path. */
   link: string
@@ -18,19 +20,27 @@ export interface FeedItem {
   updated?: Date | string | null
   /** Stable id; defaults to the absolute link. */
   guid?: string
+  /** Author name. */
   author?: string
+  /** Category labels. */
   categories?: string[]
 }
 
+/** The feed's own title, link and details. */
 export interface FeedMeta {
+  /** Feed title. */
   title: string
   /** Site/section URL (absolute or path). */
   link: string
+  /** Feed description. RSS falls back to `title`. */
   description?: string
+  /** Language code, e.g. `en` or `de-AT`. */
   language?: string
+  /** Feed author name (Atom only). */
   author?: string
 }
 
+/** The feed formats: RSS 2.0 (`rss`) or Atom 1.0 (`atom`). */
 export type FeedFormat = 'rss' | 'atom'
 
 function toDate(value: Date | string | null | undefined): Date | null {
@@ -48,6 +58,19 @@ function latest(items: readonly FeedItem[]): Date {
   return dates.length ? new Date(Math.max(...dates.map(d => d.getTime()))) : new Date()
 }
 
+/**
+ * Renders an RSS 2.0 document. `defineFeed()` calls it; use it directly to serve a feed your own way.
+ * @param selfUrl The feed's own absolute URL (`atom:link rel="self"`).
+ * @param base Base URL that relative links resolve against.
+ * @example
+ * const items = posts.map(p => ({ title: p.title, link: `/blog/${p.slug}`, date: p.publishedAt }))
+ * const xml = renderRss(
+ *   { title: 'Blog', link: '/blog', language: 'en' },
+ *   items,
+ *   'https://example.com/blog/feed.xml',
+ *   'https://example.com',
+ * )
+ */
 export function renderRss(meta: FeedMeta, items: readonly FeedItem[], selfUrl: string, base: string): string {
   const out = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -78,6 +101,11 @@ export function renderRss(meta: FeedMeta, items: readonly FeedItem[], selfUrl: s
   return out.join('\n')
 }
 
+/**
+ * Renders an Atom 1.0 document. Takes the same arguments as `renderRss()`.
+ * @param selfUrl The feed's own absolute URL (`link rel="self"`).
+ * @param base Base URL that relative links resolve against.
+ */
 export function renderAtom(meta: FeedMeta, items: readonly FeedItem[], selfUrl: string, base: string): string {
   const siteLink = absoluteUrl(meta.link, base)
   const out = [

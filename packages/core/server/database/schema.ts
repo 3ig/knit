@@ -13,6 +13,10 @@ const timestamps = {
     .$onUpdate(() => new Date()),
 }
 
+/**
+ * `auth_user`: Better Auth users, with the admin plugin's `role` and ban fields.
+ * @signature const user: PgTable // auth_user: id, name, email, emailVerified, image, role, banned, banReason, banExpires, createdAt, updatedAt
+ */
 export const user = pgTable('auth_user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -27,6 +31,10 @@ export const user = pgTable('auth_user', {
   ...timestamps,
 })
 
+/**
+ * `auth_session`: Better Auth sign-in sessions, one row per signed-in browser or device.
+ * @signature const session: PgTable // auth_session: id, expiresAt, token, ipAddress, userAgent, userId, impersonatedBy, createdAt, updatedAt
+ */
 export const session = pgTable(
   'auth_session',
   {
@@ -45,6 +53,10 @@ export const session = pgTable(
   t => [index('auth_session_user_id_idx').on(t.userId)],
 )
 
+/**
+ * `auth_account`: a user's sign-in methods (the email/password hash, or a social provider's tokens).
+ * @signature const account: PgTable // auth_account: id, accountId, providerId, userId, accessToken, refreshToken, idToken, accessTokenExpiresAt, refreshTokenExpiresAt, scope, password, createdAt, updatedAt
+ */
 export const account = pgTable(
   'auth_account',
   {
@@ -66,6 +78,10 @@ export const account = pgTable(
   t => [index('auth_account_user_id_idx').on(t.userId)],
 )
 
+/**
+ * `auth_verification`: short-lived Better Auth tokens (email verification, password reset).
+ * @signature const verification: PgTable // auth_verification: id, identifier, value, expiresAt, createdAt, updatedAt
+ */
 export const verification = pgTable(
   'auth_verification',
   {
@@ -82,7 +98,10 @@ export const verification = pgTable(
 // Groups & permissions
 // ---------------------------------------------------------------------------
 
-/** A named set of permissions that users can belong to. */
+/**
+ * A named set of permissions that users can belong to.
+ * @signature const authGroup: PgTable // auth_group: id, name, createdAt, updatedAt
+ */
 export const authGroup = pgTable('auth_group', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 150 }).notNull().unique(),
@@ -92,6 +111,7 @@ export const authGroup = pgTable('auth_group', {
 /**
  * One permission, addressed as `<app>.<codename>`, e.g. `blog.change_post`.
  * Rows for registered admin models are created automatically at startup.
+ * @signature const authPermission: PgTable // auth_permission: id, app, model, codename, name, createdAt
  */
 export const authPermission = pgTable(
   'auth_permission',
@@ -110,6 +130,10 @@ export const authPermission = pgTable(
   t => [unique('auth_permission_app_codename_unique').on(t.app, t.codename)],
 )
 
+/**
+ * `auth_user_groups`: which groups each user belongs to.
+ * @signature const authUserGroups: PgTable // auth_user_groups: id, userId, groupId
+ */
 export const authUserGroups = pgTable(
   'auth_user_groups',
   {
@@ -127,6 +151,10 @@ export const authUserGroups = pgTable(
   ],
 )
 
+/**
+ * `auth_group_permissions`: the permissions each group grants.
+ * @signature const authGroupPermissions: PgTable // auth_group_permissions: id, groupId, permissionId
+ */
 export const authGroupPermissions = pgTable(
   'auth_group_permissions',
   {
@@ -144,6 +172,10 @@ export const authGroupPermissions = pgTable(
   ],
 )
 
+/**
+ * `auth_user_permissions`: permissions granted to a user directly, besides those of their groups.
+ * @signature const authUserPermissions: PgTable // auth_user_permissions: id, userId, permissionId
+ */
 export const authUserPermissions = pgTable(
   'auth_user_permissions',
   {
@@ -164,6 +196,7 @@ export const authUserPermissions = pgTable(
 /**
  * Admin history. Written by the admin's write
  * endpoints and actions; read by the dashboard's "Recent actions" and each object's History page.
+ * @signature const adminLogEntry: PgTable // admin_log_entry: id, actionTime, userId, model, objectId, objectRepr, actionFlag, changeMessage
  */
 export const adminLogEntry = pgTable(
   'admin_log_entry',
@@ -185,10 +218,27 @@ export const adminLogEntry = pgTable(
   ],
 )
 // Platform tables (the task queue): defined next to their framework code, merged into the schema here.
-export { knitTask, knitTaskSchedule } from '../lib/tasks/schema'
+export {
+  /**
+   * `knit_task`: the database task queue (one row per enqueued task run).
+   * @signature const knitTask: PgTable // knit_task: id, name, payload, status, attempts, maxAttempts, result, error, runAt, startedAt, finishedAt, lockedBy, createdAt, updatedAt
+   */
+  knitTask,
+  /**
+   * `knit_task_schedule`: one row per scheduled run (task name and the cron time it was due); inserting
+   * the row is how exactly one process claims each run.
+   * @signature const knitTaskSchedule: PgTable // knit_task_schedule: name, runAt, claimedBy, createdAt
+   */
+  knitTaskSchedule,
+} from '../lib/tasks/schema'
 
+/** A row of `auth_user`. */
 export type User = typeof user.$inferSelect
+/** A row of `auth_session`. */
 export type Session = typeof session.$inferSelect
+/** A row of `auth_group`. */
 export type AuthGroup = typeof authGroup.$inferSelect
+/** A row of `auth_permission`. */
 export type AuthPermission = typeof authPermission.$inferSelect
+/** A row of `admin_log_entry` (the admin history). */
 export type AdminLogEntryRow = typeof adminLogEntry.$inferSelect

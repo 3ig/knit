@@ -5,6 +5,7 @@ import { defineCommand } from 'citty'
 import { eq } from 'drizzle-orm'
 import { assertAuthTables, createCliAuth, EMAIL_RE, MIN_PASSWORD, NO_INPUT_ARGS, promptNewPassword, requireTerminal, unwrapPrompt, wantsInput } from '../auth'
 import { loadProject } from '../project'
+import { knitError } from '@knit-framework/core/errors'
 
 const CANCELLED = 'Superuser creation cancelled.'
 
@@ -28,8 +29,8 @@ async function collectInput(
   let password = envPassword
 
   if (!interactive) {
-    if (!email || !EMAIL_RE.test(email)) throw new Error('--email is required and must be valid with --no-input.')
-    if (!password) throw new Error('KNIT_SUPERUSER_PASSWORD must be set with --no-input.')
+    if (!email || !EMAIL_RE.test(email)) throw knitError('KNIT_E2001', '--email is required and must be valid with --no-input.')
+    if (!password) throw knitError('KNIT_E2003', 'KNIT_SUPERUSER_PASSWORD must be set with --no-input.')
   }
   else {
     if (!email) {
@@ -48,7 +49,7 @@ async function collectInput(
     }
   }
 
-  if (password.length < MIN_PASSWORD) throw new Error(`Password must be at least ${MIN_PASSWORD} characters.`)
+  if (password.length < MIN_PASSWORD) throw knitError('KNIT_E1906', `Password must be at least ${MIN_PASSWORD} characters.`)
   return { email, name: name || email.split('@')[0]!, password }
 }
 
@@ -67,7 +68,7 @@ export default defineCommand({
   async run({ args }) {
     const interactive = wantsInput(args)
     if (interactive) {
-      if (args.json) throw new Error('--json prints only JSON, so it cannot prompt. Add --no-input, --email and KNIT_SUPERUSER_PASSWORD.')
+      if (args.json) throw knitError('KNIT_E2002', '--json prints only JSON, so it cannot prompt. Add --no-input, --email and KNIT_SUPERUSER_PASSWORD.')
       requireTerminal('createsuperuser', 'Pass --no-input with --email <address>, and set KNIT_SUPERUSER_PASSWORD.')
     }
     const project = await loadProject()
@@ -81,7 +82,7 @@ export default defineCommand({
       await assertAuthTables(db)
 
       const existing = await db.query.user.findFirst({ where: eq(coreSchema.user.email, email) })
-      if (existing) throw new Error(`A user with email "${email}" already exists.`)
+      if (existing) throw knitError('KNIT_E1904', `A user with email "${email}" already exists.`)
 
       const auth = createCliAuth(db)
       const { user } = await auth.api.createUser({ body: { email, password, name, role: 'admin', data: { emailVerified: true } } })

@@ -3,19 +3,63 @@
  * Framework-agnostic: the Nitro middleware/plugin and `manage check --deploy` both use these.
  */
 
+/** Knit's security settings (`NUXT_KNIT_SECURITY_*`), as the middleware and `securityHeaders()` use them. */
 export interface SecuritySettings {
+  /**
+   * Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to `/api/**`.
+   * @default true
+   */
   csrf: boolean
+  /** More origins allowed to send state-changing requests, e.g. `https://admin.example.com`. */
   trustedOrigins: string[]
+  /** Path prefixes the CSRF check skips (webhooks), e.g. `/api/webhooks/`. */
   csrfExempt: string[]
+  /**
+   * Send a Content-Security-Policy with per-request nonces.
+   * @default true
+   */
   csp: boolean
+  /**
+   * Send `Content-Security-Policy-Report-Only` instead of enforcing.
+   * @default false
+   */
   cspReportOnly: boolean
+  /** Extra CSP sources merged into the defaults, e.g. `img-src https://cdn.example.com`. */
   cspExtra: string
+  /**
+   * `X-Frame-Options`: `DENY`, `SAMEORIGIN` or empty (not sent). Development relaxes `DENY` to `SAMEORIGIN`.
+   * @default 'DENY'
+   */
   frameOptions: string
+  /**
+   * `Referrer-Policy`; empty: not sent.
+   * @default 'same-origin'
+   */
   referrerPolicy: string
+  /**
+   * `Cross-Origin-Opener-Policy`; empty: not sent.
+   * @default 'same-origin'
+   */
   crossOriginOpenerPolicy: string
+  /**
+   * `Strict-Transport-Security` max-age for HTTPS responses in production; `0` turns it off.
+   * @default 31536000
+   */
   hstsSeconds: number
+  /**
+   * Add `includeSubDomains` to HSTS.
+   * @default true
+   */
   hstsIncludeSubdomains: boolean
+  /**
+   * Add `preload` to HSTS.
+   * @default false
+   */
   hstsPreload: boolean
+  /**
+   * Trust `X-Forwarded-Proto` and `X-Forwarded-Host` from a reverse proxy.
+   * @default false
+   */
   trustProxy: boolean
 }
 
@@ -46,10 +90,14 @@ export function toBool(value: unknown, fallback: boolean): boolean {
   return !['false', '0', 'off', 'no', 'never'].includes(value.trim().toLowerCase())
 }
 
+/** The HTTP methods the CSRF check applies to. */
 export const UNSAFE_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
+/** The parts of a request `checkCsrf()` looks at. */
 export interface CsrfRequest {
+  /** HTTP method. */
   method: string
+  /** Request path. */
   path: string
   /** Lower-cased header lookup. */
   header: (name: string) => string | undefined
@@ -57,11 +105,15 @@ export interface CsrfRequest {
   requestOrigin: string
 }
 
+/** What `checkCsrf()` checks against. */
 export interface CsrfOptions {
+  /** Origins besides the request's own that may send state-changing requests. */
   trustedOrigins: readonly string[]
+  /** Path prefixes that skip the check. */
   exempt: readonly string[]
 }
 
+/** What `checkCsrf()` returns: allowed, or blocked with a reason for the log. */
 export type CsrfVerdict = { ok: true } | { ok: false, reason: string }
 
 /**
@@ -106,11 +158,17 @@ export function generateNonce(): string {
   return btoa(binary)
 }
 
+/** What `buildCsp()` needs for one response. */
 export interface CspContext {
+  /** This response's nonce (`generateNonce()`). */
   nonce: string
+  /** Development mode: allows what Vite HMR and DevTools need. */
   dev: boolean
+  /** The request came over HTTPS; adds `upgrade-insecure-requests` in production. */
   https: boolean
+  /** The `X-Frame-Options` setting; `DENY` maps to `frame-ancestors 'none'`, anything else to `'self'`. */
   frameOptions: string
+  /** Extra directives merged into the defaults (`SecuritySettings.cspExtra`). */
   extra: string
 }
 
@@ -166,8 +224,11 @@ export function injectNonce(html: string, nonce: string): string {
   })
 }
 
+/** What `securityHeaders()` needs for one response. */
 export interface HeaderContext {
+  /** Development mode: no HSTS, and `DENY` framing relaxed to `SAMEORIGIN`. */
   dev: boolean
+  /** The request came over HTTPS (HSTS is only sent then). */
   https: boolean
 }
 

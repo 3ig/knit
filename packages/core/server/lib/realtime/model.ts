@@ -21,13 +21,17 @@ import { publish } from './broker'
 
 type MaybePromise<T> = T | Promise<T>
 
+/** What `broadcastModel()` takes. `T` is the table and `C` the channel names it publishes to. */
 export interface BroadcastModelOptions<T extends PgTable, C extends string = string> {
   /**
    * The channel(s) a row's events go to. Return `null` or `[]` to skip the row. Inside a project,
    * a literal or template name has to match a declared channel (`Knit.Channels`).
    */
   channel: (row: Row<T>, event: ModelEvent) => KnitChannelInput<C> | readonly KnitChannelInput<C>[] | null | undefined
-  /** Which events to publish. Default: all three. */
+  /**
+   * Which events to publish.
+   * @default ['created', 'updated', 'deleted']
+   */
   events?: readonly ModelEvent[]
   /**
    * The event payload. Default: the whole row. Runs inside the write's transaction: query with
@@ -42,7 +46,18 @@ function channelsOf(value: string | readonly string[] | null | undefined): strin
   return typeof value === 'string' ? [value] : [...new Set(value)]
 }
 
-/** Connects signal receivers that broadcast the table's writes. Returns a disconnect function. */
+/**
+ * Connects signal receivers that broadcast the table's writes. Returns a disconnect function.
+ * Call it next to the table, at the bottom of the layer's `server/database/schema.ts`.
+ *
+ * @signature function broadcastModel(table: PgTable, options: BroadcastModelOptions): () => void
+ * @example
+ * broadcastModel(comment, {
+ *   channel: row => `comments:post:${row.postId}`,
+ *   events: ['created', 'deleted'],
+ *   serialize: row => ({ id: row.id, authorId: row.authorId, approved: row.approved }),
+ * })
+ */
 export function broadcastModel<T extends PgTable, const C extends string>(table: T, options: BroadcastModelOptions<T, C>): () => void {
   const events = new Set<ModelEvent>(options.events ?? MODEL_EVENTS)
 

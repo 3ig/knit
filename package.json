@@ -1,6 +1,6 @@
 {
   "name": "knit-framework",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "description": "The batteries-included full-stack framework for TypeScript, built on Nuxt.",
   "license": "MIT",
@@ -38,6 +38,9 @@
     "check": "pnpm manage check",
     "test": "pnpm manage test",
     "screenshots": "node scripts/screenshots.mjs",
+    "docs:config": "tsx scripts/config-docs.mjs",
+    "docs:errors": "tsx scripts/error-docs.mjs",
+    "docs:reference": "tsx scripts/reference/index.ts",
     "services": "docker compose up -d",
     "services:down": "docker compose down",
     "postinstall": "pnpm --filter @knit-framework/core run prepare:types"

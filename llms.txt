@@ -31,11 +31,14 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 - [Testing](docs/testing.md): Test databases, factories, the HTTP client, `pnpm test`
 - [`manage` CLI](docs/cli.md): Every command, `startapp` and `generate`, JSON output for scripts and agents, seeds, custom commands
 - [Configuration](docs/configuration.md): Every environment variable and setting
-- [Deployment](docs/deployment.md): Production checklist, build and run
+- [Deployment](docs/deployment/index.md): production checklist, what Knit needs from a host, and one page per host (Docker, VPS with systemd and Caddy, Fly.io, Railway, Render; Vercel and Netlify with limits; Cloudflare not supported)
+- [Postgres in production](docs/postgres.md): moving off PGlite, DATABASE_DIRECT_URL and poolers, zero-downtime migrations, backups, several instances
 - [Upgrading](docs/upgrading.md): updating the @knit-framework packages, migrating Knit's tables, removing the examples
 - [How Knit works](docs/architecture.md): Discovery, generated modules, request lifecycle
 - [Working with AI agents](docs/ai-agents.md): `AGENTS.md`, the `knit` MCP server (tools, resources, write tools), `describe`, `routes`, `openapi`, skills
 - [Troubleshooting](docs/troubleshooting.md): Common errors and fixes
+- [API reference](docs/reference/index.md): every public function, type, component, setting and command with signatures and examples, generated from the source; `docs/reference/reference.json` has the same as data
+- [Error codes](docs/errors/index.md): every `KNIT_E…` code with its cause and fix; read one as `docs/errors/<code>.md`
 - [Roadmap](docs/roadmap.md): what's proposed next, and why
 - [Coming from Django](docs/coming-from-django.md): every Django concept and its Knit equivalent
 

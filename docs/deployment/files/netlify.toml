@@ -1,0 +1,12 @@
+# netlify.toml: Knit on Netlify, with limits (see docs/deployment/netlify.md).
+# Copy to the repository root. Set DATABASE_URL, NUXT_BETTER_AUTH_SECRET, NUXT_BETTER_AUTH_URL,
+# NUXT_KNIT_STORAGE_DRIVER=s3 and NUXT_KNIT_STORAGE_S3_* in the site's environment variables.
+
+[build]
+  base = "apps/web"
+  command = "pnpm build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+  NITRO_PRESET = "netlify"

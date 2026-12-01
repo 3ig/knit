@@ -8,7 +8,8 @@ import { defineCommand, runMain, type ArgsDef, type CommandDef, type Resolvable,
 import { consola } from 'consola'
 import { usePrettyTransport } from '@knit-framework/core/logger'
 import { prettyTransport } from '@knit-framework/core/logger/pretty'
-import { errorHint } from '@knit-framework/core/logger/hints'
+import { errorHelp } from '@knit-framework/core/logger/hints'
+import { errorReference } from '@knit-framework/core/errors'
 import { BUILTIN_COMMANDS } from './builtins'
 
 // Framework code run by commands (tasks, mail…) logs through Knit's logger: pretty in dev.
@@ -28,8 +29,9 @@ function command<T extends ArgsDef>(load: () => Promise<{ default: CommandDef<T>
         }
         catch (error) {
           consola.error(error instanceof Error ? error.message : String(error))
-          const hint = errorHint(error)
+          const { hint, code } = errorHelp(error)
           if (hint) consola.info(hint)
+          if (code) consola.info(`See ${errorReference(code)}`)
           if (process.env.DEBUG && error instanceof Error) console.error(error.stack)
           process.exit(1)
         }
@@ -74,6 +76,7 @@ async function withCustomCommands(): Promise<SubCommandsDef> {
 function cliVersion(): string {
   const pkg: unknown = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   if (typeof pkg === 'object' && pkg !== null && 'version' in pkg && typeof pkg.version === 'string') return pkg.version
+  // internal: the CLI's own package.json always has a version; a broken install, not a user mistake
   throw new Error('Could not read the version from @knit-framework/cli\'s package.json.')
 }
 

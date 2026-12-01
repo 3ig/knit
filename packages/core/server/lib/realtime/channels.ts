@@ -24,7 +24,9 @@ export type RealtimeMessage<T = unknown> = RealtimeEnvelope<T>
  * is the upgrade request (`path` and `headers` only).
  */
 export interface ChannelEvent {
+  /** Request path, including the query string. */
   path: string
+  /** Request headers. */
   headers: Headers
 }
 
@@ -36,10 +38,13 @@ export interface ChannelContext<Params = Record<string, string>> {
   params: Params
   /** `null` when signed out (banned users count as signed out). */
   session: AuthSession | null
+  /** The signed-in user, or `null`. */
   user: AuthSession['user'] | null
+  /** The user's staff/superuser flags and permissions (empty when signed out). */
   access: AuthAccess
   /** True if the user holds the permission; superusers hold every permission. */
   can: (perm: KnitPermissionInput) => boolean
+  /** The request behind the subscription. */
   event: ChannelEvent
 }
 
@@ -60,8 +65,12 @@ export type ChannelRule<Params = Record<string, string>> =
  */
 export type ChannelFilterResult = boolean | null | undefined | { event?: string, data?: unknown }
 
+/** What `defineChannel()` takes besides the name. */
 export interface ChannelOptions<Params = Record<string, string>> {
-  /** Who may subscribe. Default `'authenticated'`. */
+  /**
+   * Who may subscribe.
+   * @default 'authenticated'
+   */
   authorize?: ChannelRule<Params>
   /** Runs for every message and subscriber; use it to hide data some subscribers may not see. */
   filter?: (message: RealtimeMessage, ctx: ChannelContext<Params>) => MaybePromise<ChannelFilterResult>
@@ -71,21 +80,38 @@ export interface ChannelOptions<Params = Record<string, string>> {
 
 /** `Name` is the literal pattern (`'comments:post:{id}'`); it ends up as a key of `Knit.Channels`. */
 export interface ChannelDefinition<Name extends string = string> {
+  /** Always `'knit-channel'`; how Knit recognises channel exports. */
   readonly kind: 'knit-channel'
+  /** The pattern as declared. */
   readonly name: Name
+  /** The compiled pattern. */
   readonly pattern: ChannelPattern
+  /** The options passed to `defineChannel()`. */
   readonly options: ChannelOptions
 }
 
 /**
  * Declares a channel (or a family of channels, with `*` / `{param}` segments). Export it.
  * `ctx.params` in `authorize` / `filter` is typed from the pattern's `{name}` segments.
+ *
+ * @signature function defineChannel(name: string, options?: ChannelOptions): ChannelDefinition
+ * @example
+ * // layers/blog/server/channels/comments.ts
+ * export const announcements = defineChannel('site:announcements', { authorize: 'public' })
+ * export const inbox = defineChannel('inbox:{userId}', {
+ *   authorize: ctx => ctx.user?.id === ctx.params.userId,
+ * })
+ * export const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })
  */
 export function defineChannel<const Name extends string>(name: Name, options: ChannelOptions<KnitChannelParams<Name>> = {}): ChannelDefinition<Name> {
   // At runtime the params are always a string record; the pattern only narrows their type.
   return { kind: 'knit-channel', name, pattern: compileChannelPattern(name), options: options as ChannelOptions }
 }
 
+/**
+ * True when `value` was made by `defineChannel()`.
+ * @internal
+ */
 export function isChannel(value: unknown): value is ChannelDefinition {
   return typeof value === 'object' && value !== null && (value as { kind?: unknown }).kind === 'knit-channel'
 }
@@ -98,12 +124,18 @@ function registry(): Map<string, ChannelDefinition> {
   return (g[REGISTRY_KEY] ??= new Map())
 }
 
-/** Registers one channel; a later definition with the same pattern replaces the earlier one. */
+/**
+ * Registers one channel; a later definition with the same pattern replaces the earlier one.
+ * @internal
+ */
 export function registerChannel(definition: ChannelDefinition): void {
   registry().set(definition.name, definition)
 }
 
-/** Registers every channel exported by the given modules (the `#knit/channels` barrel). */
+/**
+ * Registers every channel exported by the given modules (the `#knit/channels` barrel).
+ * @internal
+ */
 export function registerChannelModules(modules: Record<string, Record<string, unknown>>): number {
   let count = 0
   for (const mod of Object.values(modules)) {
@@ -118,6 +150,7 @@ export function registerChannelModules(modules: Record<string, Record<string, un
   return count
 }
 
+/** Every registered channel declaration. */
 export function getChannels(): ChannelDefinition[] {
   return [...registry().values()]
 }
@@ -127,8 +160,11 @@ export function clearChannels(): void {
   registry().clear()
 }
 
+/** A concrete channel name matched to its declaration, as `resolveChannel()` returns it. */
 export interface ResolvedChannel {
+  /** The matching declaration. */
   definition: ChannelDefinition
+  /** Values of the pattern's `{name}` segments. */
   params: Record<string, string>
 }
 
@@ -191,6 +227,7 @@ export async function checkChannelRule(rule: ChannelRule, ctx: ChannelContext): 
   }
 }
 
+/** What `authorizeChannel()` resolves with: the definition and context, or an HTTP status and message. */
 export type ChannelVerdict =
   | { ok: true, definition: ChannelDefinition, ctx: ChannelContext }
   | { ok: false, status: 400 | 401 | 403, message: string }

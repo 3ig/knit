@@ -46,7 +46,9 @@ const props = withDefaults(defineProps<{
   placeholders?: Record<string, string>
   /** Hide field labels (e.g. a one-field comment box). */
   hideLabels?: boolean
+  /** UI strings to override (`create`, `save`, `cancel`, `loading`, `error`, `forbidden`); the defaults follow the active locale. */
   labels?: Partial<KnitModelFormLabels>
+  /** UI strings passed to every `<KnitFieldInput>`. */
   inputLabels?: Partial<KnitFieldInputLabels>
 }>(), {
   showReadonly: false,
@@ -56,8 +58,11 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
+  /** After a successful save: the row the API returned, and whether it was created. */
   saved: [row: FormRow, created: boolean]
+  /** A save failed: the validation issues (empty for non-422 errors) and a message. */
   error: [issues: ResourceValidationIssue[], message: string]
+  /** The cancel button was clicked (with `cancelable`). */
   cancel: []
 }>()
 
@@ -87,8 +92,7 @@ const text = computed<KnitModelFormLabels>(() => ({
   forbidden: formI18n.t('knit.forms.forbidden'),
   ...props.labels,
 }))
-const config = useRuntimeConfig()
-const prefix = (config.public as { knitResources?: { prefix?: string } }).knitResources?.prefix || DEFAULT_RESOURCE_PREFIX
+const prefix = (useAppConfig() as { knitResources?: { prefix?: string } }).knitResources?.prefix || DEFAULT_RESOURCE_PREFIX
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined
 const isEdit = computed(() => props.id !== undefined && props.id !== null && props.id !== '')
 

@@ -3,7 +3,7 @@
 #   cp docker/.env.production.example docker/.env.production   # then fill in the secrets
 #   docker compose -f docker/docker-compose.prod.yml --env-file docker/.env.production up -d --build
 #
-# See docs/deployment.md. Put a TLS-terminating proxy (Caddy, nginx, Traefik…) in front.
+# See docs/deployment/. Put a TLS-terminating proxy (Caddy, nginx, Traefik…) in front.
 
 name: knit-prod
 

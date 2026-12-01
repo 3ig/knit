@@ -6,6 +6,7 @@
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { modelNameOf } from './table'
 import type { ModelDatabase, ModelMeta, ResolvedModelMeta, SignalHandler, SignalName } from './types'
+import { knitError } from '../../../shared/errors'
 
 interface ModelRegistry {
   metas: WeakMap<PgTable, ModelMeta<PgTable>>
@@ -15,6 +16,7 @@ interface ModelRegistry {
 
 const KEY = Symbol.for('knit.models.registry')
 
+/** @internal The shared registry of model metas, signal receivers and the default database. */
 export function modelRegistry(): ModelRegistry {
   const store = globalThis as typeof globalThis & { [KEY]?: ModelRegistry }
   store[KEY] ??= {
@@ -28,6 +30,15 @@ export function modelRegistry(): ModelRegistry {
  * Declares model options. Call it once
  * per table, next to the table (e.g. at the bottom of the layer's `server/database/schema.ts`,
  * which both the server and the CLI load). Returns the meta for convenience.
+ *
+ * @example
+ * ```ts
+ * defineModelMeta(post, {
+ *   ordering: ['-createdAt'],
+ *   perPage: 20,
+ *   validators: { slug: [v => (v && !/^[a-z0-9-]+$/.test(v) ? 'Lowercase letters, digits and hyphens.' : undefined)] },
+ * })
+ * ```
  */
 export function defineModelMeta<T extends PgTable>(table: T, meta: ModelMeta<T>): ModelMeta<T> {
   modelRegistry().metas.set(table, meta as unknown as ModelMeta<PgTable>)
@@ -49,10 +60,11 @@ export function setModelDatabase(db: ModelDatabase | (() => ModelDatabase) | und
   modelRegistry().defaultDb = db
 }
 
+/** @internal The database `useModel` uses when no `{ db }` is passed; throws when none is bound. */
 export function resolveModelDatabase(): ModelDatabase {
   const db = modelRegistry().defaultDb
   if (!db) {
-    throw new Error('useModel(): no database. Pass `{ db }`, or call setModelDatabase(db) first (the server and `manage` do this for you).')
+    throw knitError('KNIT_E1302', 'useModel(): no database. Pass `{ db }`, or call setModelDatabase(db) first (the server and `manage` do this for you).')
   }
   return typeof db === 'function' ? db() : db
 }

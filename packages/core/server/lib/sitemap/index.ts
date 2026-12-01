@@ -2,43 +2,73 @@
  * Sitemaps. Each layer's `server/sitemaps/*.ts` exports
  * `defineSitemap(...)`; `/sitemap.xml` merges them. Framework-agnostic rendering.
  */
-import type { H3Event } from 'h3'
 
+/**
+ * The request a sitemap source is called with. Inside Nitro it is the full h3 event; it is
+ * declared structurally here so this module needs no h3 import.
+ */
+export interface SitemapEvent {
+  /** Request path, including the query string. */
+  path: string
+  /** Request headers. */
+  headers: Headers
+}
+
+/** How often a page is likely to change (the sitemap `<changefreq>` hint). */
 export type ChangeFrequency = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never'
 
+/** One sitemap entry with its optional hints. */
 export interface SitemapUrl {
   /** Absolute URL or a path (resolved against the site URL). */
   loc: string
+  /** Last modification time (`<lastmod>`); invalid dates are left out. */
   lastmod?: Date | string | null
+  /** How often the page changes (`<changefreq>`). */
   changefreq?: ChangeFrequency
-  /** 0.0 – 1.0 */
+  /** Relative priority from 0.0 to 1.0 (`<priority>`); clamped to that range. */
   priority?: number
 }
 
+/** A sitemap entry: a URL or path, or a `SitemapUrl` with hints. */
 export type SitemapEntry = string | SitemapUrl
 
-export type SitemapSource = (event: H3Event) => SitemapEntry[] | Promise<SitemapEntry[]>
+/** What `defineSitemap()` takes: a function of the request that returns the entries. */
+export type SitemapSource = (event: SitemapEvent) => SitemapEntry[] | Promise<SitemapEntry[]>
 
+/** A sitemap section made by `defineSitemap()`. */
 export interface KnitSitemap {
+  /** Always `'knit-sitemap'`; how Knit recognises sitemap exports. */
   readonly kind: 'knit-sitemap'
+  /** The function that returns the section's entries. */
   readonly urls: SitemapSource
 }
 
 /**
- * Defines a sitemap section:
- * ```ts
- * export default defineSitemap(async () => (await useDB().query.post.findMany()).map(p => ({ loc: `/blog/${p.slug}`, lastmod: p.updatedAt })))
- * ```
+ * Defines a sitemap section. Export it from a layer's `server/sitemaps/*.ts`; `/sitemap.xml`
+ * merges every section. Relative `loc`s resolve against the site URL.
+ * @example
+ * // layers/blog/server/sitemaps/blog.ts
+ * export default defineSitemap(async () => [
+ *   { loc: '/blog', changefreq: 'daily' },
+ *   ...(await useDB().query.post.findMany()).map(p => ({ loc: `/blog/${p.slug}`, lastmod: p.updatedAt })),
+ * ])
  */
 export function defineSitemap(urls: SitemapSource): KnitSitemap {
   return { kind: 'knit-sitemap', urls }
 }
 
+/**
+ * True when `value` was made by `defineSitemap()`.
+ * @internal
+ */
 export function isKnitSitemap(value: unknown): value is KnitSitemap {
   return !!value && typeof value === 'object' && (value as { kind?: unknown }).kind === 'knit-sitemap'
 }
 
-/** Every sitemap exported by the discovered modules. */
+/**
+ * Every sitemap exported by the discovered modules.
+ * @internal
+ */
 export function collectSitemaps(modules: Record<string, Record<string, unknown>>): KnitSitemap[] {
   const found = new Set<KnitSitemap>()
   for (const mod of Object.values(modules)) {
@@ -47,6 +77,7 @@ export function collectSitemaps(modules: Record<string, Record<string, unknown>>
   return [...found]
 }
 
+/** Escapes `& < > " '` for use in XML text and attribute values. */
 export function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -56,6 +87,7 @@ export function escapeXml(value: string): string {
     .replace(/'/g, '&apos;')
 }
 
+/** Resolves `loc` (an absolute URL or a path) against `base`. */
 export function absoluteUrl(loc: string, base: string): string {
   return new URL(loc, base.endsWith('/') ? base : `${base}/`).href
 }
@@ -68,6 +100,10 @@ function isoDate(value: Date | string): string | null {
 /** Sitemaps are capped at 50,000 URLs by the protocol. */
 export const SITEMAP_MAX_URLS = 50_000
 
+/**
+ * Renders entries as a sitemap XML document: relative URLs resolved against `base`, duplicates
+ * dropped, at most `SITEMAP_MAX_URLS` entries.
+ */
 export function renderSitemap(entries: readonly SitemapEntry[], base: string): string {
   const seen = new Set<string>()
   const urls: string[] = []

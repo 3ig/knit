@@ -15,9 +15,11 @@ import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { drizzle as drizzleNodePg } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
+import { KnitError, knitError } from '../../shared/errors'
 
 export { DEFAULT_DATA_DIR } from '../../kernel/constants'
 
+/** Which driver a database runs on: embedded PGlite or a Postgres server. */
 export type DatabaseBackend = 'pglite' | 'postgres'
 
 /**
@@ -25,9 +27,11 @@ export type DatabaseBackend = 'pglite' | 'postgres'
  * both expose `rows`, so `db.execute<T>(sql).rows` is typed identically on either backend.
  */
 export interface KnitQueryResult<TRow> {
+  /** The returned rows. */
   rows: TRow[]
 }
 
+/** @internal Drizzle query-result type parameter that makes `execute()` return `KnitQueryResult`. */
 export interface KnitQueryResultHKT extends PgQueryResultHKT {
   type: KnitQueryResult<Assume<this['row'], Record<string, unknown>>>
 }
@@ -35,12 +39,46 @@ export interface KnitQueryResultHKT extends PgQueryResultHKT {
 /** Driver-specific handle, discriminated by `$backend`. */
 export type KnitClient =
   | { $backend: 'pglite', $client: PGlite }
-  | { $backend: 'postgres', $client: pg.Pool }
+  | {
+    $backend: 'postgres'
+    $client: pg.Pool
+    /** How to open a session of its own (migrations' advisory lock): `DATABASE_DIRECT_URL` when set, else the pool's URL. */
+    $direct: pg.ClientConfig
+  }
+
+/** Connection settings for Postgres (`runtimeConfig.knit.database`). */
+export interface PostgresOptions {
+  /** Most connections in the pool (default 10). */
+  poolMax?: number
+  /** Seconds an idle connection stays open; 0 keeps it (default 10). */
+  idleTimeout?: number
+  /** Milliseconds before a query is cancelled; 0 means no limit (default). */
+  statementTimeout?: number
+  /** `require` (verify the certificate), `no-verify`, or `''` (as the URL's sslmode says). */
+  ssl?: '' | 'require' | 'no-verify'
+  /**
+   * A direct, non-pooled URL to the same database, for work that needs a session of its own
+   * (the migration lock). Set it when `url` goes through a transaction pooler.
+   */
+  directUrl?: string
+}
+
+/** node-postgres settings for `url` with `options` applied. */
+export function postgresClientConfig(url: string, options: PostgresOptions = {}): pg.ClientConfig {
+  return {
+    connectionString: url,
+    application_name: 'knit',
+    ...(options.statementTimeout ? { statement_timeout: options.statementTimeout } : {}),
+    ...(options.ssl === 'require' ? { ssl: { rejectUnauthorized: true } } : {}),
+    ...(options.ssl === 'no-verify' ? { ssl: { rejectUnauthorized: false } } : {}),
+  }
+}
 
 /** The pg-core Drizzle database, independent of the driver behind it. */
 export type KnitDatabase<TSchema extends Record<string, unknown>> =
   PgDatabase<KnitQueryResultHKT, TSchema> & KnitClient
 
+/** Options for `createDatabase`. */
 export interface CreateDatabaseOptions<TSchema extends Record<string, unknown>> {
   /** Directory for PGlite's on-disk storage. Use `memory://` for an in-memory database. */
   dataDir: string
@@ -49,16 +87,28 @@ export interface CreateDatabaseOptions<TSchema extends Record<string, unknown>> 
    * `dataDir` is ignored. Typically `process.env.DATABASE_URL` (see `resolveDatabaseUrl`).
    */
   url?: string
+  /** Pool size, timeouts, TLS and the direct URL (Postgres only). */
+  postgres?: PostgresOptions
+  /** The merged Drizzle schema (every layer's tables), used for relational queries. */
   schema: TSchema
+  /**
+   * Logs every SQL statement with Drizzle's logger.
+   * @default false
+   */
   logger?: boolean
 }
 
-export class DatabaseLockedError extends Error {
+/**
+ * Thrown when another live process holds the PGlite data directory (error `KNIT_E1201`). PGlite
+ * is single-process: stop the dev server or the other `manage` command and retry.
+ */
+export class DatabaseLockedError extends KnitError {
   constructor(
     readonly dataDir: string,
     readonly pid: number,
   ) {
     super(
+      'KNIT_E1201',
       `PGlite database at "${dataDir}" is in use by process ${pid}. ` +
         'PGlite is single-process: stop the dev server (or other `manage` command) and retry.',
     )
@@ -81,7 +131,7 @@ export function resolveDatabaseUrl(env: Record<string, string | undefined> = pro
   const url = env['DATABASE_URL']?.trim()
   if (!url) return undefined
   if (!isPostgresUrl(url)) {
-    throw new Error(`DATABASE_URL must start with postgres:// or postgresql:// (got "${url.split(':')[0]}:…").`)
+    throw knitError('KNIT_E1001', `DATABASE_URL must start with postgres:// or postgresql:// (got "${url.split(':')[0]}:…").`)
   }
   return url
 }
@@ -135,22 +185,58 @@ function acquireLock(dataDir: string): void {
   })
 }
 
+/**
+ * Opens a Drizzle database on Postgres (when `url` is set) or on PGlite in `dataDir`. A PGlite
+ * directory is guarded by a lock file, so a second process gets `DatabaseLockedError`. On the
+ * server use `useDB()` instead; this is for scripts and tools outside Nitro.
+ *
+ * @example
+ * ```ts
+ * import * as schema from './server/database/schema'
+ * const db = createDatabase({ dataDir: '.data/db', url: resolveDatabaseUrl(), schema })
+ * try {
+ *   const posts = await db.select().from(schema.post)
+ * }
+ * finally {
+ *   await closeDatabase(db)
+ * }
+ * ```
+ */
 export function createDatabase<TSchema extends Record<string, unknown>>(
   options: CreateDatabaseOptions<TSchema>,
 ): KnitDatabase<TSchema> {
   const logger = options.logger ?? false
 
   if (options.url) {
-    if (!isPostgresUrl(options.url)) throw new Error('Database url must start with postgres:// or postgresql://.')
-    const client = new pg.Pool({ connectionString: options.url })
+    if (!isPostgresUrl(options.url)) throw knitError('KNIT_E1001', 'Database url must start with postgres:// or postgresql://.')
+    const settings = options.postgres ?? {}
+    const client = new pg.Pool({
+      ...postgresClientConfig(options.url, settings),
+      max: settings.poolMax ?? 10,
+      idleTimeoutMillis: (settings.idleTimeout ?? 10) * 1000,
+    })
     const db = drizzleNodePg({ client, schema: options.schema, logger })
+    const $direct = postgresClientConfig(settings.directUrl || options.url, settings)
     // Both drivers subclass PgDatabase; only the query-result HKT differs (see KnitQueryResultHKT).
-    return Object.assign(db, { $backend: 'postgres' as const }) as unknown as KnitDatabase<TSchema>
+    return Object.assign(db, { $backend: 'postgres' as const, $direct }) as unknown as KnitDatabase<TSchema>
   }
 
   if (!options.dataDir.includes('://')) {
-    acquireLock(options.dataDir)
-    mkdirSync(options.dataDir, { recursive: true })
+    try {
+      acquireLock(options.dataDir)
+      mkdirSync(options.dataDir, { recursive: true })
+    }
+    catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== 'EACCES' && code !== 'EROFS' && code !== 'EPERM' && code !== 'ENOENT') throw error
+      // Serverless hosts and read-only containers have no writable disk for PGlite.
+      throw knitError(
+        'KNIT_E1213',
+        `The embedded database can't write to "${options.dataDir}" (${code}). On a host without a persistent, writable disk `
+        + '(serverless functions, read-only containers), set DATABASE_URL to a Postgres server; otherwise point NUXT_KNIT_DATA_DIR at a writable volume.',
+        { cause: error },
+      )
+    }
   }
   const client = new PGlite(options.dataDir)
   const db = drizzlePglite({ client, schema: options.schema, logger })

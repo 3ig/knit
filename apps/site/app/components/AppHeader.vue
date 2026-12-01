@@ -5,11 +5,15 @@ const route = useRoute()
 const { data: guides } = await useGuides()
 const navigation = inject(navigationKey)
 
+/** Header links that are guides themselves; each appears with its file. */
+const has = (slug: string): boolean => guides.value.some(guide => guide.slug === slug)
+const own = (path: string): boolean => route.path === path || route.path.startsWith(`${path}/`)
+
 const items = computed<NavigationMenuItem[]>(() => [
-  { label: 'Docs', to: '/docs', active: route.path.startsWith('/docs') && !route.path.startsWith('/docs/roadmap') },
+  { label: 'Docs', to: '/docs', active: route.path.startsWith('/docs') && !own('/docs/roadmap') && !own('/docs/reference') },
+  ...(has('reference') ? [{ label: 'Reference', to: '/docs/reference', active: own('/docs/reference') }] : []),
   { label: 'Changelog', to: '/changelog' },
-  // The roadmap is a guide (docs/roadmap.md); the link appears with the file.
-  ...(guides.value.some(guide => guide.slug === 'roadmap') ? [{ label: 'Roadmap', to: '/docs/roadmap' }] : []),
+  ...(has('roadmap') ? [{ label: 'Roadmap', to: '/docs/roadmap' }] : []),
   { label: 'GitHub', to: GITHUB_URL, target: '_blank' },
 ])
 </script>

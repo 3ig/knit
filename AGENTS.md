@@ -12,9 +12,11 @@ Don't read files to find out what exists. Ask Knit:
   - `knit_describe`: apps, models with columns, foreign keys and `with:` relations, admin, resources and their permission rules, tasks, channels, routes, commands, migrations. Pass `section` to get one part.
   - `knit_model`, `knit_resource`: one model; one resource with its endpoints and permission rules.
   - `knit_routes`, `knit_openapi`: pages, API routes and resource endpoints; the resources' OpenAPI document.
-  - `knit_check`: run after changes.
+  - `knit_check`: run after changes. `knit_doctor`: when the environment seems broken (Node, packages, database, ports), then every check.
+  - `knit_reference`: the exact signature, import path, options and example of any Knit function, type, component, setting or command, e.g. `{ "symbol": "defineResource" }`. Use it instead of reading Knit's source.
   - `knit_migrations`, `knit_migration_plan`, `knit_pending_migration_sql`, `knit_sqlmigrate`.
   - `knit_docs`: the guides, e.g. `{ "topic": "models" }`. Also as MCP resources: `knit://docs/{topic}`, `knit://describe`, `knit://agents`.
+- **Error codes:** an error with a code (`KNIT_E1203`) has a page that says why and how to fix it: read it with `knit_docs { "topic": "errors/KNIT_E1203" }` before changing code.
   - Only when the server runs with `--allow-writes`: `knit_startapp`, `knit_generate`, `knit_makemigrations`, `knit_migrate`.
 - **CLI:** `pnpm -s manage describe --json` (the same document; `--section <name>` for one part), `routes --json`, `openapi`, `check --json`, `showmigrations --json`, `runtask --json`. Commands that change things take `--json` too (`startapp`, `generate`, `makemigrations`, `migrate`, …). `-s` keeps pnpm's banner out of the JSON.
 - **Library docs:** the `nuxt`, `nuxt-ui` and `better-auth` MCP servers. Use them instead of guessing APIs.
@@ -52,7 +54,7 @@ Don't edit `packages/core` or `packages/cli` to build an app. Never edit generat
 ## 4. Change → verify loop
 
 ```bash
-pnpm -s manage check --json              # schema, admin field names, layers, migrations (or MCP: knit_check)
+pnpm -s manage check --json              # schema, admin field names, settings, layers, migrations (or MCP: knit_check)
 pnpm manage makemigrations --name <slug> # after a schema change; --dry-run to preview
 pnpm manage migrate                      # works while pnpm dev runs; pnpm dev also applies on start
 pnpm typecheck                           # must pass

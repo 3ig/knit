@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { defineCommand } from 'citty'
 import { dirname, join } from 'pathe'
 import { resolveProject } from '../project'
+import { knitError } from '@knit-framework/core/errors'
 
 export default defineCommand({
   meta: {
@@ -18,7 +19,7 @@ export default defineCommand({
   async run({ args, rawArgs }) {
     const project = resolveProject()
     if (!existsSync(join(project.root, 'vitest.config.ts'))) {
-      throw new Error('No vitest.config.ts at the project root. See docs/testing.md.')
+      throw knitError('KNIT_E2011', 'No vitest.config.ts at the project root. See docs/testing.md.')
     }
     const require = createRequire(join(project.root, 'package.json'))
     const vitestBin = join(dirname(require.resolve('vitest/package.json')), 'vitest.mjs')

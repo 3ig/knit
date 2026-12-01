@@ -6,6 +6,7 @@ import { describeProjectDatabase } from '../database'
 import { runDrizzleKit } from '../drizzle'
 import { assertDatabaseFree } from '../lock'
 import { loadProject } from '../project'
+import { knitError } from '@knit-framework/core/errors'
 
 export default defineCommand({
   meta: {
@@ -26,17 +27,17 @@ export default defineCommand({
     const project = await loadProject()
     const layer = project.layers.find(l => l.name === args.layer)
       ?? project.layers.find(l => l.rootDir === resolve(project.layersDir, args.layer))
-    if (!layer) throw new Error(`Unknown layer "${args.layer}". Layers: ${project.layers.map(l => l.name).join(', ')}.`)
+    if (!layer) throw knitError('KNIT_E2005', `Unknown layer "${args.layer}". Layers: ${project.layers.map(l => l.name).join(', ')}.`)
 
     const out = resolve(layer.rootDir, args.out)
     if (out === join(layer.rootDir, 'server/database')) {
-      throw new Error('Refusing to write into server/database (it would overwrite schema.ts). Pick a sub-folder.')
+      throw knitError('KNIT_E1212', 'Refusing to write into server/database (it would overwrite schema.ts). Pick a sub-folder.')
     }
     assertDatabaseFree(project)
     consola.info(`Introspecting ${describeProjectDatabase(project)} → ${relative(project.root, out)}`)
 
     const code = await runDrizzleKit(project, ['pull'], { out, fileName: 'drizzle.inspectdb.config.ts' })
-    if (code !== 0) throw new Error(`drizzle-kit pull exited with code ${code}`)
+    if (code !== 0) throw knitError('KNIT_E1207', `drizzle-kit pull exited with code ${code}`)
 
     const schemaFile = join(out, 'schema.ts')
     if (existsSync(schemaFile)) {

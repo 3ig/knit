@@ -2,6 +2,7 @@ import { enqueue, executeTask, getTask } from '@knit-framework/core/tasks'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { listTasks, openTaskEnvironment } from '../platform'
+import { knitError } from '@knit-framework/core/errors'
 
 function parsePayload(raw: string | undefined): unknown {
   if (!raw) return {}
@@ -9,7 +10,7 @@ function parsePayload(raw: string | undefined): unknown {
     return JSON.parse(raw) as unknown
   }
   catch (error) {
-    throw new Error(`--payload is not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
+    throw knitError('KNIT_E2001', `--payload is not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
 
@@ -41,7 +42,7 @@ export default defineCommand({
       }
       const task = getTask(args.name)
       if (!task) {
-        throw new Error(`Unknown task "${args.name}". Known: ${listTasks().map(t => t.definition.name).join(', ') || '(none)'}`)
+        throw knitError('KNIT_E1702', `Unknown task "${args.name}". Known: ${listTasks().map(t => t.definition.name).join(', ') || '(none)'}`)
       }
       const payload = parsePayload(args.payload)
 
@@ -59,7 +60,7 @@ export default defineCommand({
         if (!outcome.ok) process.exitCode = 1
         return
       }
-      if (!outcome.ok) throw new Error(`${task.definition.name} failed:\n${outcome.error}`)
+      if (!outcome.ok) throw knitError('KNIT_E1704', `${task.definition.name} failed:\n${outcome.error}`)
       consola.success(`${task.definition.name} finished in ${Date.now() - started}ms`)
       if (outcome.result !== null && outcome.result !== undefined) console.log(JSON.stringify(outcome.result, null, 2))
     }

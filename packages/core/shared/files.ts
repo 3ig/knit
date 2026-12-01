@@ -17,12 +17,15 @@ export interface StoredFile {
 
 /** Admin widget type for file columns (inferred automatically for `fileColumn()`). */
 export const FILE_WIDGET = 'file' as const
+/** The admin widget type for file columns: `'file'`. */
 export type FileWidget = typeof FILE_WIDGET
 
 /** Base URL that uploads are posted to and served from. */
 export const FILES_ENDPOINT = '/api/_knit/files'
 
+/** The JSON body a `POST` to `FILES_ENDPOINT` returns. */
 export interface UploadResponse {
+  /** The stored files, in upload order. */
   files: StoredFile[]
 }
 
@@ -32,6 +35,7 @@ export function fileUrl(file: StoredFile | string): string {
   return `${FILES_ENDPOINT}/${key.split('/').map(encodeURIComponent).join('/')}`
 }
 
+/** True when `value` has the shape of a `StoredFile`. */
 export function isStoredFile(value: unknown): value is StoredFile {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
@@ -45,6 +49,7 @@ export function isStoredFile(value: unknown): value is StoredFile {
  */
 export const FILE_COLUMN_MARK: unique symbol = Symbol.for('knit.fileColumn') as never
 
+/** True when `column` was built by `fileColumn()`. */
 export function isFileColumn(column: unknown): boolean {
   const config = (column as { config?: Record<symbol, unknown> } | null)?.config
   return Boolean(config && config[FILE_COLUMN_MARK])

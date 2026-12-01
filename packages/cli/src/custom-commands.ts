@@ -10,6 +10,7 @@ import { consola } from 'consola'
 import { basename, join, relative } from 'pathe'
 import { closeProjectDatabase, openProjectDatabase } from './database'
 import type { LoadedProject } from './project'
+import { knitError } from '@knit-framework/core/errors'
 
 export const COMMANDS_DIR = 'commands'
 
@@ -63,7 +64,7 @@ export async function loadCustomCommandSafely(project: LoadedProject, command: D
     return defineCommand({
       meta: { name: command.name, description: `(failed to load: ${reason}) [${command.layer}]` },
       run() {
-        throw new Error(`Command "${command.name}" could not be loaded from ${file}: ${reason}`)
+        throw knitError('KNIT_E2007', `Command "${command.name}" could not be loaded from ${file}: ${reason}`)
       },
     })
   }
@@ -74,7 +75,7 @@ export async function loadCustomCommand(project: LoadedProject, command: Discove
   const module = await import(pathToFileURL(command.path).href) as { default?: unknown }
   const definition = module.default
   if (!isManageCommand(definition)) {
-    throw new Error(`${relative(project.root, command.path)} must default-export defineManageCommand({ … }) from @knit-framework/core/commands.`)
+    throw knitError('KNIT_E2007', `${relative(project.root, command.path)} must default-export defineManageCommand({ … }) from @knit-framework/core/commands.`)
   }
   return defineCommand({
     meta: { name: definition.meta.name ?? command.name, description: `${definition.meta.description} [${command.layer}]` },

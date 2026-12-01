@@ -68,6 +68,15 @@ function verify(variant) {
   run('pnpm', ['manage', 'check'], app)
   run('pnpm', ['build'], app, SECRET)
 
+  // A setting the server can't use stops it at startup, naming the variable.
+  const refused = spawnSync('node', ['apps/web/.output/server/index.mjs'], {
+    cwd: app,
+    encoding: 'utf8',
+    timeout: 30_000,
+    env: { ...process.env, ...SECRET, PORT: '0', NUXT_KNIT_DATA_DIR: 'memory://', NUXT_KNIT_AUTO_MIGRATE: 'true' },
+  })
+  assert(refused.status === 1 && /NUXT_KNIT_AUTO_MIGRATE/.test(refused.stderr), `a server with NUXT_KNIT_AUTO_MIGRATE=true must refuse to start (status ${refused.status}):\n${refused.stderr}`)
+
   // A new app, plus one file of every kind `generate` writes.
   const started = manageJson(app, ['startapp', 'shop', '--json'])
   assert(started.app === 'shop' && started.files.includes('test/shop.test.ts'), 'startapp --json did not report the app\'s files')
@@ -104,6 +113,12 @@ function verifyNonInteractive(app) {
   assert(refused.status === 1 && /--no-input/.test(refused.stderr), 'flush without a terminal must exit 1 and name --no-input')
   const flushed = manageJson(app, ['flush', '--yes', '--json'])
   assert(flushed.flushed === true && flushed.tables.includes('auth_user'), 'flush --json did not report the tables')
+
+  // doctor: machine and project checks, as JSON an agent can read (the exit code may be 1 on a
+  // CI machine with odd ports; the document must still parse and list Node, pnpm and the project checks).
+  const doctor = spawnSync('pnpm', ['-s', 'manage', 'doctor', '--json'], { cwd: app, encoding: 'utf8' })
+  const report = JSON.parse(doctor.stdout)
+  assert(Array.isArray(report.results) && report.results.some(r => /^Node /.test(r.message)) && report.results.some(r => /^Schema:/.test(r.message)), `doctor --json did not report the machine and project checks:\n${doctor.stdout}`)
 
   const version = execFileSync('pnpm', ['-s', 'manage', '--version'], { cwd: app, encoding: 'utf8' }).trim()
   assert(version === JSON.parse(readFileSync(join(repo, 'packages/cli/package.json'), 'utf8')).version, `knit --version printed "${version}"`)

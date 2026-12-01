@@ -13,6 +13,7 @@ import { formatLogArgs, getLogger } from '../logger'
 const taskInfoLog = (...a: unknown[]): void => getLogger('tasks').info(formatLogArgs(a))
 const taskErrorLog = (...a: unknown[]): void => getLogger('tasks').error(formatLogArgs(a))
 
+/** A cron scheduler made by `createScheduler()`. Call `tick()` about once a minute. */
 export interface Scheduler {
   /** Enqueues every scheduled task with a run due in (lastTick, now]; returns their names. */
   tick: (now?: Date) => Promise<string[]>
@@ -86,37 +87,65 @@ export function createScheduler(start: Date = new Date(), claim: ScheduleClaim =
 let processScheduler: Scheduler | undefined
 
 /** Process-wide scheduler, started when the tasks runtime is configured (used by Nitro's scheduler task). */
+/** @internal */
 export function startProcessScheduler(start: Date = new Date()): Scheduler {
   processScheduler = createScheduler(start)
   return processScheduler
 }
 
+/**
+ * Runs one tick of the process scheduler (Nitro's `knit:scheduler` task calls it every minute).
+ * @internal
+ */
 export function runScheduledTick(now: Date = new Date()): Promise<string[]> {
   processScheduler ??= createScheduler(new Date(now.getTime() - 60_000))
   return processScheduler.tick(now)
 }
 
+/** What `runWorker()` takes. */
 export interface WorkerOptions {
+  /** The database holding `knit_task`. */
   db: QueueDatabase
+  /**
+   * Recorded in `locked_by` on claimed rows; requeueing after a crash relies on this format.
+   * @default `${hostname}:${pid}`
+   */
   workerId?: string
-  /** Poll interval in ms when the queue is empty (default 1000). */
+  /**
+   * Poll interval in ms when the queue is empty (minimum 50).
+   * @default 1000
+   */
   pollInterval?: number
-  /** Parallel task slots (default 1). */
+  /**
+   * Parallel task slots.
+   * @default 1
+   */
   concurrency?: number
-  /** Also run the cron scheduler (default true). */
+  /**
+   * Also run the cron scheduler.
+   * @default true
+   */
   schedule?: boolean
-  /** Exit once the queue is empty instead of polling ("burst" mode). */
+  /**
+   * Exit once the queue is empty instead of polling ("burst" mode).
+   * @default false
+   */
   burst?: boolean
   /** Abort to stop gracefully: running tasks finish, no new ones are claimed. */
   signal?: AbortSignal
   /** Base retry delay (seconds) for tasks that don't set their own. */
   retryDelay?: number
+  /** Receives one line per task run. Default: Knit's logger, scope `tasks`. */
   log?: (...args: unknown[]) => void
 }
 
+/** Counts of what a `runWorker()` call processed. */
 export interface WorkerStats {
+  /** Tasks that succeeded. */
   succeeded: number
+  /** Tasks that failed for good (no attempts left, or an unknown task name). */
   failed: number
+  /** Failed attempts put back in the queue for a retry. */
   retried: number
 }
 
@@ -133,7 +162,11 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
-/** Processes the `knit_task` queue until `signal` aborts (or, in burst mode, until it is empty). */
+/**
+ * Processes the `knit_task` queue until `signal` aborts (or, in burst mode, until it is empty).
+ * `pnpm manage worker` is built on it; the tasks runtime (`configureTasks()`) and the task registry
+ * must be set up first. Resolves with what it processed.
+ */
 export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
   const log = options.log ?? taskInfoLog
   const workerId = options.workerId ?? `${hostname()}:${process.pid}`

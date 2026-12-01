@@ -7,6 +7,7 @@ import type { PgTable } from 'drizzle-orm/pg-core'
 import { modelRegistry } from './registry'
 import type { SignalArgsMap, SignalHandler, SignalName } from './types'
 
+/** One model signal (`preSave`, `postSave`, `preDelete` or `postDelete`); use the instances on `signals`. */
 export class ModelSignal<N extends SignalName> {
   constructor(readonly name: N) {}
 
@@ -26,6 +27,7 @@ export class ModelSignal<N extends SignalName> {
     return () => this.disconnect(table, handler)
   }
 
+  /** Disconnects a receiver from `table`. Returns `false` if it was not connected. */
   disconnect<T extends PgTable>(table: T, handler: SignalHandler<T, N>): boolean {
     return this.receivers(table, false)?.delete(handler) ?? false
   }
@@ -43,6 +45,17 @@ export class ModelSignal<N extends SignalName> {
   }
 }
 
+/**
+ * The model signals. Receivers connect per table, run in connection order inside the write's
+ * transaction, and roll the write back by throwing.
+ *
+ * @example
+ * ```ts
+ * signals.postSave.connect(tables.post, async ({ instance, created, db }) => {
+ *   if (created) await useModel(tables.auditEntry, { db }).create({ message: `New post ${instance.title}` })
+ * })
+ * ```
+ */
 export const signals = {
   /** Before a row is inserted or updated. `instance` holds the values about to be written. */
   preSave: new ModelSignal('preSave'),

@@ -44,7 +44,7 @@ describe('resource endpoints', () => {
 describe('resource settings', () => {
   const layer = (knitResources?: Record<string, unknown>) => ({ cwd: '/x', config: { rootDir: '/x', ...(knitResources ? { knitResources } : {}) } })
   type Loaded = Parameters<typeof resourceSettings>[0]
-  const loaded = (layers: unknown[], runtimeConfig: Record<string, unknown> = {}): Loaded => ({ layers, runtimeConfig }) as Loaded
+  const loaded = (layers: unknown[]): Loaded => ({ layers }) as Loaded
 
   it('defaults to /api/r with docs', () => {
     expect(resourceSettings(loaded([layer()]))).toEqual({ prefix: '/api/r', docs: true })

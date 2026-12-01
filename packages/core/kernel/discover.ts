@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { basename, join, resolve } from 'pathe'
+import { knitError } from '../shared/errors'
 
 /** Minimal structural shape of a Nuxt layer (subset of `NuxtConfigLayer`). */
 export interface LayerLike {
@@ -55,7 +56,7 @@ export function layerAppLabels(layer: LayerLike): string[] {
   const labels = configured === undefined ? [toAppLabel(name)] : Array.isArray(configured) ? configured : [configured]
   for (const label of labels) {
     if (!APP_LABEL_RE.test(label)) {
-      throw new Error(
+      throw knitError('KNIT_E1101',
         `[knit] Layer "${name}" has an invalid app label "${label}": use lowercase letters, digits and _ `
         + '(e.g. `knit: { app: \'shop\' }` in the layer\'s nuxt.config.ts).',
       )
@@ -101,7 +102,7 @@ export function discoverLayerSchemas(layers: readonly LayerLike[]): DiscoveredSc
     for (const label of s.apps) {
       const owner = owners.get(label)
       if (owner) {
-        throw new Error(
+        throw knitError('KNIT_E1102',
           `[knit] App label "${label}" is used by layers "${owner}" and "${s.layer}". `
           + 'Give one of them another label with `knit: { app: \'…\' }` in its nuxt.config.ts.',
         )

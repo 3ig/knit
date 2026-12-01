@@ -22,6 +22,7 @@ import {
 } from '../templates/files'
 import { assertName, assertNewFiles, NAME_RULE, parseKind, resourceInSource, TABLE_KINDS, writeNewFiles } from '../templates/generate'
 import { modelFromTable, type ModelInfo } from '../templates/model'
+import { knitError } from '@knit-framework/core/errors'
 
 /** What to do after each kind of file appears. */
 const NEXT: Record<GenerateKind, (app: AppNames, name: string, label: string) => string> = {
@@ -50,14 +51,14 @@ async function loadModel(layerDir: string, app: string, table: string | undefine
   const project = await loadProject()
   const schema = project.schemas.find(s => resolve(s.rootDir) === layerDir)
   const where = relative(project.root, join(layerDir, 'server/database/schema.ts'))
-  if (!schema) throw new Error(`App "${app}" has no models: ${where} was not found, or the app is missing from \`extends\` in the app's nuxt.config.ts.`)
+  if (!schema) throw knitError('KNIT_E2006', `App "${app}" has no models: ${where} was not found, or the app is missing from \`extends\` in the app's nuxt.config.ts.`)
   const tables = tablesOf(await import(pathToFileURL(schema.schemaPath).href) as Record<string, unknown>)
   const exports = Object.keys(tables).sort()
-  if (!exports.length) throw new Error(`${where} exports no tables yet. Add a \`pgTable(...)\` first.`)
+  if (!exports.length) throw knitError('KNIT_E2006', `${where} exports no tables yet. Add a \`pgTable(...)\` first.`)
   const exportName = table ?? (exports.length === 1 ? exports[0] : undefined)
-  if (exportName === undefined) throw new Error(`App "${app}" has several models. Pass --table with one of: ${exports.join(', ')}.`)
+  if (exportName === undefined) throw knitError('KNIT_E2006', `App "${app}" has several models. Pass --table with one of: ${exports.join(', ')}.`)
   const found = tables[exportName]
-  if (!found) throw new Error(`${where} has no table exported as "${exportName}". Tables: ${exports.join(', ')}.`)
+  if (!found) throw knitError('KNIT_E2006', `${where} has no table exported as "${exportName}". Tables: ${exports.join(', ')}.`)
   const label = schema.apps[0] ?? readAppLabel(layerDir, app)
   return modelFromTable(exportName, found, label)
 }
@@ -70,7 +71,7 @@ function findResource(layerDir: string, app: string, model: ModelInfo): { slug: 
     const found = resourceInSource(readFileSync(join(dir, file), 'utf8'), model.exportName, model.tableName)
     if (found) return found
   }
-  throw new Error(
+  throw knitError('KNIT_E2012',
     `No resource for \`${model.exportName}\` in layers/${app}/server/resources, and a page reads its rows through one. `
     + `Create it first: pnpm manage generate resource ${app} ${model.model.replace(/_/g, '-')}s --table ${model.exportName} (or pass --resource <slug>).`,
   )
@@ -96,20 +97,20 @@ export default defineCommand({
     const apps = appDirs(project)
     const layersDir = relative(project.root, project.layersDir)
     if (!apps.includes(args.app)) {
-      throw new Error(`No app "${args.app}" in ${layersDir}/. ${apps.length ? `Apps: ${apps.join(', ')}.` : 'Create one with `pnpm manage startapp <name>`.'}`)
+      throw knitError('KNIT_E2005', `No app "${args.app}" in ${layersDir}/. ${apps.length ? `Apps: ${apps.join(', ')}.` : 'Create one with `pnpm manage startapp <name>`.'}`)
     }
     const app = namesOf(args.app)
-    if (!app) throw new Error(`Invalid app name "${args.app}".`)
+    if (!app) throw knitError('KNIT_E2001', `Invalid app name "${args.app}".`)
     const name = assertName(`${kind} name`, args.name)
     const layerDir = join(project.layersDir, args.app)
     const path = GENERATED_PATHS[kind](app, name)
     // Before loading the project: an existing file is the most common mistake.
     assertNewFiles(layerDir, [path])
 
-    if (args.table !== undefined && !TABLE_KINDS.includes(kind)) throw new Error(`--table is for ${TABLE_KINDS.join(', ')}; a ${kind} is not about one model.`)
-    if (args.resource !== undefined && (kind !== 'page' || args.table === undefined)) throw new Error('--resource goes with `generate page … --table <export>`.')
+    if (args.table !== undefined && !TABLE_KINDS.includes(kind)) throw knitError('KNIT_E2001', `--table is for ${TABLE_KINDS.join(', ')}; a ${kind} is not about one model.`)
+    if (args.resource !== undefined && (kind !== 'page' || args.table === undefined)) throw knitError('KNIT_E2001', '--resource goes with `generate page … --table <export>`.')
     if (args.resource !== undefined) assertResourceSlug(args.resource)
-    if (kind === 'command' && name in BUILTIN_COMMANDS) throw new Error(`"${name}" is a built-in command; pick another name.`)
+    if (kind === 'command' && name in BUILTIN_COMMANDS) throw knitError('KNIT_E2001', `"${name}" is a built-in command; pick another name.`)
 
     let label = readAppLabel(layerDir, args.app)
     let contents: string
@@ -158,5 +159,5 @@ export default defineCommand({
 })
 
 function assertResourceSlug(slug: string): void {
-  if (!/^[\w-]+$/.test(slug)) throw new Error(`Invalid --resource "${slug}": a resource slug has letters, digits, "-" and "_" (the name rule for new files is ${NAME_RULE}).`)
+  if (!/^[\w-]+$/.test(slug)) throw knitError('KNIT_E2001', `Invalid --resource "${slug}": a resource slug has letters, digits, "-" and "_" (the name rule for new files is ${NAME_RULE}).`)
 }

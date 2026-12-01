@@ -1,8 +1,8 @@
-import { openCacheStorage, parseCacheDriver } from '@knit-framework/core/cache'
+import { openCacheStorage } from '@knit-framework/core/cache'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { resolve } from 'pathe'
-import { configString, loadProjectConfig } from '../platform'
+import { loadProjectConfig } from '../platform'
 
 export default defineCommand({
   meta: {
@@ -10,14 +10,14 @@ export default defineCommand({
     description: 'Empty the configured cache (knit.cache: fs or redis). The memory cache lives in the server process.',
   },
   async run() {
-    const { project, runtimeConfig } = await loadProjectConfig()
-    const driver = parseCacheDriver(configString(runtimeConfig, 'knit.cache.driver', 'memory'))
+    const { project, config } = await loadProjectConfig()
+    const driver = config.knit.cache.driver
     if (driver === 'memory') {
       consola.info('The cache uses the memory driver: it lives inside the server process. Restart the server to clear it.')
       return
     }
-    const base = resolve(project.appDir, configString(runtimeConfig, 'knit.cache.base') || '.data/cache')
-    const url = configString(runtimeConfig, 'knit.cache.url')
+    const base = resolve(project.appDir, config.knit.cache.base || '.data/cache')
+    const url = config.knit.cache.url
     const storage = await openCacheStorage({ driver, base, url })
     try {
       const keys = await storage.getKeys()

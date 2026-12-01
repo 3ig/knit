@@ -8,12 +8,15 @@
 import { FILES_ENDPOINT, fileUrl, type StoredFile, type UploadResponse } from '#knit/files-types'
 
 const props = withDefaults(defineProps<{
+  /** The stored file (`v-model`), or `null` when empty. */
   modelValue?: StoredFile | null
   /** MIME types / extensions, e.g. `image/*,application/pdf`. */
   accept?: string
   /** Defaults to "Drop a file here or click to browse" in the active language. */
   label?: string
+  /** Help text under the drop zone. */
   description?: string
+  /** Render the input disabled. */
   disabled?: boolean
 }>(), {
   modelValue: null,
@@ -22,7 +25,9 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
+  /** After an upload succeeds (the new `StoredFile`) or the file is removed (`null`). */
   'update:modelValue': [file: StoredFile | null]
+  /** An upload failed; `message` is the server's error message. */
   'error': [message: string]
 }>()
 

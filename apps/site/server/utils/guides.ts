@@ -1,14 +1,15 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { guideSlug, rewriteForSite } from '../../../../scripts/doc-links.mjs'
+import { guideFiles, guideSlug, rewriteForSite } from '../../../../scripts/doc-links.mjs'
 
 /**
  * The repository's Markdown, for the prerendered text routes (llms.txt, llms-full.txt, /docs/<slug>.md,
  * sitemap.xml). These run at build time (`nuxt generate`) and in `nuxt dev`, where the checkout exists.
  */
 export interface Guide {
+  /** `models`, or `reference/models` for a page in a section. */
   slug: string
-  /** Repo-relative path, e.g. `docs/models.md`. */
+  /** Repo-relative path, e.g. `docs/models.md` or `docs/reference/index.md`. */
   file: string
   title: string
   /** The Markdown with links rewritten to absolute site and GitHub URLs. */
@@ -29,21 +30,25 @@ export async function readRepoMarkdown(path: string): Promise<string> {
 }
 
 export async function readGuide(slug: string): Promise<Guide | null> {
-  if (!/^[\w-]+$/.test(slug)) return null
-  const file = `docs/${slug}.md`
-  if (guideSlug(file) === null) return null
-  try {
-    const markdown = await readRepoMarkdown(file)
-    return { slug, file, title: /^#\s+(.+)$/m.exec(markdown)?.[1]?.trim() ?? slug, markdown }
+  if (!/^[\w-]+(?:\/[\w.-]+)*$/.test(slug)) return null
+  for (const file of guideFiles(slug)) {
+    if (guideSlug(file) !== slug) continue
+    try {
+      const markdown = await readRepoMarkdown(file)
+      return { slug, file, title: /^#\s+(.+)$/m.exec(markdown)?.[1]?.trim() ?? slug, markdown }
+    }
+    catch { /* try the next place */ }
   }
-  catch {
-    return null
-  }
+  return null
 }
 
-/** Every guide, in sidebar order. */
+/** Every guide, sections included, in reading order. */
 export async function listGuides(): Promise<Guide[]> {
-  const files = await readdir(join(useRuntimeConfig().repoRoot, 'docs'))
-  const guides = await Promise.all(files.map(file => readGuide(file.replace(/\.md$/, ''))))
-  return orderGuides(guides.filter(guide => guide !== null))
+  const files = await readdir(join(useRuntimeConfig().repoRoot, 'docs'), { recursive: true, encoding: 'utf8' })
+  const slugs = files.flatMap((file) => {
+    const slug = guideSlug(`docs/${file.split('\\').join('/')}`)
+    return slug ? [slug] : []
+  })
+  const guides = await Promise.all(slugs.map(readGuide))
+  return orderAllGuides(guides.filter(guide => guide !== null))
 }

@@ -13,6 +13,7 @@ export const STAFF_ROLE = 'staff'
 
 /** The four permissions Knit creates for every registered admin model. */
 export const MODEL_ACTIONS = ['view', 'add', 'change', 'delete'] as const
+/** One of the default model permissions: `view`, `add`, `change` or `delete`. */
 export type ModelAction = (typeof MODEL_ACTIONS)[number]
 
 /** A user's effective access, computed on the server and exposed on the session as `access`. */
@@ -25,6 +26,7 @@ export interface AuthAccess {
   permissions: string[]
 }
 
+/** The access of an anonymous or banned user: no permissions, not staff, not superuser. */
 export const NO_ACCESS: AuthAccess = { isSuperuser: false, isStaff: false, permissions: [] }
 
 /** BetterAuth stores multiple roles as a comma-separated string. */
@@ -58,9 +60,13 @@ export function accessCanEnterAdmin(access: AuthAccess | null | undefined): bool
 
 /** Effective admin permissions of one user on one model. */
 export interface AdminModelAccess {
+  /** May list and open the model's rows (also true with `change`). */
   view: boolean
+  /** May create rows. */
   add: boolean
+  /** May edit rows and run the model's actions. */
   change: boolean
+  /** May delete rows. */
   delete: boolean
 }
 
@@ -77,6 +83,7 @@ export function setAppLabels(labels: readonly string[]): void {
   ;(globalThis as LabelStore)[APP_LABELS] = [...new Set(labels)].sort((a, b) => b.length - a.length)
 }
 
+/** The app labels registered with `setAppLabels`, longest first. */
 export function getAppLabels(): readonly string[] {
   return (globalThis as LabelStore)[APP_LABELS] ?? []
 }
@@ -108,47 +115,78 @@ export function adminModelAccess(access: AuthAccess | null | undefined, tableNam
 
 /** One row of `auth_permission`, as returned by the permission endpoints. */
 export interface PermissionInfo {
+  /** Row id. */
   id: number
+  /** App label, e.g. `blog`. */
   app: string
+  /** Model name within the app, e.g. `post`; `null` for app-wide permissions. */
   model: string | null
+  /** e.g. `change_post`, `publish_post`. */
   codename: string
   /** `<app>.<codename>` */
   perm: string
+  /** Human description, e.g. "Can change post". */
   name: string
 }
 
+/** @internal A group in the admin's group list (`GET /api/_knit/auth/groups`). */
 export interface GroupSummary {
+  /** Group id. */
   id: number
+  /** Group name. */
   name: string
+  /** Number of users in the group. */
   members: number
+  /** Number of permissions the group grants. */
   permissions: number
 }
 
+/** @internal One group with its permissions and members (`GET /api/_knit/auth/groups/:id`). */
 export interface GroupDetail {
+  /** Group id. */
   id: number
+  /** Group name. */
   name: string
+  /** Ids of the permissions the group grants. */
   permissionIds: number[]
+  /** Users in the group. */
   members: { id: string, name: string, email: string }[]
 }
 
+/** @internal A user in the admin's user list (`GET /api/_knit/auth/users`). */
 export interface UserSummary {
+  /** User id. */
   id: string
+  /** Display name. */
   name: string
+  /** Email address. */
   email: string
+  /** Better Auth role string. */
   role: string | null
+  /** Whether the user is banned. */
   banned: boolean
 }
 
+/** @internal One user's groups, direct permissions and effective access (`GET /api/_knit/auth/users/:id`). */
 export interface UserAccessDetail {
+  /** The user. */
   user: UserSummary & { emailVerified: boolean }
+  /** Ids of the user's groups. */
   groupIds: number[]
+  /** Ids of the permissions granted to the user directly. */
   permissionIds: number[]
+  /** The user's effective access. */
   access: AuthAccess
 }
 
+/** @internal Body of `PUT /api/_knit/auth/users/:id`; omitted fields stay unchanged. */
 export interface UserAccessUpdate {
+  /** Replaces the user's groups. */
   groupIds?: number[]
+  /** Replaces the user's direct permissions. */
   permissionIds?: number[]
+  /** Grants or removes the `staff` role. */
   staff?: boolean
+  /** Grants or removes the `admin` (superuser) role. Superusers only. */
   superuser?: boolean
 }

@@ -55,7 +55,16 @@ export async function checkRule<T extends PgTable>(rule: ResourceRule<T> | null,
   }
 }
 
-/** Allowed only if every rule allows. */
+/**
+ * Allowed only if every rule allows.
+ * @example
+ * ```ts
+ * permissions: {
+ *   // the author may edit, but only while they still hold the permission
+ *   update: allOf(isOwner('authorId'), 'blog.change_comment'),
+ * }
+ * ```
+ */
 export function allOf<T extends PgTable>(...rules: ResourceRule<T>[]): (ctx: ResourceContext<T>) => Promise<boolean> {
   return async (ctx) => {
     for (const rule of rules) {
@@ -65,7 +74,15 @@ export function allOf<T extends PgTable>(...rules: ResourceRule<T>[]): (ctx: Res
   }
 }
 
-/** Allowed if any rule allows (the same as passing an array). */
+/**
+ * Allowed if any rule allows (the same as passing an array).
+ * @example
+ * ```ts
+ * permissions: {
+ *   delete: anyOf(isOwner('authorId'), 'staff'),
+ * }
+ * ```
+ */
 export function anyOf<T extends PgTable>(...rules: ResourceRule<T>[]): ResourceRule<T> {
   return rules
 }
@@ -73,7 +90,14 @@ export function anyOf<T extends PgTable>(...rules: ResourceRule<T>[]): ResourceR
 /**
  * Row-level rule: the signed-in user owns the row (`row[field] === user.id`).
  * Without a row (create, list, `_schema`) it is false.
- * @example permissions: { update: isOwner('authorId'), delete: [isOwner('authorId'), 'blog.delete_comment'] }
+ * @param field The column holding the owner's user id.
+ * @example
+ * ```ts
+ * permissions: {
+ *   update: isOwner('authorId'),
+ *   delete: [isOwner('authorId'), 'blog.delete_comment'],
+ * }
+ * ```
  */
 export function isOwner<T extends PgTable>(field: Extract<keyof T['$inferSelect'], string>): (ctx: ResourceContext<T>) => boolean {
   return (ctx) => {

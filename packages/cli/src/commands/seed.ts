@@ -7,6 +7,7 @@ import { join, relative } from 'pathe'
 import { closeProjectDatabase, openProjectDatabase } from '../database'
 import { loadProject } from '../project'
 import { withStdoutOnStderr } from './migrate'
+import { knitError } from '@knit-framework/core/errors'
 
 export const SEED_RELATIVE_PATH = 'server/database/seed.ts'
 
@@ -24,7 +25,7 @@ export default defineCommand({
     const only = new Set(args._.map(String))
     for (const name of only) {
       if (!project.layers.some(l => l.name === name)) {
-        throw new Error(`Unknown layer "${name}". Layers: ${project.layers.map(l => l.name).join(', ')}.`)
+        throw knitError('KNIT_E2005', `Unknown layer "${name}". Layers: ${project.layers.map(l => l.name).join(', ')}.`)
       }
     }
     const seeds = project.layers
@@ -44,7 +45,7 @@ export default defineCommand({
         for (const { layer, path } of seeds) {
           const module = await import(pathToFileURL(path).href) as { default?: unknown }
           if (typeof module.default !== 'function') {
-            throw new Error(`${relative(project.root, path)} must default-export a function (use defineSeed from @knit-framework/core/commands).`)
+            throw knitError('KNIT_E2007', `${relative(project.root, path)} must default-export a function (use defineSeed from @knit-framework/core/commands).`)
           }
           consola.start(`Seeding ${layer.name}…`)
           await (module.default as SeedFunction)({ db, schema, project, layer })

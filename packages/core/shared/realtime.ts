@@ -9,21 +9,31 @@
  *       (no `type` key) or a `RealtimeControlMessage` (has `type`).
  */
 
+/** Base path of the realtime endpoints. */
 export const REALTIME_BASE = '/api/_realtime'
+/** The Server-Sent Events endpoint: `GET` with one `channel` query parameter per channel. */
 export const REALTIME_SSE_PATH = `${REALTIME_BASE}/sse`
+/** The WebSocket endpoint; subscriptions are sent as `RealtimeClientMessage` frames. */
 export const REALTIME_WS_PATH = `${REALTIME_BASE}/ws`
 
 /** Channel names: 1–200 chars of letters, digits and `_ - . : @`; `:` separates segments. */
 export const CHANNEL_NAME_RE = /^[\w\-.:@]{1,200}$/
 
+/**
+ * True when `name` is a valid concrete channel name (see `CHANNEL_NAME_RE`) with no empty
+ * `:` segment.
+ */
 export function isValidChannelName(name: string): boolean {
   return CHANNEL_NAME_RE.test(name) && !name.split(':').some(segment => segment === '')
 }
 
 /** One event as delivered to subscribers. */
 export interface RealtimeEnvelope<T = unknown> {
+  /** The channel it was published on, e.g. `comments:post:3`. */
   channel: string
+  /** The event name, e.g. `created`. */
   event: string
+  /** The payload, after a JSON round trip (dates are ISO strings). */
   data: T
   /** Unique, roughly time-ordered id (also the SSE `id`, for `Last-Event-ID`). */
   id: string
@@ -31,21 +41,26 @@ export interface RealtimeEnvelope<T = unknown> {
 
 /** Payload of the SSE `ready` event. `replayed` is `null` when no replay was asked for or possible. */
 export interface RealtimeReady {
+  /** The channels the connection is subscribed to. */
   channels: string[]
+  /** Messages replayed after `Last-Event-ID`, or `null`. */
   replayed: number | null
 }
 
+/** A WebSocket frame from the client: subscribe, unsubscribe or a heartbeat. */
 export type RealtimeClientMessage =
   | { type: 'subscribe' | 'unsubscribe', channel: string }
   | { type: 'ping' }
   | { type: 'pong' }
 
+/** A WebSocket frame from the server that is not an envelope: subscription results, errors, heartbeats. */
 export type RealtimeControlMessage =
   | { type: 'subscribed' | 'unsubscribed', channel: string }
   | { type: 'error', channel?: string, status: 400 | 401 | 403, message: string }
   | { type: 'ping' }
   | { type: 'pong' }
 
+/** How `useRealtime()` connects: Server-Sent Events (`sse`) or WebSocket (`ws`). */
 export type RealtimeTransport = 'sse' | 'ws'
 
 /** `idle` before connecting (and during SSR), `reconnecting` while waiting to retry. */
@@ -53,13 +68,17 @@ export type RealtimeStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | '
 
 /** Events `broadcastModel()` publishes. */
 export const MODEL_EVENTS = ['created', 'updated', 'deleted'] as const
+/** An event `broadcastModel()` publishes: `created`, `updated` or `deleted`. */
 export type ModelEvent = (typeof MODEL_EVENTS)[number]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** Narrows a parsed WebSocket frame from the client. */
+/**
+ * Narrows a parsed WebSocket frame from the client.
+ * @internal
+ */
 export function parseClientMessage(value: unknown): RealtimeClientMessage | null {
   if (!isRecord(value)) return null
   const { type, channel } = value
@@ -68,7 +87,10 @@ export function parseClientMessage(value: unknown): RealtimeClientMessage | null
   return null
 }
 
-/** Narrows a parsed server frame: an envelope (no `type`) or a control message. */
+/**
+ * Narrows a parsed server frame: an envelope (no `type`) or a control message.
+ * @internal
+ */
 export function parseServerMessage(value: unknown): RealtimeEnvelope | RealtimeControlMessage | null {
   if (!isRecord(value)) return null
   if (typeof value['type'] === 'string') {
@@ -83,6 +105,10 @@ export function parseServerMessage(value: unknown): RealtimeEnvelope | RealtimeC
   return parseEnvelope(value)
 }
 
+/**
+ * Narrows a parsed value to a `RealtimeEnvelope`, or `null`.
+ * @internal
+ */
 export function parseEnvelope(value: unknown): RealtimeEnvelope | null {
   if (!isRecord(value)) return null
   const { channel, event, id } = value

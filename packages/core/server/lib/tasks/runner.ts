@@ -6,11 +6,14 @@ import { getTask, setNitroTaskRunner, type AnyTask } from './registry'
 import { insertTask, rowToResult } from './queue'
 import type { EnqueueArgs, EnqueueOptions, KnitDynamicString, KnitTask, KnitTaskName, KnitTaskPayload, KnitTaskResult, QueueDatabase, TaskBackend, TaskContext, TaskDatabase, TaskResultInfo } from './types'
 import { formatLogArgs, getLogger } from '../logger'
+import { knitError } from '../../../shared/errors'
 
 const taskInfoLog = (...a: unknown[]): void => getLogger('tasks').info(formatLogArgs(a))
 const taskErrorLog = (...a: unknown[]): void => getLogger('tasks').error(formatLogArgs(a))
 
+/** What `configureTasks()` takes. */
 export interface TaskRuntimeOptions {
+  /** `immediate` or `database`. */
   backend: TaskBackend
   /** Lazily returns the project database. */
   db: () => QueueDatabase
@@ -18,21 +21,38 @@ export interface TaskRuntimeOptions {
   maxAttempts: number
   /** Default base retry delay (seconds). */
   retryDelay: number
+  /** Receives task log lines (`ctx.log`) and failures. Default: Knit's logger, scope `tasks`. */
   log?: (...args: unknown[]) => void
 }
 
 let runtime: TaskRuntimeOptions | undefined
 
+/**
+ * Sets up the task runtime for this process: the backend, the database and the retry defaults.
+ * The server and `pnpm manage worker` / `runtask` call it for you; call it yourself in a test or
+ * a standalone script before `enqueue()`. A later call replaces the earlier one.
+ * @example
+ * configureTasks({ backend: 'immediate', db: () => t.db, maxAttempts: 1, retryDelay: 1 })
+ * const info = await enqueue(wordCount, { postId: 1 })
+ */
 export function configureTasks(options: TaskRuntimeOptions): void {
   runtime = options
   setNitroTaskRunner((task, payload) => enqueueAny(task, payload))
 }
 
+/**
+ * The runtime set by `configureTasks()`; throws `KNIT_E1701` when there is none.
+ * @internal
+ */
 export function getTaskRuntime(): TaskRuntimeOptions {
-  if (!runtime) throw new Error('[knit:tasks] Tasks are not set up in this process. Enqueue and run tasks from server code (requests, plugins), `pnpm manage runtask` or `pnpm manage worker`; a standalone script must call configureTasks() first.')
+  if (!runtime) throw knitError('KNIT_E1701', '[knit:tasks] Tasks are not set up in this process. Enqueue and run tasks from server code (requests, plugins), `pnpm manage runtask` or `pnpm manage worker`; a standalone script must call configureTasks() first.')
   return runtime
 }
 
+/**
+ * Reads a backend name from config, falling back for anything unknown.
+ * @internal
+ */
 export function parseBackend(value: unknown, fallback: TaskBackend = 'immediate'): TaskBackend {
   return value === 'database' || value === 'immediate' ? value : fallback
 }
@@ -40,7 +60,7 @@ export function parseBackend(value: unknown, fallback: TaskBackend = 'immediate'
 function resolveTask(task: string | AnyTask): AnyTask {
   if (typeof task !== 'string') return task
   const found = getTask(task)
-  if (!found) throw new Error(`Unknown task "${task}". Define it in a layer's server/tasks/*.ts.`)
+  if (!found) throw knitError('KNIT_E1702', `Unknown task "${task}". Define it in a layer's server/tasks/*.ts.`)
   return found
 }
 
@@ -54,6 +74,7 @@ function errorMessage(error: unknown): string {
   return String(error)
 }
 
+/** What `executeTask()` resolves with: the JSON result, or the error message and stack. */
 export type TaskOutcome = { ok: true, result: unknown } | { ok: false, error: string }
 
 /** Runs a task once, in this process. Never throws: failures come back as `{ ok: false }`. */
@@ -99,6 +120,14 @@ function maxAttemptsFor(task: AnyTask, options: EnqueueOptions | undefined, rt: 
  * By name, the payload and the result are typed from the task's `defineTask()` and a string
  * literal must be a registered name (inside a project; elsewhere, e.g. the CLI, names are plain
  * strings). A task object, or a name computed at runtime (a non-literal `string`), works as well.
+ *
+ * @signature function enqueue(task: KnitTaskName | KnitTask, payload?, options?: EnqueueOptions): Promise<TaskResultInfo>
+ * @example
+ * const info = await enqueue('blog.word-count', { postId: post.id })
+ * info.result?.words // typed from the task; null until it has succeeded
+ *
+ * // Run in an hour, with more retries than the task's default
+ * await enqueue(wordCount, { postId: post.id }, { runAt: new Date(Date.now() + 3_600_000), maxAttempts: 5 })
  */
 export function enqueue<const N extends KnitTaskName>(task: N, ...args: EnqueueArgs<KnitTaskPayload<N>>): Promise<TaskResultInfo<KnitTaskResult<N>, N>>
 export function enqueue<P, R, N extends string>(task: KnitTask<P, R, N>, payload?: P, options?: EnqueueOptions): Promise<TaskResultInfo<R, N>>

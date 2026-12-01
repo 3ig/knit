@@ -124,7 +124,7 @@ What that buys you:
 | **Start** | [Getting started](docs/getting-started.md) · [Development environment](docs/development.md) · [How Knit works](docs/architecture.md) |
 | **Build** | [Models & data](docs/models.md) · [Admin](docs/admin.md) · [Resources & forms](docs/resources.md) · [Auth & permissions](docs/auth.md) · [Email](docs/email.md) · [Files](docs/files.md) |
 | **Batteries** | [Internationalization](docs/i18n.md) · [Background tasks](docs/tasks.md) · [Realtime](docs/realtime.md) · [Cache, messages & humanize](docs/utilities.md) · [Sitemaps & feeds](docs/sitemaps-and-feeds.md) · [Security](docs/security.md) |
-| **Operate** | [Rendering modes](docs/rendering.md) · [Logging](docs/logging.md) · [Testing](docs/testing.md) · [`manage` CLI](docs/cli.md) · [Configuration](docs/configuration.md) · [Deployment](docs/deployment.md) · [Upgrading](docs/upgrading.md) · [Troubleshooting](docs/troubleshooting.md) |
+| **Operate** | [Rendering modes](docs/rendering.md) · [Logging](docs/logging.md) · [Testing](docs/testing.md) · [`manage` CLI](docs/cli.md) · [Configuration](docs/configuration.md) · [Deployment](docs/deployment/index.md) · [Upgrading](docs/upgrading.md) · [Troubleshooting](docs/troubleshooting.md) |
 | **Agents** | [Working with AI agents](docs/ai-agents.md) · [AGENTS.md](AGENTS.md) |
 | **Coming from** | [Django](docs/coming-from-django.md) |
 

@@ -10,10 +10,12 @@ export const DEFAULT_RESOURCE_PREFIX = '/api/r'
 
 /** The five resource actions. */
 export const RESOURCE_ACTIONS = ['list', 'retrieve', 'create', 'update', 'delete'] as const
+/** One of the five resource actions: `list`, `retrieve`, `create`, `update`, `delete`. */
 export type ResourceAction = (typeof RESOURCE_ACTIONS)[number]
 
 /** Built-in permission levels; anything else containing a dot is a permission (`blog.add_comment`). */
 export const RESOURCE_LEVELS = ['public', 'authenticated', 'staff', 'superuser'] as const
+/** A built-in permission level: `public`, `authenticated`, `staff` or `superuser`. */
 export type ResourceLevel = (typeof RESOURCE_LEVELS)[number]
 
 /** Query parameters with a fixed meaning on list endpoints; every other key is a filter. */
@@ -27,10 +29,15 @@ export interface ResourceFieldMeta extends AdminFieldMeta {
 
 /** `GET <prefix>/<slug>/_schema`: form metadata and the current user's permissions. */
 export interface ResourceSchema {
+  /** URL segment of the resource. */
   slug: string
+  /** Singular label. */
   label: string
+  /** Plural label. */
   labelPlural: string
+  /** Primary key field. */
   primaryKey: string
+  /** Field used to label rows in `_choices`. */
   displayField: string
   /** Visible fields in order (readonly ones included, flagged `readonly`). */
   fields: ResourceFieldMeta[]
@@ -39,11 +46,17 @@ export interface ResourceSchema {
    * evaluated without a row here, so treat `update`/`delete` as "possible for some rows".
    */
   permissions: Record<ResourceAction, boolean>
+  /** Fields matched by `?q=`. */
   searchFields: string[]
+  /** Fields usable as list filters. */
   filterFields: string[]
+  /** Fields allowed in `?sort=`. */
   orderingFields: string[]
+  /** Default order (`-field` for descending). */
   ordering: string[]
+  /** Default page size. */
   perPage: number
+  /** Largest `?perPage=` honoured. */
   maxPerPage: number
   /** Absolute paths of the list endpoint and this schema. */
   endpoints: { list: string, schema: string }
@@ -51,34 +64,51 @@ export interface ResourceSchema {
 
 /** `GET <prefix>/<slug>`: one page of serialized rows. */
 export interface ResourcePage<TItem = Record<string, unknown>> {
+  /** The rows on this page. */
   items: TItem[]
+  /** Number of matching rows across all pages. */
   total: number
+  /** Current page, starting at 1. */
   page: number
+  /** Page size. */
   perPage: number
+  /** Number of pages. */
   pages: number
 }
 
 /** `GET <prefix>`: the resource index. */
 export interface ResourceIndexEntry {
+  /** URL segment of the resource. */
   slug: string
+  /** Singular label. */
   label: string
+  /** Plural label. */
   labelPlural: string
+  /** URL of the list endpoint. */
   url: string
+  /** URL of the `_schema` endpoint. */
   schema: string
 }
 
+/** `GET <prefix>`: every resource plus the OpenAPI and docs URLs. */
 export interface ResourceIndex {
+  /** One entry per registered resource. */
   resources: ResourceIndexEntry[]
+  /** URL of the OpenAPI document. */
   openapi: string
+  /** URL of the HTML reference. */
   docs: string
 }
 
 /** A `{ value, label }` option returned by `_choices` (same shape as the admin's). */
 export interface ResourceChoice {
+  /** The foreign key value. */
   value: string | number
+  /** Text shown for the option. */
   label: string
 }
 
+/** One validation problem in a 422 response: `{ path, message }`. */
 export type ResourceValidationIssue = AdminValidationIssue
 
 /** Joins the prefix and path segments: `resourceUrl('/api/r', 'comments', 3)` → `/api/r/comments/3`. */
@@ -94,14 +124,21 @@ export function resourceUrl(prefix: string, ...segments: (string | number)[]): s
 
 /** `{label}` is replaced by the field label (lower case). */
 export interface KnitFieldInputLabels {
+  /** Placeholder of a select or relation input. */
   select: string
+  /** Placeholder of the relation search box. */
   search: string
+  /** Shown when a relation search finds nothing. */
   noMatches: string
+  /** Shown when a raw-id field points at a missing row. */
   notFound: string
+  /** Placeholder of a raw-id input. */
   idPlaceholder: string
+  /** Label of the raw-id lookup button. */
   lookup: string
 }
 
+/** Default (English) UI strings of `<KnitFieldInput>`. */
 export const KNIT_FIELD_INPUT_LABELS: KnitFieldInputLabels = {
   select: 'Select {label}…',
   search: 'Search…',
@@ -111,11 +148,13 @@ export const KNIT_FIELD_INPUT_LABELS: KnitFieldInputLabels = {
   lookup: 'Look up {label}',
 }
 
+/** UI strings of `<KnitModelForm>`; pass translated strings through its `labels` prop. */
 export interface KnitModelFormLabels {
   /** Submit button when creating. */
   create: string
   /** Submit button when editing. */
   save: string
+  /** Cancel button (with `cancelable`). */
   cancel: string
   /** Shown while the schema loads. */
   loading: string
@@ -125,6 +164,7 @@ export interface KnitModelFormLabels {
   forbidden: string
 }
 
+/** Default (English) UI strings of `<KnitModelForm>`. */
 export const KNIT_MODEL_FORM_LABELS: KnitModelFormLabels = {
   create: 'Create',
   save: 'Save',

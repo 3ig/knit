@@ -2,9 +2,10 @@
 import { pathToFileURL } from 'node:url'
 import { closeDatabase, createDatabase, describeDatabaseUrl, type KnitDatabase } from '@knit-framework/core/db'
 import { setModelDatabase } from '@knit-framework/core/models'
-import { checkLayerSchemas, layerSchemaProblems } from '@knit-framework/core/kernel/schema-check'
+import { checkLayerSchemas, layerSchemaIssues, type LayerSchemaIssue } from '@knit-framework/core/kernel/schema-check'
 import { relative } from 'pathe'
 import type { LoadedProject, Project } from './project'
+import { projectSettings } from './settings'
 
 export type ProjectDatabase = KnitDatabase<Record<string, unknown>>
 
@@ -17,9 +18,9 @@ function importSchemas(project: LoadedProject): Promise<Record<string, unknown>[
 }
 
 /** The schema problems `checkLayerSchemas` would throw for, one line each (for `check`). */
-export async function schemaProblems(project: LoadedProject): Promise<string[]> {
+export async function schemaProblems(project: LoadedProject): Promise<LayerSchemaIssue[]> {
   const modules = await importSchemas(project)
-  return layerSchemaProblems(project.schemas.map((s, i) => ({ layer: s.layer, apps: s.apps, module: modules[i]! })))
+  return layerSchemaIssues(project.schemas.map((s, i) => ({ layer: s.layer, apps: s.apps, module: modules[i]! })))
 }
 
 export async function loadMergedSchema(project: LoadedProject): Promise<Record<string, unknown>> {
@@ -38,7 +39,13 @@ export async function openProjectDatabase(
   project: LoadedProject,
 ): Promise<{ db: ProjectDatabase, schema: Record<string, unknown> }> {
   const schema = await loadMergedSchema(project)
-  const db = createDatabase({ dataDir: project.dataDir, url: project.databaseUrl, schema })
+  // Pool settings and DATABASE_DIRECT_URL, from the environment (the CLI opens one short-lived pool).
+  const { config } = projectSettings({})
+  const db = createDatabase({
+    dataDir: project.dataDir,
+    schema,
+    ...(project.databaseUrl ? { url: project.databaseUrl, postgres: { ...config.knit.database, directUrl: config.databaseDirectUrl } } : {}),
+  })
   setModelDatabase(db)
   return { db, schema }
 }

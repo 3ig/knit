@@ -9,19 +9,25 @@ import { modelIdentity } from '../../../shared/auth'
 import type { KnitAuth } from '../auth'
 import { getLogger } from '../logger'
 import { adminConfigProblems } from './checks'
+import { knitError } from '../../../shared/errors'
 
 /** JS property names of a table's selected row (not SQL column names). */
 export type AdminField<T extends PgTable> = Extract<keyof T['$inferSelect'], string>
 
+/** A field name for ascending order, or `-field` for descending. */
 export type AdminOrdering<T extends PgTable> = AdminField<T> | `-${AdminField<T>}`
 
 /** Extra permission beyond view/add/change/delete, e.g. `'publish_post'` → `blog.publish_post`. */
 export type AdminCustomPermission = string | { codename: string, name?: string }
 /** The signed-in admin running an action. */
 export interface AdminActionUser {
+  /** User id. */
   id: string
+  /** Email address. */
   email: string
+  /** Display name. */
   name: string
+  /** Better Auth role string (`admin`, `staff`, …). */
   role?: string | null
 }
 
@@ -33,15 +39,19 @@ export class AdminActionError extends Error {
   override name = 'AdminActionError'
 }
 
+/** What a bulk action handler may return. */
 export interface AdminActionResult {
   /** Shown as a toast and stored in the history entry. */
   message?: string
 }
 
+/** What a bulk action handler receives. */
 export interface AdminActionContext {
   /** Primary keys of the selected rows. */
   ids: (string | number)[]
+  /** The project's database (`useDB()`). */
   db: AdminDatabase
+  /** The admin running the action. */
   user: AdminActionUser
 }
 
@@ -49,18 +59,30 @@ export interface AdminActionContext {
 export interface AdminAction {
   /** URL-safe identifier: `POST /api/_admin/:model/_actions/:name`. */
   name: string
+  /** Menu label, e.g. `Publish selected`. */
   label: string
+  /** Iconify icon name, e.g. `i-lucide-send`. */
   icon?: string
   /** Ask before running; a string replaces the default confirmation text. */
   confirm?: boolean | string
+  /** Button color. */
   color?: AdminColor
+  /**
+   * Runs the action. Return `{ message }` to show a toast; throw `AdminActionError` to show an
+   * error. The run is recorded in the admin history.
+   */
   handler: (context: AdminActionContext) => AdminActionResult | void | Promise<AdminActionResult | void>
 }
 
+/** What an object action handler receives. */
 export interface AdminObjectActionContext<T extends PgTable = PgTable> {
+  /** Primary key of the row. */
   id: string | number
+  /** The row, as stored. */
   row: T['$inferSelect']
+  /** The project's database (`useDB()`). */
   db: AdminDatabase
+  /** The admin running the action. */
   user: AdminActionUser
   /** Values from the action's `inputs` (strings, numbers or booleans). */
   input: Record<string, unknown>
@@ -72,6 +94,7 @@ export interface AdminObjectActionContext<T extends PgTable = PgTable> {
   responseHeaders: Headers
 }
 
+/** What an object action handler may return. */
 export interface AdminObjectActionResult extends AdminActionResult {
   /** Navigate the admin UI here afterwards (same-origin path). */
   redirect?: string
@@ -79,22 +102,34 @@ export interface AdminObjectActionResult extends AdminActionResult {
 
 /** A button on the change form acting on one row. */
 export interface AdminObjectAction<T extends PgTable = PgTable> {
+  /** URL-safe identifier (letters, digits, `_` and `-`). */
   name: string
+  /** Button label. */
   label: string
+  /** Iconify icon name, e.g. `i-lucide-ban`. */
   icon?: string
+  /** Ask before running; a string replaces the default confirmation text. */
   confirm?: boolean | string
+  /** Button color. */
   color?: AdminColor
   /** Collected in a modal before the handler runs. */
   inputs?: AdminActionInput[]
   /** Hide the button for some rows (e.g. "Unban" only for banned users). */
   visible?: (row: T['$inferSelect']) => boolean
+  /**
+   * Runs the action. Return `{ message }` for a toast and `{ redirect }` to navigate; throw
+   * `AdminActionError` to show an error.
+   */
   handler: (context: AdminObjectActionContext<T>) => AdminObjectActionResult | void | Promise<AdminObjectActionResult | void>
 }
 
 /** A change-form section. */
 export interface AdminFieldset<T extends PgTable = PgTable> {
+  /** Section heading. */
   title: string
+  /** Text shown under the heading. */
   description?: string
+  /** Fields in this section, in order. */
   fields: AdminField<T>[]
   /** Render as a collapsible section. */
   collapsible?: boolean
@@ -107,12 +142,16 @@ export interface AdminFieldset<T extends PgTable = PgTable> {
  * Use `tabularInline(table, { ... })` to type-check `fkField`/`fields` against the child table.
  */
 export interface AdminInline<C extends PgTable = PgTable> {
+  /** The child table. */
   table: C
   /** Child column pointing at the parent's primary key. */
   fkField: AdminField<C>
   /** Child fields to edit, in order. Default: every writable field except the FK. */
   fields?: AdminField<C>[]
-  /** Blank rows to offer. Default 1. */
+  /**
+   * Blank rows to offer.
+   * @default 1
+   */
   extra?: number
   /** Section title. Default: the child's plural label. */
   label?: string
@@ -130,8 +169,11 @@ export interface AdminManyToMany<J extends PgTable = PgTable> {
   targetField: AdminField<J>
   /** The related table; it must be registered with the admin. */
   target: PgTable
+  /** Field label on the form. Default: the target's plural label. */
   label?: string
+  /** Payload key. Default: the join table name. */
   name?: string
+  /** Help text under the field. */
   help?: string
 }
 
@@ -145,6 +187,7 @@ export function manyToMany<J extends PgTable>(through: J, config: Omit<AdminMany
   return { ...config, through } as unknown as AdminManyToMany
 }
 
+/** Options for `registerAdminModel`. Field names are type-checked against the table. */
 export interface AdminModelConfig<T extends PgTable = PgTable> {
   /** URL segment, e.g. `/admin/<slug>`. Defaults to the SQL table name. */
   slug?: string
@@ -166,7 +209,10 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
   exclude?: AdminField<T>[]
   /** Field used to represent a row, e.g. in foreign-key selects. */
   displayField?: AdminField<T>
-  /** Page size for the list view. */
+  /**
+   * Page size for the list view.
+   * @default 25
+   */
   perPage?: number
   /** Iconify icon for navigation, e.g. `i-lucide-file-text`. Defaults to `i-lucide-table-2`. */
   icon?: string
@@ -213,10 +259,15 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
   manyToMany?: AdminManyToMany[]
 }
 
+/** A model in the admin registry: its table plus the config with defaults filled in. */
 export interface RegisteredAdminModel<T extends PgTable = PgTable> {
+  /** URL segment (`/admin/<slug>`). */
   slug: string
+  /** SQL table name. */
   tableName: string
+  /** The Drizzle table. */
   table: T
+  /** The registered config, with `label`, `labelPlural`, `group`, `perPage` and `icon` resolved. */
   config: Required<Pick<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon'>> &
     Omit<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon' | 'slug'>
 }
@@ -239,7 +290,7 @@ function humanize(value: string): string {
     .replace(/\b\w/g, c => c.toUpperCase())
 }
 
-/** Builds a registry entry (with defaults) without registering it. Used for unregistered inline tables. */
+/** @internal Builds a registry entry (with defaults) without registering it. Used for unregistered inline tables. */
 export function buildAdminEntry<T extends PgTable>(table: T, config: AdminModelConfig<T> = {}): RegisteredAdminModel<T> {
   const tableName = getTableName(table)
   const slug = config.slug ?? tableName
@@ -262,6 +313,23 @@ export function buildAdminEntry<T extends PgTable>(table: T, config: AdminModelC
   }
 }
 
+/**
+ * Adds a table to the admin: list, change form and REST endpoints under `/api/_admin/<slug>`.
+ * Call it from a layer's `admin.ts`. Registering the same table again replaces its entry; a
+ * slug taken by another table throws. Options that don't fit the table are logged and ignored.
+ *
+ * @signature registerAdminModel(table, config?: AdminModelConfig<typeof table>): RegisteredAdminModel<typeof table>
+ * @example
+ * ```ts
+ * registerAdminModel(post, {
+ *   listDisplay: ['title', 'published', 'createdAt'],
+ *   searchFields: ['title', 'body'],
+ *   ordering: ['-createdAt'],
+ *   prepopulatedFields: { slug: 'title' },
+ *   customPermissions: ['publish_post'],
+ * })
+ * ```
+ */
 export function registerAdminModel<T extends PgTable>(
   table: T,
   config: AdminModelConfig<T> = {},
@@ -271,7 +339,7 @@ export function registerAdminModel<T extends PgTable>(
 
   for (const action of [...(config.actions ?? []), ...(config.objectActions ?? [])]) {
     if (!/^[\w-]+$/.test(action.name)) {
-      throw new Error(`[knit:admin] Action name "${action.name}" on "${slug}" must match /^[\\w-]+$/.`)
+      throw knitError('KNIT_E1403', `[knit:admin] Action name "${action.name}" on "${slug}" must match /^[\\w-]+$/.`)
     }
   }
 
@@ -283,16 +351,18 @@ export function registerAdminModel<T extends PgTable>(
   const existing = registry().get(slug)
   // Same table re-registered (e.g. after a dev rebuild) simply replaces the entry.
   if (existing && existing.tableName !== tableName) {
-    throw new Error(`[knit:admin] Slug "${slug}" is already registered for table "${existing.tableName}".`)
+    throw knitError('KNIT_E1404', `[knit:admin] Slug "${slug}" is already registered for table "${existing.tableName}".`)
   }
   registry().set(slug, entry as unknown as RegisteredAdminModel)
   return entry
 }
 
+/** Every registered admin model, in registration order. */
 export function getAdminModels(): RegisteredAdminModel[] {
   return [...registry().values()]
 }
 
+/** The registered admin model with this slug, or `undefined`. */
 export function getAdminModel(slug: string): RegisteredAdminModel | undefined {
   return registry().get(slug)
 }

@@ -1,12 +1,13 @@
 /** File templates for `knit startapp <name>`: a whole app, built from the single-file templates. */
 import { namesOf, pageFile, resourceFile, statsCommandFile, testFile, type AppNames } from './files'
 import type { ModelInfo } from './model'
+import { knitError } from '@knit-framework/core/errors'
 
 export type LayerNames = AppNames
 
 export function layerNames(input: string): LayerNames {
   const names = namesOf(input)
-  if (!names) throw new Error(`Invalid app name "${input}": use letters and digits, e.g. \`shop\` or \`shop-orders\`.`)
+  if (!names) throw knitError('KNIT_E2001', `Invalid app name "${input}": use letters and digits, e.g. \`shop\` or \`shop-orders\`.`)
   return names
 }
 

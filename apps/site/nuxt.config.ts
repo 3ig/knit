@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { guideSlug, rewriteForSite } from '../../scripts/doc-links.mjs'
 
@@ -12,13 +13,21 @@ const baseURL = (process.env['NUXT_APP_BASE_URL'] ?? '/').replace(/\/?$/, '/')
 /** The public address, used for absolute URLs (llms.txt, sitemap, Open Graph). No trailing slash. */
 const siteUrl = (process.env['NUXT_PUBLIC_SITE_URL'] ?? 'https://3ig.github.io/knit').replace(/\/$/, '')
 
-const guideSlugs = readdirSync(`${repoRoot}docs`).flatMap((file) => {
-  const slug = guideSlug(`docs/${file}`)
+/** Every guide, sections included: `models`, `reference`, `reference/models`. */
+const guideSlugs = readdirSync(`${repoRoot}docs`, { recursive: true, encoding: 'utf8' }).flatMap((file) => {
+  const slug = guideSlug(`docs/${file.split('\\').join('/')}`)
   return slug ? [slug] : []
 })
 
 /** The released version, shown on the landing page. */
 const version = /"version":\s*"([^"]+)"/.exec(readFileSync(`${repoRoot}packages/core/package.json`, 'utf8'))?.[1] ?? ''
+
+/** A docs collection file's repo-relative path (`docs/reference/models.md`), however Content reports it. */
+function repoDocPath(path: string): string {
+  const normalized = path.split('\\').join('/')
+  if (normalized.startsWith('/')) return relative(repoRoot, normalized).split('\\').join('/')
+  return normalized.startsWith('docs/') ? normalized : `docs/${normalized}`
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -91,13 +100,25 @@ export default defineNuxtConfig({
   },
 
   hooks: {
+    // A dependency's `/* @__NO_SIDE_EFFECTS__ */` annotation sits where Rollup can't use it; Rollup
+    // drops it and warns. Harmless; same filter as Knit's own builds (packages/core/kernel/platform-module.ts).
+    'nitro:init'(nitro) {
+      nitro.hooks.hook('rollup:before', (_nitro, rollupConfig) => {
+        const previous = rollupConfig.onwarn
+        rollupConfig.onwarn = (warning, warn) => {
+          if (warning.code === 'INVALID_ANNOTATION') return
+          if (previous) previous(warning, warn)
+          else warn(warning)
+        }
+      })
+    },
     // The repository's Markdown links to files (`models.md`, `../AGENTS.md`); the site needs routes
     // and GitHub URLs. The rules are shared with the npm package's copy: scripts/doc-links.mjs.
     'content:file:beforeParse'({ file, collection }) {
       if (collection.name !== 'docs' && collection.name !== 'changelog') return
       const from = collection.name === 'changelog'
         ? 'CHANGELOG.md'
-        : `docs/${file.path.split('/').pop() ?? ''}`
+        : repoDocPath(file.path)
       file.body = rewriteForSite(file.body, { from })
     },
     // The page header shows the title, so the body's own H1 goes.

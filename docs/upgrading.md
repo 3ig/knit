@@ -52,5 +52,5 @@ Projects created with `--examples` contain `layers/example-blog` and `layers/exa
 ## See also
 
 - [Changelog](../CHANGELOG.md)
-- [Deployment](deployment.md)
+- [Deployment](deployment/index.md)
 - [`manage` CLI](cli.md)

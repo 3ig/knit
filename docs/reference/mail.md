@@ -1,0 +1,461 @@
+# Email
+
+Sending mail, mailers, templates and the test outbox. For concepts and examples, read the [guide](../email.md).
+
+<!-- Generated from the source by scripts/reference. Do not edit: change the TSDoc comments and run `pnpm docs:reference`. -->
+
+## `@knit-framework/core/mail`
+
+### clearOutbox
+
+Empties the outbox of `memory` mailers (between tests, say).
+
+```ts
+function clearOutbox(): void;
+```
+
+`import { clearOutbox } from '@knit-framework/core/mail'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L137)
+
+### configureMail
+
+Replaces the mail settings (Nitro does this at startup from `runtimeConfig.mail`).
+
+```ts
+function configureMail(settings: MailSettings): void;
+```
+
+`import { configureMail } from '@knit-framework/core/mail'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L117)
+
+### DEFAULT_FROM
+
+The sender used when neither the message nor the settings name one.
+
+```ts
+const DEFAULT_FROM: "Knit <webmaster@localhost>"
+```
+
+`import { DEFAULT_FROM } from '@knit-framework/core/mail'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L102)
+
+### defineMailTemplate
+
+A small typed template: render functions of the props.
+
+```ts
+function defineMailTemplate<P>(definition: MailTemplateDefinition<P>): MailTemplate<P>;
+```
+
+`import { defineMailTemplate } from '@knit-framework/core/mail'`
+
+**Example**
+
+```ts
+const welcome = defineMailTemplate<{ name: string }>({
+  subject: p => `Welcome, ${p.name}`,
+  text: p => `Hi ${p.name}, thanks for signing up.`,
+})
+await welcome.send('ada@example.com', { name: 'Ada' })
+```
+
+**Example**
+
+```ts
+const welcome = defineMailTemplate<{ name: string }>({
+  subject: p => `Welcome, ${p.name}`,
+  text: p => `Hi ${p.name}, thanks for signing up.`,
+})
+await welcome.send('ada@example.com', { name: 'Ada' })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L328)
+
+### escapeMailHtml
+
+Escapes text for interpolation into HTML email bodies.
+
+```ts
+function escapeMailHtml(value: string): string;
+```
+
+`import { escapeMailHtml } from '@knit-framework/core/mail'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L344)
+
+### getMailSettings
+
+The mail settings in effect in this process.
+
+```ts
+function getMailSettings(): MailSettings;
+```
+
+`import { getMailSettings } from '@knit-framework/core/mail'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L127)
+
+### getOutbox
+
+Messages sent through `memory` mailers, oldest first.
+
+```ts
+function getOutbox(): readonly SentMail[];
+```
+
+`import { getOutbox } from '@knit-framework/core/mail'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L132)
+
+### MailAddress
+
+An email address, optionally with a display name: `ada@example.com` or `Ada <ada@example.com>`.
+
+```ts
+type MailAddress = string;
+```
+
+`import { MailAddress } from '@knit-framework/core/mail'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L13)
+
+### MailBackend
+
+The mailer backends: `console`, `memory`, `smtp` or `custom`.
+
+```ts
+type MailBackend = MailerConfig['backend'];
+```
+
+`import { MailBackend } from '@knit-framework/core/mail'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L76)
+
+### MailEnvConfig
+
+Flat mail config, as in `runtimeConfig.mail` or the `NUXT_MAIL_*` variables; see `mailSettingsFrom()`.
+
+```ts
+interface MailEnvConfig {
+    mailer?: string;
+    url?: string;
+    from?: string;
+}
+```
+
+`import { MailEnvConfig } from '@knit-framework/core/mail'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `mailer?` | `string` |  | `console` \| `smtp` \| `memory`. Empty: `smtp` when `url` is set, otherwise `console`. |
+| `url?` | `string` |  | SMTP connection URL, e.g. `smtp://user:pass@smtp.example.com:587` or `smtps://…:465`. |
+| `from?` | `string` |  | Default sender. Empty: `DEFAULT_FROM`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L142)
+
+### MailerConfig
+
+One named mailer: `console` prints, `memory` appends to the outbox, `smtp` sends through a
+connection URL, and `custom` hands each message to your `send` function (an HTTP email API, say).
+
+```ts
+type MailerConfig = {
+    backend: 'console';
+} | {
+    backend: 'memory';
+} | {
+    backend: 'smtp';
+    url: string;
+} | {
+    backend: 'custom';
+    send: (message: SentMail) => Promise<void>;
+};
+```
+
+`import { MailerConfig } from '@knit-framework/core/mail'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L69)
+
+### MailMessage
+
+What `sendMail()` takes. At least one of `to`, `cc` and `bcc` must name a recipient.
+
+```ts
+interface MailMessage {
+    to: MailAddress | MailAddress[];
+    subject: string;
+    text: string;
+    html?: string | undefined;
+    from?: MailAddress;
+    cc?: MailAddress | MailAddress[];
+    bcc?: MailAddress | MailAddress[];
+    replyTo?: MailAddress;
+    headers?: Record<string, string>;
+}
+```
+
+`import { MailMessage } from '@knit-framework/core/mail'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `to` | `MailAddress | MailAddress[]` |  | One or more recipients. |
+| `subject` | `string` |  | Subject line. |
+| `text` | `string` |  | Plain-text body (always sent, so every client can read the message). |
+| `html?` | `string | undefined` |  | Optional HTML alternative. |
+| `from?` | `MailAddress` |  | Defaults to the configured `defaultFrom`. |
+| `cc?` | `MailAddress | MailAddress[]` |  | Carbon-copy recipients. |
+| `bcc?` | `MailAddress | MailAddress[]` |  | Blind carbon-copy recipients. |
+| `replyTo?` | `MailAddress` |  | The `Reply-To` address. |
+| `headers?` | `Record<string, string>` |  | Extra headers, e.g. `{ 'List-Unsubscribe': '<https://example.com/unsubscribe>' }`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L16)
+
+### MailSettings
+
+What `configureMail()` takes and `getMailSettings()` returns.
+
+```ts
+interface MailSettings {
+    defaultFrom: MailAddress;
+    mailers: Record<string, MailerConfig> & {
+        default: MailerConfig;
+    };
+}
+```
+
+`import { MailSettings } from '@knit-framework/core/mail'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `defaultFrom` | `MailAddress` |  | Sender used when a message has no `from`. |
+| `mailers` | `Record<string, MailerConfig> & { default: MailerConfig }` |  | Named mailers. `default` is used unless `sendMail(…, { using })` says otherwise. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L79)
+
+### mailSettingsFrom
+
+Builds settings from flat config (`runtimeConfig.mail` or `NUXT_MAIL_*` env vars).
+
+```ts
+function mailSettingsFrom(config: MailEnvConfig): MailSettings;
+```
+
+`import { mailSettingsFrom } from '@knit-framework/core/mail'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L152)
+
+### MailTemplate
+
+A template made by `defineMailTemplate()`.
+
+```ts
+interface MailTemplate<P> {
+    render: (props: P) => RenderedMail;
+    send: (to: MailAddress | MailAddress[], props: P, overrides?: Omit<MailMessage, 'to' | 'subject' | 'text' | 'html'> & SendMailOptions) => Promise<SentMail>;
+}
+```
+
+`import { MailTemplate } from '@knit-framework/core/mail'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `render` | `(props: P) => RenderedMail` |  | Renders the subject and bodies without sending (previews, tests). |
+| `send` | `( to: MailAddress | MailAddress[], props: P, overrides?: Omit<MailMessage, 'to' | 'subject' | 'text' | 'html'> & SendMailOptions, ) => Promise<SentMail>` |  | Renders and sends to `to`; `overrides` sets other message fields and the mailer (`using`). |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L308)
+
+### MailTemplateDefinition
+
+What `defineMailTemplate()` takes: render functions of the props `P`.
+
+```ts
+interface MailTemplateDefinition<P> {
+    subject: string | ((props: P) => string);
+    text: (props: P) => string;
+    html?: (props: P) => string;
+}
+```
+
+`import { MailTemplateDefinition } from '@knit-framework/core/mail'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `subject` | `string | ((props: P) => string)` |  | Subject line, fixed or built from the props. |
+| `text` | `(props: P) => string` |  | Builds the plain-text body. |
+| `html?` | `(props: P) => string` |  | Builds the HTML alternative. Escape interpolated values with `escapeMailHtml()`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L298)
+
+### RenderedMail
+
+A template's output for one set of props.
+
+```ts
+interface RenderedMail {
+    subject: string;
+    text: string;
+    html?: string | undefined;
+}
+```
+
+`import { RenderedMail } from '@knit-framework/core/mail'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `subject` | `string` |  | Subject line. |
+| `text` | `string` |  | Plain-text body. |
+| `html?` | `string | undefined` |  | HTML alternative, when the template has one. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L288)
+
+### sendMail
+
+Sends one email through a configured mailer and resolves with the message as sent.
+Throws `KNIT_E1801` for an unknown mailer and `KNIT_E1802` when there is no recipient.
+
+```ts
+async function sendMail(message: MailMessage, options: SendMailOptions = {}): Promise<SentMail>;
+```
+
+`import { sendMail } from '@knit-framework/core/mail'`
+
+**Example**
+
+```ts
+await sendMail({
+  to: user.email,
+  subject: 'Your export is ready',
+  text: `Download it here: ${url}`,
+  html: `<p><a href="${escapeMailHtml(url)}">Download your export</a></p>`,
+})
+await sendMail({ to: 'ops@example.com', subject: 'Nightly report', text: report }, { using: 'bulk' })
+```
+
+**Example**
+
+```ts
+await sendMail({
+  to: user.email,
+  subject: 'Your export is ready',
+  text: `Download it here: ${url}`,
+  html: `<p><a href="${escapeMailHtml(url)}">Download your export</a></p>`,
+})
+await sendMail({ to: 'ops@example.com', subject: 'Nightly report', text: report }, { using: 'bulk' })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L231)
+
+### SendMailOptions
+
+The second argument of `sendMail()`.
+
+```ts
+interface SendMailOptions {
+    using?: string | undefined;
+}
+```
+
+`import { SendMailOptions } from '@knit-framework/core/mail'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `using?` | `string | undefined` | `'default'` | Name of the mailer to use. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L87)
+
+### SentMail
+
+A message after defaults are applied, as handed to a backend and stored in the outbox.
+
+```ts
+interface SentMail {
+    messageId: string;
+    mailer: string;
+    from: MailAddress;
+    to: MailAddress[];
+    cc: MailAddress[];
+    bcc: MailAddress[];
+    replyTo?: MailAddress | undefined;
+    subject: string;
+    text: string;
+    html?: string | undefined;
+    headers: Record<string, string>;
+    date: Date;
+}
+```
+
+`import { SentMail } from '@knit-framework/core/mail'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `messageId` | `string` |  | The `Message-ID` header; the SMTP server's id when it returns one. |
+| `mailer` | `string` |  | Name of the mailer that sent it. |
+| `from` | `MailAddress` |  | Sender (the message's `from`, or the configured `defaultFrom`). |
+| `to` | `MailAddress[]` |  | Recipients, trimmed, empty entries removed. |
+| `cc` | `MailAddress[]` |  | Carbon-copy recipients. |
+| `bcc` | `MailAddress[]` |  | Blind carbon-copy recipients. |
+| `replyTo?` | `MailAddress | undefined` |  | The `Reply-To` address. |
+| `subject` | `string` |  | Subject line. |
+| `text` | `string` |  | Plain-text body. |
+| `html?` | `string | undefined` |  | HTML alternative, if any. |
+| `headers` | `Record<string, string>` |  | Extra headers. |
+| `date` | `Date` |  | When it was sent. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L38)
+
+## `@knit-framework/core/mail/templates`
+
+### passwordResetEmail
+
+The password-reset email Knit's auth sends: a link to `url` that expires in one hour.
+
+```ts
+const passwordResetEmail: MailTemplate<ActionEmailProps>
+```
+
+`import { passwordResetEmail } from '@knit-framework/core/mail/templates'`
+
+**Example**
+
+```ts
+await passwordResetEmail.send(user.email, { name: user.name, url: resetUrl, siteName: 'Acme' })
+```
+
+**Example**
+
+```ts
+await passwordResetEmail.send(user.email, { name: user.name, url: resetUrl, siteName: 'Acme' })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L30)
+
+### testEmail
+
+The message `pnpm manage sendtestemail` sends to check the mail setup.
+
+```ts
+const testEmail: MailTemplate<{ siteName: string; mailer: string; }>
+```
+
+`import { testEmail } from '@knit-framework/core/mail/templates'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L74)
+
+### verifyEmailEmail
+
+The email-verification email Knit's auth sends: a link to `url` that confirms the address.
+
+```ts
+const verifyEmailEmail: MailTemplate<ActionEmailProps>
+```
+
+`import { verifyEmailEmail } from '@knit-framework/core/mail/templates'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L52)
+
+## See also
+
+- [API reference](index.md)
