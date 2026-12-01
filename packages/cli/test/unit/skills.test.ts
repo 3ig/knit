@@ -45,6 +45,7 @@ describe('skills', () => {
       'knit-add-api',
       'knit-add-model',
       'knit-add-permission',
+      'knit-add-sign-in',
       'knit-add-task',
       'knit-add-translation',
       'knit-deploy',

@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import { accessCanEnterAdmin, accessHasPerm, accessHasPerms, NO_ACCESS, type AuthAccess, type KnitPermissionInput } from '../../shared/auth'
 import { ADMIN_ROLE, createAuth, hasRole, type AuthSession } from '../lib/auth'
 import { userHasPerm, userHasPerms, type PermissionSubject } from '../lib/permissions'
+import { needsTwoFactorEnrolment } from '../../shared/sign-in'
 
 type ServerAuth = ReturnType<typeof createAuth<Knit.Schema>>
 
@@ -24,6 +25,11 @@ export function useServerAuth(): ServerAuth {
       db: useDB(),
       secret,
       baseURL: config.betterAuth.url,
+      siteUrl: config.knit.siteUrl,
+      // Origins Knit's CSRF guard trusts may call BetterAuth too (its own origin check).
+      trustedOrigins: trustedRequestOrigins(),
+      providers: config.knit.auth.providers,
+      oidc: config.knit.auth.oidc,
       siteName: config.betterAuth.appName,
       requireEmailVerification: config.betterAuth.requireEmailVerification,
       rateLimit: config.betterAuth.rateLimit,
@@ -87,11 +93,22 @@ export async function requireStaff(event: H3Event): Promise<AuthSession> {
   return session
 }
 
-/** Throws 401/403 unless the user may enter the admin: a superuser, or staff with any permission. */
+/**
+ * Throws 401/403 unless the user may enter the admin: a superuser, or staff with any permission.
+ * With `NUXT_KNIT_AUTH_TWO_FACTOR=staff`, also 403 (`KNIT_E1908`) until the user has set up
+ * two-factor authentication. The admin guard runs it for every `/api/_admin` request.
+ */
 export async function requireAdminAccess(event: H3Event): Promise<AuthSession> {
   const session = await requireAuth(event)
   if (!accessCanEnterAdmin(session.access)) {
     throw createError({ statusCode: 403, statusMessage: 'Admin access required' })
+  }
+  if (needsTwoFactorEnrolment(useKnitConfig().knit.auth.twoFactor, session.user, session.access.isStaff)) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: 'Two-factor authentication is required for staff: set it up at /accounts/security.',
+      data: { code: 'KNIT_E1908', enrol: '/accounts/security?enrol=1' },
+    })
   }
   return session
 }

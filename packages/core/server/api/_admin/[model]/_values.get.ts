@@ -1,4 +1,4 @@
-import { asc, isNotNull } from 'drizzle-orm'
+import { and, asc, isNotNull } from 'drizzle-orm'
 import type { AdminChoice } from '../../../../shared/admin'
 
 const LIMIT = 100
@@ -17,7 +17,7 @@ export default defineEventHandler(async (event): Promise<AdminChoice[]> => {
   const rows = await useAdminDB()
     .selectDistinct({ value: column })
     .from(model.table)
-    .where(isNotNull(column))
+    .where(and(isNotNull(column), await adminScope(event, model.table)))
     .orderBy(asc(column))
     .limit(LIMIT)
 

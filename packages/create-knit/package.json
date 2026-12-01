@@ -1,6 +1,6 @@
 {
   "name": "create-knit",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Create a Knit project: `pnpm create knit my-app`. Knit is the batteries-included full-stack framework for TypeScript, on Nuxt.",
   "license": "MIT",
   "repository": {

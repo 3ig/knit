@@ -1,4 +1,4 @@
-import { count, inArray } from 'drizzle-orm'
+import { and, count, eq, inArray } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import type { AdminListResponse, AdminRow } from '../../../../shared/admin'
@@ -11,6 +11,8 @@ const querySchema = z.looseObject({
   perPage: z.coerce.number().int().min(1).max(500).optional(),
   q: z.string().trim().max(200).optional(),
   sort: z.string().optional(),
+  /** `1`: only rows the user owns (the policy's `assignOwner` field). */
+  mine: z.enum(['0', '1']).optional(),
 })
 
 /** Paginated, searchable, sortable, filterable list. */
@@ -21,7 +23,11 @@ export default defineEventHandler(async (event): Promise<AdminListResponse> => {
   const perPage = query.perPage ?? meta.perPage
   const db = useAdminDB()
 
-  const where = buildAdminWhere(info, query)
+  // The row-level policy's scope (defineModelMeta(table, { policy })), ANDed into every query.
+  const ownerColumn = query.mine === '1' && meta.ownerField ? columns[meta.ownerField] : undefined
+  const actor = ownerColumn ? await requestActor(event) : undefined
+  const scope = and(await adminScope(event, model.table), ownerColumn ? eq(ownerColumn, actor?.user?.id ?? '') : undefined)
+  const where = and(buildAdminWhere(info, query), scope)
   const [totalRow] = await db.select({ value: count() }).from(model.table).where(where)
   const items = (await db
     .select(columns)
@@ -65,7 +71,8 @@ export default defineEventHandler(async (event): Promise<AdminListResponse> => {
     page: query.page,
     perPage,
     labels,
-    dateHierarchy: await adminDateHierarchy(db, model, info, query),
+    dateHierarchy: await adminDateHierarchy(db, model, info, query, scope),
     siteUrls,
+    ...await adminRowAccess(event, model.table, meta.primaryKey, items).then(access => (access ? { access } : {})),
   }
 })

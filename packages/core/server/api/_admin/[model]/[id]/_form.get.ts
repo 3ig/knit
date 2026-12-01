@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import type { AdminFormContext, AdminRow } from '../../../../../shared/admin'
 
 /** Change-form extras: "View on site" URL, available object actions, inline rows and M2M selections. */
@@ -7,8 +7,9 @@ export default defineEventHandler(async (event): Promise<AdminFormContext> => {
   const id = parseAdminId(event, info.primaryColumn)
   const db = useAdminDB()
 
-  const [row] = (await db.select().from(model.table).where(eq(info.primaryColumn, id)).limit(1)) as AdminRow[]
+  const [row] = (await db.select().from(model.table).where(and(eq(info.primaryColumn, id), await adminScope(event, model.table))).limit(1)) as AdminRow[]
   if (!row) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
+  const access = (await adminRowAccess(event, model.table, info.meta.primaryKey, [row]))?.[String(id)]
 
   const { inlines, manyToMany } = info.related()
 
@@ -32,5 +33,6 @@ export default defineEventHandler(async (event): Promise<AdminFormContext> => {
     objectActions: (model.config.objectActions ?? []).filter(a => !a.visible || a.visible(row)).map(a => a.name),
     inlines: inlineRows,
     manyToMany: selections,
+    ...(access ? { access } : {}),
   }
 })

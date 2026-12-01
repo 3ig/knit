@@ -7,7 +7,8 @@ import { DatabaseLockedError } from '@knit-framework/core/db'
 import { loadNuxtConfig } from '@nuxt/kit'
 import { defineCommand } from 'citty'
 import { join, relative, resolve } from 'pathe'
-import { describeProjectDatabase, schemaProblems } from '../database'
+import { describeProjectDatabase, loadMergedSchema, schemaProblems } from '../database'
+import { columnsOf, getModelMeta, tablesOf } from '@knit-framework/core/models'
 import { readMigrationState } from '../dev-bridge'
 import { reportConfigProblems, runDeployChecks } from '../deploy-checks'
 import { projectSettings } from '../platform'
@@ -115,6 +116,14 @@ export async function runProjectChecks(report: Report, options: { deploy: boolea
     for (const problem of adminConfigProblems(model.table, model.config)) {
       adminErrors++
       report('error', `Admin "${model.slug}": ${problem}`, undefined, 'KNIT_E1401')
+    }
+  }
+  // Row-level policies (docs/permissions.md): `assignOwner` must name a column of the table.
+  for (const table of Object.values(tablesOf(await loadMergedSchema(project)))) {
+    const owner = getModelMeta(table).policy?.assignOwner
+    if (owner && !(owner in columnsOf(table))) {
+      adminErrors++
+      report('error', `The policy of ${getModelMeta(table).verboseName} assigns the owner to "${owner}", which is not a column of the table`, `Use one of: ${Object.keys(columnsOf(table)).join(', ')}.`, 'KNIT_E1401')
     }
   }
   if (!adminErrors) {

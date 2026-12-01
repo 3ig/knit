@@ -1,6 +1,7 @@
 /** Shared types for the model layer. */
 import type { InferInsertModel, InferSelectModel, SQL, TablesRelationalConfig } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT, PgTable } from 'drizzle-orm/pg-core'
+import type { ModelPolicy } from './policy'
 
 /**
  * Anything with the pg-core query API: `useDB()`, a CLI database, or a transaction (`tx`).
@@ -75,7 +76,8 @@ export interface WriteOptions {
   fields?: readonly string[]
 }
 
-type MaybePromise<T> = T | Promise<T>
+/** A value, or a promise of one. */
+export type MaybePromise<T> = T | Promise<T>
 
 /**
  * A field validator. Return an error message, or nothing when the
@@ -117,6 +119,11 @@ export interface ModelMeta<T extends PgTable> {
    * `ValidationError` to reject, mutate `row` or return changes to normalise values.
    */
   clean?: (row: Partial<Row<T>>, context: CleanContext<T>) => MaybePromise<Partial<NewRow<T>> | undefined | void>
+  /**
+   * Row-level permissions: which rows a user may see, change, delete or create. Respected by the
+   * admin, resources and realtime broadcasts, and by `useModel(table).as(actor)`. See docs/permissions.md.
+   */
+  policy?: ModelPolicy<T>
 }
 
 /** A table's `ModelMeta` with the names filled in from their defaults; see `getModelMeta`. */

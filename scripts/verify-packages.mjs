@@ -123,6 +123,7 @@ function verify(variant) {
     ['test', 'shop', 'orders', '--table', 'shopItem'],
     ['page', 'shop', 'orders', '--table', 'shopItem'],
     ['page', 'shop', 'about'],
+    ['policy', 'shop', 'shopItem'],
   ]) {
     const generated = manageJson(app, ['generate', ...args, '--json'])
     assert(generated.kind === args[0] && generated.files.length === 1 && existsSync(join(app, generated.files[0])), `generate ${args.join(' ')} did not write its file`)

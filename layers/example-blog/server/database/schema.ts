@@ -1,7 +1,7 @@
-import { relations } from 'drizzle-orm'
+import { eq, or, relations } from 'drizzle-orm'
 import { boolean, index, integer, pgTable, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core'
 import { fileColumn } from '@knit-framework/core/fields'
-import { defineModelMeta, signals, ValidationError } from '@knit-framework/core/models'
+import { defineModelMeta, isRowOwner, signals, ValidationError } from '@knit-framework/core/models'
 import { broadcastModel } from '@knit-framework/core/realtime'
 import { user } from '@knit-framework/core/schema'
 
@@ -113,6 +113,14 @@ defineModelMeta(category, {
 
 defineModelMeta(post, {
   ordering: ['-createdAt'],
+  // Row-level permissions, respected by the admin, the posts API and broadcasts: editors change and
+  // delete their own posts; `blog.change_any_post` (registered in admin.ts) lifts that. A new post's
+  // author is the user who creates it. No `scope`: everyone may still read every post they could before.
+  policy: {
+    assignOwner: 'authorId',
+    change: [isRowOwner('authorId'), 'blog.change_any_post'],
+    delete: [isRowOwner('authorId'), 'blog.change_any_post'],
+  },
   validators: {
     slug: [slugValidator],
     title: [value => (value !== undefined && value.trim().length < 3 ? 'At least 3 characters.' : undefined)],
@@ -128,6 +136,15 @@ defineModelMeta(post, {
 
 defineModelMeta(comment, {
   ordering: ['createdAt'],
+  // Moderation, declared once: the comments API, the admin and the live comments channel all apply it.
+  // Moderators (`blog.change_comment`) see every comment; signed-in users see approved comments and
+  // their own pending ones; visitors see approved comments. Authors edit and delete their own.
+  policy: {
+    scope: ctx => (ctx.can('blog.change_comment') ? undefined : ctx.user ? or(eq(comment.approved, true), eq(comment.authorId, ctx.user.id)) : { approved: true }),
+    assignOwner: 'authorId',
+    change: [isRowOwner('authorId'), 'blog.change_comment'],
+    delete: [isRowOwner('authorId'), 'blog.delete_comment'],
+  },
   validators: {
     body: [(value) => {
       const length = value?.trim().length ?? 0
@@ -146,7 +163,8 @@ signals.preSave.connect(comment, ({ instance }) => {
 })
 
 // Realtime: every comment write through useModel (the site, the admin's "Approve selected", tasks) is published, after commit,
-// on `comments:post:<id>`. Who receives what is decided by `server/channels/comments.ts`.
+// on `comments:post:<id>`. Each subscriber receives only the comments the policy above lets them see; a comment that
+// leaves their view (unapproved again) reaches them as `deleted` with just its id, so it disappears from their page.
 broadcastModel(comment, {
   channel: row => `comments:post:${row.postId}`,
   // Ids only: the page re-reads the list through the `comments` resource, which applies moderation.

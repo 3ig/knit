@@ -47,6 +47,7 @@ Don't edit `packages/core` or `packages/cli` to build an app. Never edit generat
 - **Writes go through `useModel(table)`** (validators, `clean()`, signals, one transaction). Raw `useDB()` is for reads and bulk work. In schema files, signal receivers and `clean()` must use the `db` they are given.
 - **Cross-app references** import the table: `import { user } from '@knit-framework/core/schema'`.
 - **Permissions on the server:** `requirePermission(event, 'shop.change_product')`. In the UI, `useAuth().can(perm)` is display-only.
+- **Row-level rules** ("users change only their own rows") are a `policy` in the model's meta, not checks in each route. In your own routes, act as the user so it applies: `useModel(table).as(await requestActor(event))`; plain `useModel(table)` and `useDB()` skip it. See `docs/permissions.md`.
 - **Resources default to deny for writes.** List `fields` explicitly for public APIs. Server-set values (e.g. `authorId`) belong in `beforeCreate`.
 - **Files outside Nitro** (tasks, commands, seeds) don't get auto-imports: import from `@knit-framework/core/*` and use the `db`/`ctx.db` you are given.
 - **UI strings** go through `t()`; a literal `{`, `}`, `@` or `|` in a locale message breaks the whole language.
@@ -59,6 +60,7 @@ Step-by-step procedures for common jobs. Claude Code loads them as skills; any o
 - Add or change a model: [`.claude/skills/knit-add-model/SKILL.md`](.claude/skills/knit-add-model/SKILL.md)
 - Add a public API and forms: [`.claude/skills/knit-add-api/SKILL.md`](.claude/skills/knit-add-api/SKILL.md)
 - Add a permission and grant it: [`.claude/skills/knit-add-permission/SKILL.md`](.claude/skills/knit-add-permission/SKILL.md)
+- Add sign-in options (providers, OpenID Connect, two-factor, passkeys): [`.claude/skills/knit-add-sign-in/SKILL.md`](.claude/skills/knit-add-sign-in/SKILL.md)
 - Add or translate UI strings: [`.claude/skills/knit-add-translation/SKILL.md`](.claude/skills/knit-add-translation/SKILL.md)
 - Add a background or scheduled task: [`.claude/skills/knit-add-task/SKILL.md`](.claude/skills/knit-add-task/SKILL.md)
 - Write an end-to-end test: [`.claude/skills/knit-write-e2e-test/SKILL.md`](.claude/skills/knit-write-e2e-test/SKILL.md)

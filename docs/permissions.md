@@ -1,0 +1,114 @@
+# Row-level permissions
+
+Model permissions answer "may this user change posts?". Row-level permissions answer "may this user change *this* post?": editors change their own posts, a support agent sees the tickets of their team, a customer sees only their own orders.
+
+In Knit you declare those rules once, next to the model, and every part of Knit that reads or writes the model respects them: the admin, resources (your REST APIs), realtime broadcasts, and your own code when it acts as a user.
+
+## Declare a policy
+
+A policy goes in the model's meta, at the bottom of the layer's `server/database/schema.ts`. `pnpm manage generate policy <app> <model>` writes a starting one there (owners change their own rows, when the model has a column pointing at the users table):
+
+```ts [layers/blog/server/database/schema.ts]
+import { defineModelMeta, isRowOwner } from '@knit-framework/core/models'
+
+defineModelMeta(post, {
+  policy: {
+    // A new post's author is the user who creates it.
+    assignOwner: 'authorId',
+    // Editors change and delete their own posts; `blog.change_any_post` lifts that.
+    change: [isRowOwner('authorId'), 'blog.change_any_post'],
+    delete: [isRowOwner('authorId'), 'blog.change_any_post'],
+  },
+})
+```
+
+`blog.change_any_post` is a custom permission: register it on the model in the layer's `admin.ts` (`registerAdminModel(post, { customPermissions: ['change_any_post'] })`), then grant it to a group at `/admin/auth/groups` (see [Auth & permissions](auth.md#groups-permissions)).
+
+| Option | What it decides | When it fails |
+| --- | --- | --- |
+| `scope` | Which rows the user may see at all: a filter like `{ teamId: user.teamId }`, or `undefined` for every row | The row is "not found" (404), and lists, counts and exports leave it out |
+| `view` | Whether the user may see one row, beyond the scope | "Not found" (404) |
+| `change` | Whether the user may change the row, checked against the stored row | 403 |
+| `delete` | Whether the user may delete the row | 403 |
+| `create` | Whether the user may create a row with these values (`ctx.values`) | 403 |
+| `assignOwner` | A field set to the user's id when a signed-in user creates a row and leaves it empty | |
+
+A rule is one of:
+
+- `'authenticated'`: any signed-in user;
+- a permission, `'blog.change_any_post'`;
+- a function of the context, `ctx => ctx.row?.status === 'draft'`; the context has `user`, `access`, `can(permission)`, and `row` (view, change, delete) or `values` (create);
+- a list: any one rule allows (`[isRowOwner('authorId'), 'blog.change_any_post']`).
+
+`isRowOwner(field)` and `allRules(...rules)` (every rule must allow) come from `@knit-framework/core/models`. A `scope` returns a filter (the same `{ field: value }` objects, SQL, or column callbacks as `useModel().find({ where })`):
+
+```ts
+policy: {
+  scope: ctx => (ctx.can('support.view_any_ticket') ? undefined : { teamId: ctx.user?.teamId as number }),
+}
+```
+
+## What a policy changes, and what it doesn't
+
+- **It only narrows.** Model permissions still decide first: without `blog.change_post`, nobody changes posts, policy or not. The policy then decides which posts.
+- **Superusers bypass it.**
+- **Signed-out users** get rules with `user: null`. A `scope` applies to them too, which matters for public resources: a scope like `{ authorId: ctx.user?.id }` hides every row from visitors. When rows should stay public but changes be restricted, use `change` and `delete`, not `scope`.
+- **Your own code is unrestricted unless it acts as someone.** Tasks, commands, seeds and plain `useModel(table)` calls see and change every row, as before; raw `useDB()` queries never apply a policy.
+
+## Where it applies
+
+| | Lists and counts | One row | Create | Change | Delete |
+| --- | --- | --- | --- | --- | --- |
+| **Admin** | list, dashboard counts and recent actions, date drill-down, export, value filters, relation choices | edit page, history | `assignOwner`, `create` (also for new inline rows) | edit, inline editing, inlines (each child against its own model's policy) and many-to-many, actions, object actions | delete, bulk delete (all or nothing), removed inline rows |
+| **Resources** | list, `_choices` (both ANDed with the resource's own `scope`) | retrieve | `assignOwner`, `create` | update | delete |
+| **Realtime** | `broadcastModel` sends a row's events only to subscribers who may see the row | | | | |
+| **`useModel(table).as(actor)`** | `find`, `count`, `exists`, `paginate` | `get`, `first` | `create` | `update` | `delete`, `bulkDelete` |
+
+In the admin, the list and the edit page show which rows a user may change or delete: the edit and delete buttons, inline editing and the form follow the policy, not just the model permission.
+
+A resource's own `scope` and permission rules still apply on top of the policy: a resource can narrow further, never widen.
+
+### Realtime
+
+A model broadcast keeps the row in the server process for a minute, and each subscriber gets the event only if the row is in their scope and passes `view`. When an update takes the row out of a subscriber's view, they get `deleted` with only its primary key, so it disappears from their page. They get that only if they could see the row before, or if Knit can't tell (an SQL scope). A scope written as a `{ field: value }` object is checked in memory; an SQL scope is checked with a query (a `deleted` event, whose row is gone, then carries only the primary key). With the `postgres` realtime backend, an event published by *another* instance reaches subscribers with the channel's own `authorize` and `filter` only: keep sensitive fields out of payloads, or check them in `filter`.
+
+## In your own code
+
+Act as the request's user, and the policy applies to every read and write:
+
+```ts [layers/blog/server/api/blog/posts/[id].patch.ts]
+import { useModel } from '#imports'
+import { post } from '../../../database/schema'
+
+export default defineEventHandler(async (event) => {
+  const posts = useModel(post).as(await requestActor(event))
+  // 404 when the user may not see the post, 403 when they may not change it.
+  return posts.update(Number(getRouterParam(event, 'id')), await readBody(event))
+})
+```
+
+`requestActor(event)` (auto-imported in server code) returns `{ user, access }` for the signed-in user, or `{ user: null }` for a visitor. Writes check the rule against the row locked inside the write's transaction, so there is no gap between the check and the write. `posts.can('change', row)` tells you whether a button should show.
+
+A refused write throws `PermissionDeniedError` (a 403 the API returns as such); a row outside the scope throws `DoesNotExistError` (404).
+
+## Testing
+
+```ts
+import { useModel, PermissionDeniedError } from '@knit-framework/core/models'
+
+const editor = { user: { id: 'ada' }, access: { isSuperuser: false, isStaff: true, permissions: ['blog.change_post'] } }
+const mine = await useModel(post).as(editor).create({ title: 'Mine', slug: 'mine' })
+expect(mine.authorId).toBe('ada')
+await expect(useModel(post).as({ ...editor, user: { id: 'bob' } }).update(mine.id, { title: 'x' }))
+  .rejects.toBeInstanceOf(PermissionDeniedError)
+```
+
+For the HTTP side, sign in two users with `createTestClient` and check that one gets a 403 changing the other's row (see [Testing](testing.md)).
+
+## See also
+
+- [Auth & permissions](auth.md)
+- [Models & data](models.md)
+- [Admin](admin.md)
+- [Resources & forms](resources.md#permissions)
+- [Realtime](realtime.md)

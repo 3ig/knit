@@ -17,9 +17,13 @@ export default defineEventHandler(async (event): Promise<{ saved: true }> => {
   const db = useAdminDB()
   const [parent] = (await db.select(info.columns).from(model.table).where(eq(info.primaryColumn, id)).limit(1)) as AdminRow[]
   if (!parent) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
+  // Inline rows and selections belong to the parent: changing them needs the policy's `change` on it.
+  await assertAdminRowAllowed(event, model.table, info.meta.primaryKey, parent, 'change')
 
   const { issues, plan } = planRelated(info, body.data)
   if (issues.length) throw adminValidationError(issues)
+  // Each inline child is also a row of its own model, with its own policy.
+  await assertAdminInlinesAllowed(event, plan.inlines)
 
   let changeMessage
   try {

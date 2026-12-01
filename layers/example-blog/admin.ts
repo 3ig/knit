@@ -26,6 +26,8 @@ registerAdminModel(category, {
 
 registerAdminModel(post, {
   icon: 'i-lucide-file-text',
+  // Editors change their own posts (the policy in schema.ts); this lets an editor-in-chief change any.
+  customPermissions: ['change_any_post'],
   listDisplay: ['title', 'published', 'categoryId', 'publishedAt', 'updatedAt'],
   listEditable: ['published'],
   listFilter: ['published', 'categoryId', 'authorId', 'publishedAt'],
@@ -64,7 +66,7 @@ registerAdminModel(post, {
           .set({ published: true, publishedAt: sql`coalesce(${post.publishedAt}, now())` })
           .where(inArray(post.id, ids.map(Number)))
           .returning({ id: post.id })
-        return { message: `Published ${rows.length} post${rows.length === 1 ? '' : 's'}` }
+        return { message: `Published ${rows.length} post${rows.length === 1 ? '' : 's'}`, params: { count: rows.length } }
       },
     },
     {
@@ -75,7 +77,7 @@ registerAdminModel(post, {
       confirm: 'Hide the selected posts from the site?',
       async handler({ ids, db }) {
         const rows = await db.update(post).set({ published: false }).where(inArray(post.id, ids.map(Number))).returning({ id: post.id })
-        return { message: `Unpublished ${rows.length} post${rows.length === 1 ? '' : 's'}` }
+        return { message: `Unpublished ${rows.length} post${rows.length === 1 ? '' : 's'}`, params: { count: rows.length } }
       },
     },
   ],
@@ -119,7 +121,7 @@ registerAdminModel(comment, {
           await comments.update(id, { approved: true })
           approved++
         }
-        return { message: `Approved ${approved} comment${approved === 1 ? '' : 's'}` }
+        return { message: `Approved ${approved} comment${approved === 1 ? '' : 's'}`, params: { count: approved } }
       },
     },
   ],

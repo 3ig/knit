@@ -11,7 +11,8 @@
  */
 import { and, asc, desc, eq, inArray, is, isNull, sql, SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { constraintToValidationError, DoesNotExistError, MultipleObjectsReturnedError, ValidationError } from './errors'
+import { constraintToValidationError, DoesNotExistError, MultipleObjectsReturnedError, PermissionDeniedError, ValidationError } from './errors'
+import { checkPolicyRule, policyApplies, policyContext, type ModelActor, type ModelPolicy } from './policy'
 import { getModelMeta, resolveModelDatabase } from './registry'
 import { signals } from './signals'
 import { atomic } from './transaction'
@@ -37,6 +38,11 @@ import { knitError } from '../../../shared/errors'
 export interface UseModelOptions {
   /** Database or transaction to use. Default: the bound database (`useDB()` on the server). */
   db?: ModelDatabase
+  /**
+   * Act as this user: the model's row-level `policy` applies (reads are scoped, writes checked).
+   * Same as `useModel(table).as(actor)`. Omitted: no policy, every row.
+   */
+  actor?: ModelActor
 }
 
 /**
@@ -123,6 +129,20 @@ export interface ModelService<T extends PgTable> {
   delete(id: PrimaryKeyValue): Promise<Row<T>>
   /** Deletes rows by primary keys or filter, firing delete signals per row. Returns the count. */
   bulkDelete(target: readonly PrimaryKeyValue[] | WhereInput<T>): Promise<number>
+  /**
+   * The same service acting as `actor`: the model's row-level `policy` applies. Reads only see the
+   * policy's `scope` (and rows passing `view`); `update`, `delete` and `create` check the rule against
+   * the stored row (locked in the transaction) and throw a `PermissionDeniedError` (403). A row
+   * outside the scope is "not found". Superusers bypass the policy.
+   * @example
+   * ```ts
+   * const posts = useModel(tables.post).as({ user: session.user, access: session.access })
+   * await posts.update(id, { title })   // 403 unless the policy lets this user change the post
+   * ```
+   */
+  as(actor: ModelActor): ModelService<T>
+  /** Whether the current actor may `view`, `change` or `delete` `row` under the policy (true without an actor). */
+  can(action: 'view' | 'change' | 'delete', row: Row<T>): Promise<boolean>
 }
 
 type AnyRow = Record<string, unknown>
@@ -198,6 +218,16 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
   const columns = columnsOf(table)
   const t: PgTable = table
   const name = meta.verboseName
+  const actor = options.actor
+  // The row-level policy, when acting as someone it applies to (not a superuser).
+  const policy: ModelPolicy<PgTable> | undefined = policyApplies(rawMeta.policy, actor) ? rawMeta.policy : undefined
+  const scoped = async (where: SQL | undefined): Promise<SQL | undefined> => {
+    if (!policy?.scope) return where
+    const scope = buildWhere(table, await policy.scope(policyContext(actor!)) as WhereInput<T> | undefined)
+    return scope && where ? and(scope, where) : (scope ?? where)
+  }
+  const allowed = async (action: 'view' | 'change' | 'delete', row: AnyRow): Promise<boolean> =>
+    policy ? checkPolicyRule(policy[action], policyContext(actor!, { row: row as Row<PgTable> })) : true
 
   const run = async <R>(work: (tx: ModelDatabase) => Promise<R>): Promise<R> => {
     try {
@@ -214,20 +244,28 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
   }
 
   const find = async (query: FindOptions<T> = {}): Promise<Row<T>[]> => {
-    let builder = db.select().from(t).where(buildWhere(table, query.where)).$dynamic()
+    let builder = db.select().from(t).where(await scoped(buildWhere(table, query.where))).$dynamic()
     const order = buildOrderBy(table, query.orderBy, meta)
     if (order.length) builder = builder.orderBy(...order)
     if (query.limit !== undefined) builder = builder.limit(query.limit)
     if (query.offset) builder = builder.offset(query.offset)
-    return (await builder) as Row<T>[]
+    const rows = (await builder) as AnyRow[]
+    if (!policy?.view) return rows as Row<T>[]
+    // `view` runs per row after the query; prefer `scope` for lists (counts only see the scope).
+    const visible = await Promise.all(rows.map(row => allowed('view', row)))
+    return rows.filter((_, i) => visible[i]) as Row<T>[]
   }
 
-  const count = async (where?: WhereInput<T>): Promise<number> => Number(await db.$count(t, buildWhere(table, where)))
+  const count = async (where?: WhereInput<T>): Promise<number> => Number(await db.$count(t, await scoped(buildWhere(table, where))))
 
-  /** Loads the row being changed and locks it until the transaction ends. */
-  const lockRow = async (tx: ModelDatabase, id: PrimaryKeyValue): Promise<AnyRow> => {
-    const [row] = await tx.select().from(t).where(eq(pkColumn, id)).for('update') as AnyRow[]
-    if (!row) throw new DoesNotExistError(name)
+  /**
+   * Loads the row being changed and locks it until the transaction ends. Acting as someone, a row
+   * outside the policy's scope is not found, and `action`'s rule must allow it.
+   */
+  const lockRow = async (tx: ModelDatabase, id: PrimaryKeyValue, action?: 'change' | 'delete'): Promise<AnyRow> => {
+    const [row] = await tx.select().from(t).where(await scoped(eq(pkColumn, id))).for('update') as AnyRow[]
+    if (!row || (action && !(await allowed('view', row)))) throw new DoesNotExistError(name)
+    if (action && !(await allowed(action, row))) throw new PermissionDeniedError(name, action)
     return row
   }
 
@@ -237,8 +275,13 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     return run(async (tx) => {
       const issues = await runFieldValidators(rawMeta, data, Object.keys(rawMeta.validators ?? {}))
       if (issues.length) throw new ValidationError(issues)
+      const owner = rawMeta.policy?.assignOwner
+      if (owner && actor?.user && (data[owner] === undefined || data[owner] === null)) data[owner] = actor.user.id
       const changes = await rawMeta.clean?.(data, { created: true, db: tx })
       if (changes) Object.assign(data, changes)
+      if (policy && !(await checkPolicyRule(policy.create, policyContext(actor!, { values: data as Partial<NewRow<PgTable>> })))) {
+        throw new PermissionDeniedError(name, 'create')
+      }
       await signals.preSave.send(t, { table: t, instance: data, created: true, db: tx })
       const [row] = await tx.insert(t).values(data).returning() as AnyRow[]
       await signals.postSave.send(t, { table: t, instance: row!, created: true, db: tx })
@@ -252,7 +295,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
       throw new ValidationError([{ path: '', message: 'No editable fields were provided.' }])
     }
     return run(async (tx) => {
-      const existing = await lockRow(tx, id)
+      const existing = await lockRow(tx, id, 'change')
       const merged: AnyRow = { ...existing, ...data }
       const issues = await runFieldValidators(rawMeta, merged, Object.keys(data))
       if (issues.length) throw new ValidationError(issues)
@@ -283,8 +326,8 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
 
     async get(target) {
       const where = isPrimaryKeyValue(target) ? eq(pkColumn, target) : buildWhere(table, target)
-      const rows = await selectWhere(db, where, 2)
-      if (!rows.length) throw new DoesNotExistError(name)
+      const rows = await selectWhere(db, await scoped(where), 2)
+      if (!rows.length || !(await allowed('view', rows[0]!))) throw new DoesNotExistError(name)
       if (rows.length > 1) throw new MultipleObjectsReturnedError(name)
       return rows[0] as Row<T>
     },
@@ -299,7 +342,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     count,
 
     async exists(where) {
-      const rows = await db.select({ pk: pkColumn as PgColumn }).from(t).where(buildWhere(table, where)).limit(1)
+      const rows = await db.select({ pk: pkColumn as PgColumn }).from(t).where(await scoped(buildWhere(table, where))).limit(1)
       return rows.length > 0
     },
 
@@ -320,7 +363,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
 
     delete(id) {
       return run(async (tx) => {
-        const existing = await lockRow(tx, id)
+        const existing = await lockRow(tx, id, 'delete')
         await signals.preDelete.send(t, { table: t, instance: existing, db: tx })
         await tx.delete(t).where(eq(pkColumn, id))
         await signals.postDelete.send(t, { table: t, instance: existing, db: tx })
@@ -333,14 +376,21 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
         ? (target.length ? inArray(pkColumn, [...target]) : sql`false`)
         : buildWhere(table, target as WhereInput<T>)
       return run(async (tx) => {
-        const rows = await selectWhere(tx, where)
+        const rows = await selectWhere(tx, await scoped(where))
         if (!rows.length) return 0
+        // All or nothing: one row the actor may not delete refuses the whole batch.
+        for (const row of rows) {
+          if (!(await allowed('delete', row))) throw new PermissionDeniedError(name, 'delete')
+        }
         for (const row of rows) await signals.preDelete.send(t, { table: t, instance: row, db: tx })
         await tx.delete(t).where(inArray(pkColumn, rows.map(r => r[pkKey])))
         for (const row of rows) await signals.postDelete.send(t, { table: t, instance: row, db: tx })
         return rows.length
       })
     },
+
+    as: next => useModel(table, { db, actor: next }),
+    can: (action, row) => allowed(action, row as AnyRow),
   }
   return service
 }

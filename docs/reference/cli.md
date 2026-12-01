@@ -124,7 +124,7 @@ pnpm manage flush
 
 ## generate
 
-Add one file to an existing app: resource, task, channel, command, test, page.
+Add one file to an existing app: resource, task, channel, command, test, page, policy.
 
 ```bash
 pnpm manage generate <kind> <app> <name>
@@ -132,9 +132,9 @@ pnpm manage generate <kind> <app> <name>
 
 | Argument | Type | Default | Description |
 | --- | --- | --- | --- |
-| `<kind>` | positional |  | What to create: resource \| task \| channel \| command \| test \| page |
+| `<kind>` | positional |  | What to create: resource \| task \| channel \| command \| test \| page \| policy |
 | `<app>` | positional |  | The app (a folder in the layers directory), e.g. `shop` |
-| `<name>` | positional |  | File name without extension, e.g. `order-items` |
+| `<name>` | positional |  | File name without extension, e.g. `order-items` (for policy: the model, e.g. `shopItem`) |
 | `--table` | string |  | For resource, test, page: the model's export name in the app's schema, e.g. `shopItem` (default: the app's only model) |
 | `--resource` | string |  | For page with --table: slug of the resource to read (default: the app's resource for that table) |
 | `--dry-run` | boolean |  | Write nothing; print the file and its contents |

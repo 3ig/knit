@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { createTableRelationsHelpers, extractTablesRelationalConfig, getTableColumns, getTableName, is, One } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import { getAdminModels } from '@knit-framework/core/admin'
+import { enabledSignInMethods } from '@knit-framework/core/config'
 import { modelIdentity } from '@knit-framework/core/auth/types'
 import { configureLogger } from '@knit-framework/core/logger'
 import { discoverLayerModules } from '@knit-framework/core/kernel/platform'
@@ -420,6 +421,7 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
       'knit.storage.driver': config.knit.storage.driver,
       'mail.mailer': config.mail.mailer || (config.mail.url ? 'smtp' : 'console'),
       'knitResources.prefix': prefix,
+      'knit.auth.signInMethods': enabledSignInMethods(config).join(', '),
     },
     apps: layers.length
       ? project.layers.map((layer) => {

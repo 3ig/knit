@@ -13,6 +13,7 @@ import type { RealtimeEnvelope } from '../../../shared/realtime'
 import type { ResourceLevel } from '../../../shared/resources'
 import type { AuthSession } from '../auth'
 import { compileChannelPattern, type ChannelPattern } from './patterns'
+import { broadcastAllowed } from './model'
 
 type MaybePromise<T> = T | Promise<T>
 
@@ -264,6 +265,11 @@ export async function filterForSubscriber(
   message: RealtimeMessage,
   ctx: ChannelContext,
 ): Promise<RealtimeMessage | null> {
+  // A model broadcast reaches only subscribers the model's row-level policy lets see the row; a row
+  // that left their view reaches them as `deleted` with only its primary key.
+  const allowed = await broadcastAllowed(message.id, ctx)
+  if (!allowed) return null
+  if (allowed !== true) message = { ...message, event: 'deleted', data: allowed.idOnly }
   const filter = definition.options.filter
   if (!filter) return message
   const result = await filter(message, ctx)

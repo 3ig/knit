@@ -1,6 +1,6 @@
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { AdminActionError, registerAdminModel } from './server/lib/admin'
-import { adminLogEntry, authGroup, knitTask, session, user } from './server/database/schema'
+import { adminLogEntry, authGroup, knitTask, passkey, session, twoFactor, user } from './server/database/schema'
 
 const isBanned = (row: { banned: boolean | null, banExpires: Date | null }): boolean =>
   Boolean(row.banned) && (!row.banExpires || new Date(row.banExpires).getTime() > Date.now())
@@ -12,16 +12,17 @@ registerAdminModel(user, {
   icon: 'i-lucide-users',
   group: 'Authentication',
   label: 'User',
-  listDisplay: ['email', 'name', 'role', 'banned', 'emailVerified', 'createdAt'],
+  listDisplay: ['email', 'name', 'role', 'banned', 'emailVerified', 'twoFactorEnabled', 'createdAt'],
   searchFields: ['email', 'name'],
   ordering: ['-createdAt'],
   displayField: 'email',
-  readonlyFields: ['id', 'createdAt', 'updatedAt'],
-  listFilter: ['role', 'banned', 'emailVerified', 'createdAt'],
+  // Two-factor is turned on by the user (and off with the "Reset two-factor" action).
+  readonlyFields: ['id', 'twoFactorEnabled', 'createdAt', 'updatedAt'],
+  listFilter: ['role', 'banned', 'emailVerified', 'twoFactorEnabled', 'createdAt'],
   dateHierarchy: 'createdAt',
   widgets: { banReason: 'textarea' },
   fieldsets: [
-    { title: 'Account', fields: ['email', 'name', 'image', 'emailVerified'] },
+    { title: 'Account', fields: ['email', 'name', 'image', 'emailVerified', 'twoFactorEnabled'] },
     { title: 'Permissions', description: 'Roles decide what the user can do.', fields: ['role'] },
     { title: 'Ban', description: 'Prefer the Ban / Unban buttons, which also end active sessions.', fields: ['banned', 'banReason', 'banExpires'], collapsible: true, collapsed: true },
   ],
@@ -40,7 +41,7 @@ registerAdminModel(user, {
       confirm: 'End every active session of the selected users? They will have to sign in again.',
       async handler({ ids, db }) {
         const removed = await db.delete(session).where(inArray(session.userId, ids.map(String))).returning({ id: session.id })
-        return { message: `Ended ${removed.length} session${removed.length === 1 ? '' : 's'}` }
+        return { message: `Ended ${removed.length} session${removed.length === 1 ? '' : 's'}`, params: { count: removed.length } }
       },
     },
   ],
@@ -77,7 +78,9 @@ registerAdminModel(user, {
           },
           headers,
         })
-        return { message: expires ? `Banned until ${expires.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'Banned permanently' }
+        if (!expires) return { message: 'Banned permanently', key: 'donePermanent' }
+        const until = `${expires.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+        return { message: `Banned until ${until}`, params: { until } }
       },
     },
     {
@@ -101,6 +104,31 @@ registerAdminModel(user, {
       async handler({ id, auth, headers }) {
         await auth.api.revokeUserSessions({ body: { userId: String(id) }, headers })
         return { message: 'All sessions ended' }
+      },
+    },
+    {
+      name: 'reset-two-factor',
+      label: 'Reset two-factor',
+      icon: 'i-lucide-shield-off',
+      color: 'warning',
+      visible: row => Boolean(row.twoFactorEnabled),
+      confirm: 'Turn off two-factor authentication for this user and delete their authenticator secret and backup codes? They can set it up again from their account.',
+      async handler({ id, db }) {
+        const userId = String(id)
+        await db.delete(twoFactor).where(eq(twoFactor.userId, userId))
+        await db.update(user).set({ twoFactorEnabled: false }).where(eq(user.id, userId))
+        return { message: 'Two-factor authentication reset' }
+      },
+    },
+    {
+      name: 'remove-passkeys',
+      label: 'Remove passkeys',
+      icon: 'i-lucide-fingerprint',
+      color: 'warning',
+      confirm: 'Delete every passkey of this user? They will sign in with their password or a provider until they add a new one.',
+      async handler({ id, db }) {
+        const removed = await db.delete(passkey).where(eq(passkey.userId, String(id))).returning({ id: passkey.id })
+        return { message: `Removed ${removed.length} passkey${removed.length === 1 ? '' : 's'}`, params: { count: removed.length } }
       },
     },
     {
@@ -176,7 +204,7 @@ registerAdminModel(knitTask, {
           .set({ status: 'pending', attempts: 0, error: null, lockedBy: null, runAt: new Date() })
           .where(inArray(knitTask.id, ids.map(String)))
           .returning({ id: knitTask.id })
-        return { message: `${rows.length} task(s) queued to run again.` }
+        return { message: `${rows.length} task(s) queued to run again.`, params: { count: rows.length } }
       },
     },
   ],

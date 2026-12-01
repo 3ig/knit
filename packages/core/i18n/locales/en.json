@@ -37,7 +37,8 @@
       "superuser": "Superuser",
       "staff": "Staff",
       "member": "Member",
-      "banned": "Banned"
+      "banned": "Banned",
+      "backTo": "Back to {page}"
     },
     "admin": {
       "breadcrumb": "Admin",
@@ -147,7 +148,12 @@
         "deleteOneDescription": "“{name}” will be permanently deleted.",
         "deleteManyDescription": "{count} will be permanently deleted.",
         "cantUndo": "This can’t be undone.",
-        "cascadeWarning": "Related records may also be removed or unlinked, depending on their foreign-key rules."
+        "cascadeWarning": "Related records may also be removed or unlinked, depending on their foreign-key rules.",
+        "rowReadOnly": "You can view this {modelLower}, but not change it",
+        "noneAllowed": "You may not change the selected row | You may not change any of the {count} selected rows",
+        "skippedRows": "{count} selected row you may not change is left as it is. | {count} selected rows you may not change are left as they are.",
+        "mine": "Mine",
+        "mineHint": "Only {models} you own"
       },
       "dates": {
         "nav": "Date drill-down",
@@ -199,7 +205,9 @@
         "deleteFailed": "Delete failed",
         "leaveConfirm": "You have unsaved changes. Leave without saving?",
         "invalidDateTime": "Invalid date/time.",
-        "invalidJson": "Invalid JSON."
+        "invalidJson": "Invalid JSON.",
+        "rowReadOnly": "You can view this {modelLower}, but not change it",
+        "rowReadOnlyDescription": "Only some people may change it, such as its owner: the rules for {modelsLower} decide who. Ask one of them, or an administrator."
       },
       "fields": {
         "select": "Select {field}…",
@@ -257,7 +265,20 @@
         "submit": "Sign in",
         "invalid": "Invalid email or password.",
         "noAccess": "This account does not have admin access.",
-        "noAdmin": "No admin yet? Run {command}"
+        "noAdmin": "No admin yet? Run {command}",
+        "providerFailed": "Signing in with the provider failed.",
+        "twoFactorTitle": "Two-factor authentication",
+        "twoFactorDescription": "Enter the 6-digit code from your authenticator app.",
+        "backupDescription": "Enter one of your backup codes. Each code works once.",
+        "code": "Authentication code",
+        "backupCode": "Backup code",
+        "trustDevice": "Trust this device for 30 days",
+        "verify": "Verify",
+        "useApp": "Use the authenticator app",
+        "useBackupCode": "Use a backup code",
+        "invalidCode": "Invalid code.",
+        "passkeyFailed": "Could not sign in with a passkey.",
+        "or": "or"
       }
     },
     "setup": {
@@ -323,7 +344,13 @@
         "effective": "Effective permissions",
         "effectiveSuperuser": "Superuser: every permission.",
         "none": "None.",
-        "notStaff": "Not staff: these permissions apply on the site, but this user cannot enter the admin."
+        "notStaff": "Not staff: these permissions apply on the site, but this user cannot enter the admin.",
+        "signInMethods": "Sign-in methods",
+        "editAccount": "Edit account",
+        "methodPassword": "Password",
+        "twoFactorOn": "Two-factor on",
+        "twoFactorOff": "Two-factor off",
+        "passkeys": "No passkeys | {count} passkey | {count} passkeys"
       },
       "userList": {
         "title": "User permissions",
@@ -442,6 +469,85 @@
         "invalidLinkDescription": "The link is invalid or has expired. Request a new one.",
         "requestNew": "Request a new link",
         "submit": "Set password"
+      },
+      "providers": {
+        "continueWith": "Continue with {provider}",
+        "or": "or",
+        "failed": "Signing in with the provider failed. Try again or use another way to sign in."
+      },
+      "passkey": {
+        "signIn": "Sign in with a passkey",
+        "failed": "Could not sign in with a passkey."
+      },
+      "twoFactor": {
+        "title": "Two-factor authentication",
+        "description": "Enter the 6-digit code from your authenticator app.",
+        "backupDescription": "Enter one of your backup codes. Each code works once.",
+        "code": "Authentication code",
+        "backupCode": "Backup code",
+        "codeRequired": "Enter the code.",
+        "trustDevice": "Trust this device for 30 days",
+        "verify": "Verify",
+        "useBackupCode": "Use a backup code",
+        "useApp": "Use the authenticator app",
+        "invalid": "Invalid code.",
+        "expired": "Signing in took too long. Sign in again.",
+        "backToSignIn": "Back to sign in"
+      },
+      "security": {
+        "title": "Security",
+        "password": "Password",
+        "linkFailed": "Could not connect the account.",
+        "unlinkFailed": "Could not disconnect the account.",
+        "unlinked": "{provider} disconnected",
+        "twoFactorFailed": "Could not change two-factor authentication.",
+        "twoFactorEnabled": "Two-factor authentication is on",
+        "twoFactorDisabled": "Two-factor authentication is off",
+        "passkeyFailed": "Could not update your passkeys.",
+        "passkeyAdded": "Passkey added",
+        "passkeyRemoved": "Passkey removed",
+        "sessionsFailed": "Could not sign out the other sessions.",
+        "sessionsRevoked": "Other sessions signed out",
+        "enrolRequired": "Set up two-factor authentication",
+        "enrolRequiredDescription": "Staff accounts on this site need two-factor authentication before they can use the admin.",
+        "enrolDone": "Two-factor authentication is set up. You can use the admin now.",
+        "twoFactor": "Two-factor authentication",
+        "twoFactorDescription": "Ask for a code from an authenticator app after your password.",
+        "on": "On",
+        "off": "Off",
+        "scan": "Scan this QR code with an authenticator app, then enter the code it shows.",
+        "secret": "Or enter this key:",
+        "confirm": "Turn on",
+        "backupCodes": "Backup codes",
+        "backupCodesDescription": "Keep these somewhere safe: each one signs you in once if you lose your phone. They are shown only now.",
+        "newBackupCodes": "New backup codes",
+        "turnOff": "Turn off",
+        "turnOn": "Turn on two-factor authentication",
+        "passkeys": "Passkeys",
+        "passkeysDescription": "Sign in with your fingerprint, face or device PIN instead of a password.",
+        "unnamedPasskey": "Passkey",
+        "rename": "Rename",
+        "remove": "Remove",
+        "noPasskeys": "No passkeys yet.",
+        "passkeyName": "Name",
+        "passkeyNamePlaceholder": "e.g. Work laptop",
+        "addPasskey": "Add passkey",
+        "connected": "Connected accounts",
+        "connectedDescription": "The ways you can sign in to this account.",
+        "unlink": "Disconnect",
+        "link": "Connect {provider}",
+        "sessions": "Other sessions",
+        "otherSessions": "No other active sessions | {count} other active session | {count} other active sessions",
+        "revokeOthers": "Sign out other sessions",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyFailed": "Could not copy: select the text and copy it by hand.",
+        "download": "Download",
+        "removeConfirm": "Remove this passkey? You can no longer sign in with it.",
+        "staffNeedsTwoFactor": "Staff accounts on this site need two-factor authentication: turning it off locks you out of the admin until you turn it on again.",
+        "openInApp": "Open in authenticator app",
+        "passkeyExists": "This device already has a passkey for this account. Add one from another device, or remove the old one first.",
+        "passkeyCancelled": "No passkey added: the prompt was closed."
       }
     },
     "groups": {
@@ -463,7 +569,8 @@
           "banReason": "Ban reason",
           "banExpires": "Ban expires",
           "createdAt": "Created at",
-          "updatedAt": "Updated at"
+          "updatedAt": "Updated at",
+          "twoFactorEnabled": "Two-factor"
         },
         "help": {
           "role": "Comma-separated roles. `admin` = superuser (everything); `staff` = may enter this admin, limited by permissions. Assign groups and permissions at /admin/auth/users.",
@@ -485,7 +592,8 @@
         "actions": {
           "revoke-sessions": {
             "label": "Sign out everywhere",
-            "confirm": "End every active session of the selected users? They will have to sign in again."
+            "confirm": "End every active session of the selected users? They will have to sign in again.",
+            "done": "Ended {count} session | Ended {count} sessions"
           }
         },
         "objectActions": {
@@ -495,7 +603,8 @@
               "newPassword": {
                 "label": "New password"
               }
-            }
+            },
+            "done": "Password updated"
           },
           "ban": {
             "label": "Ban",
@@ -508,18 +617,33 @@
                 "label": "Ban until",
                 "help": "Leave empty for a permanent ban."
               }
-            }
+            },
+            "done": "Banned until {until}",
+            "donePermanent": "Banned permanently"
           },
           "unban": {
-            "label": "Unban"
+            "label": "Unban",
+            "done": "Ban lifted"
           },
           "revoke-sessions": {
             "label": "Sign out everywhere",
-            "confirm": "End all of this user’s active sessions?"
+            "confirm": "End all of this user’s active sessions?",
+            "done": "All sessions ended"
           },
           "impersonate": {
             "label": "Impersonate",
-            "confirm": "Sign in as this user? You will leave the admin until you stop impersonating (from the banner on the site)."
+            "confirm": "Sign in as this user? You will leave the admin until you stop impersonating (from the banner on the site).",
+            "done": "Impersonating"
+          },
+          "reset-two-factor": {
+            "label": "Reset two-factor",
+            "confirm": "Turn off two-factor authentication for this user? They can sign in with their password alone until they set it up again.",
+            "done": "Two-factor authentication reset"
+          },
+          "remove-passkeys": {
+            "label": "Remove passkeys",
+            "confirm": "Remove every passkey this user registered?",
+            "done": "Removed {count} passkey | Removed {count} passkeys"
           }
         }
       },
@@ -575,7 +699,8 @@
         "actions": {
           "retry": {
             "label": "Retry selected",
-            "confirm": "Queue the selected tasks to run again now?"
+            "confirm": "Queue the selected tasks to run again now?",
+            "done": "{count} task queued to run again | {count} tasks queued to run again"
           }
         }
       }

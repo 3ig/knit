@@ -108,6 +108,18 @@ export class DoesNotExistError extends ModelError {
   }
 }
 
+/** Thrown when a row-level policy refuses a write (`useModel(table).as(actor)`): a 403. */
+export class PermissionDeniedError extends ModelError {
+  readonly statusCode = 403
+  readonly statusMessage: string
+
+  constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create') {
+    super(`You may not ${action} this ${model}.`)
+    this.name = 'PermissionDeniedError'
+    this.statusMessage = `You may not ${action} this ${model}`
+  }
+}
+
 /** Thrown when `get()` matches more than one row. */
 export class MultipleObjectsReturnedError extends ModelError {
   readonly statusCode = 409

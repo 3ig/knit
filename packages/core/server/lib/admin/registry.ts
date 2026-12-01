@@ -43,6 +43,16 @@ export class AdminActionError extends Error {
 export interface AdminActionResult {
   /** Shown as a toast and stored in the history entry. */
   message?: string
+  /**
+   * Values for a translated toast: the admin shows `knit.models.<slug>.actions.<name>.done` (or
+   * `.objectActions.`) from the active language's messages when it exists, with these values
+   * (`count` picks the plural form), and `message` otherwise. Bulk actions get `count` (the rows
+   * acted on) by default.
+   * @example return { message: `Published ${n} posts`, params: { count: n } }
+   */
+  params?: Record<string, string | number>
+  /** Another translation under the action's key than `done`, e.g. `donePermanent`. */
+  key?: string
 }
 
 /** What a bulk action handler receives. */

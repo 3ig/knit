@@ -37,7 +37,8 @@
       "superuser": "Superusuario",
       "staff": "Personal",
       "member": "Miembro",
-      "banned": "Bloqueado"
+      "banned": "Bloqueado",
+      "backTo": "Volver a {page}"
     },
     "admin": {
       "breadcrumb": "Admin",
@@ -147,7 +148,12 @@
         "deleteOneDescription": "«{name}» se eliminará de forma permanente.",
         "deleteManyDescription": "Se eliminarán de forma permanente {count}.",
         "cantUndo": "Esta acción no se puede deshacer.",
-        "cascadeWarning": "Según sus reglas de clave foránea, los registros relacionados también pueden eliminarse o desvincularse."
+        "cascadeWarning": "Según sus reglas de clave foránea, los registros relacionados también pueden eliminarse o desvincularse.",
+        "rowReadOnly": "Puedes ver este elemento ({modelLower}), pero no cambiarlo",
+        "noneAllowed": "No puedes cambiar la fila seleccionada | No puedes cambiar ninguna de las {count} filas seleccionadas",
+        "skippedRows": "{count} fila seleccionada que no puedes cambiar queda como está. | {count} filas seleccionadas que no puedes cambiar quedan como están.",
+        "mine": "Míos",
+        "mineHint": "Solo tus elementos ({models})"
       },
       "dates": {
         "nav": "Navegación por fechas",
@@ -199,7 +205,9 @@
         "deleteFailed": "No se pudo eliminar",
         "leaveConfirm": "Tienes cambios sin guardar. ¿Salir sin guardar?",
         "invalidDateTime": "Fecha u hora no válida.",
-        "invalidJson": "JSON no válido."
+        "invalidJson": "JSON no válido.",
+        "rowReadOnly": "Puedes ver este elemento ({modelLower}), pero no cambiarlo",
+        "rowReadOnlyDescription": "Solo algunas personas pueden cambiarlo, como su propietario: lo deciden las reglas de {modelsLower}. Pídeselo a una de ellas o a un administrador."
       },
       "fields": {
         "select": "Seleccionar {field}…",
@@ -257,7 +265,20 @@
         "submit": "Iniciar sesión",
         "invalid": "Correo electrónico o contraseña incorrectos.",
         "noAccess": "Esta cuenta no tiene acceso de administrador.",
-        "noAdmin": "¿Aún no hay administrador? Ejecuta {command}"
+        "noAdmin": "¿Aún no hay administrador? Ejecuta {command}",
+        "providerFailed": "No se pudo iniciar sesión con el proveedor.",
+        "twoFactorTitle": "Autenticación en dos pasos",
+        "twoFactorDescription": "Introduce el código de 6 dígitos de tu aplicación de autenticación.",
+        "backupDescription": "Introduce uno de tus códigos de respaldo. Cada código funciona una sola vez.",
+        "code": "Código de autenticación",
+        "backupCode": "Código de respaldo",
+        "trustDevice": "Confiar en este dispositivo durante 30 días",
+        "verify": "Verificar",
+        "useApp": "Usar la aplicación de autenticación",
+        "useBackupCode": "Usar un código de respaldo",
+        "invalidCode": "Código no válido.",
+        "passkeyFailed": "No se pudo iniciar sesión con la passkey.",
+        "or": "o"
       }
     },
     "setup": {
@@ -323,7 +344,13 @@
         "effective": "Permisos efectivos",
         "effectiveSuperuser": "Superusuario: todos los permisos.",
         "none": "Ninguno.",
-        "notStaff": "No es personal: estos permisos se aplican en el sitio, pero este usuario no puede entrar en el admin."
+        "notStaff": "No es personal: estos permisos se aplican en el sitio, pero este usuario no puede entrar en el admin.",
+        "signInMethods": "Métodos de inicio de sesión",
+        "editAccount": "Editar cuenta",
+        "methodPassword": "Contraseña",
+        "twoFactorOn": "Dos pasos activado",
+        "twoFactorOff": "Dos pasos desactivado",
+        "passkeys": "Sin passkeys | {count} passkey | {count} passkeys"
       },
       "userList": {
         "title": "Permisos de usuarios",
@@ -442,6 +469,85 @@
         "invalidLinkDescription": "El enlace no es válido o ha caducado. Solicita uno nuevo.",
         "requestNew": "Solicitar un nuevo enlace",
         "submit": "Establecer contraseña"
+      },
+      "providers": {
+        "continueWith": "Continuar con {provider}",
+        "or": "o",
+        "failed": "No se pudo iniciar sesión con el proveedor. Inténtalo de nuevo o usa otro método."
+      },
+      "passkey": {
+        "signIn": "Iniciar sesión con una passkey",
+        "failed": "No se pudo iniciar sesión con la passkey."
+      },
+      "twoFactor": {
+        "title": "Autenticación en dos pasos",
+        "description": "Introduce el código de 6 dígitos de tu aplicación de autenticación.",
+        "backupDescription": "Introduce uno de tus códigos de respaldo. Cada código funciona una sola vez.",
+        "code": "Código de autenticación",
+        "backupCode": "Código de respaldo",
+        "codeRequired": "Introduce el código.",
+        "trustDevice": "Confiar en este dispositivo durante 30 días",
+        "verify": "Verificar",
+        "useBackupCode": "Usar un código de respaldo",
+        "useApp": "Usar la aplicación de autenticación",
+        "invalid": "Código no válido.",
+        "expired": "El inicio de sesión tardó demasiado. Vuelve a iniciar sesión.",
+        "backToSignIn": "Volver a iniciar sesión"
+      },
+      "security": {
+        "title": "Seguridad",
+        "password": "Contraseña",
+        "linkFailed": "No se pudo conectar la cuenta.",
+        "unlinkFailed": "No se pudo desconectar la cuenta.",
+        "unlinked": "{provider} desconectado",
+        "twoFactorFailed": "No se pudo cambiar la autenticación en dos pasos.",
+        "twoFactorEnabled": "La autenticación en dos pasos está activada",
+        "twoFactorDisabled": "La autenticación en dos pasos está desactivada",
+        "passkeyFailed": "No se pudieron actualizar tus passkeys.",
+        "passkeyAdded": "Passkey añadida",
+        "passkeyRemoved": "Passkey eliminada",
+        "sessionsFailed": "No se pudieron cerrar las otras sesiones.",
+        "sessionsRevoked": "Otras sesiones cerradas",
+        "enrolRequired": "Configura la autenticación en dos pasos",
+        "enrolRequiredDescription": "En este sitio, las cuentas del personal necesitan la autenticación en dos pasos para usar el panel de administración.",
+        "enrolDone": "La autenticación en dos pasos está configurada. Ya puedes usar el panel de administración.",
+        "twoFactor": "Autenticación en dos pasos",
+        "twoFactorDescription": "Pedir un código de una aplicación de autenticación después de la contraseña.",
+        "on": "Activada",
+        "off": "Desactivada",
+        "scan": "Escanea este código QR con una aplicación de autenticación y escribe el código que muestra.",
+        "secret": "O introduce esta clave:",
+        "confirm": "Activar",
+        "backupCodes": "Códigos de respaldo",
+        "backupCodesDescription": "Guárdalos en un lugar seguro: cada uno te permite iniciar sesión una vez si pierdes el teléfono. Solo se muestran ahora.",
+        "newBackupCodes": "Nuevos códigos de respaldo",
+        "turnOff": "Desactivar",
+        "turnOn": "Activar la autenticación en dos pasos",
+        "passkeys": "Passkeys",
+        "passkeysDescription": "Inicia sesión con tu huella, tu cara o el PIN del dispositivo en lugar de una contraseña.",
+        "unnamedPasskey": "Passkey",
+        "rename": "Cambiar nombre",
+        "remove": "Eliminar",
+        "noPasskeys": "Todavía no hay passkeys.",
+        "passkeyName": "Nombre",
+        "passkeyNamePlaceholder": "p. ej. Portátil del trabajo",
+        "addPasskey": "Añadir passkey",
+        "connected": "Cuentas conectadas",
+        "connectedDescription": "Las formas de iniciar sesión en esta cuenta.",
+        "unlink": "Desconectar",
+        "link": "Conectar {provider}",
+        "sessions": "Otras sesiones",
+        "otherSessions": "No hay otras sesiones activas | {count} otra sesión activa | {count} otras sesiones activas",
+        "revokeOthers": "Cerrar las otras sesiones",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "copyFailed": "No se pudo copiar: selecciona el texto y cópialo a mano.",
+        "download": "Descargar",
+        "removeConfirm": "¿Quitar esta passkey? Ya no podrás iniciar sesión con ella.",
+        "staffNeedsTwoFactor": "Las cuentas de personal de este sitio necesitan la autenticación en dos pasos: si la desactivas, no podrás entrar en el admin hasta que la vuelvas a activar.",
+        "openInApp": "Abrir en la app de autenticación",
+        "passkeyExists": "Este dispositivo ya tiene una passkey para esta cuenta. Añade una desde otro dispositivo o quita primero la anterior.",
+        "passkeyCancelled": "No se añadió ninguna passkey: se cerró la ventana."
       }
     },
     "groups": {
@@ -463,7 +569,8 @@
           "banReason": "Motivo del bloqueo",
           "banExpires": "Bloqueado hasta",
           "createdAt": "Creado el",
-          "updatedAt": "Actualizado el"
+          "updatedAt": "Actualizado el",
+          "twoFactorEnabled": "Dos factores"
         },
         "help": {
           "role": "Roles separados por comas. `admin` = superusuario (todo); `staff` = puede entrar en este admin, limitado por sus permisos. Asigna grupos y permisos en /admin/auth/users.",
@@ -485,7 +592,8 @@
         "actions": {
           "revoke-sessions": {
             "label": "Cerrar sesión en todas partes",
-            "confirm": "¿Cerrar todas las sesiones activas de los usuarios seleccionados? Tendrán que volver a iniciar sesión."
+            "confirm": "¿Cerrar todas las sesiones activas de los usuarios seleccionados? Tendrán que volver a iniciar sesión.",
+            "done": "{count} sesión cerrada | {count} sesiones cerradas"
           }
         },
         "objectActions": {
@@ -495,7 +603,8 @@
               "newPassword": {
                 "label": "Nueva contraseña"
               }
-            }
+            },
+            "done": "Contraseña cambiada"
           },
           "ban": {
             "label": "Bloquear",
@@ -508,18 +617,33 @@
                 "label": "Bloquear hasta",
                 "help": "Déjalo vacío para un bloqueo permanente."
               }
-            }
+            },
+            "done": "Bloqueado hasta {until}",
+            "donePermanent": "Bloqueado de forma permanente"
           },
           "unban": {
-            "label": "Desbloquear"
+            "label": "Desbloquear",
+            "done": "Bloqueo levantado"
           },
           "revoke-sessions": {
             "label": "Cerrar sesión en todas partes",
-            "confirm": "¿Cerrar todas las sesiones activas de este usuario?"
+            "confirm": "¿Cerrar todas las sesiones activas de este usuario?",
+            "done": "Todas las sesiones cerradas"
           },
           "impersonate": {
             "label": "Suplantar",
-            "confirm": "¿Iniciar sesión como este usuario? Saldrás del admin hasta que dejes de suplantarlo (desde el banner del sitio)."
+            "confirm": "¿Iniciar sesión como este usuario? Saldrás del admin hasta que dejes de suplantarlo (desde el banner del sitio).",
+            "done": "Actuando como este usuario"
+          },
+          "reset-two-factor": {
+            "label": "Restablecer dos factores",
+            "confirm": "¿Desactivar la autenticación de dos factores para este usuario? Podrá iniciar sesión solo con su contraseña hasta que la vuelva a configurar.",
+            "done": "Autenticación en dos pasos restablecida"
+          },
+          "remove-passkeys": {
+            "label": "Eliminar llaves de acceso",
+            "confirm": "¿Eliminar todas las llaves de acceso que registró este usuario?",
+            "done": "{count} passkey eliminada | {count} passkeys eliminadas"
           }
         }
       },
@@ -575,7 +699,8 @@
         "actions": {
           "retry": {
             "label": "Reintentar selección",
-            "confirm": "¿Volver a poner en cola ahora las tareas seleccionadas?"
+            "confirm": "¿Volver a poner en cola ahora las tareas seleccionadas?",
+            "done": "{count} tarea en cola para ejecutarse de nuevo | {count} tareas en cola para ejecutarse de nuevo"
           }
         }
       }

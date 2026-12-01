@@ -1,4 +1,5 @@
 import { buildCsp, effectiveFrameOptions, injectNonce } from '../lib/security'
+import { signInCspSources } from '../lib/sign-in'
 
 /**
  * Content-Security-Policy with a per-request nonce.
@@ -23,7 +24,8 @@ export default defineNitroPlugin((nitroApp) => {
       dev: import.meta.dev,
       https: isHttpsRequest(event),
       frameOptions: effectiveFrameOptions(settings, import.meta.dev) || 'DENY',
-      extra: settings.cspExtra,
+      // Profile pictures of enabled sign-in providers (GitHub, Google, …) load from their hosts.
+      extra: [signInCspSources(useKnitConfig()), settings.cspExtra].filter(Boolean).join('; '),
     })
     setResponseHeader(event, settings.cspReportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', policy)
   })

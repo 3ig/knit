@@ -1,4 +1,5 @@
 import type { AdminRow } from '../../../../shared/admin'
+import { and } from 'drizzle-orm'
 import { buildAdminOrderBy, buildAdminWhere } from '../../../lib/admin/filters'
 
 const EXPORT_LIMIT = 50_000
@@ -23,7 +24,7 @@ export default defineEventHandler(async (event) => {
   const rows = (await useAdminDB()
     .select(info.columns)
     .from(model.table)
-    .where(buildAdminWhere(info, query))
+    .where(and(buildAdminWhere(info, query), await adminScope(event, model.table)))
     .orderBy(...buildAdminOrderBy(info, query['sort']))
     .limit(EXPORT_LIMIT)) as AdminRow[]
 

@@ -1,5 +1,6 @@
 import { createAuthClient } from 'better-auth/vue'
-import { adminClient, customSessionClient } from 'better-auth/client/plugins'
+import { adminClient, customSessionClient, twoFactorClient } from 'better-auth/client/plugins'
+import { passkeyClient } from '@better-auth/passkey/client'
 import {
   accessCanEnterAdmin,
   accessHasPerm,
@@ -9,14 +10,34 @@ import {
   type KnitPermissionInput,
 } from '#knit/auth-types'
 import type { KnitAuth } from '../../server/lib/auth'
+import { DEFAULT_SIGN_IN_OPTIONS, type SignInOptions } from '../../shared/sign-in'
 
 function makeClient(baseURL: string, headers?: Record<string, string>) {
   return createAuthClient({
     baseURL,
     basePath: '/api/auth',
-    plugins: [adminClient(), customSessionClient<KnitAuth>()],
+    plugins: [
+      adminClient(),
+      // `signIn()` handles the second step itself (see `twoFactorRequired`); no page reload here.
+      twoFactorClient({ onTwoFactorRedirect: () => {} }),
+      passkeyClient(),
+      customSessionClient<KnitAuth>(),
+    ],
     fetchOptions: headers ? { headers } : undefined,
   })
+}
+
+/** Options for `useAuth().signIn()`. */
+export interface KnitSignInOptions {
+  /** Keep the session after the browser closes. Default: BetterAuth's (`true`). */
+  rememberMe?: boolean
+  /**
+   * Where to go when the account uses two-factor authentication: `/accounts/two-factor` (the
+   * default) with `?redirect=` set to `redirectTo`, or `false` to stay and show the code step yourself.
+   */
+  twoFactorPage?: string | false
+  /** After the code step, `/accounts/two-factor` returns here. */
+  redirectTo?: string
 }
 
 type AuthClient = ReturnType<typeof makeClient>
@@ -30,8 +51,11 @@ let _client: AuthClient | undefined
  *
  * Returns `user`, `loggedIn`, `isSuperuser`, `isStaff`, `canAccessAdmin`, `permissions`, `can()`,
  * the actions (`signIn`, `signUp`, `signOut`, `requestPasswordReset`, `resetPassword`,
- * `changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`) and
- * `client`, the full BetterAuth Vue client. `can()` is for the UI only; the server always enforces.
+ * `changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`), the
+ * sign-in options (`signInWith(provider)`, `signInWithPasskey()`, `verifyTotp`, `verifyBackupCode`,
+ * `enableTwoFactor`, `disableTwoFactor`, `generateBackupCodes`) and `client`, the full BetterAuth
+ * Vue client (passkeys: `client.passkey.*`; linked accounts: `client.listAccounts()`, `client.linkSocial()`).
+ * `can()` is for the UI only; the server always enforces.
  * @example
  * ```ts
  * const { user, loggedIn, can, signIn, signOut } = useAuth()
@@ -94,10 +118,87 @@ export function useAuth() {
     return data
   }
 
-  async function signIn(email: string, password: string, options: { rememberMe?: boolean } = {}) {
-    const result = await client.signIn.email({ email, password, rememberMe: options.rememberMe })
+  /**
+   * Signs in with email and password. When the account uses two-factor authentication, the result
+   * has `twoFactorRequired: true`, nobody is signed in yet, and (unless `twoFactorPage: false`) the
+   * browser goes to `/accounts/two-factor` for the code.
+   */
+  async function signIn(email: string, password: string, options: KnitSignInOptions = {}) {
+    const result = await client.signIn.email({ email, password, ...(options.rememberMe === undefined ? {} : { rememberMe: options.rememberMe }) })
+    const twoFactorRequired = Boolean(result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect)
+    if (twoFactorRequired) {
+      const page = options.twoFactorPage ?? '/accounts/two-factor'
+      if (page) await navigateTo({ path: page, query: options.redirectTo ? { redirect: options.redirectTo } : {} })
+    }
+    else if (!result.error) await fetchSession()
+    return { ...result, twoFactorRequired }
+  }
+
+  /**
+   * Signs in (or up) with a provider: `github`, `google`, …, or `oidc`. The browser leaves for the
+   * provider and comes back to `callbackURL`; errors land on `/accounts/login?error=…`.
+   * @param provider A provider id from `useSignInOptions()`.
+   * @param callbackURL Where to land after signing in. Default: `/`.
+   */
+  function signInWith(provider: string, callbackURL = '/') {
+    return client.signIn.social({ provider, callbackURL, errorCallbackURL: '/accounts/login' })
+  }
+
+  /** Signs in with a passkey (the browser asks which one). */
+  async function signInWithPasskey() {
+    const result = await client.signIn.passkey()
     if (!result.error) await fetchSession()
     return result
+  }
+
+  /**
+   * The second step of a two-factor sign-in, with a code from the authenticator app.
+   * @param code The 6-digit code.
+   * @param trustDevice Skip the code on this device for 30 days.
+   */
+  async function verifyTotp(code: string, trustDevice = false) {
+    const result = await client.twoFactor.verifyTotp({ code, trustDevice })
+    if (!result.error) await fetchSession()
+    return result
+  }
+
+  /**
+   * The second step of a two-factor sign-in, with one of the backup codes (each works once).
+   * @param code A backup code.
+   * @param trustDevice Skip the code on this device for 30 days.
+   */
+  async function verifyBackupCode(code: string, trustDevice = false) {
+    const result = await client.twoFactor.verifyBackupCode({ code, trustDevice })
+    if (!result.error) await fetchSession()
+    return result
+  }
+
+  /**
+   * Starts two-factor enrolment: returns the `totpURI` (show it as a QR code) and the backup codes.
+   * Two-factor is on once `confirmTwoFactor()` accepts a code from the app.
+   * @param password The current password; leave it out for accounts that have none (provider or passkey sign-in only).
+   */
+  function enableTwoFactor(password?: string) {
+    return client.twoFactor.enable(password ? { password } : {})
+  }
+
+  /** Confirms enrolment with a code from the authenticator app, which turns two-factor on. */
+  async function confirmTwoFactor(code: string) {
+    const result = await client.twoFactor.verifyTotp({ code })
+    if (!result.error) await fetchSession()
+    return result
+  }
+
+  /** Turns two-factor authentication off. `password` is required for accounts that have one. */
+  async function disableTwoFactor(password?: string) {
+    const result = await client.twoFactor.disable(password ? { password } : {})
+    if (!result.error) await fetchSession()
+    return result
+  }
+
+  /** Replaces the backup codes with new ones (the old ones stop working). */
+  function generateBackupCodes(password?: string) {
+    return client.twoFactor.generateBackupCodes(password ? { password } : {})
   }
 
   /** Signs up; the verification email links back to `/accounts/verify-email`. */
@@ -164,6 +265,14 @@ export function useAuth() {
     can,
     fetchSession,
     signIn,
+    signInWith,
+    signInWithPasskey,
+    verifyTotp,
+    verifyBackupCode,
+    enableTwoFactor,
+    confirmTwoFactor,
+    disableTwoFactor,
+    generateBackupCodes,
     signUp,
     signOut,
     requestPasswordReset,
@@ -173,4 +282,21 @@ export function useAuth() {
     verifyEmail,
     updateProfile,
   }
+}
+
+/**
+ * The sign-in methods this site offers, from `GET /api/_knit/auth/options`: enabled providers
+ * (`providers`, `oidc`), the two-factor mode and whether passkeys are on. Awaitable like `useFetch`.
+ * @example
+ * ```ts
+ * const { data: options } = await useSignInOptions()
+ * const { signInWith } = useAuth()
+ * // <UButton v-for="p in options.providers" :label="p.label" @click="signInWith(p.id)" />
+ * ```
+ */
+export function useSignInOptions() {
+  return useFetch<SignInOptions>('/api/_knit/auth/options', {
+    key: 'knit:auth:sign-in-options',
+    default: () => DEFAULT_SIGN_IN_OPTIONS,
+  })
 }

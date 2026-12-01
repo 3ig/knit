@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm'
+import { and, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AdminActionResponse, AdminRow } from '../../../../../shared/admin'
 import { AdminActionError } from '../../../../lib/admin'
@@ -20,8 +20,13 @@ export default defineEventHandler(async (event): Promise<AdminActionResponse> =>
 
   const db = useAdminDB()
   // Read labels first: the action may delete or rename the rows.
-  const rows = (await db.select(info.columns).from(model.table).where(inArray(info.primaryColumn, ids))) as AdminRow[]
+  // Only rows in the user's row-level scope, and each must pass the policy's `change` rule.
+  const rows = (await db.select(info.columns).from(model.table).where(and(inArray(info.primaryColumn, ids), await adminScope(event, model.table)))) as AdminRow[]
   if (!rows.length) throw createError({ statusCode: 404, statusMessage: `No matching ${info.meta.labelPlural.toLowerCase()}` })
+  const access = await adminRowAccess(event, model.table, info.meta.primaryKey, rows)
+  if (access && rows.some(row => !access[String(row[info.meta.primaryKey])]?.change)) {
+    throw createError({ statusCode: 403, statusMessage: `You may not change some of the selected ${info.meta.labelPlural.toLowerCase()}` })
+  }
   const existingIds = rows.map(r => r[info.meta.primaryKey] as string | number)
 
   let result: Awaited<ReturnType<typeof action.handler>>
@@ -46,5 +51,5 @@ export default defineEventHandler(async (event): Promise<AdminActionResponse> =>
     changeMessage: { action: action.label, ...(result?.message !== undefined ? { note: result.message } : {}) },
   })))
 
-  return { message }
+  return { message, params: { count, ...result?.params }, ...(result?.key !== undefined ? { key: result.key } : {}) }
 })

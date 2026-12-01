@@ -42,8 +42,8 @@ Field names are type-checked against the table, so an unknown field fails to com
 | `listFilter` | — | Filter bar for boolean, enum, foreign-key (options from `_choices`), text (distinct values) and date (presets or a custom range) fields. Active filters show as chips and live in the URL (`?f.published=true&f.publishedAt__gte=2026-01-01`). |
 | `dateHierarchy` | — | A date/timestamp field for the year → month → day drill-down bar (`?f.<field>__year=2026&…__month=11`). |
 | `listEditable` | — | Boolean, text, number and enum columns edited in place in the list. Each change is saved immediately (`PATCH`). The first column stays a link. |
-| `actions` | — | `[{ name, label, icon?, confirm?, color?, handler({ ids, db, user }) => ({ message? }) }]`: bulk actions in the list's **Actions** menu. Throw `AdminActionError` to show a message. |
-| `objectActions` | — | Buttons on the change form for one row: `{ name, label, icon?, color?, confirm?, inputs?, visible?(row), handler({ id, row, db, user, input, auth, headers, responseHeaders }) => ({ message?, redirect? }) }`. `inputs` are asked for in a modal. |
+| `actions` | — | `[{ name, label, icon?, confirm?, color?, handler({ ids, db, user }) => ({ message?, params? }) }]`: bulk actions in the list's **Actions** menu. `params` fill the toast's translation ([Translations](i18n.md)). Throw `AdminActionError` to show a message. |
+| `objectActions` | — | Buttons on the change form for one row: `{ name, label, icon?, color?, confirm?, inputs?, visible?(row), handler({ id, row, db, user, input, auth, headers, responseHeaders }) => ({ message?, params?, redirect? }) }`. `inputs` are asked for in a modal. |
 | `inlines` | — | `[tabularInline(childTable, { fkField, fields?, extra?, label? })]`: child rows edited on the parent's change form (add, edit, delete), validated before and saved after the parent. |
 | `manyToMany` | — | `[manyToMany(joinTable, { sourceField, targetField, target, label?, help? })]`: a searchable multi-select on the change form. `target` must be registered. |
 | `viewOnSite` | — | `(row) => url \| null`: adds **View on site** to the change form and the row menu. |
@@ -75,6 +75,10 @@ registerAdminModel(category, {
   inlines: [tabularInline(post, { fkField: 'categoryId', fields: ['title', 'slug', 'published'], extra: 1 })],
 })
 ```
+
+## Row-level permissions
+
+A model's [row-level policy](permissions.md) narrows what the admin shows and allows: lists, counts and exports only include rows in its `scope`, and the edit and delete buttons, inline editing, actions and inlines follow its `change` and `delete` rules for each row. Staff with `blog.change_post` but not `blog.change_any_post` see every post and can edit only their own, with the example blog's policy.
 
 ## History
 

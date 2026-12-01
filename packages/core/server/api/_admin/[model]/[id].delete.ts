@@ -1,6 +1,4 @@
-// Explicit: Vue also exports a global `useModel` (v-model helper) that shadows the auto-import.
-import { useModel } from '../../../utils/models'
-/** Delete one row through `useModel` (delete signals run in the same transaction). */
+/** Delete one row through the model service as the signed-in user (policy checked; delete signals run in the same transaction). */
 export default defineEventHandler(async (event) => {
   const { model, info } = resolveAdminModel(event)
   assertAdminPermission(info, 'delete')
@@ -13,7 +11,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const deleted = adminRowView(info, await useModel(model.table).delete(id))
+  const deleted = adminRowView(info, await (await adminObjects(event, model.table)).delete(id))
   await adminLog(event, [{
     model: info.meta.slug,
     objectId: id,

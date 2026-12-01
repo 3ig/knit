@@ -3,10 +3,12 @@
  */
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { admin, customSession } from 'better-auth/plugins'
+import { admin, customSession, genericOAuth, twoFactor as twoFactorPlugin } from 'better-auth/plugins'
+import { passkey as passkeyPlugin } from '@better-auth/passkey'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import { ADMIN_ROLE, STAFF_ROLE, hasRole } from '../../shared/auth'
-import { account, session, user, verification } from '../database/schema'
+import { OIDC_PROVIDER_ID, SOCIAL_PROVIDERS, type SocialProviderId } from '../../shared/sign-in'
+import { account, passkey, session, twoFactor, user, verification } from '../database/schema'
 import { passwordResetEmail, verifyEmailEmail } from './mail/templates'
 import { resolveAccess } from './permissions'
 
@@ -31,18 +33,46 @@ export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
   disableSignUp?: boolean
   /** BetterAuth rate limiting. Default: enabled (100 requests per minute, stricter on credential routes). */
   rateLimit?: boolean
+  /** Public site URL (`knit.siteUrl`); with `baseURL`, its host is the passkey relying party. Default: `baseURL`. */
+  siteUrl?: string
+  /** Built-in social providers with their OAuth client; one without both values is skipped. */
+  providers?: Partial<Record<SocialProviderId, { clientId: string, clientSecret: string }>>
+  /** One generic OpenID Connect provider (id `oidc`), from its discovery document. */
+  oidc?: { discoveryUrl: string, clientId: string, clientSecret?: string, label?: string } | null
   /** Receives BetterAuth's log lines (default: BetterAuth's own console logger). */
   log?: (level: 'debug' | 'info' | 'warn' | 'error', message: string, ...args: unknown[]) => void
+}
+
+/** The relying party for passkeys: the site's host and origin, or nothing (BetterAuth then uses `localhost` and the request's origin). */
+function passkeyRelyingParty(url: string | undefined): { rpID: string, origin: string } | Record<string, never> {
+  if (!url) return {}
+  try {
+    const parsed = new URL(url)
+    return { rpID: parsed.hostname, origin: parsed.origin }
+  }
+  catch {
+    return {}
+  }
 }
 
 /**
  * @internal
  * Builds the Better Auth instance: email and password sign-in, email verification, rate limiting,
- * the admin plugin, and the user's effective permissions on every session as `access`. The server
- * calls it through `useAuth()`.
+ * social and OpenID Connect providers, two-factor authentication, passkeys, the admin plugin, and
+ * the user's effective permissions on every session as `access`. The server calls it through
+ * `useAuth()`. Every plugin is registered whatever the settings say, so the session's type never
+ * depends on them; the Nitro auth route refuses the routes of features that are off.
  */
 export function createAuth<TSchema extends Record<string, unknown>>(options: CreateAuthOptions<TSchema>) {
   const siteName = options.siteName || 'Knit'
+  const disableSignUp = options.disableSignUp ?? false
+  const socialProviders = Object.fromEntries(SOCIAL_PROVIDERS.flatMap((id) => {
+    const provider = options.providers?.[id]
+    return provider?.clientId && provider.clientSecret
+      ? [[id, { clientId: provider.clientId, clientSecret: provider.clientSecret, disableSignUp }]]
+      : []
+  })) as NonNullable<BetterAuthOptions['socialProviders']>
+  const oidc = options.oidc?.discoveryUrl && options.oidc.clientId ? options.oidc : null
 
   const baseOptions = {
     appName: siteName,
@@ -53,11 +83,16 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
     ...(options.log ? { logger: { log: options.log } } : {}),
     database: drizzleAdapter(options.db, {
       provider: 'pg',
-      schema: { user, session, account, verification },
+      schema: { user, session, account, verification, twoFactor, passkey },
     }),
+    socialProviders,
+    // A provider account joins an existing user with the same email only when the provider says
+    // the email is verified; signed-in users may link providers from /accounts/security.
+    // A signed-in user linking a provider may use one with another address (a work GitHub account, say).
+    account: { accountLinking: { enabled: true, allowDifferentEmails: true } },
     emailAndPassword: {
       enabled: true,
-      disableSignUp: options.disableSignUp ?? false,
+      disableSignUp,
       requireEmailVerification: options.requireEmailVerification ?? false,
       revokeSessionsOnPasswordReset: true,
       async sendResetPassword({ user, url }) {
@@ -82,7 +117,26 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
       },
     },
     advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
-    plugins: [admin({ defaultRole: 'user', adminRoles: [ADMIN_ROLE] })],
+    plugins: [
+      admin({ defaultRole: 'user', adminRoles: [ADMIN_ROLE] }),
+      // Users without a password (provider or passkey sign-in only) may manage two-factor too.
+      twoFactorPlugin({ issuer: siteName, allowPasswordless: true }),
+      passkeyPlugin({ rpName: siteName, ...passkeyRelyingParty(options.siteUrl || options.baseURL) }),
+      genericOAuth({
+        config: oidc
+          ? [{
+              providerId: OIDC_PROVIDER_ID,
+              name: oidc.label || 'Single sign-on',
+              discoveryUrl: oidc.discoveryUrl,
+              clientId: oidc.clientId,
+              ...(oidc.clientSecret ? { clientSecret: oidc.clientSecret } : {}),
+              scopes: ['openid', 'email', 'profile'],
+              pkce: true,
+              disableSignUp,
+            }]
+          : [],
+      }),
+    ],
   } satisfies BetterAuthOptions
 
   return betterAuth({

@@ -16,7 +16,7 @@ function accountsSafeRedirect(value: unknown, fallback: string): string;
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L13)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L16)
 
 ### useAccountsConfig
 
@@ -28,7 +28,42 @@ function useAccountsConfig();
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L2)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L5)
+
+### useSignInButtons
+
+Buttons for the enabled sign-in providers (and a passkey button when `onPasskey` is given), for
+`<UAuthForm :providers>` or your own sign-in page. Pass the options from `useSignInOptions()`.
+
+```ts
+function useSignInButtons(options: Ref<SignInOptions>, callbackURL: MaybeRefOrGetter<string>, onPasskey?: () => void | Promise<void>);
+```
+
+Auto-imported in Vue components and pages.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `options` | `globalThis.Ref<SignInOptions, SignInOptions>` | The site's sign-in options. |
+| `callbackURL` | `globalThis.MaybeRefOrGetter<string>` | Where a provider sign-in lands afterwards. |
+| `onPasskey` | `(() => void | Promise<void>) | undefined` | Called by the passkey button; leave it out to hide the button. |
+
+**Example**
+
+```ts
+const { data: options } = await useSignInOptions()
+const providers = useSignInButtons(options, () => '/dashboard')
+// <UAuthForm :providers="providers" … />
+```
+
+**Example**
+
+```ts
+const { data: options } = await useSignInOptions()
+const providers = useSignInButtons(options, () => '/dashboard')
+// <UAuthForm :providers="providers" … />
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L33)
 
 ## useAdmin
 
@@ -119,6 +154,8 @@ labels); these helpers swap in optional translations from the active locale's me
 - `knit.models.<slug>.fieldsets.<title key>.title` / `.description`
 - `knit.models.<slug>.actions.<name>.label` / `.confirm` (bulk actions)
 - `knit.models.<slug>.objectActions.<name>.label` / `.confirm` / `.inputs.<key>.label|help|placeholder`
+- `knit.models.<slug>.actions.<name>.done` / `.objectActions.<name>.done`: the toast after an action
+  ran, with the values its handler returned in `params` (`count` picks the plural form)
 - `knit.models.<slug>.inlines.<name>`, `.manyToMany.<name>`
 - `knit.groups.<group key>`
 
@@ -130,7 +167,7 @@ function useAdminI18n();
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L54)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L56)
 
 ## useAuth
 
@@ -141,8 +178,11 @@ incoming request's cookies on the server and hydrated into `useState` on the cli
 
 Returns `user`, `loggedIn`, `isSuperuser`, `isStaff`, `canAccessAdmin`, `permissions`, `can()`,
 the actions (`signIn`, `signUp`, `signOut`, `requestPasswordReset`, `resetPassword`,
-`changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`) and
-`client`, the full BetterAuth Vue client. `can()` is for the UI only; the server always enforces.
+`changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`), the
+sign-in options (`signInWith(provider)`, `signInWithPasskey()`, `verifyTotp`, `verifyBackupCode`,
+`enableTwoFactor`, `disableTwoFactor`, `generateBackupCodes`) and `client`, the full BetterAuth
+Vue client (passkeys: `client.passkey.*`; linked accounts: `client.listAccounts()`, `client.linkSocial()`).
+`can()` is for the UI only; the server always enforces.
 
 ```ts
 function useAuth();
@@ -172,7 +212,34 @@ if (result.error) toast.add({ title: result.error.message, color: 'error' })
 const mayPublish = computed(() => can('blog.publish_post'))
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L45)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L69)
+
+### useSignInOptions
+
+The sign-in methods this site offers, from `GET /api/_knit/auth/options`: enabled providers
+(`providers`, `oidc`), the two-factor mode and whether passkeys are on. Awaitable like `useFetch`.
+
+```ts
+function useSignInOptions();
+```
+
+Auto-imported in Vue components and pages.
+
+**Example**
+
+```ts
+const { data: options } = await useSignInOptions()
+const { signInWith } = useAuth()
+// <UButton v-for="p in options.providers" :label="p.label"
+
+**Example**
+
+```ts
+const { data: options } = await useSignInOptions()
+const { signInWith } = useAuth()
+// <UButton v-for="p in options.providers" :label="p.label"
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L297)
 
 ## useFlash
 

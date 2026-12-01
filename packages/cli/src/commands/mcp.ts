@@ -35,7 +35,7 @@ const CLI_BIN = fileURLToPath(new URL('../../bin/knit.mjs', import.meta.url))
 // whole describe machinery into the server process, which only ever runs it in children.
 const SECTIONS = ['apps', 'models', 'admin', 'resources', 'tasks', 'channels', 'routes', 'commands', 'migrations', 'settings', 'warnings'] as const
 const ROUTE_KINDS = ['pages', 'api', 'resources'] as const
-const GENERATE_KINDS = ['resource', 'task', 'channel', 'command', 'test', 'page'] as const
+const GENERATE_KINDS = ['resource', 'task', 'channel', 'command', 'test', 'page', 'policy'] as const
 
 export const READ_TOOLS = [
   'knit_describe',
@@ -723,11 +723,12 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
     server.registerTool('knit_generate', {
       title: 'Generate a file',
       description: 'Runs `pnpm manage generate <kind> <app> <name>`: scaffolds a resource, task, channel, command, test or page in an app (layer). '
-        + 'Never overwrites existing files. A running `pnpm dev` picks the new file up by itself.',
+        + 'Never overwrites existing files. A running `pnpm dev` picks the new file up by itself. '
+        + '`policy` instead appends a row-level policy for the model named by `name` (its export, e.g. `shopItem`) to the app\'s schema.ts.',
       inputSchema: {
         kind: z.enum(GENERATE_KINDS).describe('What to scaffold'),
         app: argument('The app (layer folder name), e.g. blog'),
-        name: pathArgument('Name of the new resource, task, channel, command, test or page'),
+        name: pathArgument('Name of the new resource, task, channel, command, test or page; for a policy, the model'),
         table: argument('For a resource: the export name of its table in the app\'s schema.ts').optional(),
         dryRun,
       },

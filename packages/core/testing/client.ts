@@ -2,6 +2,7 @@
  * HTTP test client with a cookie jar.
  * Works against any running Knit server, e.g. the one `@nuxt/test-utils/e2e` starts.
  */
+import { createHmac } from 'node:crypto'
 import { knitError } from '../shared/errors'
 
 /** A response from the test client. Errors are returned, not thrown. */
@@ -26,12 +27,65 @@ export interface TestClient {
   put<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>
   /** Sends a DELETE request, with `body` as JSON if given. */
   delete<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>
-  /** Signs in through BetterAuth; subsequent requests carry the session cookie. */
-  signIn(email: string, password: string): Promise<void>
+  /**
+   * Signs in through BetterAuth; subsequent requests carry the session cookie. For an account with
+   * two-factor authentication, pass `totp` (the secret or `otpauth://` URI the test got when
+   * enrolling; the current code is computed) or a `backupCode`.
+   */
+  signIn(email: string, password: string, options?: TestSignInOptions): Promise<void>
   /** Signs out and clears the cookie jar. */
   signOut(): Promise<void>
   /** Current cookie header (for debugging). */
   readonly cookies: string
+}
+
+/** Options for `TestClient.signIn()` when the account uses two-factor authentication. */
+export interface TestSignInOptions {
+  /** The authenticator secret (base32) or the `otpauth://` URI from enrolment; the client computes the current code. */
+  totp?: string
+  /** One of the backup codes from enrolment, instead of `totp`. */
+  backupCode?: string
+}
+
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+
+function base32Decode(input: string): Buffer {
+  const clean = input.replace(/=+$/, '').replace(/\s+/g, '').toUpperCase()
+  let bits = 0
+  let value = 0
+  const bytes: number[] = []
+  for (const char of clean) {
+    const index = BASE32.indexOf(char)
+    if (index === -1) throw knitError('KNIT_E1907', `[knit:testing] "${char}" is not a base32 character in the TOTP secret.`)
+    value = (value << 5) | index
+    bits += 5
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xFF)
+      bits -= 8
+    }
+  }
+  return Buffer.from(bytes)
+}
+
+/**
+ * The current 6-digit authenticator code (RFC 6238: HMAC-SHA1, 30-second steps) for a two-factor
+ * secret, as an authenticator app would show it.
+ * @param secret The base32 secret, or the `otpauth://` URI returned when enabling two-factor authentication.
+ * @param time The moment to compute the code for, in milliseconds. Default: now.
+ * @example
+ * ```ts
+ * const { data } = await client.post<{ totpURI: string }>('/api/auth/two-factor/enable', { password })
+ * await client.post('/api/auth/two-factor/verify-totp', { code: totpCode(data.totpURI) })
+ * ```
+ */
+export function totpCode(secret: string, time: number = Date.now()): string {
+  const base32 = secret.startsWith('otpauth:') ? new URL(secret).searchParams.get('secret') ?? '' : secret
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(time / 1000 / 30)))
+  const hmac = createHmac('sha1', base32Decode(base32)).update(counter).digest()
+  const offset = hmac[hmac.length - 1]! & 0x0F
+  const code = (hmac.readUInt32BE(offset) & 0x7FFFFFFF) % 1_000_000
+  return String(code).padStart(6, '0')
 }
 
 /**
@@ -91,9 +145,18 @@ export function createTestClient(baseURL: string): TestClient {
     patch: (path, body) => request('PATCH', path, body),
     put: (path, body) => request('PUT', path, body),
     delete: (path, body) => request('DELETE', path, body),
-    async signIn(email, password) {
-      const res = await request<{ message?: string }>('POST', '/api/auth/sign-in/email', { email, password })
+    async signIn(email, password, options = {}) {
+      const res = await request<{ message?: string, twoFactorRedirect?: boolean }>('POST', '/api/auth/sign-in/email', { email, password })
       if (res.status !== 200) throw knitError('KNIT_E1907', `[knit:testing] signIn failed (${res.status}): ${res.data?.message ?? ''}`)
+      if (!res.data?.twoFactorRedirect) return
+      // The password was right; the account asks for its second factor.
+      if (!options.totp && !options.backupCode) {
+        throw knitError('KNIT_E1907', '[knit:testing] signIn needs a second factor: the account uses two-factor authentication. Pass { totp: secret } or { backupCode }.')
+      }
+      const second = options.backupCode
+        ? await request<{ message?: string }>('POST', '/api/auth/two-factor/verify-backup-code', { code: options.backupCode })
+        : await request<{ message?: string }>('POST', '/api/auth/two-factor/verify-totp', { code: totpCode(options.totp!) })
+      if (second.status !== 200) throw knitError('KNIT_E1907', `[knit:testing] signIn failed at the two-factor step (${second.status}): ${second.data?.message ?? ''}`)
     },
     async signOut() {
       await request('POST', '/api/auth/sign-out', {})

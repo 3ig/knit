@@ -13,6 +13,7 @@ New to Knit? Start with **[Getting started](getting-started.md)**: it installs K
 | [Rendering modes](rendering.md) | SSR by default; SPA per route, per path or per layer; prerender and caching |
 | [Admin](admin.md) | `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API |
 | [Auth & permissions](auth.md) | Users, staff, superusers, groups, permissions, `/accounts/*` pages |
+| [Row-level permissions](permissions.md) | Policies on a model ("editors change their own posts") that the admin, resources and realtime respect |
 | [Internationalization](i18n.md) | Translations, locales per layer, translating models, the language switcher |
 | [Email](email.md) | `sendMail()`, mailers, templates, auth emails |
 | [Background tasks](tasks.md) | `defineTask`, `enqueue`, the worker, cron schedules |

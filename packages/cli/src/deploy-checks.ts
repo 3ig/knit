@@ -59,6 +59,10 @@ export function runDeployChecks(config: KnitConfig, report: Report): void {
     report('warn', 'NUXT_KNIT_SECURITY_TRUST_PROXY is off', 'Behind a TLS-terminating proxy, set it to true so HTTPS (HSTS, secure cookies) is detected.')
   }
 
+  const twoFactor = config.knit.auth.twoFactor
+  if (twoFactor !== 'staff') report('warn', `Staff can use the admin without two-factor authentication (NUXT_KNIT_AUTH_TWO_FACTOR=${twoFactor})`, 'Require two-factor for staff: NUXT_KNIT_AUTH_TWO_FACTOR=staff')
+  else report('ok', 'Two-factor authentication is required for staff')
+
   const setup = config.knit.allowSetup
   if (setup === 'always') report('error', 'The setup wizard is enabled in production (NUXT_KNIT_ALLOW_SETUP=always)', 'Use `dev` (default) or `never`; create admins with `pnpm manage createsuperuser`.')
   else report('ok', `Setup wizard: ${setup} (off in production)`)

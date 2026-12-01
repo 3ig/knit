@@ -31,7 +31,7 @@ expect(res.status).toBe(201)
 await client.signOut()
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L50)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L104)
 
 ### createTestDatabase
 
@@ -139,7 +139,7 @@ interface TestClient {
     patch<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;
     put<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;
     delete<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;
-    signIn(email: string, password: string): Promise<void>;
+    signIn(email: string, password: string, options?: TestSignInOptions): Promise<void>;
     signOut(): Promise<void>;
     readonly cookies: string;
 }
@@ -154,11 +154,11 @@ interface TestClient {
 | `patch` | `<T = unknown>(path: string, body?: unknown) => Promise<TestResponse<T>>` |  | Sends a PATCH request with `body` as JSON. |
 | `put` | `<T = unknown>(path: string, body?: unknown) => Promise<TestResponse<T>>` |  | Sends a PUT request with `body` as JSON. |
 | `delete` | `<T = unknown>(path: string, body?: unknown) => Promise<TestResponse<T>>` |  | Sends a DELETE request, with `body` as JSON if given. |
-| `signIn` | `(email: string, password: string) => Promise<void>` |  | Signs in through BetterAuth; subsequent requests carry the session cookie. |
+| `signIn` | `(email: string, password: string, options?: TestSignInOptions) => Promise<void>` |  | Signs in through BetterAuth; subsequent requests carry the session cookie. For an account with two-factor authentication, pass `totp` (the secret or `otpauth://` URI the test got when enrolling; the current code is computed) or a `backupCode`. |
 | `signOut` | `() => Promise<void>` |  | Signs out and clears the cookie jar. |
 | `cookies` | `string` |  | Current cookie header (for debugging). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L18)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L19)
 
 ### TestDatabase
 
@@ -202,7 +202,52 @@ interface TestResponse<T = unknown> {
 | `headers` | `Headers` |  | Response headers. |
 | `data` | `T` |  | The parsed JSON body, the raw text for other bodies, or `null` when empty. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L8)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L9)
+
+### TestSignInOptions
+
+Options for `TestClient.signIn()` when the account uses two-factor authentication.
+
+```ts
+interface TestSignInOptions {
+    totp?: string;
+    backupCode?: string;
+}
+```
+
+`import { TestSignInOptions } from '@knit-framework/core/testing'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `totp?` | `string` |  | The authenticator secret (base32) or the `otpauth://` URI from enrolment; the client computes the current code. |
+| `backupCode?` | `string` |  | One of the backup codes from enrolment, instead of `totp`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L43)
+
+### totpCode
+
+The current 6-digit authenticator code (RFC 6238: HMAC-SHA1, 30-second steps) for a two-factor
+secret, as an authenticator app would show it.
+
+```ts
+function totpCode(secret: string, time: number = Date.now()): string;
+```
+
+`import { totpCode } from '@knit-framework/core/testing'`
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `secret` | `string` | The base32 secret, or the `otpauth://` URI returned when enabling two-factor authentication. |
+| `time` | `number` | The moment to compute the code for, in milliseconds. Default: now. |
+
+**Example**
+
+```ts
+const { data } = await client.post<{ totpURI: string }>('/api/auth/two-factor/enable', { password })
+await client.post('/api/auth/two-factor/verify-totp', { code: totpCode(data.totpURI) })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L81)
 
 ## See also
 

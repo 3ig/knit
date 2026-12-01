@@ -1,4 +1,4 @@
-import { asc, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AdminChoice } from '../../../../shared/admin'
 
@@ -25,7 +25,8 @@ export default defineEventHandler(async (event): Promise<AdminChoice[]> => {
   const rows = await useDB()
     .select({ value: valueCol, label: labelCol })
     .from(model.table)
-    .where(filters.length ? or(...filters) : undefined)
+    // Only rows of this model the user may see (its row-level policy).
+    .where(and(filters.length ? or(...filters) : undefined, await adminScope(event, model.table)))
     .orderBy(asc(labelCol))
     .limit(query.limit)
 

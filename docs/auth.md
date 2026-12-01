@@ -1,8 +1,8 @@
 # Auth & permissions
 
-Users, staff and superusers, groups and permissions, and the `/accounts/*` pages.
+Users, staff and superusers, groups and permissions, sign-in options (providers, two-factor, passkeys), and the `/accounts/*` pages.
 
-BetterAuth is mounted at `/api/auth/*` with email/password sign-in, email verification, password reset, rate limiting and the `admin()` plugin.
+BetterAuth is mounted at `/api/auth/*` with email/password sign-in, email verification, password reset, rate limiting, social and OpenID Connect providers, two-factor authentication, passkeys and the `admin()` plugin.
 
 ## Users, staff and superusers
 
@@ -38,6 +38,8 @@ const {
   user, loggedIn, isSuperuser, isStaff, canAccessAdmin, permissions, can,
   signIn, signUp, signOut, requestPasswordReset, resetPassword, changePassword,
   sendVerificationEmail, verifyEmail, updateProfile, fetchSession, client,
+  signInWith, signInWithPasskey, verifyTotp, verifyBackupCode,
+  enableTwoFactor, confirmTwoFactor, disableTwoFactor, generateBackupCodes,
 } = useAuth()
 await fetchSession()
 </script>
@@ -136,6 +138,8 @@ With `knit.accounts.enabled` (the default), Knit serves the account pages, built
 | `/accounts/password` | Change password (optionally signing out other sessions) |
 | `/accounts/verify-email` | Landing page for the verification link; resend a link |
 | `/accounts/profile` | Name, verification status, permissions, links |
+| `/accounts/security` | Two-factor authentication, passkeys, connected accounts, signing out other sessions |
+| `/accounts/two-factor` | The code step after the password, for accounts with two-factor authentication |
 
 ```ts
 // app/app.config.ts
@@ -145,6 +149,80 @@ export default defineAppConfig({
 ```
 
 Sign-up sends a verification email. Set `NUXT_BETTER_AUTH_REQUIRE_EMAIL_VERIFICATION=true` to block sign-in until the address is verified. `allowSignup: false` also disables BetterAuth's sign-up endpoint. Rate limiting is on: 100 requests a minute per IP, 3 per 10 s on sign-in, sign-up and change-password, and 3 a minute for password-reset and verification emails.
+
+## Sign-in options
+
+Besides email and password, Knit signs people in with social providers, one generic OpenID Connect provider and passkeys, and adds two-factor authentication. Everything is set with environment variables (group **Sign-in** in [Configuration](configuration.md)); the sign-in pages ask `GET /api/_knit/auth/options` what is on and only show those buttons. `pnpm -s manage describe --section settings` lists the enabled methods.
+
+### Providers
+
+A built-in provider is on when both its client id and secret are set: `github`, `google`, `microsoft`, `discord`, `gitlab` and `apple`. Register this callback URL at the provider, with your public URL in front:
+
+```text
+<site>/api/auth/callback/<provider>      e.g. https://example.com/api/auth/callback/github
+```
+
+**GitHub:** create an OAuth app (GitHub → Settings → Developer settings → OAuth Apps), with the callback URL `https://example.com/api/auth/callback/github`.
+
+```bash
+NUXT_KNIT_AUTH_PROVIDERS_GITHUB_CLIENT_ID=Iv1.0123456789abcdef
+NUXT_KNIT_AUTH_PROVIDERS_GITHUB_CLIENT_SECRET=…
+```
+
+**Google:** create an OAuth client ID of type "Web application" in the Google Cloud console, with the authorized redirect URI `https://example.com/api/auth/callback/google`.
+
+```bash
+NUXT_KNIT_AUTH_PROVIDERS_GOOGLE_CLIENT_ID=0123-abc.apps.googleusercontent.com
+NUXT_KNIT_AUTH_PROVIDERS_GOOGLE_CLIENT_SECRET=…
+```
+
+**Any OpenID Connect provider** (Keycloak, Authentik, Okta, Entra ID, Zitadel, …): register a client with the redirect URI `https://example.com/api/auth/callback/oidc` and point Knit at the provider's discovery document. The button reads "Continue with" and the label.
+
+```bash
+NUXT_KNIT_AUTH_OIDC_DISCOVERY_URL=https://id.example.com/realms/acme/.well-known/openid-configuration
+NUXT_KNIT_AUTH_OIDC_CLIENT_ID=knit-web
+NUXT_KNIT_AUTH_OIDC_CLIENT_SECRET=…          # empty for a public client (PKCE is always used)
+NUXT_KNIT_AUTH_OIDC_LABEL=Acme SSO
+```
+
+Setting one half of a pair stops startup with [`KNIT_E1002`](errors/KNIT_E1002.md). Set `NUXT_BETTER_AUTH_URL` in production so the callback URL BetterAuth sends matches the one you registered. Sign-in uses the redirect flow; the CSP allows the profile pictures of the enabled providers (GitHub's, Google's, Discord's, GitLab's avatar hosts). A provider that isn't configured answers `404` ([`KNIT_E1909`](errors/KNIT_E1909.md)). With `allowSignup: false`, providers sign in existing users only.
+
+In your own pages: `const { data: options } = await useSignInOptions()` and `useAuth().signInWith('github', '/dashboard')`, or `useSignInButtons(options, '/dashboard')` for ready-made `<UAuthForm :providers>` buttons.
+
+### Connected accounts
+
+A provider sign-in joins an existing account with the same email address only when the provider says the address is verified *and* the account has verified it too; otherwise it is refused (`?error=account_not_linked`). So nobody takes over an account by registering its email elsewhere, or by registering it here before its owner does. Signed-in users connect and disconnect providers at `/accounts/security`: there the provider account may use another address (a work GitHub account, say), and the last way to sign in can't be removed.
+
+### Two-factor authentication
+
+Authenticator-app codes (TOTP) with backup codes. Users turn it on at `/accounts/security`: scan the QR code, confirm a code, keep the backup codes (shown once). At sign-in, the password step is followed by `/accounts/two-factor` (or the code step of `/admin/login`), with "trust this device for 30 days". Social and passkey sign-ins don't ask for the code: the provider or the passkey is the stronger factor.
+
+| `NUXT_KNIT_AUTH_TWO_FACTOR` | Meaning |
+| --- | --- |
+| `off` | Nobody can turn it on. Users who enrolled earlier still get the code step, and can turn it off. |
+| `optional` (default) | Anyone may turn it on. |
+| `staff` | Staff and superusers must enrol before they use the admin. |
+
+**Admin enforcement:** with `staff`, a staff user without two-factor who opens `/admin` is sent to `/accounts/security?enrol=1`, and every admin API request (`/api/_admin/**` and the users and groups screens, through `requireAdminAccess`) answers `403` with [`KNIT_E1908`](errors/KNIT_E1908.md). `pnpm manage check --deploy` recommends `staff` for production. An admin can turn off a user's two-factor with the **Reset two-factor** action on the user (recorded in its history), for a lost phone without backup codes.
+
+### Passkeys
+
+On by default (`NUXT_KNIT_AUTH_PASSKEYS=false` turns them off). Signed-in users add, rename and remove passkeys at `/accounts/security`; the sign-in pages get a "Sign in with a passkey" button. The relying party is the host of `NUXT_KNIT_SITE_URL`, else `NUXT_BETTER_AUTH_URL`; without either (development) it is `localhost` and the request's origin, so try passkeys at `http://localhost:3000`. Changing the site's domain makes existing passkeys unusable. Admins can delete a user's passkeys with the **Remove passkeys** action.
+
+### The admin user screen
+
+`/admin/auth/users/<id>` shows how a user signs in (password, connected providers), whether two-factor is on and how many passkeys they have, with the **Reset two-factor** and **Remove passkeys** actions.
+
+### Testing
+
+`createTestClient().signIn(email, password, { totp })` completes the code step: pass the `otpauth://` URI (or secret) the test got when it enrolled; `totpCode(secret)` gives the current code. `{ backupCode }` works too.
+
+```ts
+const enable = await client.post<{ totpURI: string }>('/api/auth/two-factor/enable', { password })
+await client.post('/api/auth/two-factor/verify-totp', { code: totpCode(enable.data.totpURI) })
+await client.signOut()
+await client.signIn(email, password, { totp: enable.data.totpURI })
+```
 
 ## See also
 

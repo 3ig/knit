@@ -216,6 +216,8 @@ export interface AdminModelMeta {
   listFilter: AdminFilterMeta[]
   /** Date field used for the year → month → day drill-down. */
   dateHierarchy: string | null
+  /** The owner field of the model's row-level policy (`assignOwner`), for the list's "Mine" toggle; `null` without one. */
+  ownerField: string | null
   /** Fields edited in place in the list. */
   listEditable: string[]
   /** Bulk actions. */
@@ -262,6 +264,11 @@ export interface AdminListResponse {
   labels: Record<string, Record<string, string>>
   /** The date drill-down, or `null` when the model has no `dateHierarchy`. */
   dateHierarchy: AdminDateHierarchy | null
+  /**
+   * Per-row permissions, `{ [primaryKey]: { change, delete } }`, when the model has a row-level
+   * policy that applies to this user; absent otherwise (the model-level permissions decide).
+   */
+  access?: Record<string, AdminRowAccess>
   /** `viewOnSite` URLs by primary key, when configured. */
   siteUrls: Record<string, string>
 }
@@ -316,8 +323,12 @@ export interface AdminBulkDeleteResponse {
 
 /** Response of a bulk or object action. */
 export interface AdminActionResponse {
-  /** Message shown as a toast. */
+  /** Message shown as a toast (English, or the action's own text). */
   message: string
+  /** Values for the translated message, when the action's handler returned some (bulk actions always send `count`). */
+  params?: Record<string, string | number>
+  /** Which translation to use under the action's key: `done` unless the handler chose another. */
+  key?: string
   /** Navigate here afterwards (object actions only). */
   redirect?: string
 }
@@ -377,6 +388,14 @@ export interface AdminInlineRow {
   values: Record<string, unknown>
 }
 
+/** What the current user may do with one row, under the model's row-level policy. */
+export interface AdminRowAccess {
+  /** May change it. */
+  change: boolean
+  /** May delete it. */
+  delete: boolean
+}
+
 /** Change-form data beyond the row itself. */
 export interface AdminFormContext {
   /** The row's `viewOnSite` URL, or `null`. */
@@ -387,6 +406,8 @@ export interface AdminFormContext {
   inlines: Record<string, AdminRow[]>
   /** Selected target ids per many-to-many. */
   manyToMany: Record<string, (string | number)[]>
+  /** What the user may do with this row under the model's row-level policy; absent without one. */
+  access?: AdminRowAccess
 }
 
 /** Client-side state of one inline row on the change form. */

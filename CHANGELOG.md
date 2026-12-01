@@ -4,6 +4,35 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-01
+
+Sign-in options and row-level permissions: GitHub, Google and other providers, any OpenID Connect provider, two-factor authentication (required for staff if you like) and passkeys; and policies on models that decide which rows each user may see, change and delete, applied by the admin, the APIs and realtime broadcasts.
+
+### Added
+
+- **Row-level permissions.** A model's meta takes a `policy` (`defineModelMeta(table, { policy })`): a `scope` (which rows a user may see), rules for `view`, `change`, `delete` and `create`, and `assignOwner` (a field set to the creating user's id). The admin (lists, counts, exports, choices, the edit page, inline editing, actions, inlines, delete and bulk delete), resources (ANDed with each resource's own scope and rules) and `broadcastModel` (an event reaches only subscribers who may see the row) all respect it. `useModel(table).as(actor)` applies it in your own code, checking writes against the row locked in the transaction; `requestActor(event)` gives the request's actor. Superusers bypass it; plain `useModel(table)` is unrestricted, as before. In the admin list, a lock marks rows you may only view, the row menu offers View instead of Edit, bulk delete and actions leave out the rows you may not change (and say how many), and a **Mine** switch shows only your own rows when the model has an owner field; the edit page of a row you may not change says why, instead of a generic read-only notice. [Row-level permissions](docs/permissions.md)
+- The example blog uses a policy: editors change and delete their own posts, and a new `blog.change_any_post` permission lets an editor-in-chief change any.
+- `pnpm manage check` reports a policy whose `assignOwner` names no column.
+- The site's home page has a "What's new" section and an updated feature list.
+- **Sign-in options.** Sign in with GitHub, Google, Microsoft, Discord, GitLab or Apple (`NUXT_KNIT_AUTH_PROVIDERS_<ID>_CLIENT_ID` / `_CLIENT_SECRET`) and with one generic OpenID Connect provider (`NUXT_KNIT_AUTH_OIDC_*`); two-factor authentication with an authenticator app and backup codes (`NUXT_KNIT_AUTH_TWO_FACTOR=off|optional|staff`, where `staff` makes staff and superusers enrol before they can use the admin); and passkeys (`NUXT_KNIT_AUTH_PASSKEYS`, on by default). The sign-in pages and `/admin/login` show the enabled methods, `/accounts/two-factor` asks for the code after the password, and the new `/accounts/security` page turns two-factor on and off (QR code, backup codes), manages passkeys and connected accounts, and signs out other sessions. A provider sign-in joins an existing user only when both the provider and the account have verified the email; a signed-in user may link a provider account with another address. The admin user screen shows each user's sign-in methods, with **Reset two-factor** and **Remove passkeys** actions. `useSignInOptions()`, `useSignInButtons()` and new `useAuth()` helpers (`signInWith`, `signInWithPasskey`, `verifyTotp`, …) for your own pages; `createTestClient().signIn(email, password, { totp })` and `totpCode()` for tests; `check --deploy` recommends `NUXT_KNIT_AUTH_TWO_FACTOR=staff`; `describe` lists the enabled methods. New error codes `KNIT_E1908` and `KNIT_E1909`, and a `knit-add-sign-in` skill. On `/accounts/security`, the setup key and backup codes can be copied (and the codes downloaded), Enter submits, removing a passkey asks first, and staff are warned that turning two-factor off locks them out of the admin; with `staff` mode, the admin's user list flags staff who haven't set two-factor up. On a phone, an **Open in authenticator app** button adds the account without scanning; the two-factor code field is focused; the admin's two-factor step has a way back to the password. [Sign-in options](docs/auth.md#sign-in-options)
+- Under a row-level policy, the admin also checks inline child rows against their own model's policy (and sets their owner), hides recent-action entries for rows you may not see, and applies the `view` rule to an object's history. A test fails when an admin handler skips the policy. `AGENTS.md` tells agents to use `useModel(table).as(await requestActor(event))` in their own routes.
+- `pnpm manage generate policy <app> <model>` (and `knit_generate` with `kind: "policy"`) adds a starting row-level policy to the app's `schema.ts`: owners change and delete their own rows when the model has a column pointing at the users table, every rule commented out otherwise.
+- A model broadcast tells a subscriber when an update takes a row out of their view: they get `deleted` with only the primary key, so it disappears from their page. They get it only if they could see the row before, or if that can't be told (an SQL scope). The example blog's comment moderation is now a policy on the comment model, shared by the comments API, the admin and the live channel, which loses its hand-written `filter`.
+- Admin action toasts can be translated: a handler returns `params` (and optionally `key`) with its message, and the admin shows `knit.models.<slug>.actions.<name>.done` (or `.objectActions.`) from the active language. Knit's own user and task actions are translated into German and Spanish.
+- On a phone, the admin's navbar shows the current page with a back button instead of a breadcrumb squeezed to initials.
+- Passkeys: adding a second passkey from the same device, or closing the browser's prompt, now says so in the user's language. An end-to-end test registers, uses and removes a passkey in Chromium with a virtual authenticator (CI installs Chromium for it), and new tests cover account linking.
+- The docs sidebar scrolls to the page you are on, so a page deep in a long section (an error code, a reference page) is visible in it.
+
+### Changed
+
+- **Upgrade note:** sign-in options add the `auth_two_factor` and `auth_passkey` tables and the `auth_user.two_factor_enabled` column. `pnpm manage upgrade` generates the migration; by hand, run `pnpm manage makemigrations --name auth_sign_in_options` and `pnpm manage migrate`.
+- BetterAuth now trusts the origins in `NUXT_KNIT_SECURITY_TRUSTED_ORIGINS`, like Knit's CSRF guard.
+- A signed-in user may link a provider account whose email differs from theirs (BetterAuth's `allowDifferentEmails`). A provider sign-in still joins an existing account only when both addresses are verified.
+
+### Fixed
+
+- The server now sets the default database for model services (`setModelDatabase`), as the error message always claimed. Without it, realtime delivery under a policy with an SQL scope failed, and the subscriber got nothing.
+
 ## [0.6.1] - 2026-12-01
 
 The first published release of the 0.6 line: 0.6.0 was tagged but never reached npm, because a release check failed on a test-setup problem (the upgrade test needed a git identity, which CI machines don't have). Everything listed under 0.6.0 ships in this version.
@@ -238,7 +267,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/3ig/knit/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/3ig/knit/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/3ig/knit/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/3ig/knit/compare/v0.4.1...v0.5.0

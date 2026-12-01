@@ -1,3 +1,4 @@
+import { addPolicyToSchema, schemaHasPolicy } from '../../src/templates/files'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'pathe'
@@ -5,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { assertName, assertNewFiles, NAME_RULE, parseKind, resourceInSource, writeNewFiles } from '../../src/templates/generate'
 
 describe('generate: kinds', () => {
-  it('accepts the six kinds', () => {
-    for (const kind of ['resource', 'task', 'channel', 'command', 'test', 'page']) expect(parseKind(kind)).toBe(kind)
+  it('accepts the seven kinds', () => {
+    for (const kind of ['resource', 'task', 'channel', 'command', 'test', 'page', 'policy']) expect(parseKind(kind)).toBe(kind)
   })
 
   it('lists the kinds when it does not know one', () => {
-    expect(() => parseKind('model')).toThrow('Unknown kind "model". Use one of: resource, task, channel, command, test, page.')
+    expect(() => parseKind('model')).toThrow('Unknown kind "model". Use one of: resource, task, channel, command, test, page, policy.')
   })
 })
 
@@ -63,5 +64,41 @@ describe('generate: finding a model\'s resource', () => {
 
   it('ignores resources of other tables', () => {
     expect(resourceInSource('export default defineResource(shopItemTag, {})', 'shopItem', 'shop_item')).toBeUndefined()
+  })
+})
+
+describe('generate policy: the schema edit', () => {
+  const schema = `import { pgTable, serial, text } from 'drizzle-orm/pg-core'
+import { user } from '@knit-framework/core/schema'
+
+export const shopOrder = pgTable('shop_order', { id: serial().primaryKey(), ownerId: text().references(() => user.id) })
+`
+
+  it('appends a policy with owner rules and adds the imports it needs', () => {
+    const out = addPolicyToSchema(schema, { exportName: 'shopOrder', label: 'shop', model: 'order', ownerField: 'ownerId' })
+    expect(out).toContain(`import { defineModelMeta, getModelMeta, isRowOwner } from '@knit-framework/core/models'\n`)
+    expect(out.indexOf('@knit-framework/core/models')).toBeGreaterThan(out.indexOf('@knit-framework/core/schema'))
+    expect(out).toContain('...getModelMeta(shopOrder),')
+    expect(out).toContain(`assignOwner: 'ownerId',`)
+    expect(out).toContain(`change: isRowOwner('ownerId'),`)
+    expect(out).toContain(`'shop.change_any_order'`)
+    expect(out.startsWith(schema.trimEnd())).toBe(false) // the import line moved the rest down
+    expect(out.endsWith('})\n')).toBe(true)
+  })
+
+  it('merges into an existing models import and leaves every rule commented out without an owner', () => {
+    const withImport = `import { defineModelMeta } from '@knit-framework/core/models'\n${schema}defineModelMeta(shopOrder, { label: 'Order' })\n`
+    const out = addPolicyToSchema(withImport, { exportName: 'shopOrder', label: 'shop', model: 'order' })
+    expect(out).toContain(`import { defineModelMeta, getModelMeta } from '@knit-framework/core/models'`)
+    expect(out).not.toContain('isRowOwner }')
+    expect(out).toMatch(/^ {4}\/\/ change: isRowOwner\('ownerId'\),$/m)
+    expect(out.match(/@knit-framework\/core\/models/g)).toHaveLength(2) // the import, and the hint in a comment
+  })
+
+  it('refuses a model that already has a policy', () => {
+    const has = `${schema}defineModelMeta(shopOrder, {\n  policy: { change: 'authenticated' },\n})\n`
+    expect(schemaHasPolicy(has, 'shopOrder')).toBe(true)
+    expect(schemaHasPolicy(has, 'shopItem')).toBe(false)
+    expect(() => addPolicyToSchema(has, { exportName: 'shopOrder', label: 'shop', model: 'order' })).toThrow(/already has a policy/)
   })
 })

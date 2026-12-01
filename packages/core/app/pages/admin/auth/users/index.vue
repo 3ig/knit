@@ -14,6 +14,12 @@ watch(q, (value) => {
   timer = setTimeout(() => (query.value = value), 250)
 })
 const { data: users, error } = await useFetch<UserSummary[]>('/api/_knit/auth/users', { query: { q: query } })
+const { data: signInOptions } = await useSignInOptions()
+
+/** With two-factor required for staff, flag the staff who have not set it up (the admin sends them to set it up). */
+function missingTwoFactor(user: UserSummary): boolean {
+  return signInOptions.value.twoFactor === 'staff' && !user.twoFactor && (hasRole(user.role, ADMIN_ROLE) || hasRole(user.role, STAFF_ROLE))
+}
 
 function roleBadge(user: UserSummary): { label: string, color: 'primary' | 'info' | 'neutral' } {
   if (hasRole(user.role, ADMIN_ROLE)) return { label: t('knit.common.superuser'), color: 'primary' }
@@ -51,6 +57,7 @@ function roleBadge(user: UserSummary): { label: string, color: 'primary' | 'info
                   <div class="flex gap-1.5">
                     <UBadge v-bind="roleBadge(user)" variant="subtle" />
                     <UBadge v-if="user.banned" :label="t('knit.common.banned')" color="error" variant="subtle" />
+                    <UBadge v-if="missingTwoFactor(user)" :label="t('knit.auth.user.twoFactorOff')" icon="i-lucide-shield-alert" color="warning" variant="subtle" />
                   </div>
                 </td>
               </tr>

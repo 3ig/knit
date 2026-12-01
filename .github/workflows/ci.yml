@@ -25,6 +25,7 @@ jobs:
       - run: pnpm manage makemigrations --check   # schema changes need a migration
       - run: pnpm docs:reference --check          # the API reference matches the source; every public export is documented
       - run: pnpm docs:errors --check             # every error code has its page
+      - run: pnpm exec playwright-core install --with-deps chromium   # the passkey test drives Chromium's virtual authenticator
       - run: pnpm test
       - run: pnpm build
         env:

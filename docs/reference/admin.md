@@ -32,7 +32,7 @@ interface AdminAction {
 | `color?` | `AdminColor` |  | Button color. |
 | `handler` | `(context: AdminActionContext) => AdminActionResult | void | Promise<AdminActionResult | void>` |  | Runs the action. Return `{ message }` to show a toast; throw `AdminActionError` to show an error. The run is recorded in the admin history. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L59)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L69)
 
 ### AdminActionContext
 
@@ -54,7 +54,7 @@ interface AdminActionContext {
 | `db` | `AdminDatabase` |  | The project's database (`useDB()`). |
 | `user` | `AdminActionUser` |  | The admin running the action. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L49)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L59)
 
 ### AdminActionError
 
@@ -77,6 +77,8 @@ What a bulk action handler may return.
 ```ts
 interface AdminActionResult {
     message?: string;
+    params?: Record<string, string | number>;
+    key?: string;
 }
 ```
 
@@ -85,6 +87,8 @@ interface AdminActionResult {
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | `message?` | `string` |  | Shown as a toast and stored in the history entry. |
+| `params?` | `Record<string, string | number>` |  | Values for a translated toast: the admin shows `knit.models.<slug>.actions.<name>.done` (or `.objectActions.`) from the active language's messages when it exists, with these values (`count` picks the plural form), and `message` otherwise. Bulk actions get `count` (the rows acted on) by default. |
+| `key?` | `string` |  | Another translation under the action's key than `done`, e.g. `donePermanent`. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L43)
 
@@ -187,7 +191,7 @@ interface AdminFieldset<T extends PgTable = PgTable> {
 | `collapsible?` | `boolean` |  | Render as a collapsible section. |
 | `collapsed?` | `boolean` |  | Start collapsed; implies `collapsible`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L127)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L137)
 
 ### AdminInline
 
@@ -216,7 +220,7 @@ interface AdminInline<C extends PgTable = PgTable> {
 | `label?` | `string` |  | Section title. Default: the child's plural label. |
 | `name?` | `string` |  | Payload key; defaults to the child table name. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L144)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L154)
 
 ### AdminLogInput
 
@@ -274,7 +278,7 @@ interface AdminManyToMany<J extends PgTable = PgTable> {
 | `name?` | `string` |  | Payload key. Default: the join table name. |
 | `help?` | `string` |  | Help text under the field. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L163)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L173)
 
 ### AdminModelConfig
 
@@ -348,7 +352,7 @@ interface AdminModelConfig<T extends PgTable = PgTable> {
 | `rawIdFields?` | `AdminField<T>[]` |  | Foreign keys edited as a plain id input with a lookup link. |
 | `manyToMany?` | `AdminManyToMany[]` |  | Many-to-many relations through join tables, edited with a multi-select. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L191)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L201)
 
 ### AdminObjectAction
 
@@ -380,7 +384,7 @@ interface AdminObjectAction<T extends PgTable = PgTable> {
 | `visible?` | `(row: T['$inferSelect']) => boolean` |  | Hide the button for some rows (e.g. "Unban" only for banned users). |
 | `handler` | `(context: AdminObjectActionContext<T>) => AdminObjectActionResult | void | Promise<AdminObjectActionResult | void>` |  | Runs the action. Return `{ message }` for a toast and `{ redirect }` to navigate; throw `AdminActionError` to show an error. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L104)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L114)
 
 ### AdminObjectActionContext
 
@@ -412,7 +416,7 @@ interface AdminObjectActionContext<T extends PgTable = PgTable> {
 | `headers` | `Headers` |  | Incoming request headers (forward them to `auth.api.*` calls). |
 | `responseHeaders` | `Headers` |  | Headers to add to the response, e.g. `set-cookie` from `returnHeaders: true`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L78)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L88)
 
 ### AdminObjectActionResult
 
@@ -430,7 +434,7 @@ interface AdminObjectActionResult extends AdminActionResult {
 | --- | --- | --- | --- |
 | `redirect?` | `string` |  | Navigate the admin UI here afterwards (same-origin path). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L98)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L108)
 
 ### AdminOrdering
 
@@ -454,7 +458,7 @@ function getAdminModel(slug: string): RegisteredAdminModel | undefined;
 
 `import { getAdminModel } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L366)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L376)
 
 ### getAdminModels
 
@@ -466,7 +470,7 @@ function getAdminModels(): RegisteredAdminModel[];
 
 `import { getAdminModels } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L361)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L371)
 
 ### logAdminEntries
 
@@ -490,7 +494,7 @@ function manyToMany<J extends PgTable>(through: J, config: Omit<AdminManyToMany<
 
 `import { manyToMany } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L186)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L196)
 
 ### registerAdminModel
 
@@ -516,7 +520,7 @@ registerAdminModel(post, {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L333)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L343)
 
 ### RegisteredAdminModel
 
@@ -540,7 +544,7 @@ interface RegisteredAdminModel<T extends PgTable = PgTable> {
 | `table` | `T` |  | The Drizzle table. |
 | `config` | `Required<Pick<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon'>> & Omit<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon' | 'slug'>` |  | The registered config, with `label`, `labelPlural`, `group`, `perPage` and `icon` resolved. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L263)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L273)
 
 ### tabularInline
 
@@ -552,7 +556,7 @@ function tabularInline<C extends PgTable>(table: C, config: Omit<AdminInline<C>,
 
 `import { tabularInline } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L181)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L191)
 
 ## `@knit-framework/core/admin/types`
 
@@ -566,7 +570,7 @@ type AdminActionFlag = 'add' | 'change' | 'delete' | 'action';
 
 `import { AdminActionFlag } from '@knit-framework/core/admin/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L326)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L337)
 
 ### AdminActionInput
 
@@ -643,6 +647,8 @@ Response of a bulk or object action.
 ```ts
 interface AdminActionResponse {
     message: string;
+    params?: Record<string, string | number>;
+    key?: string;
     redirect?: string;
 }
 ```
@@ -651,10 +657,12 @@ interface AdminActionResponse {
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `message` | `string` |  | Message shown as a toast. |
+| `message` | `string` |  | Message shown as a toast (English, or the action's own text). |
+| `params?` | `Record<string, string | number>` |  | Values for the translated message, when the action's handler returned some (bulk actions always send `count`). |
+| `key?` | `string` |  | Which translation to use under the action's key: `done` unless the handler chose another. |
 | `redirect?` | `string` |  | Navigate here afterwards (object actions only). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L318)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L325)
 
 ### AdminBulkDeleteResponse
 
@@ -672,7 +680,7 @@ interface AdminBulkDeleteResponse {
 | --- | --- | --- | --- |
 | `deleted` | `number` |  | Number of rows deleted. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L312)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L319)
 
 ### AdminChangeMessage
 
@@ -702,7 +710,7 @@ interface AdminChangeMessage {
 | `manyToMany?` | `string[]` |  | Many-to-many sets that were replaced. |
 | `note?` | `string` |  | Free-form note, e.g. an action's result message. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L329)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L340)
 
 ### AdminChoice
 
@@ -722,7 +730,7 @@ interface AdminChoice {
 | `value` | `string | number` |  | The stored value (a primary key for relations). |
 | `label` | `string` |  | Text shown for it. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L270)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L277)
 
 ### AdminColor
 
@@ -765,7 +773,7 @@ interface AdminDateHierarchy {
 | `selected` | `{ year?: number, month?: number, day?: number }` |  | Currently selected parts, e.g. `{ year: 2026, month: 11 }`. |
 | `buckets` | `{ value: number, count: number }[]` |  | The years, months or days that have rows, with their row counts. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L237)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L239)
 
 ### AdminDateLevel
 
@@ -777,7 +785,7 @@ type AdminDateLevel = 'year' | 'month' | 'day';
 
 `import { AdminDateLevel } from '@knit-framework/core/admin/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L234)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L236)
 
 ### AdminFieldMeta
 
@@ -898,6 +906,7 @@ interface AdminFormContext {
     objectActions: string[];
     inlines: Record<string, AdminRow[]>;
     manyToMany: Record<string, (string | number)[]>;
+    access?: AdminRowAccess;
 }
 ```
 
@@ -909,8 +918,9 @@ interface AdminFormContext {
 | `objectActions` | `string[]` |  | Object actions currently available for this row (their `visible` check passed). |
 | `inlines` | `Record<string, AdminRow[]>` |  | Existing child rows per inline. |
 | `manyToMany` | `Record<string, (string | number)[]>` |  | Selected target ids per many-to-many. |
+| `access?` | `AdminRowAccess` |  | What the user may do with this row under the model's row-level policy; absent without one. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L381)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L400)
 
 ### AdminIndexModel
 
@@ -942,7 +952,7 @@ interface AdminIndexModel {
 | `permissions` | `AdminPermissions` |  | Which writes the signed-in user may make. |
 | `access` | `import('./auth').AdminModelAccess` |  | Effective view/add/change/delete for the signed-in user (`permissions` is derived from it). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L278)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L285)
 
 ### AdminIndexResponse
 
@@ -963,7 +973,7 @@ interface AdminIndexResponse {
 | --- | --- | --- | --- |
 | `groups` | `{ name: string, models: AdminIndexModel[] }[]` |  | Sidebar groups with their models. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L298)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L305)
 
 ### AdminInlineFormRow
 
@@ -987,7 +997,7 @@ interface AdminInlineFormRow {
 | `values` | `Record<string, unknown>` |  | Form-widget values (see `adminToFormValue`). |
 | `deleted` | `boolean` |  | Existing row marked for deletion on save. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L393)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L414)
 
 ### AdminInlineMeta
 
@@ -1039,7 +1049,7 @@ interface AdminInlineRow {
 | `pk?` | `string | number | undefined` |  | Primary key of an existing child row; absent for new rows. |
 | `values` | `Record<string, unknown>` |  | The child's field values. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L373)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L384)
 
 ### AdminListResponse
 
@@ -1053,6 +1063,7 @@ interface AdminListResponse {
     perPage: number;
     labels: Record<string, Record<string, string>>;
     dateHierarchy: AdminDateHierarchy | null;
+    access?: Record<string, AdminRowAccess>;
     siteUrls: Record<string, string>;
 }
 ```
@@ -1067,9 +1078,10 @@ interface AdminListResponse {
 | `perPage` | `number` |  | Page size used. |
 | `labels` | `Record<string, Record<string, string>>` |  | Display labels for relation columns: `{ [fieldKey]: { [id]: label } }`. |
 | `dateHierarchy` | `AdminDateHierarchy | null` |  | The date drill-down, or `null` when the model has no `dateHierarchy`. |
+| `access?` | `Record<string, AdminRowAccess>` |  | Per-row permissions, `{ [primaryKey]: { change, delete } }`, when the model has a row-level policy that applies to this user; absent otherwise (the model-level permissions decide). |
 | `siteUrls` | `Record<string, string>` |  | `viewOnSite` URLs by primary key, when configured. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L252)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L254)
 
 ### AdminLogEntry
 
@@ -1105,7 +1117,7 @@ interface AdminLogEntry {
 | `actionFlag` | `AdminActionFlag` |  | What happened. |
 | `changeMessage` | `AdminChangeMessage | null` |  | Details: changed fields, action name, inline counts. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L343)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L354)
 
 ### AdminLogResponse
 
@@ -1123,7 +1135,7 @@ interface AdminLogResponse {
 | --- | --- | --- | --- |
 | `entries` | `AdminLogEntry[]` |  | Entries, newest first. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L367)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L378)
 
 ### AdminManyToManyMeta
 
@@ -1196,6 +1208,7 @@ interface AdminModelMeta {
     fieldsets: AdminFieldsetMeta[];
     listFilter: AdminFilterMeta[];
     dateHierarchy: string | null;
+    ownerField: string | null;
     listEditable: string[];
     actions: AdminActionMeta[];
     objectActions: AdminObjectActionMeta[];
@@ -1226,6 +1239,7 @@ interface AdminModelMeta {
 | `fieldsets` | `AdminFieldsetMeta[]` |  | Change-form sections; one untitled section with every field when `fieldsets` isn't configured. |
 | `listFilter` | `AdminFilterMeta[]` |  | List filters. |
 | `dateHierarchy` | `string | null` |  | Date field used for the year → month → day drill-down. |
+| `ownerField` | `string | null` |  | The owner field of the model's row-level policy (`assignOwner`), for the list's "Mine" toggle; `null` without one. |
 | `listEditable` | `string[]` |  | Fields edited in place in the list. |
 | `actions` | `AdminActionMeta[]` |  | Bulk actions. |
 | `objectActions` | `AdminObjectActionMeta[]` |  | Change-form buttons. |
@@ -1296,7 +1310,7 @@ interface AdminRelatedPayload {
 | `inlines?` | `Record<string, { rows: AdminInlineRow[], deleted: (string | number)[] }> | undefined` |  | Per inline name: rows to create or update, and primary keys of rows to delete. |
 | `manyToMany?` | `Record<string, (string | number)[]> | undefined` |  | Per many-to-many name: the full set of selected target ids (replaces the current set). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L405)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L426)
 
 ### AdminRelationMeta
 
@@ -1330,7 +1344,27 @@ type AdminRow = Record<string, unknown>;
 
 `import { AdminRow } from '@knit-framework/core/admin/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L249)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L251)
+
+### AdminRowAccess
+
+What the current user may do with one row, under the model's row-level policy.
+
+```ts
+interface AdminRowAccess {
+    change: boolean;
+    delete: boolean;
+}
+```
+
+`import { AdminRowAccess } from '@knit-framework/core/admin/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `change` | `boolean` |  | May change it. |
+| `delete` | `boolean` |  | May delete it. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L392)
 
 ### AdminValidationIssue
 
@@ -1350,7 +1384,7 @@ interface AdminValidationIssue {
 | `path` | `string` |  | Field key (`''` for a row-level error). |
 | `message` | `string` |  | Human-readable message. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L304)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L311)
 
 ### AdminWidget
 

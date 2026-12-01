@@ -129,6 +129,8 @@ export const ERROR_CODES = {
   KNIT_E1905: { area: 'Auth and permissions', title: 'No user with that email' },
   KNIT_E1906: { area: 'Auth and permissions', title: 'The password was not accepted' },
   KNIT_E1907: { area: 'Auth and permissions', title: 'Signing in from a test failed' },
+  KNIT_E1908: { area: 'Auth and permissions', title: 'Staff must set up two-factor authentication' },
+  KNIT_E1909: { area: 'Auth and permissions', title: 'This sign-in method is turned off' },
 
   // --- Command line ---
   KNIT_E2001: { area: 'Command line', title: 'A command argument is not valid' },

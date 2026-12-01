@@ -15,7 +15,7 @@ import {
 } from '../../../shared/resources'
 import { buildAdminWhere } from '../admin/filters'
 import { relationTargetKey } from '../admin/introspect'
-import { buildWhere, useModel, type Row } from '../models'
+import { buildWhere, getModelMeta, policyApplies, policyContext, useModel, type ModelActor, type ModelService, type Row, type WhereInput } from '../models'
 import { resourceInfo, type ResourceInfo } from './introspect'
 import { authorize, describePermissions, ResourcePermissionError, ResourceRequestError, ruleFor, ruleIsDynamic } from './permissions'
 import { findResourceForTable } from './registry'
@@ -43,8 +43,25 @@ function positiveInt(raw: string | undefined, name: string): number | undefined 
 /** The row filter from `scope(ctx)`, as SQL. */
 export async function resolveScope(ctx: ResourceContext): Promise<SQL | undefined> {
   const scope = ctx.resource.options.scope
-  if (!scope) return undefined
-  return buildWhere(ctx.resource.table, await scope(ctx))
+  const own = scope ? buildWhere(ctx.resource.table, await scope(ctx)) : undefined
+  // The model's row-level policy narrows every resource on the table: a resource can narrow
+  // further (its own `scope`), never widen.
+  const policy = getModelMeta(ctx.resource.table).policy
+  const actor = resourceActor(ctx)
+  const model = policyApplies(policy, actor) && policy.scope
+    ? buildWhere(ctx.resource.table as PgTable, await policy.scope(policyContext(actor)) as WhereInput<PgTable> | undefined)
+    : undefined
+  return own && model ? and(own, model) : (own ?? model)
+}
+
+/** The request's user as a model actor, for the model's row-level policy. */
+function resourceActor(ctx: ResourceContext): ModelActor {
+  return { user: ctx.user as ModelActor['user'], access: ctx.access }
+}
+
+/** The model service acting as the request's user: the model's policy checks every write. */
+function objectsFor(ctx: ResourceContext): ModelService<PgTable> {
+  return useModel(ctx.resource.table as PgTable, { db: ctx.db, actor: resourceActor(ctx) })
 }
 
 /** `?q=` search plus `?<field>[__lookup]=` filters (only `filterFields`). */
@@ -142,7 +159,7 @@ async function loadRow(ctx: ResourceContext, id: string | number): Promise<Row<P
   const [row] = await ctx.db.select().from(table)
     .where(and(eq(info.primaryColumn, id), await resolveScope(ctx)))
     .limit(1)
-  if (!row) throw new ResourceRequestError(404, `${info.label} not found`)
+  if (!row || !(await objectsFor(ctx).can('view', row as Row<PgTable>))) throw new ResourceRequestError(404, `${info.label} not found`)
   return row as Row<PgTable>
 }
 
@@ -186,7 +203,7 @@ export async function createResource(ctx: ResourceContext, body: unknown): Promi
   const picked = pickWritable(info, body)
   const hook = ctx.resource.options.beforeCreate
   const data: object = (hook ? await hook(picked, ctx) : undefined) ?? picked
-  const row = await useModel(ctx.resource.table, { db: ctx.db }).createFromInput(data, { fields: writeFields(info, data) })
+  const row = await objectsFor(ctx).createFromInput(data, { fields: writeFields(info, data) })
   return serializeOne(ctx, row)
 }
 
@@ -198,7 +215,7 @@ export async function updateResource(ctx: ResourceContext, rawId: string, body: 
   const hook = ctx.resource.options.beforeUpdate
   const data: object = (hook ? await hook(picked, rowCtx) : undefined) ?? picked
   const id = (rowCtx.row as AnyRow)[info.primaryKey] as string | number
-  const row = await useModel(ctx.resource.table, { db: ctx.db }).updateFromInput(id, data, { fields: writeFields(info, data) })
+  const row = await objectsFor(ctx).updateFromInput(id, data, { fields: writeFields(info, data) })
   return serializeOne(rowCtx, row)
 }
 
@@ -206,7 +223,7 @@ export async function updateResource(ctx: ResourceContext, rawId: string, body: 
 export async function deleteResource(ctx: ResourceContext, rawId: string): Promise<void> {
   const info = resourceInfo(ctx.resource)
   const rowCtx = await authorizeRow(ctx, rawId)
-  await useModel(ctx.resource.table, { db: ctx.db }).delete((rowCtx.row as AnyRow)[info.primaryKey] as string | number)
+  await objectsFor(ctx).delete((rowCtx.row as AnyRow)[info.primaryKey] as string | number)
 }
 
 function fieldMeta(resource: ResourceDefinition, info: ResourceInfo, prefix: string): ResourceFieldMeta[] {

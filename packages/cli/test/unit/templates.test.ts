@@ -120,7 +120,7 @@ describe('file templates', () => {
   const model = starterModel(app)
 
   it('has a path for every kind', () => {
-    expect(GENERATE_KINDS).toEqual(['resource', 'task', 'channel', 'command', 'test', 'page'])
+    expect(GENERATE_KINDS).toEqual(['resource', 'task', 'channel', 'command', 'test', 'page', 'policy'])
     expect(GENERATE_KINDS.map(kind => GENERATED_PATHS[kind](app, 'order-items'))).toEqual([
       'server/resources/order-items.ts',
       'server/tasks/order-items.ts',
@@ -128,6 +128,7 @@ describe('file templates', () => {
       'commands/order-items.ts',
       'test/order-items.test.ts',
       'app/pages/shop/order-items.vue',
+      'server/database/schema.ts', // a policy edits the schema instead of creating a file
     ])
   })
 

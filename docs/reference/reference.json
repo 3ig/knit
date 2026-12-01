@@ -2,6 +2,23 @@
   "generated": "scripts/reference",
   "symbols": [
     {
+      "name": "allRules",
+      "kind": "function",
+      "importFrom": "`import { allRules } from '@knit-framework/core/models'`",
+      "signature": "function allRules<T extends PgTable>(...rules: PolicyRule<T>[]): (ctx: PolicyContext<T>) => Promise<boolean>;",
+      "summary": "Row rule: every rule allows.",
+      "params": [
+        {
+          "name": "rules",
+          "type": "PolicyRule<T>[]",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L108"
+    },
+    {
       "name": "atomic",
       "kind": "function",
       "importFrom": "`import { atomic } from '@knit-framework/core/models'`",
@@ -24,6 +41,28 @@
         "```ts\nawait atomic(useDB(), async (tx) => {\n  const order = await useModel(tables.order, { db: tx }).create({ customerId, total: '20.00' })\n  await useModel(tables.orderLine, { db: tx }).create({ orderId: order.id, sku: 'mug', quantity: 2 })\n})\n```"
       ],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L47"
+    },
+    {
+      "name": "checkPolicyRule",
+      "kind": "function",
+      "importFrom": "`import { checkPolicyRule } from '@knit-framework/core/models'`",
+      "signature": "async function checkPolicyRule<T extends PgTable>(rule: PolicyRule<T> | undefined, ctx: PolicyContext<T>): Promise<boolean>;",
+      "summary": "Evaluates a rule; no rule allows.",
+      "params": [
+        {
+          "name": "rule",
+          "type": "PolicyRule<T> | undefined",
+          "summary": ""
+        },
+        {
+          "name": "ctx",
+          "type": "PolicyContext<T>",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L78"
     },
     {
       "name": "CleanContext",
@@ -53,7 +92,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L90"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L92"
     },
     {
       "name": "columnsOf",
@@ -135,7 +174,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L155"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L162"
     },
     {
       "name": "DoesNotExistError",
@@ -181,7 +220,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L16"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L17"
     },
     {
       "name": "FieldValidator",
@@ -192,7 +231,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L84"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L86"
     },
     {
       "name": "FindOptions",
@@ -228,7 +267,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L33"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L34"
     },
     {
       "name": "getModelMeta",
@@ -265,6 +304,60 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L74"
     },
     {
+      "name": "isRowOwner",
+      "kind": "function",
+      "importFrom": "`import { isRowOwner } from '@knit-framework/core/models'`",
+      "signature": "function isRowOwner<T extends PgTable>(field: keyof Row<T> & string): (ctx: PolicyContext<T>) => boolean;",
+      "summary": "Row rule: the row's `field` holds the actor's user id.",
+      "params": [
+        {
+          "name": "field",
+          "type": "keyof { [Key in keyof T[\"_\"][\"columns\"] & string as Key]: T[\"_\"][\"columns\"][Key][\"_\"][\"notNull\"] extends true ? T[\"_\"][\"columns\"][Key][\"_\"][\"data\"] : T[\"_\"][\"columns\"][Key][\"_\"][\"data\"] | null; } & string",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\ndefineModelMeta(posts, { policy: { change: isRowOwner('authorId') } })\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L103"
+    },
+    {
+      "name": "MaybePromise",
+      "kind": "type",
+      "importFrom": "`import { MaybePromise } from '@knit-framework/core/models'`",
+      "signature": "type MaybePromise<T> = T | Promise<T>;",
+      "summary": "A value, or a promise of one.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L80"
+    },
+    {
+      "name": "ModelActor",
+      "kind": "interface",
+      "importFrom": "`import { ModelActor } from '@knit-framework/core/models'`",
+      "signature": "interface ModelActor {\n    user: {\n        id: string;\n        [key: string]: unknown;\n    } | null;\n    access: AuthAccess;\n}",
+      "summary": "Who is acting: the signed-in user (or `null`) and what they may do.",
+      "params": [],
+      "members": [
+        {
+          "name": "user",
+          "type": "{ id: string, [key: string]: unknown } | null",
+          "optional": false,
+          "summary": "The signed-in user, or `null` for an anonymous request."
+        },
+        {
+          "name": "access",
+          "type": "AuthAccess",
+          "optional": false,
+          "summary": "Their effective access (superuser, staff, permissions)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L14"
+    },
+    {
       "name": "ModelDatabase",
       "kind": "type",
       "importFrom": "`import { ModelDatabase } from '@knit-framework/core/models'`",
@@ -273,7 +366,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L9"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L10"
     },
     {
       "name": "ModelError",
@@ -290,7 +383,7 @@
       "name": "ModelMeta",
       "kind": "interface",
       "importFrom": "`import { ModelMeta } from '@knit-framework/core/models'`",
-      "signature": "interface ModelMeta<T extends PgTable> {\n    verboseName?: string;\n    verboseNamePlural?: string;\n    ordering?: readonly (FieldKey<T> | `-${FieldKey<T>}`)[];\n    perPage?: number;\n    validators?: {\n        [K in FieldKey<T>]?: readonly FieldValidator<T, K>[];\n    };\n    clean?: (row: Partial<Row<T>>, context: CleanContext<T>) => MaybePromise<Partial<NewRow<T>> | undefined | void>;\n}",
+      "signature": "interface ModelMeta<T extends PgTable> {\n    verboseName?: string;\n    verboseNamePlural?: string;\n    ordering?: readonly (FieldKey<T> | `-${FieldKey<T>}`)[];\n    perPage?: number;\n    validators?: {\n        [K in FieldKey<T>]?: readonly FieldValidator<T, K>[];\n    };\n    clean?: (row: Partial<Row<T>>, context: CleanContext<T>) => MaybePromise<Partial<NewRow<T>> | undefined | void>;\n    policy?: ModelPolicy<T>;\n}",
       "summary": "Model options for one table, passed to `defineModelMeta`: names, default ordering and page\nsize, field validators and a model-wide `clean()` hook.",
       "params": [],
       "members": [
@@ -329,10 +422,16 @@
           "type": "(row: Partial<Row<T>>, context: CleanContext<T>) => MaybePromise<Partial<NewRow<T>> | undefined | void>",
           "optional": true,
           "summary": "Model-wide validation, run after field validation on every\ncreate/update. On update, `row` is the stored row merged with the changes. Throw a\n`ValidationError` to reject, mutate `row` or return changes to normalise values."
+        },
+        {
+          "name": "policy",
+          "type": "ModelPolicy<T>",
+          "optional": true,
+          "summary": "Row-level permissions: which rows a user may see, change, delete or create. Respected by the\nadmin, resources and realtime broadcasts, and by `useModel(table).as(actor)`. See docs/permissions.md."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L103"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L105"
     },
     {
       "name": "modelNameOf",
@@ -352,10 +451,58 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/table.ts#L57"
     },
     {
+      "name": "ModelPolicy",
+      "kind": "interface",
+      "importFrom": "`import { ModelPolicy } from '@knit-framework/core/models'`",
+      "signature": "interface ModelPolicy<T extends PgTable> {\n    scope?: (ctx: PolicyContext<T>) => MaybePromise<WhereInput<T> | undefined>;\n    view?: PolicyRule<T>;\n    change?: PolicyRule<T>;\n    delete?: PolicyRule<T>;\n    create?: PolicyRule<T>;\n    assignOwner?: keyof Row<T> & string;\n}",
+      "summary": "Row-level permissions for one model.",
+      "params": [],
+      "members": [
+        {
+          "name": "scope",
+          "type": "(ctx: PolicyContext<T>) => MaybePromise<WhereInput<T> | undefined>",
+          "optional": true,
+          "summary": "The rows the actor may see at all, as a filter (`{ authorId: ctx.user?.id }`); `undefined`\nmeans every row. Applied to every read; a row outside it is \"not found\" (404)."
+        },
+        {
+          "name": "view",
+          "type": "PolicyRule<T>",
+          "optional": true,
+          "summary": "May the actor see this row (beyond `scope`)? Failing it is \"not found\" (404)."
+        },
+        {
+          "name": "change",
+          "type": "PolicyRule<T>",
+          "optional": true,
+          "summary": "May the actor change this row? Checked against the stored row; failing it is a 403."
+        },
+        {
+          "name": "delete",
+          "type": "PolicyRule<T>",
+          "optional": true,
+          "summary": "May the actor delete this row? Failing it is a 403."
+        },
+        {
+          "name": "create",
+          "type": "PolicyRule<T>",
+          "optional": true,
+          "summary": "May the actor create a row with these values (`ctx.values`)? Failing it is a 403."
+        },
+        {
+          "name": "assignOwner",
+          "type": "keyof Row<T> & string",
+          "optional": true,
+          "summary": "On create by a signed-in actor (superusers included), set this field to their user id when it\nis empty: the author of a post, the owner of a document."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L46"
+    },
+    {
       "name": "ModelService",
       "kind": "interface",
       "importFrom": "`import { ModelService } from '@knit-framework/core/models'`",
-      "signature": "interface ModelService<T extends PgTable> {\n    readonly table: T;\n    readonly meta: ResolvedModelMeta<T>;\n    readonly pk: string;\n    readonly db: ModelDatabase;\n    get(target: PrimaryKeyValue | WhereInput<T>): Promise<Row<T>>;\n    first(query?: FindOptions<T>): Promise<Row<T> | undefined>;\n    find(query?: FindOptions<T>): Promise<Row<T>[]>;\n    filter(query?: FindOptions<T>): Promise<Row<T>[]>;\n    count(where?: WhereInput<T>): Promise<number>;\n    exists(where?: WhereInput<T>): Promise<boolean>;\n    paginate(query: FindOptions<T> | undefined, options?: PaginateOptions): Promise<Page<Row<T>>>;\n    create(data: NewRow<T>, options?: WriteOptions): Promise<Row<T>>;\n    createFromInput(input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    update(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions): Promise<Row<T>>;\n    updateFromInput(id: PrimaryKeyValue, input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    delete(id: PrimaryKeyValue): Promise<Row<T>>;\n    bulkDelete(target: readonly PrimaryKeyValue[] | WhereInput<T>): Promise<number>;\n}",
+      "signature": "interface ModelService<T extends PgTable> {\n    readonly table: T;\n    readonly meta: ResolvedModelMeta<T>;\n    readonly pk: string;\n    readonly db: ModelDatabase;\n    get(target: PrimaryKeyValue | WhereInput<T>): Promise<Row<T>>;\n    first(query?: FindOptions<T>): Promise<Row<T> | undefined>;\n    find(query?: FindOptions<T>): Promise<Row<T>[]>;\n    filter(query?: FindOptions<T>): Promise<Row<T>[]>;\n    count(where?: WhereInput<T>): Promise<number>;\n    exists(where?: WhereInput<T>): Promise<boolean>;\n    paginate(query: FindOptions<T> | undefined, options?: PaginateOptions): Promise<Page<Row<T>>>;\n    create(data: NewRow<T>, options?: WriteOptions): Promise<Row<T>>;\n    createFromInput(input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    update(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions): Promise<Row<T>>;\n    updateFromInput(id: PrimaryKeyValue, input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    delete(id: PrimaryKeyValue): Promise<Row<T>>;\n    bulkDelete(target: readonly PrimaryKeyValue[] | WhereInput<T>): Promise<number>;\n    as(actor: ModelActor): ModelService<T>;\n    can(action: 'view' | 'change' | 'delete', row: Row<T>): Promise<boolean>;\n}",
       "summary": "Reads and writes one table, returned by `useModel`. Every write is validated (the table's\ndrizzle-zod schema, then the model's field validators and `clean()`), fires the model signals\nand runs in a transaction.",
       "params": [],
       "members": [
@@ -460,10 +607,22 @@
           "type": "(target: readonly PrimaryKeyValue[] | WhereInput<T>) => Promise<number>",
           "optional": false,
           "summary": "Deletes rows by primary keys or filter, firing delete signals per row. Returns the count."
+        },
+        {
+          "name": "as",
+          "type": "(actor: ModelActor) => ModelService<T>",
+          "optional": false,
+          "summary": "The same service acting as `actor`: the model's row-level `policy` applies. Reads only see the\npolicy's `scope` (and rows passing `view`); `update`, `delete` and `create` check the rule against\nthe stored row (locked in the transaction) and throw a `PermissionDeniedError` (403). A row\noutside the scope is \"not found\". Superusers bypass the policy."
+        },
+        {
+          "name": "can",
+          "type": "(action: \"view\" | \"change\" | \"delete\", row: Row<T>) => Promise<boolean>",
+          "optional": false,
+          "summary": "Whether the current actor may `view`, `change` or `delete` `row` under the policy (true without an actor)."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L47"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L53"
     },
     {
       "name": "ModelSignal",
@@ -485,7 +644,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L112"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L124"
     },
     {
       "name": "NewRow",
@@ -496,7 +655,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L14"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L15"
     },
     {
       "name": "onCommit",
@@ -529,7 +688,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L30"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L31"
     },
     {
       "name": "Page",
@@ -571,7 +730,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L56"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L57"
     },
     {
       "name": "PaginateOptions",
@@ -596,7 +755,115 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L45"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L46"
+    },
+    {
+      "name": "PermissionDeniedError",
+      "kind": "class",
+      "importFrom": "`import { PermissionDeniedError } from '@knit-framework/core/models'`",
+      "signature": "class PermissionDeniedError extends ModelError {\n    readonly statusCode;\n    readonly statusMessage: string;\n    constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create');\n}",
+      "summary": "Thrown when a row-level policy refuses a write (`useModel(table).as(actor)`): a 403.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L112"
+    },
+    {
+      "name": "policyApplies",
+      "kind": "function",
+      "importFrom": "`import { policyApplies } from '@knit-framework/core/models'`",
+      "signature": "function policyApplies(policy: ModelPolicy<PgTable> | undefined, actor: ModelActor | undefined): policy is ModelPolicy<PgTable>;",
+      "summary": "True when the policy applies to `actor` (anyone but a superuser).",
+      "params": [
+        {
+          "name": "policy",
+          "type": "ModelPolicy<PgTable<TableConfig>> | undefined",
+          "summary": ""
+        },
+        {
+          "name": "actor",
+          "type": "ModelActor | undefined",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L92"
+    },
+    {
+      "name": "policyContext",
+      "kind": "function",
+      "importFrom": "`import { policyContext } from '@knit-framework/core/models'`",
+      "signature": "function policyContext<T extends PgTable>(actor: ModelActor, extra: {\n    row?: Row<T>;\n    values?: Partial<NewRow<T>>;\n} = {}): PolicyContext<T>;",
+      "summary": "The policy context for `actor`, about `row` or `values`.",
+      "params": [
+        {
+          "name": "actor",
+          "type": "ModelActor",
+          "summary": ""
+        },
+        {
+          "name": "extra",
+          "type": "{ row?: Row<T>; values?: Partial<NewRow<T>>; }",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L68"
+    },
+    {
+      "name": "PolicyContext",
+      "kind": "interface",
+      "importFrom": "`import { PolicyContext } from '@knit-framework/core/models'`",
+      "signature": "interface PolicyContext<T extends PgTable> {\n    user: ModelActor['user'];\n    access: AuthAccess;\n    can: (permission: KnitPermissionInput) => boolean;\n    row?: Row<T>;\n    values?: Partial<NewRow<T>>;\n}",
+      "summary": "What a policy rule receives.",
+      "params": [],
+      "members": [
+        {
+          "name": "user",
+          "type": "ModelActor['user']",
+          "optional": false,
+          "summary": "The signed-in user, or `null`."
+        },
+        {
+          "name": "access",
+          "type": "AuthAccess",
+          "optional": false,
+          "summary": "Their effective access."
+        },
+        {
+          "name": "can",
+          "type": "(permission: KnitPermissionInput) => boolean",
+          "optional": false,
+          "summary": "True when the actor holds `permission` (superusers hold all)."
+        },
+        {
+          "name": "row",
+          "type": "Row<T>",
+          "optional": true,
+          "summary": "The row the rule is about (view, change, delete)."
+        },
+        {
+          "name": "values",
+          "type": "Partial<NewRow<T>>",
+          "optional": true,
+          "summary": "The values about to be inserted (create)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L22"
+    },
+    {
+      "name": "PolicyRule",
+      "kind": "type",
+      "importFrom": "`import { PolicyRule } from '@knit-framework/core/models'`",
+      "signature": "type PolicyRule<T extends PgTable> = 'authenticated' | KnitPermissionInput | ((ctx: PolicyContext<T>) => MaybePromise<boolean>) | readonly PolicyRule<T>[];",
+      "summary": "A row rule: `'authenticated'`, a permission (`'blog.change_any_post'`), a function of the\ncontext, or a list (any one of them allows).",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L39"
     },
     {
       "name": "PostSaveArgs",
@@ -632,7 +899,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L143"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L150"
     },
     {
       "name": "PreSaveArgs",
@@ -674,7 +941,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L129"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L136"
     },
     {
       "name": "PrimaryKey",
@@ -726,7 +993,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L18"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L19"
     },
     {
       "name": "ResolvedModelMeta",
@@ -750,7 +1017,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L123"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L130"
     },
     {
       "name": "Row",
@@ -761,7 +1028,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L12"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L13"
     },
     {
       "name": "setModelDatabase",
@@ -814,7 +1081,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L165"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L172"
     },
     {
       "name": "SignalHandler",
@@ -825,7 +1092,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L180"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L187"
     },
     {
       "name": "SignalName",
@@ -836,7 +1103,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L177"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L184"
     },
     {
       "name": "signals",
@@ -907,13 +1174,13 @@
       "examples": [
         "```ts\nconst posts = useModel(tables.post)\nconst post = await posts.create({ title: 'Hello', slug: 'hello' })\nawait posts.update(post.id, { published: true })\nconst page = await posts.paginate({ where: { published: true } }, { page: 1, perPage: 20 })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L193"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L213"
     },
     {
       "name": "UseModelOptions",
       "kind": "interface",
       "importFrom": "`import { UseModelOptions } from '@knit-framework/core/models'`",
-      "signature": "interface UseModelOptions {\n    db?: ModelDatabase;\n}",
+      "signature": "interface UseModelOptions {\n    db?: ModelDatabase;\n    actor?: ModelActor;\n}",
       "summary": "Options for `useModel`.",
       "params": [],
       "members": [
@@ -922,10 +1189,16 @@
           "type": "ModelDatabase",
           "optional": true,
           "summary": "Database or transaction to use. Default: the bound database (`useDB()` on the server)."
+        },
+        {
+          "name": "actor",
+          "type": "ModelActor",
+          "optional": true,
+          "summary": "Act as this user: the model's row-level `policy` applies (reads are scoped, writes checked).\nSame as `useModel(table).as(actor)`. Omitted: no policy, every row."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L37"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L38"
     },
     {
       "name": "ValidationError",
@@ -960,7 +1233,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L24"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L25"
     },
     {
       "name": "WriteOptions",
@@ -978,7 +1251,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L70"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L71"
     },
     {
       "name": "closeDatabase",
@@ -1432,7 +1705,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L60"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L62"
     },
     {
       "name": "adminLogEntry",
@@ -1443,7 +1716,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L201"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L247"
     },
     {
       "name": "AdminLogEntryRow",
@@ -1454,7 +1727,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L244"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L290"
     },
     {
       "name": "authGroup",
@@ -1465,7 +1738,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L105"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L151"
     },
     {
       "name": "AuthGroup",
@@ -1476,7 +1749,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L240"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L286"
     },
     {
       "name": "authGroupPermissions",
@@ -1487,7 +1760,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L158"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L204"
     },
     {
       "name": "authPermission",
@@ -1498,7 +1771,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L116"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L162"
     },
     {
       "name": "AuthPermission",
@@ -1509,7 +1782,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L242"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L288"
     },
     {
       "name": "authUserGroups",
@@ -1520,7 +1793,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L137"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L183"
     },
     {
       "name": "authUserPermissions",
@@ -1531,7 +1804,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L179"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L225"
     },
     {
       "name": "knitTask",
@@ -1556,6 +1829,17 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L46"
     },
     {
+      "name": "passkey",
+      "kind": "const",
+      "importFrom": "`import { passkey } from '@knit-framework/core/schema'`",
+      "signature": "const passkey: PgTable // auth_passkey: id, name, publicKey, userId, credentialID, counter, deviceType, backedUp, transports, aaguid, createdAt",
+      "summary": "`auth_passkey`: a user's registered passkeys (WebAuthn credentials).",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L123"
+    },
+    {
       "name": "session",
       "kind": "const",
       "importFrom": "`import { session } from '@knit-framework/core/schema'`",
@@ -1564,7 +1848,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L38"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L40"
     },
     {
       "name": "Session",
@@ -1575,14 +1859,25 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L238"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L284"
+    },
+    {
+      "name": "twoFactor",
+      "kind": "const",
+      "importFrom": "`import { twoFactor } from '@knit-framework/core/schema'`",
+      "signature": "const twoFactor: PgTable // auth_two_factor: id, secret, backupCodes, userId, verified, failedVerificationCount, lockedUntil",
+      "summary": "`auth_two_factor`: a user's authenticator-app secret and backup codes (both encrypted), once two-factor authentication is set up.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L103"
     },
     {
       "name": "user",
       "kind": "const",
       "importFrom": "`import { user } from '@knit-framework/core/schema'`",
-      "signature": "const user: PgTable // auth_user: id, name, email, emailVerified, image, role, banned, banReason, banExpires, createdAt, updatedAt",
-      "summary": "`auth_user`: Better Auth users, with the admin plugin's `role` and ban fields.",
+      "signature": "const user: PgTable // auth_user: id, name, email, emailVerified, image, role, banned, banReason, banExpires, twoFactorEnabled, createdAt, updatedAt",
+      "summary": "`auth_user`: Better Auth users, with the admin plugin's `role` and ban fields and the two-factor plugin's flag.",
       "params": [],
       "members": [],
       "examples": [],
@@ -1597,7 +1892,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L236"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L282"
     },
     {
       "name": "verification",
@@ -1608,7 +1903,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L85"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L87"
     },
     {
       "name": "AdminAction",
@@ -1656,7 +1951,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L59"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L69"
     },
     {
       "name": "AdminActionContext",
@@ -1686,7 +1981,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L49"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L59"
     },
     {
       "name": "AdminActionError",
@@ -1703,7 +1998,7 @@
       "name": "AdminActionResult",
       "kind": "interface",
       "importFrom": "`import { AdminActionResult } from '@knit-framework/core/admin'`",
-      "signature": "interface AdminActionResult {\n    message?: string;\n}",
+      "signature": "interface AdminActionResult {\n    message?: string;\n    params?: Record<string, string | number>;\n    key?: string;\n}",
       "summary": "What a bulk action handler may return.",
       "params": [],
       "members": [
@@ -1712,6 +2007,18 @@
           "type": "string",
           "optional": true,
           "summary": "Shown as a toast and stored in the history entry."
+        },
+        {
+          "name": "params",
+          "type": "Record<string, string | number>",
+          "optional": true,
+          "summary": "Values for a translated toast: the admin shows `knit.models.<slug>.actions.<name>.done` (or\n`.objectActions.`) from the active language's messages when it exists, with these values\n(`count` picks the plural form), and `message` otherwise. Bulk actions get `count` (the rows\nacted on) by default."
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "optional": true,
+          "summary": "Another translation under the action's key than `done`, e.g. `donePermanent`."
         }
       ],
       "examples": [],
@@ -1848,7 +2155,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L127"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L137"
     },
     {
       "name": "AdminInline",
@@ -1897,7 +2204,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L144"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L154"
     },
     {
       "name": "AdminLogInput",
@@ -1999,7 +2306,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L163"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L173"
     },
     {
       "name": "AdminModelConfig",
@@ -2186,7 +2493,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L191"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L201"
     },
     {
       "name": "AdminObjectAction",
@@ -2246,7 +2553,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L104"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L114"
     },
     {
       "name": "AdminObjectActionContext",
@@ -2306,7 +2613,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L78"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L88"
     },
     {
       "name": "AdminObjectActionResult",
@@ -2324,7 +2631,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L98"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L108"
     },
     {
       "name": "AdminOrdering",
@@ -2352,7 +2659,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L366"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L376"
     },
     {
       "name": "getAdminModels",
@@ -2363,7 +2670,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L361"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L371"
     },
     {
       "name": "logAdminEntries",
@@ -2407,7 +2714,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L186"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L196"
     },
     {
       "name": "registerAdminModel",
@@ -2431,7 +2738,7 @@
       "examples": [
         "```ts\nregisterAdminModel(post, {\n  listDisplay: ['title', 'published', 'createdAt'],\n  searchFields: ['title', 'body'],\n  ordering: ['-createdAt'],\n  prepopulatedFields: { slug: 'title' },\n  customPermissions: ['publish_post'],\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L333"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L343"
     },
     {
       "name": "RegisteredAdminModel",
@@ -2467,7 +2774,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L263"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L273"
     },
     {
       "name": "tabularInline",
@@ -2489,7 +2796,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L181"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L191"
     },
     {
       "name": "AdminActionFlag",
@@ -2500,7 +2807,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L326"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L337"
     },
     {
       "name": "AdminActionInput",
@@ -2613,7 +2920,7 @@
       "name": "AdminActionResponse",
       "kind": "interface",
       "importFrom": "`import { AdminActionResponse } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminActionResponse {\n    message: string;\n    redirect?: string;\n}",
+      "signature": "interface AdminActionResponse {\n    message: string;\n    params?: Record<string, string | number>;\n    key?: string;\n    redirect?: string;\n}",
       "summary": "Response of a bulk or object action.",
       "params": [],
       "members": [
@@ -2621,7 +2928,19 @@
           "name": "message",
           "type": "string",
           "optional": false,
-          "summary": "Message shown as a toast."
+          "summary": "Message shown as a toast (English, or the action's own text)."
+        },
+        {
+          "name": "params",
+          "type": "Record<string, string | number>",
+          "optional": true,
+          "summary": "Values for the translated message, when the action's handler returned some (bulk actions always send `count`)."
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "optional": true,
+          "summary": "Which translation to use under the action's key: `done` unless the handler chose another."
         },
         {
           "name": "redirect",
@@ -2631,7 +2950,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L318"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L325"
     },
     {
       "name": "AdminBulkDeleteResponse",
@@ -2649,7 +2968,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L312"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L319"
     },
     {
       "name": "AdminChangeMessage",
@@ -2691,7 +3010,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L329"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L340"
     },
     {
       "name": "AdminChoice",
@@ -2715,7 +3034,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L270"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L277"
     },
     {
       "name": "AdminColor",
@@ -2762,7 +3081,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L237"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L239"
     },
     {
       "name": "AdminDateLevel",
@@ -2773,7 +3092,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L234"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L236"
     },
     {
       "name": "AdminFieldMeta",
@@ -2970,7 +3289,7 @@
       "name": "AdminFormContext",
       "kind": "interface",
       "importFrom": "`import { AdminFormContext } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminFormContext {\n    siteUrl: string | null;\n    objectActions: string[];\n    inlines: Record<string, AdminRow[]>;\n    manyToMany: Record<string, (string | number)[]>;\n}",
+      "signature": "interface AdminFormContext {\n    siteUrl: string | null;\n    objectActions: string[];\n    inlines: Record<string, AdminRow[]>;\n    manyToMany: Record<string, (string | number)[]>;\n    access?: AdminRowAccess;\n}",
       "summary": "Change-form data beyond the row itself.",
       "params": [],
       "members": [
@@ -2997,10 +3316,16 @@
           "type": "Record<string, (string | number)[]>",
           "optional": false,
           "summary": "Selected target ids per many-to-many."
+        },
+        {
+          "name": "access",
+          "type": "AdminRowAccess",
+          "optional": true,
+          "summary": "What the user may do with this row under the model's row-level policy; absent without one."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L381"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L400"
     },
     {
       "name": "AdminIndexModel",
@@ -3060,7 +3385,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L278"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L285"
     },
     {
       "name": "AdminIndexResponse",
@@ -3078,7 +3403,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L298"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L305"
     },
     {
       "name": "AdminInlineFormRow",
@@ -3114,7 +3439,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L393"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L414"
     },
     {
       "name": "AdminInlineMeta",
@@ -3198,13 +3523,13 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L373"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L384"
     },
     {
       "name": "AdminListResponse",
       "kind": "interface",
       "importFrom": "`import { AdminListResponse } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminListResponse {\n    items: AdminRow[];\n    total: number;\n    page: number;\n    perPage: number;\n    labels: Record<string, Record<string, string>>;\n    dateHierarchy: AdminDateHierarchy | null;\n    siteUrls: Record<string, string>;\n}",
+      "signature": "interface AdminListResponse {\n    items: AdminRow[];\n    total: number;\n    page: number;\n    perPage: number;\n    labels: Record<string, Record<string, string>>;\n    dateHierarchy: AdminDateHierarchy | null;\n    access?: Record<string, AdminRowAccess>;\n    siteUrls: Record<string, string>;\n}",
       "summary": "One page of a model's list (`GET /api/_admin/:model`).",
       "params": [],
       "members": [
@@ -3245,6 +3570,12 @@
           "summary": "The date drill-down, or `null` when the model has no `dateHierarchy`."
         },
         {
+          "name": "access",
+          "type": "Record<string, AdminRowAccess>",
+          "optional": true,
+          "summary": "Per-row permissions, `{ [primaryKey]: { change, delete } }`, when the model has a row-level\npolicy that applies to this user; absent otherwise (the model-level permissions decide)."
+        },
+        {
           "name": "siteUrls",
           "type": "Record<string, string>",
           "optional": false,
@@ -3252,7 +3583,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L252"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L254"
     },
     {
       "name": "AdminLogEntry",
@@ -3324,7 +3655,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L343"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L354"
     },
     {
       "name": "AdminLogResponse",
@@ -3342,7 +3673,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L367"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L378"
     },
     {
       "name": "AdminManyToManyMeta",
@@ -3420,7 +3751,7 @@
       "name": "AdminModelMeta",
       "kind": "interface",
       "importFrom": "`import { AdminModelMeta } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminModelMeta {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    group: string;\n    primaryKey: string;\n    displayField: string;\n    perPage: number;\n    ordering: string[];\n    listDisplay: string[];\n    searchFields: string[];\n    permissions: AdminPermissions;\n    access: import('./auth').AdminModelAccess;\n    fields: AdminFieldMeta[];\n    fieldsets: AdminFieldsetMeta[];\n    listFilter: AdminFilterMeta[];\n    dateHierarchy: string | null;\n    listEditable: string[];\n    actions: AdminActionMeta[];\n    objectActions: AdminObjectActionMeta[];\n    inlines: AdminInlineMeta[];\n    manyToMany: AdminManyToManyMeta[];\n    viewOnSite: boolean;\n}",
+      "signature": "interface AdminModelMeta {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    group: string;\n    primaryKey: string;\n    displayField: string;\n    perPage: number;\n    ordering: string[];\n    listDisplay: string[];\n    searchFields: string[];\n    permissions: AdminPermissions;\n    access: import('./auth').AdminModelAccess;\n    fields: AdminFieldMeta[];\n    fieldsets: AdminFieldsetMeta[];\n    listFilter: AdminFilterMeta[];\n    dateHierarchy: string | null;\n    ownerField: string | null;\n    listEditable: string[];\n    actions: AdminActionMeta[];\n    objectActions: AdminObjectActionMeta[];\n    inlines: AdminInlineMeta[];\n    manyToMany: AdminManyToManyMeta[];\n    viewOnSite: boolean;\n}",
       "summary": "Everything the admin UI needs to render one model (`GET /api/_admin/:model/_meta`).",
       "params": [],
       "members": [
@@ -3525,6 +3856,12 @@
           "type": "string | null",
           "optional": false,
           "summary": "Date field used for the year → month → day drill-down."
+        },
+        {
+          "name": "ownerField",
+          "type": "string | null",
+          "optional": false,
+          "summary": "The owner field of the model's row-level policy (`assignOwner`), for the list's \"Mine\" toggle; `null` without one."
         },
         {
           "name": "listEditable",
@@ -3636,7 +3973,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L405"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L426"
     },
     {
       "name": "AdminRelationMeta",
@@ -3677,7 +4014,31 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L249"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L251"
+    },
+    {
+      "name": "AdminRowAccess",
+      "kind": "interface",
+      "importFrom": "`import { AdminRowAccess } from '@knit-framework/core/admin/types'`",
+      "signature": "interface AdminRowAccess {\n    change: boolean;\n    delete: boolean;\n}",
+      "summary": "What the current user may do with one row, under the model's row-level policy.",
+      "params": [],
+      "members": [
+        {
+          "name": "change",
+          "type": "boolean",
+          "optional": false,
+          "summary": "May change it."
+        },
+        {
+          "name": "delete",
+          "type": "boolean",
+          "optional": false,
+          "summary": "May delete it."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L392"
     },
     {
       "name": "AdminValidationIssue",
@@ -3701,7 +4062,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L304"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L311"
     },
     {
       "name": "AdminWidget",
@@ -3827,7 +4188,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L183"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L200"
     },
     {
       "name": "defaultRule",
@@ -3890,7 +4251,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L206"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L223"
     },
     {
       "name": "describePermissions",
@@ -4071,7 +4432,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L114"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L131"
     },
     {
       "name": "OpenApiDocument",
@@ -4185,7 +4546,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L79"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L96"
     },
     {
       "name": "registerResource",
@@ -4274,7 +4635,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L261"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L278"
     },
     {
       "name": "ResourceContext",
@@ -4422,7 +4783,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L51"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L68"
     },
     {
       "name": "ResourceLevel",
@@ -4610,7 +4971,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L60"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L77"
     },
     {
       "name": "ResourcePermissionError",
@@ -4687,7 +5048,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L226"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L243"
     },
     {
       "name": "ResourceUser",
@@ -4720,7 +5081,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L165"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L182"
     },
     {
       "name": "ruleFor",
@@ -4792,7 +5153,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L94"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L111"
     },
     {
       "name": "updateResource",
@@ -4819,7 +5180,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L194"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L211"
     },
     {
       "name": "DEFAULT_RESOURCE_PREFIX",
@@ -5371,7 +5732,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L105"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L159"
     },
     {
       "name": "CLIENT_IP_HEADER",
@@ -5382,7 +5743,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L14"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L16"
     },
     {
       "name": "hasRole",
@@ -5415,7 +5776,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L103"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L157"
     },
     {
       "name": "STAFF_ROLE",
@@ -7405,7 +7766,7 @@
         },
         {
           "name": "session",
-          "type": "{ user: { id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; banned: boolean | null | undefined; role?: string | null | undefined; banReason?: string | null | undefined; banExpires?: Date | null | undefined; }; session: { id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; impersonatedBy?: string | null | undefined; }; access: AuthAccess; } | null",
+          "type": "{ user: { id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; banned: boolean | null | undefined; role?: string | null | undefined; banReason?: string | null | undefined; banExpires?: Date | null | undefined; twoFactorEnabled: boolean | null | undefined; }; session: { id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; impersonatedBy?: string | null | undefined; }; access: AuthAccess; } | null",
           "summary": ""
         },
         {
@@ -7421,7 +7782,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L239"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L240"
     },
     {
       "name": "broadcastModel",
@@ -7445,7 +7806,7 @@
       "examples": [
         "broadcastModel(comment, {\n  channel: row => `comments:post:${row.postId}`,\n  events: ['created', 'deleted'],\n  serialize: row => ({ id: row.id, authorId: row.authorId, approved: row.approved }),\n})"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L61"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L62"
     },
     {
       "name": "BroadcastModelOptions",
@@ -7476,7 +7837,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L25"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L26"
     },
     {
       "name": "ChannelContext",
@@ -7530,7 +7891,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L34"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L35"
     },
     {
       "name": "ChannelDefinition",
@@ -7566,7 +7927,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L82"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L83"
     },
     {
       "name": "ChannelEvent",
@@ -7590,7 +7951,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L26"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L27"
     },
     {
       "name": "ChannelFilterResult",
@@ -7601,7 +7962,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L66"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L67"
     },
     {
       "name": "ChannelOptions",
@@ -7632,7 +7993,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L69"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L70"
     },
     {
       "name": "ChannelPattern",
@@ -7696,7 +8057,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L56"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L57"
     },
     {
       "name": "ChannelVerdict",
@@ -7707,7 +8068,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L231"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L232"
     },
     {
       "name": "checkChannelRule",
@@ -7729,7 +8090,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L207"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L208"
     },
     {
       "name": "clearChannels",
@@ -7740,7 +8101,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L159"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L160"
     },
     {
       "name": "closeRealtime",
@@ -7751,7 +8112,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L345"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L346"
     },
     {
       "name": "configureRealtime",
@@ -7770,7 +8131,7 @@
       "examples": [
         "await configureRealtime({ backend: 'memory', history: 0 })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L318"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L319"
     },
     {
       "name": "createChannelContext",
@@ -7791,7 +8152,7 @@
         },
         {
           "name": "session",
-          "type": "{ user: { id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; banned: boolean | null | undefined; role?: string | null | undefined; banReason?: string | null | undefined; banExpires?: Date | null | undefined; }; session: { id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; impersonatedBy?: string | null | undefined; }; access: AuthAccess; } | null",
+          "type": "{ user: { id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; banned: boolean | null | undefined; role?: string | null | undefined; banReason?: string | null | undefined; banExpires?: Date | null | undefined; twoFactorEnabled: boolean | null | undefined; }; session: { id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; impersonatedBy?: string | null | undefined; }; access: AuthAccess; } | null",
           "summary": ""
         },
         {
@@ -7802,7 +8163,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L187"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L188"
     },
     {
       "name": "DEFAULT_REALTIME_SETTINGS",
@@ -7837,7 +8198,7 @@
       "examples": [
         "// layers/blog/server/channels/comments.ts\nexport const announcements = defineChannel('site:announcements', { authorize: 'public' })\nexport const inbox = defineChannel('inbox:{userId}', {\n  authorize: ctx => ctx.user?.id === ctx.params.userId,\n})\nexport const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L106"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L107"
     },
     {
       "name": "filterForSubscriber",
@@ -7864,7 +8225,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L262"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L263"
     },
     {
       "name": "getBroker",
@@ -7875,7 +8236,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L337"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L338"
     },
     {
       "name": "getChannels",
@@ -7886,7 +8247,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L154"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L155"
     },
     {
       "name": "isTrustedOrigin",
@@ -8019,7 +8380,7 @@
       "examples": [
         "await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })\n\n// Send ids and small display fields; clients fetch the rest through the API\nawait publish(`comments:post:${post.id}`, 'created', { id: comment.id })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L367"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L368"
     },
     {
       "name": "REALTIME_BASE",
@@ -8105,7 +8466,7 @@
       "name": "RealtimeBroker",
       "kind": "class",
       "importFrom": "`import { RealtimeBroker } from '@knit-framework/core/realtime'`",
-      "signature": "class RealtimeBroker {\n    constructor(readonly backend: RealtimeBackend, readonly settings: RealtimeSettings);\n    start(): Promise<void>;\n    async publish<T>(channel: string, event: string, data: T): Promise<RealtimeMessage>;\n    subscribe(channel: string, listener: RealtimeListener): () => void;\n    get listenerCount(): number {\n        let n = 0;\n        for (const set of this.listeners.values())\n            n += set.size;\n        return n;\n    }\n    since(lastId: string, channels: ReadonlySet<string>): RealtimeMessage[] | null;\n    async close(): Promise<void>;\n}",
+      "signature": "class RealtimeBroker {\n    constructor(readonly backend: RealtimeBackend, readonly settings: RealtimeSettings);\n    start(): Promise<void>;\n    async publish<T>(channel: string, event: string, data: T, local?: object): Promise<RealtimeMessage>;\n    subscribe(channel: string, listener: RealtimeListener): () => void;\n    get listenerCount(): number {\n        let n = 0;\n        for (const set of this.listeners.values())\n            n += set.size;\n        return n;\n    }\n    since(lastId: string, channels: ReadonlySet<string>): RealtimeMessage[] | null;\n    async close(): Promise<void>;\n}",
       "summary": "Publishes messages through a backend and delivers them to this process's subscribers, keeping a\nshort history for replay. There is one per process: get it with `getBroker()`.",
       "params": [],
       "members": [],
@@ -8179,7 +8540,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L20"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L21"
     },
     {
       "name": "RealtimeSettings",
@@ -8271,7 +8632,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L175"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L176"
     },
     {
       "name": "ResolvedChannel",
@@ -8295,7 +8656,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L164"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L165"
     },
     {
       "name": "CHANNEL_NAME_RE",
@@ -11348,7 +11709,7 @@
       "examples": [
         "```ts\nconst client = createTestClient(url('/'))\nawait client.signIn('admin@example.com', 'correct-horse-battery')\nconst res = await client.post('/api/r/comments', { postId: 1, body: 'Nice!' })\nexpect(res.status).toBe(201)\nawait client.signOut()\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L50"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L104"
     },
     {
       "name": "createTestDatabase",
@@ -11457,7 +11818,7 @@
       "name": "TestClient",
       "kind": "interface",
       "importFrom": "`import { TestClient } from '@knit-framework/core/testing'`",
-      "signature": "interface TestClient {\n    get<T = unknown>(path: string): Promise<TestResponse<T>>;\n    post<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    patch<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    put<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    delete<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    signIn(email: string, password: string): Promise<void>;\n    signOut(): Promise<void>;\n    readonly cookies: string;\n}",
+      "signature": "interface TestClient {\n    get<T = unknown>(path: string): Promise<TestResponse<T>>;\n    post<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    patch<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    put<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    delete<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    signIn(email: string, password: string, options?: TestSignInOptions): Promise<void>;\n    signOut(): Promise<void>;\n    readonly cookies: string;\n}",
       "summary": "HTTP client returned by `createTestClient()`. Paths are resolved against its base URL.",
       "params": [],
       "members": [
@@ -11493,9 +11854,9 @@
         },
         {
           "name": "signIn",
-          "type": "(email: string, password: string) => Promise<void>",
+          "type": "(email: string, password: string, options?: TestSignInOptions) => Promise<void>",
           "optional": false,
-          "summary": "Signs in through BetterAuth; subsequent requests carry the session cookie."
+          "summary": "Signs in through BetterAuth; subsequent requests carry the session cookie. For an account with\ntwo-factor authentication, pass `totp` (the secret or `otpauth://` URI the test got when\nenrolling; the current code is computed) or a `backupCode`."
         },
         {
           "name": "signOut",
@@ -11511,7 +11872,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L18"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L19"
     },
     {
       "name": "TestDatabase",
@@ -11571,7 +11932,55 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L8"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L9"
+    },
+    {
+      "name": "TestSignInOptions",
+      "kind": "interface",
+      "importFrom": "`import { TestSignInOptions } from '@knit-framework/core/testing'`",
+      "signature": "interface TestSignInOptions {\n    totp?: string;\n    backupCode?: string;\n}",
+      "summary": "Options for `TestClient.signIn()` when the account uses two-factor authentication.",
+      "params": [],
+      "members": [
+        {
+          "name": "totp",
+          "type": "string",
+          "optional": true,
+          "summary": "The authenticator secret (base32) or the `otpauth://` URI from enrolment; the client computes the current code."
+        },
+        {
+          "name": "backupCode",
+          "type": "string",
+          "optional": true,
+          "summary": "One of the backup codes from enrolment, instead of `totp`."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L43"
+    },
+    {
+      "name": "totpCode",
+      "kind": "function",
+      "importFrom": "`import { totpCode } from '@knit-framework/core/testing'`",
+      "signature": "function totpCode(secret: string, time: number = Date.now()): string;",
+      "summary": "The current 6-digit authenticator code (RFC 6238: HMAC-SHA1, 30-second steps) for a two-factor\nsecret, as an authenticator app would show it.",
+      "params": [
+        {
+          "name": "secret",
+          "type": "string",
+          "summary": "The base32 secret, or the `otpauth://` URI returned when enabling two-factor authentication."
+        },
+        {
+          "name": "time",
+          "type": "number",
+          "summary": "The moment to compute the code for, in milliseconds. Default: now."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\nconst { data } = await client.post<{ totpURI: string }>('/api/auth/two-factor/enable', { password })\nawait client.post('/api/auth/two-factor/verify-totp', { code: totpCode(data.totpURI) })\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L81"
     },
     {
       "name": "ERROR_CODES",
@@ -11593,7 +12002,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L159"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L161"
     },
     {
       "name": "errorDocsUrl",
@@ -11604,13 +12013,13 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L162"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L164"
     },
     {
       "name": "errorReference",
@@ -11621,7 +12030,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
@@ -11664,7 +12073,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L167"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L169"
     },
     {
       "name": "knitError",
@@ -11675,7 +12084,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": "A code from `ERROR_CODES`."
         },
         {
@@ -11716,7 +12125,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L156"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L158"
     },
     {
       "name": "KnitErrorOptions",
@@ -11751,7 +12160,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L537"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L602"
     },
     {
       "name": "ConfigProblem",
@@ -11793,7 +12202,24 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L318"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L358"
+    },
+    {
+      "name": "enabledSignInMethods",
+      "kind": "function",
+      "importFrom": "`import { enabledSignInMethods } from '@knit-framework/core/config'`",
+      "signature": "function enabledSignInMethods(config: KnitConfig): string[];",
+      "summary": "The sign-in methods the settings turn on, e.g. `['password', 'github', 'oidc', 'two-factor (staff)', 'passkeys']`.\nUsed by `manage describe`.",
+      "params": [
+        {
+          "name": "config",
+          "type": "KnitConfig",
+          "summary": "Validated settings from `parseKnitConfig()` (or `useKnitConfig()`)."
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L575"
     },
     {
       "name": "ENV_PREFIXES",
@@ -11804,7 +12230,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L164"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L183"
     },
     {
       "name": "envName",
@@ -11821,7 +12247,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L63"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L64"
     },
     {
       "name": "formatConfigProblems",
@@ -11838,13 +12264,13 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L565"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L630"
     },
     {
       "name": "KnitConfig",
       "kind": "interface",
       "importFrom": "`import { KnitConfig } from '@knit-framework/core/config'`",
-      "signature": "interface KnitConfig {\n    databaseUrl: string;\n    databaseDirectUrl: string;\n    knit: {\n        database: {\n            poolMax: number;\n            idleTimeout: number;\n            statementTimeout: number;\n            ssl: '' | 'require' | 'no-verify';\n        };\n        dataDir: string;\n        rootDir: string;\n        devToken: string;\n        migrationsDir: string;\n        autoMigrate: Toggle;\n        allowSetup: Toggle;\n        log: {\n            level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';\n            format: '' | 'pretty' | 'json';\n            requests: boolean;\n            redact: string[];\n        };\n        siteUrl: string;\n        telemetry: {\n            enabled: boolean;\n            serviceName: string;\n        };\n        security: {\n            csrf: boolean;\n            trustedOrigins: string[];\n            csrfExempt: string[];\n            csp: boolean;\n            cspReportOnly: boolean;\n            cspExtra: string;\n            frameOptions: '' | 'DENY' | 'SAMEORIGIN';\n            referrerPolicy: string;\n            crossOriginOpenerPolicy: string;\n            hstsSeconds: number;\n            hstsIncludeSubdomains: boolean;\n            hstsPreload: boolean;\n            trustProxy: boolean;\n        };\n        tasks: {\n            backend: 'immediate' | 'database';\n            serverWorker: Toggle;\n            pollInterval: number;\n            maxAttempts: number;\n            retryDelay: number;\n            staleAfter: number;\n        };\n        cache: {\n            driver: 'memory' | 'fs' | 'redis';\n            base: string;\n            url: string;\n            ttl: number;\n        };\n        realtime: {\n            backend: 'memory' | 'postgres';\n            heartbeat: number;\n            history: number;\n            maxPayload: number;\n            maxChannels: number;\n        };\n        storage: {\n            driver: 'fs' | 's3';\n            dir: string;\n            maxSize: number;\n            allowedTypes: string[];\n            s3: {\n                endpoint: string;\n                region: string;\n                bucket: string;\n                accessKeyId: string;\n                secretAccessKey: string;\n            };\n        };\n    };\n    betterAuth: {\n        secret: string;\n        url: string;\n        appName: string;\n        requireEmailVerification: boolean;\n        rateLimit: boolean;\n        trustProxy: boolean;\n    };\n    mail: {\n        mailer: '' | 'console' | 'smtp' | 'memory';\n        url: string;\n        from: string;\n    };\n}",
+      "signature": "interface KnitConfig {\n    databaseUrl: string;\n    databaseDirectUrl: string;\n    knit: {\n        database: {\n            poolMax: number;\n            idleTimeout: number;\n            statementTimeout: number;\n            ssl: '' | 'require' | 'no-verify';\n        };\n        dataDir: string;\n        rootDir: string;\n        devToken: string;\n        migrationsDir: string;\n        autoMigrate: Toggle;\n        allowSetup: Toggle;\n        log: {\n            level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';\n            format: '' | 'pretty' | 'json';\n            requests: boolean;\n            redact: string[];\n        };\n        siteUrl: string;\n        auth: {\n            providers: Record<SocialProviderId, {\n                clientId: string;\n                clientSecret: string;\n            }>;\n            oidc: {\n                discoveryUrl: string;\n                clientId: string;\n                clientSecret: string;\n                label: string;\n            };\n            twoFactor: TwoFactorMode;\n            passkeys: boolean;\n        };\n        telemetry: {\n            enabled: boolean;\n            serviceName: string;\n        };\n        security: {\n            csrf: boolean;\n            trustedOrigins: string[];\n            csrfExempt: string[];\n            csp: boolean;\n            cspReportOnly: boolean;\n            cspExtra: string;\n            frameOptions: '' | 'DENY' | 'SAMEORIGIN';\n            referrerPolicy: string;\n            crossOriginOpenerPolicy: string;\n            hstsSeconds: number;\n            hstsIncludeSubdomains: boolean;\n            hstsPreload: boolean;\n            trustProxy: boolean;\n        };\n        tasks: {\n            backend: 'immediate' | 'database';\n            serverWorker: Toggle;\n            pollInterval: number;\n            maxAttempts: number;\n            retryDelay: number;\n            staleAfter: number;\n        };\n        cache: {\n            driver: 'memory' | 'fs' | 'redis';\n            base: string;\n            url: string;\n            ttl: number;\n        };\n        realtime: {\n            backend: 'memory' | 'postgres';\n            heartbeat: number;\n            history: number;\n            maxPayload: number;\n            maxChannels: number;\n        };\n        storage: {\n            driver: 'fs' | 's3';\n            dir: string;\n            maxSize: number;\n            allowedTypes: string[];\n            s3: {\n                endpoint: string;\n                region: string;\n                bucket: string;\n                accessKeyId: string;\n                secretAccessKey: string;\n            };\n        };\n    };\n    betterAuth: {\n        secret: string;\n        url: string;\n        appName: string;\n        requireEmailVerification: boolean;\n        rateLimit: boolean;\n        trustProxy: boolean;\n    };\n    mail: {\n        mailer: '' | 'console' | 'smtp' | 'memory';\n        url: string;\n        from: string;\n    };\n}",
       "summary": "Every setting, checked and normalised: booleans are booleans, lists are arrays, enums are their choice.",
       "params": [],
       "members": [
@@ -11862,7 +12288,7 @@
         },
         {
           "name": "knit",
-          "type": "{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string migrationsDir: string autoMigrate: Toggle allowSetup: Toggle log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }",
+          "type": "{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string migrationsDir: string autoMigrate: Toggle allowSetup: Toggle log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }",
           "optional": false,
           "summary": "Knit's own settings (`NUXT_KNIT_*`): database, logging, security, tasks, cache, realtime, storage."
         },
@@ -11880,7 +12306,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L268"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L301"
     },
     {
       "name": "ParseConfigOptions",
@@ -11904,7 +12330,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L332"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L372"
     },
     {
       "name": "ParsedConfig",
@@ -11928,7 +12354,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L340"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L380"
     },
     {
       "name": "parseKnitConfig",
@@ -11950,7 +12376,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L479"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L519"
     },
     {
       "name": "runtimeConfigDefaults",
@@ -11961,7 +12387,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L171"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L190"
     },
     {
       "name": "SETTING_GROUPS",
@@ -11972,18 +12398,18 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L56"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L57"
     },
     {
       "name": "SettingGroup",
       "kind": "type",
       "importFrom": "`import { SettingGroup } from '@knit-framework/core/config'`",
-      "signature": "type SettingGroup = 'Database' | 'Site' | 'Logging' | 'Telemetry' | 'Security' | 'Auth' | 'Email' | 'Tasks' | 'Cache' | 'Realtime' | 'Storage';",
+      "signature": "type SettingGroup = 'Database' | 'Site' | 'Logging' | 'Telemetry' | 'Security' | 'Auth' | 'Sign-in' | 'Email' | 'Tasks' | 'Cache' | 'Realtime' | 'Storage';",
       "summary": "The docs section a setting is listed under.",
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L53"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L54"
     },
     {
       "name": "SettingKind",
@@ -11994,7 +12420,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L17"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L18"
     },
     {
       "name": "SETTINGS",
@@ -12005,7 +12431,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L71"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L81"
     },
     {
       "name": "SETTINGS_BY_PATH",
@@ -12016,7 +12442,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L161"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L180"
     },
     {
       "name": "settingsMarkdown",
@@ -12027,7 +12453,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L588"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L653"
     },
     {
       "name": "SettingSpec",
@@ -12093,7 +12519,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L31"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L32"
     },
     {
       "name": "unknownEnvProblems",
@@ -12110,7 +12536,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L547"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L612"
     },
     {
       "name": "withSettingsTables",
@@ -12127,7 +12553,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L605"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L670"
     },
     {
       "name": "assertAdminPermission",
@@ -12154,7 +12580,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L46"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L48"
     },
     {
       "name": "useAdminDB",
@@ -12165,7 +12591,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L108"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L110"
     },
     {
       "name": "getAuthAccess",
@@ -12182,7 +12608,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L59"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L65"
     },
     {
       "name": "getAuthSession",
@@ -12199,7 +12625,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L49"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L55"
     },
     {
       "name": "hasPerm",
@@ -12224,7 +12650,7 @@
         "if (await hasPerm(session, 'blog.change_post')) { … }",
         "if (await hasPerm(session, 'blog.change_post')) { … }"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L139"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L156"
     },
     {
       "name": "hasPerms",
@@ -12246,7 +12672,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L146"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L163"
     },
     {
       "name": "requireAdmin",
@@ -12263,14 +12689,14 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L72"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L78"
     },
     {
       "name": "requireAdminAccess",
       "kind": "function",
       "importFrom": "Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.",
       "signature": "async function requireAdminAccess(event: H3Event): Promise<AuthSession>;",
-      "summary": "Throws 401/403 unless the user may enter the admin: a superuser, or staff with any permission.",
+      "summary": "Throws 401/403 unless the user may enter the admin: a superuser, or staff with any permission.\nWith `NUXT_KNIT_AUTH_TWO_FACTOR=staff`, also 403 (`KNIT_E1908`) until the user has set up\ntwo-factor authentication. The admin guard runs it for every `/api/_admin` request.",
       "params": [
         {
           "name": "event",
@@ -12280,7 +12706,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L91"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L101"
     },
     {
       "name": "requireAdminPermission",
@@ -12302,7 +12728,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L124"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L141"
     },
     {
       "name": "requireAuth",
@@ -12319,7 +12745,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L64"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L70"
     },
     {
       "name": "requirePermission",
@@ -12344,7 +12770,7 @@
         "```ts\n// server/api/posts/[id]/publish.post.ts\nexport default defineEventHandler(async (event) => {\n  await requirePermission(event, 'blog.publish_post')\n  const id = Number(getRouterParam(event, 'id'))\n  return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })\n})\n```",
         "```ts\n// server/api/posts/[id]/publish.post.ts\nexport default defineEventHandler(async (event) => {\n  await requirePermission(event, 'blog.publish_post')\n  const id = Number(getRouterParam(event, 'id'))\n  return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L114"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L131"
     },
     {
       "name": "requireStaff",
@@ -12361,7 +12787,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L84"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L90"
     },
     {
       "name": "requireSuperuser",
@@ -12378,7 +12804,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L81"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L87"
     },
     {
       "name": "useServerAuth",
@@ -12389,7 +12815,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L13"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L14"
     },
     {
       "name": "cached",
@@ -12621,7 +13047,38 @@
       "params": [],
       "members": [],
       "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L124"
+    },
+    {
+      "name": "PermissionDeniedError",
+      "kind": "class",
+      "importFrom": "Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.",
+      "signature": "class PermissionDeniedError extends ModelError {\n    readonly statusCode;\n    readonly statusMessage: string;\n    constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create');\n}",
+      "summary": "Thrown when a row-level policy refuses a write (`useModel(table).as(actor)`): a 403.",
+      "params": [],
+      "members": [],
+      "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L112"
+    },
+    {
+      "name": "requestActor",
+      "kind": "function",
+      "importFrom": "Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.",
+      "signature": "async function requestActor(event: H3Event): Promise<ModelActor>;",
+      "summary": "The request's user as a model actor (anonymous: `user: null`), for `useModel(table).as(actor)`:\nthe model's row-level policy then applies to every read and write.",
+      "params": [
+        {
+          "name": "event",
+          "type": "H3Event<globalThis.EventHandlerRequest>",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\nexport default defineEventHandler(async (event) => {\n  const posts = useModel(tables.post).as(await requestActor(event))\n  return posts.find()   // only the posts the policy lets this user see\n})\n```",
+        "```ts\nexport default defineEventHandler(async (event) => {\n  const posts = useModel(tables.post).as(await requestActor(event))\n  return posts.find()   // only the posts the policy lets this user see\n})\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L49"
     },
     {
       "name": "signals",
@@ -12659,7 +13116,7 @@
         "```ts\nconst products = useModel(tables.product)\n\nawait products.create({ name: 'Mug', slug: 'mug', price: '9.50' })  // throws ValidationError\nconst mug = await products.get({ slug: 'mug' })                      // throws DoesNotExistError (404)\nawait products.update(mug.id, { inStock: false })\nconst page = await products.paginate({ where: { inStock: true } }, { page: 2, perPage: 20 })\n```",
         "```ts\nconst products = useModel(tables.product)\n\nawait products.create({ name: 'Mug', slug: 'mug', price: '9.50' })  // throws ValidationError\nconst mug = await products.get({ slug: 'mug' })                      // throws DoesNotExistError (404)\nawait products.update(mug.id, { inStock: false })\nconst page = await products.paginate({ where: { inStock: true } }, { page: 2, perPage: 20 })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L31"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L34"
     },
     {
       "name": "ValidationError",
@@ -12913,7 +13370,7 @@
       "examples": [
         "broadcastModel(comment, {\n  channel: row => `comments:post:${row.postId}`,\n  events: ['created', 'deleted'],\n  serialize: row => ({ id: row.id, authorId: row.authorId, approved: row.approved }),\n})"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L61"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L62"
     },
     {
       "name": "defineChannel",
@@ -12937,7 +13394,7 @@
       "examples": [
         "// layers/blog/server/channels/comments.ts\nexport const announcements = defineChannel('site:announcements', { authorize: 'public' })\nexport const inbox = defineChannel('inbox:{userId}', {\n  authorize: ctx => ctx.user?.id === ctx.params.userId,\n})\nexport const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L106"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L107"
     },
     {
       "name": "getRealtimeSession",
@@ -12983,7 +13440,7 @@
       "examples": [
         "await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })\n\n// Send ids and small display fields; clients fetch the rest through the API\nawait publish(`comments:post:${post.id}`, 'created', { id: comment.id })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L367"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L368"
     },
     {
       "name": "useRealtimeChannels",
@@ -13264,7 +13721,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L13"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L16"
     },
     {
       "name": "useAccountsConfig",
@@ -13275,7 +13732,37 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L2"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L5"
+    },
+    {
+      "name": "useSignInButtons",
+      "kind": "function",
+      "importFrom": "Auto-imported in Vue components and pages.",
+      "signature": "function useSignInButtons(options: Ref<SignInOptions>, callbackURL: MaybeRefOrGetter<string>, onPasskey?: () => void | Promise<void>);",
+      "summary": "Buttons for the enabled sign-in providers (and a passkey button when `onPasskey` is given), for\n`<UAuthForm :providers>` or your own sign-in page. Pass the options from `useSignInOptions()`.",
+      "params": [
+        {
+          "name": "options",
+          "type": "globalThis.Ref<SignInOptions, SignInOptions>",
+          "summary": "The site's sign-in options."
+        },
+        {
+          "name": "callbackURL",
+          "type": "globalThis.MaybeRefOrGetter<string>",
+          "summary": "Where a provider sign-in lands afterwards."
+        },
+        {
+          "name": "onPasskey",
+          "type": "(() => void | Promise<void>) | undefined",
+          "summary": "Called by the passkey button; leave it out to hide the button."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\nconst { data: options } = await useSignInOptions()\nconst providers = useSignInButtons(options, () => '/dashboard')\n// <UAuthForm :providers=\"providers\" … />\n```",
+        "```ts\nconst { data: options } = await useSignInOptions()\nconst providers = useSignInButtons(options, () => '/dashboard')\n// <UAuthForm :providers=\"providers\" … />\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L33"
     },
     {
       "name": "adminErrorMessage",
@@ -13371,25 +13858,39 @@
       "kind": "function",
       "importFrom": "Auto-imported in Vue components and pages.",
       "signature": "function useAdminI18n();",
-      "summary": "Admin translations. Model metadata comes from the server in English (configured or derived\nlabels); these helpers swap in optional translations from the active locale's messages:\n\n- `knit.models.<slug>.label` / `.labelPlural`\n- `knit.models.<slug>.fields.<field>` / `.help.<field>`\n- `knit.models.<slug>.fieldsets.<title key>.title` / `.description`\n- `knit.models.<slug>.actions.<name>.label` / `.confirm` (bulk actions)\n- `knit.models.<slug>.objectActions.<name>.label` / `.confirm` / `.inputs.<key>.label|help|placeholder`\n- `knit.models.<slug>.inlines.<name>`, `.manyToMany.<name>`\n- `knit.groups.<group key>`\n\nAnything without a translation keeps the configured English text.",
+      "summary": "Admin translations. Model metadata comes from the server in English (configured or derived\nlabels); these helpers swap in optional translations from the active locale's messages:\n\n- `knit.models.<slug>.label` / `.labelPlural`\n- `knit.models.<slug>.fields.<field>` / `.help.<field>`\n- `knit.models.<slug>.fieldsets.<title key>.title` / `.description`\n- `knit.models.<slug>.actions.<name>.label` / `.confirm` (bulk actions)\n- `knit.models.<slug>.objectActions.<name>.label` / `.confirm` / `.inputs.<key>.label|help|placeholder`\n- `knit.models.<slug>.actions.<name>.done` / `.objectActions.<name>.done`: the toast after an action\n  ran, with the values its handler returned in `params` (`count` picks the plural form)\n- `knit.models.<slug>.inlines.<name>`, `.manyToMany.<name>`\n- `knit.groups.<group key>`\n\nAnything without a translation keeps the configured English text.",
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L54"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L56"
     },
     {
       "name": "useAuth",
       "kind": "function",
       "importFrom": "Auto-imported in Vue components and pages.",
       "signature": "function useAuth();",
-      "summary": "Reactive BetterAuth state + actions. SSR-safe: the session is fetched with the\nincoming request's cookies on the server and hydrated into `useState` on the client.\n\nReturns `user`, `loggedIn`, `isSuperuser`, `isStaff`, `canAccessAdmin`, `permissions`, `can()`,\nthe actions (`signIn`, `signUp`, `signOut`, `requestPasswordReset`, `resetPassword`,\n`changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`) and\n`client`, the full BetterAuth Vue client. `can()` is for the UI only; the server always enforces.",
+      "summary": "Reactive BetterAuth state + actions. SSR-safe: the session is fetched with the\nincoming request's cookies on the server and hydrated into `useState` on the client.\n\nReturns `user`, `loggedIn`, `isSuperuser`, `isStaff`, `canAccessAdmin`, `permissions`, `can()`,\nthe actions (`signIn`, `signUp`, `signOut`, `requestPasswordReset`, `resetPassword`,\n`changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`), the\nsign-in options (`signInWith(provider)`, `signInWithPasskey()`, `verifyTotp`, `verifyBackupCode`,\n`enableTwoFactor`, `disableTwoFactor`, `generateBackupCodes`) and `client`, the full BetterAuth\nVue client (passkeys: `client.passkey.*`; linked accounts: `client.listAccounts()`, `client.linkSocial()`).\n`can()` is for the UI only; the server always enforces.",
       "params": [],
       "members": [],
       "examples": [
         "```ts\nconst { user, loggedIn, can, signIn, signOut } = useAuth()\n\nconst result = await signIn('ada@example.com', password.value, { rememberMe: true })\nif (result.error) toast.add({ title: result.error.message, color: 'error' })\n\nconst mayPublish = computed(() => can('blog.publish_post'))\n```",
         "```ts\nconst { user, loggedIn, can, signIn, signOut } = useAuth()\n\nconst result = await signIn('ada@example.com', password.value, { rememberMe: true })\nif (result.error) toast.add({ title: result.error.message, color: 'error' })\n\nconst mayPublish = computed(() => can('blog.publish_post'))\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L45"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L69"
+    },
+    {
+      "name": "useSignInOptions",
+      "kind": "function",
+      "importFrom": "Auto-imported in Vue components and pages.",
+      "signature": "function useSignInOptions();",
+      "summary": "The sign-in methods this site offers, from `GET /api/_knit/auth/options`: enabled providers\n(`providers`, `oidc`), the two-factor mode and whether passkeys are on. Awaitable like `useFetch`.",
+      "params": [],
+      "members": [],
+      "examples": [
+        "```ts\nconst { data: options } = await useSignInOptions()\nconst { signInWith } = useAuth()\n// <UButton v-for=\"p in options.providers\" :label=\"p.label\"",
+        "```ts\nconst { data: options } = await useSignInOptions()\nconst { signInWith } = useAuth()\n// <UButton v-for=\"p in options.providers\" :label=\"p.label\""
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L297"
     },
     {
       "name": "useFlash",
@@ -13975,12 +14476,12 @@
     },
     {
       "name": "generate",
-      "description": "Add one file to an existing app: resource, task, channel, command, test, page.",
+      "description": "Add one file to an existing app: resource, task, channel, command, test, page, policy.",
       "args": [
         {
           "name": "<kind>",
           "type": "positional",
-          "description": "What to create: resource | task | channel | command | test | page"
+          "description": "What to create: resource | task | channel | command | test | page | policy"
         },
         {
           "name": "<app>",
@@ -13990,7 +14491,7 @@
         {
           "name": "<name>",
           "type": "positional",
-          "description": "File name without extension, e.g. `order-items`"
+          "description": "File name without extension, e.g. `order-items` (for policy: the model, e.g. `shopItem`)"
         },
         {
           "name": "--table",
@@ -14497,6 +14998,150 @@
       "description": "Read the client IP for rate limiting from `X-Forwarded-For` (only behind a proxy you control).",
       "example": "true",
       "group": "Auth"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_GITHUB_CLIENT_ID",
+      "path": "knit.auth.providers.github.clientId",
+      "default": "",
+      "description": "GitHub OAuth client id. With the secret, adds \"Sign in with GitHub\"; the callback URL to register is `<site>/api/auth/callback/github`.",
+      "example": "github-client-id",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_GITHUB_CLIENT_SECRET",
+      "path": "knit.auth.providers.github.clientSecret",
+      "default": "",
+      "description": "GitHub OAuth client secret.",
+      "example": "github-client-secret",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_GOOGLE_CLIENT_ID",
+      "path": "knit.auth.providers.google.clientId",
+      "default": "",
+      "description": "Google OAuth client id. With the secret, adds \"Sign in with Google\"; the callback URL to register is `<site>/api/auth/callback/google`.",
+      "example": "google-client-id",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_GOOGLE_CLIENT_SECRET",
+      "path": "knit.auth.providers.google.clientSecret",
+      "default": "",
+      "description": "Google OAuth client secret.",
+      "example": "google-client-secret",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_MICROSOFT_CLIENT_ID",
+      "path": "knit.auth.providers.microsoft.clientId",
+      "default": "",
+      "description": "Microsoft OAuth client id. With the secret, adds \"Sign in with Microsoft\"; the callback URL to register is `<site>/api/auth/callback/microsoft`.",
+      "example": "microsoft-client-id",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_MICROSOFT_CLIENT_SECRET",
+      "path": "knit.auth.providers.microsoft.clientSecret",
+      "default": "",
+      "description": "Microsoft OAuth client secret.",
+      "example": "microsoft-client-secret",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_DISCORD_CLIENT_ID",
+      "path": "knit.auth.providers.discord.clientId",
+      "default": "",
+      "description": "Discord OAuth client id. With the secret, adds \"Sign in with Discord\"; the callback URL to register is `<site>/api/auth/callback/discord`.",
+      "example": "discord-client-id",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_DISCORD_CLIENT_SECRET",
+      "path": "knit.auth.providers.discord.clientSecret",
+      "default": "",
+      "description": "Discord OAuth client secret.",
+      "example": "discord-client-secret",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_GITLAB_CLIENT_ID",
+      "path": "knit.auth.providers.gitlab.clientId",
+      "default": "",
+      "description": "GitLab OAuth client id. With the secret, adds \"Sign in with GitLab\"; the callback URL to register is `<site>/api/auth/callback/gitlab`.",
+      "example": "gitlab-client-id",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_GITLAB_CLIENT_SECRET",
+      "path": "knit.auth.providers.gitlab.clientSecret",
+      "default": "",
+      "description": "GitLab OAuth client secret.",
+      "example": "gitlab-client-secret",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_APPLE_CLIENT_ID",
+      "path": "knit.auth.providers.apple.clientId",
+      "default": "",
+      "description": "Apple OAuth client id. With the secret, adds \"Sign in with Apple\"; the callback URL to register is `<site>/api/auth/callback/apple`.",
+      "example": "apple-client-id",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PROVIDERS_APPLE_CLIENT_SECRET",
+      "path": "knit.auth.providers.apple.clientSecret",
+      "default": "",
+      "description": "Apple OAuth client secret.",
+      "example": "apple-client-secret",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_OIDC_DISCOVERY_URL",
+      "path": "knit.auth.oidc.discoveryUrl",
+      "default": "",
+      "description": "OpenID Connect discovery document of a generic sign-in provider (Keycloak, Authentik, Okta, Entra ID, …). Turns on the `oidc` provider together with the client id; its callback URL is `<site>/api/auth/callback/oidc`.",
+      "example": "https://id.example.com/realms/acme/.well-known/openid-configuration",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_OIDC_CLIENT_ID",
+      "path": "knit.auth.oidc.clientId",
+      "default": "",
+      "description": "Client id registered at the OpenID Connect provider.",
+      "example": "knit-web",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_OIDC_CLIENT_SECRET",
+      "path": "knit.auth.oidc.clientSecret",
+      "default": "",
+      "description": "Client secret registered at the OpenID Connect provider (empty for a public client).",
+      "example": "oidc-client-secret",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_OIDC_LABEL",
+      "path": "knit.auth.oidc.label",
+      "default": "Single sign-on",
+      "description": "Label of the OpenID Connect sign-in button.",
+      "example": "Acme SSO",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_TWO_FACTOR",
+      "path": "knit.auth.twoFactor",
+      "default": "optional",
+      "description": "Two-factor authentication (authenticator app codes and backup codes): `off`, `optional` (users may turn it on), or `staff` (staff and superusers must enrol before they can use the admin).",
+      "example": "staff",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_PASSKEYS",
+      "path": "knit.auth.passkeys",
+      "default": true,
+      "description": "Let users register passkeys (WebAuthn) and sign in with them. The relying party is the host of `NUXT_KNIT_SITE_URL` or `NUXT_BETTER_AUTH_URL` (the request's host in development).",
+      "example": "false",
+      "group": "Sign-in"
     },
     {
       "env": "NUXT_MAIL_MAILER",

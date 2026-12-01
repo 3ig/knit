@@ -9,7 +9,9 @@ useHead({ title: () => t('knit.accounts.login.title') })
 
 const route = useRoute()
 const config = useAccountsConfig()
-const { signIn, sendVerificationEmail } = useAuth()
+const { signIn, signInWithPasskey, sendVerificationEmail } = useAuth()
+const { data: signInOptions } = await useSignInOptions()
+const redirectTo = computed(() => accountsSafeRedirect(route.query['redirect'], config.value.loginRedirect))
 
 const fields = computed<AuthFormField[]>(() => [
   { name: 'email', type: 'email', label: t('knit.common.email'), placeholder: t('knit.common.emailPlaceholder'), autocomplete: 'username', required: true },
@@ -25,7 +27,8 @@ const createSchema = () => z.object({
 const schema = computed(createSchema)
 type Schema = z.output<ReturnType<typeof createSchema>>
 
-const errorMessage = ref('')
+// A provider sign-in that failed comes back with `?error=<code>`.
+const errorMessage = ref(typeof route.query['error'] === 'string' ? t('knit.accounts.providers.failed') : '')
 const unverifiedEmail = ref('')
 const resent = ref(false)
 const loading = ref(false)
@@ -35,18 +38,35 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
   unverifiedEmail.value = ''
   loading.value = true
   try {
-    const { error } = await signIn(event.data.email, event.data.password, { rememberMe: event.data.remember ?? true })
+    const { error, twoFactorRequired } = await signIn(event.data.email, event.data.password, {
+      rememberMe: event.data.remember ?? true,
+      redirectTo: redirectTo.value,
+    })
     if (error) {
       if (error.code === 'EMAIL_NOT_VERIFIED') unverifiedEmail.value = event.data.email
       errorMessage.value = error.message ?? t('knit.accounts.login.invalid')
       return
     }
-    await navigateTo(accountsSafeRedirect(route.query['redirect'], config.value.loginRedirect))
+    // Two-factor accounts are on their way to /accounts/two-factor.
+    if (twoFactorRequired) return
+    await navigateTo(redirectTo.value)
   }
   finally {
     loading.value = false
   }
 }
+
+async function passkey(): Promise<void> {
+  errorMessage.value = ''
+  const { error } = await signInWithPasskey()
+  if (error) {
+    errorMessage.value = error.message ?? t('knit.accounts.passkey.failed')
+    return
+  }
+  await navigateTo(redirectTo.value)
+}
+
+const providers = useSignInButtons(signInOptions, redirectTo, passkey)
 
 async function resend(): Promise<void> {
   const { error } = await sendVerificationEmail(unverifiedEmail.value)
@@ -60,6 +80,8 @@ async function resend(): Promise<void> {
     <UAuthForm
       :schema="schema"
       :fields="fields"
+      :providers="providers"
+      :separator="t('knit.accounts.providers.or')"
       :loading="loading"
       icon="i-lucide-log-in"
       :title="t('knit.accounts.login.title')"

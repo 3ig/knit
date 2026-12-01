@@ -22,15 +22,54 @@ const features = [
   { icon: 'i-lucide-database', title: 'One typed database', description: 'Every app\'s tables merge into a single useDB(), so relational queries across apps are fully typed.' },
   { icon: 'i-lucide-layout-dashboard', title: 'A generated admin', description: 'List views with search, filters and bulk actions; forms with inlines and uploads; CSV export and change history.' },
   { icon: 'i-lucide-braces', title: 'REST APIs, forms, OpenAPI', description: 'defineResource() turns a table into a permissioned API with an OpenAPI document; <KnitModelForm> renders its form.' },
-  { icon: 'i-lucide-shield-check', title: 'Auth, groups, permissions', description: 'Email and password, verification, password reset and rate limiting, plus groups and per-model permissions for staff.' },
+  { icon: 'i-lucide-key-round', title: 'Sign-in options', description: 'Email and password, GitHub, Google and any OpenID Connect provider, two-factor codes and passkeys, with account and admin screens.' },
+  { icon: 'i-lucide-shield-check', title: 'Groups and row-level permissions', description: 'Per-model permissions for staff, plus one policy per model ("editors change their own posts") that the admin, APIs and realtime all respect.' },
   { icon: 'i-lucide-radio', title: 'Realtime', description: 'Channels over Server-Sent Events or WebSockets, with the same permission rules as the API.' },
   { icon: 'i-lucide-timer', title: 'Background tasks and cron', description: 'defineTask() with retries, a worker and schedules. A scheduled run happens once, however many instances you run.' },
   { icon: 'i-lucide-languages', title: 'Internationalization', description: 'Translations per app, including model names. The admin ships in English, German and Spanish.' },
   { icon: 'i-lucide-package', title: 'Files, email, cache', description: 'File columns with disk or S3 storage, sendMail() with templates, cached(), flash messages, sitemaps and feeds.' },
+  { icon: 'i-lucide-list-checks', title: 'Settings checked at startup', description: 'Every setting has a type, a default and an example. A wrong variable stops the server with its name, instead of failing later.' },
+  { icon: 'i-lucide-life-buoy', title: 'Errors that explain themselves', description: 'Every error you can fix has a code and a page with the cause and the fix. pnpm manage doctor checks the machine.' },
+  { icon: 'i-lucide-activity', title: 'OpenTelemetry traces', description: 'Requests, queries, tasks, realtime, mail and cache, linked into one trace. Off by default and free when off.' },
   { icon: 'i-lucide-lock', title: 'Secure defaults', description: 'CSRF protection, security headers and a Content Security Policy are on from the first request.' },
   { icon: 'i-lucide-flask-conical', title: 'Testing helpers', description: 'Test databases, factories and an HTTP client. pnpm test runs unit and end-to-end tests.' },
-  { icon: 'i-lucide-zap', title: 'Zero-config Postgres', description: 'PGlite, real Postgres compiled to WASM, runs with no setup. One environment variable switches to a Postgres server.' },
-  { icon: 'i-lucide-container', title: 'A Docker image', description: 'A production Dockerfile and Compose file come with the project, with a health check and migrations on start.' },
+  { icon: 'i-lucide-arrow-up-circle', title: 'One-command upgrades', description: 'pnpm manage upgrade bumps Knit, rewrites renamed APIs, updates the files it owns and generates its migration.' },
+  { icon: 'i-lucide-zap', title: 'Zero-config Postgres', description: 'PGlite, real Postgres compiled to WASM, runs with no setup. One variable switches to a Postgres server, poolers included.' },
+  { icon: 'i-lucide-container', title: 'Deploy anywhere', description: 'A Docker image comes with the project, and guides cover a VPS, Fly.io, Railway, Render, Vercel and Netlify.' },
+  { icon: 'i-lucide-book-open', title: 'An API reference', description: 'Every function, type, component, setting and command, generated from the source, for the version you run.' },
+]
+
+/** The last three releases, newest first: what each added. */
+const releases = [
+  {
+    version: '0.7',
+    title: 'Sign-in options and row-level permissions',
+    items: [
+      { text: 'GitHub, Google and OpenID Connect sign-in', to: '/docs/auth#sign-in-options' },
+      { text: 'Two-factor codes and passkeys, required for staff if you like', to: '/docs/auth#sign-in-options' },
+      { text: 'Row-level policies, respected by the admin, APIs and realtime', to: '/docs/permissions' },
+    ],
+  },
+  {
+    version: '0.6',
+    title: 'Upgrades, traces and agents that see the app',
+    items: [
+      { text: 'pnpm manage upgrade, with codemods', to: '/docs/upgrading' },
+      { text: 'OpenTelemetry traces across requests and tasks', to: '/docs/observability' },
+      { text: 'MCP tools for recent errors, sent emails and tasks', to: '/docs/ai-agents' },
+      { text: 'Versioned docs and skills for the common jobs', to: '/docs/ai-agents' },
+    ],
+  },
+  {
+    version: '0.5',
+    title: 'Knit explains itself',
+    items: [
+      { text: 'Every setting checked at startup', to: '/docs/configuration' },
+      { text: 'Error codes with a page each', to: '/docs/errors' },
+      { text: 'pnpm manage doctor', to: '/docs/cli' },
+      { text: 'An API reference, and production Postgres and deployment guides', to: '/docs/reference' },
+    ],
+  },
 ]
 
 const conventions = [
@@ -47,9 +86,10 @@ const conventions = [
 
 const agentTools = [
   { icon: 'i-lucide-terminal', title: 'pnpm manage describe --json', description: 'Every app, model, relation, resource, route, task and channel, as one stable document.' },
-  { icon: 'i-lucide-plug', title: 'The knit MCP server', description: 'Read-only tools over the same data: knit_describe, knit_model, knit_check, knit_migrations, knit_pending_migration_sql, knit_sqlmigrate, knit_docs.' },
-  { icon: 'i-lucide-file-text', title: 'AGENTS.md and skills', description: 'Short rules for where code goes and how to verify a change, plus step-by-step recipes for adding a model or an API.' },
-  { icon: 'i-lucide-list-tree', title: 'llms.txt', description: 'An index of these guides for LLM tools, and every guide as plain Markdown.' },
+  { icon: 'i-lucide-plug', title: 'The knit MCP server', description: 'Tools over the same data (knit_describe, knit_model, knit_check, knit_reference for exact signatures), and over the running app: knit_errors, knit_outbox and knit_tasks. Write tools take a dry run.' },
+  { icon: 'i-lucide-file-text', title: 'AGENTS.md and skills', description: 'Short rules for where code goes and how to verify a change, plus step-by-step recipes for models, APIs, permissions, sign-in, translations, tasks, tests and deploys.' },
+  { icon: 'i-lucide-life-buoy', title: 'Error codes and doctor', description: 'An error like KNIT_E1203 has a page an agent can read before guessing; knit_doctor checks the machine.' },
+  { icon: 'i-lucide-list-tree', title: 'llms.txt, per version', description: 'An index of these guides for LLM tools, every guide as plain Markdown, and the docs for each release.' },
 ]
 
 const describeOutput = `Knit ${version} · app apps/web · pglite (apps/web/.data/pglite)
@@ -142,6 +182,36 @@ const stack = ['Nuxt 4', 'Nitro', 'Vue 3', 'Nuxt UI 4', 'Tailwind CSS 4', 'Drizz
           eager
           class="mx-auto mt-16 max-w-6xl"
         />
+      </UContainer>
+    </section>
+
+    <!-- What's new -->
+    <section class="border-t border-default py-20 sm:py-24">
+      <UContainer>
+        <LandingSectionHeading eyebrow="What's new" title="Three releases, one direction">
+          <p>Knit explains itself, upgrades in one command, and covers more of what real apps need.</p>
+        </LandingSectionHeading>
+
+        <div class="mt-12 grid gap-6 lg:grid-cols-3">
+          <article v-for="release in releases" :key="release.version" class="flex flex-col rounded-xl border border-default bg-default p-6 sm:p-7">
+            <p class="font-mono text-sm font-medium text-primary">
+              v{{ release.version }}
+            </p>
+            <h3 class="mt-3 text-xl font-semibold text-balance text-highlighted">
+              {{ release.title }}
+            </h3>
+            <ul class="mt-4 space-y-2.5">
+              <li v-for="item in release.items" :key="item.text">
+                <NuxtLink :to="item.to" class="group flex gap-2 text-pretty text-muted hover:text-highlighted">
+                  <UIcon name="i-lucide-check" class="mt-1 size-4 shrink-0 text-primary" />
+                  <span class="group-hover:underline">{{ item.text }}</span>
+                </NuxtLink>
+              </li>
+            </ul>
+          </article>
+        </div>
+
+        <UButton label="Read the changelog" to="/changelog" variant="link" trailing-icon="i-lucide-arrow-right" class="mt-8 px-0 text-base" />
       </UContainer>
     </section>
 

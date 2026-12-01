@@ -36,6 +36,29 @@ Every setting, its environment variable, default and meaning. In server code, re
 | `NUXT_BETTER_AUTH_RATE_LIMIT` | `betterAuth.rateLimit` | `true` | Rate-limit sign-in, sign-up and password-reset requests. Example: `false`. |
 | `NUXT_BETTER_AUTH_TRUST_PROXY` | `betterAuth.trustProxy` | `false` | Read the client IP for rate limiting from `X-Forwarded-For` (only behind a proxy you control). Example: `true`. |
 
+## Sign-in
+
+| Variable | `runtimeConfig` | Default | Description |
+| --- | --- | --- | --- |
+| `NUXT_KNIT_AUTH_PROVIDERS_GITHUB_CLIENT_ID` | `knit.auth.providers.github.clientId` | — | GitHub OAuth client id. With the secret, adds "Sign in with GitHub"; the callback URL to register is `<site>/api/auth/callback/github`. Example: `github-client-id`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_GITHUB_CLIENT_SECRET` | `knit.auth.providers.github.clientSecret` | — | GitHub OAuth client secret. Example: `github-client-secret`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_GOOGLE_CLIENT_ID` | `knit.auth.providers.google.clientId` | — | Google OAuth client id. With the secret, adds "Sign in with Google"; the callback URL to register is `<site>/api/auth/callback/google`. Example: `google-client-id`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_GOOGLE_CLIENT_SECRET` | `knit.auth.providers.google.clientSecret` | — | Google OAuth client secret. Example: `google-client-secret`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_MICROSOFT_CLIENT_ID` | `knit.auth.providers.microsoft.clientId` | — | Microsoft OAuth client id. With the secret, adds "Sign in with Microsoft"; the callback URL to register is `<site>/api/auth/callback/microsoft`. Example: `microsoft-client-id`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_MICROSOFT_CLIENT_SECRET` | `knit.auth.providers.microsoft.clientSecret` | — | Microsoft OAuth client secret. Example: `microsoft-client-secret`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_DISCORD_CLIENT_ID` | `knit.auth.providers.discord.clientId` | — | Discord OAuth client id. With the secret, adds "Sign in with Discord"; the callback URL to register is `<site>/api/auth/callback/discord`. Example: `discord-client-id`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_DISCORD_CLIENT_SECRET` | `knit.auth.providers.discord.clientSecret` | — | Discord OAuth client secret. Example: `discord-client-secret`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_GITLAB_CLIENT_ID` | `knit.auth.providers.gitlab.clientId` | — | GitLab OAuth client id. With the secret, adds "Sign in with GitLab"; the callback URL to register is `<site>/api/auth/callback/gitlab`. Example: `gitlab-client-id`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_GITLAB_CLIENT_SECRET` | `knit.auth.providers.gitlab.clientSecret` | — | GitLab OAuth client secret. Example: `gitlab-client-secret`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_APPLE_CLIENT_ID` | `knit.auth.providers.apple.clientId` | — | Apple OAuth client id. With the secret, adds "Sign in with Apple"; the callback URL to register is `<site>/api/auth/callback/apple`. Example: `apple-client-id`. |
+| `NUXT_KNIT_AUTH_PROVIDERS_APPLE_CLIENT_SECRET` | `knit.auth.providers.apple.clientSecret` | — | Apple OAuth client secret. Example: `apple-client-secret`. |
+| `NUXT_KNIT_AUTH_OIDC_DISCOVERY_URL` | `knit.auth.oidc.discoveryUrl` | — | OpenID Connect discovery document of a generic sign-in provider (Keycloak, Authentik, Okta, Entra ID, …). Turns on the `oidc` provider together with the client id; its callback URL is `<site>/api/auth/callback/oidc`. Example: `https://id.example.com/realms/acme/.well-known/openid-configuration`. |
+| `NUXT_KNIT_AUTH_OIDC_CLIENT_ID` | `knit.auth.oidc.clientId` | — | Client id registered at the OpenID Connect provider. Example: `knit-web`. |
+| `NUXT_KNIT_AUTH_OIDC_CLIENT_SECRET` | `knit.auth.oidc.clientSecret` | — | Client secret registered at the OpenID Connect provider (empty for a public client). Example: `oidc-client-secret`. |
+| `NUXT_KNIT_AUTH_OIDC_LABEL` | `knit.auth.oidc.label` | `Single sign-on` | Label of the OpenID Connect sign-in button. Example: `Acme SSO`. |
+| `NUXT_KNIT_AUTH_TWO_FACTOR` | `knit.auth.twoFactor` | `optional` | Two-factor authentication (authenticator app codes and backup codes): `off`, `optional` (users may turn it on), or `staff` (staff and superusers must enrol before they can use the admin). Example: `staff`. |
+| `NUXT_KNIT_AUTH_PASSKEYS` | `knit.auth.passkeys` | `true` | Let users register passkeys (WebAuthn) and sign in with them. The relying party is the host of `NUXT_KNIT_SITE_URL` or `NUXT_BETTER_AUTH_URL` (the request's host in development). Example: `false`. |
+
 ## Email
 
 | Variable | `runtimeConfig` | Default | Description |

@@ -113,6 +113,7 @@ When piping output (e.g. `dumpdata`), use `pnpm -s manage …` or `--output`, so
 | `command` | `pnpm manage generate command shop shop-report` | `commands/shop-report.ts`: `pnpm manage shop-report` |
 | `test` | `pnpm manage generate test shop orders --table shopOrder` | `test/orders.test.ts` |
 | `page` | `pnpm manage generate page shop orders --table shopOrder` | `app/pages/shop/orders.vue`: lists the model through its resource (`--resource <slug>` picks one). Without `--table`, a plain page |
+| `policy` | `pnpm manage generate policy shop shopOrder` | Adds a [row-level policy](permissions.md) for the model to `server/database/schema.ts` (the one kind that edits a file instead of creating one). With a column that points at the users table, owners change and delete their own rows and new rows get their creator as owner; otherwise every rule starts commented out. Refuses a model that already has a policy |
 
 Names are lowercase letters, digits and single hyphens, starting with a letter. `--table` takes the model's export name in the app's `schema.ts`; for `resource` and `test` it defaults to the app's only model. A wrong name or table fails with the valid choices.
 

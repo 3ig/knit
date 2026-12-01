@@ -8,6 +8,7 @@ import {
   type UserAccessDetail,
   type UserAccessUpdate,
 } from '#knit/auth-types'
+import type { AdminModelMeta } from '#knit/admin-types'
 
 definePageMeta({ layout: 'admin' })
 
@@ -23,6 +24,17 @@ const [{ data: detail, error, refresh }, { data: permissions }, { data: groups }
   useFetch<GroupSummary[]>('/api/_knit/auth/groups'),
 ])
 useHead({ title: () => detail.value?.user.email ?? t('knit.auth.user.fallbackTitle') })
+
+// "Reset two-factor" and "Remove passkeys" are object actions of the users admin (core admin.ts),
+// so they run through the admin API and are recorded in the user's history.
+const { localizeMeta } = useAdminI18n()
+const { data: usersMeta } = await useFetch<AdminModelMeta>('/api/_admin/users/_meta')
+const signInActions = computed(() => {
+  const meta = usersMeta.value ? localizeMeta(usersMeta.value) : null
+  const signIn = detail.value?.signIn
+  return (meta?.objectActions ?? []).filter(a =>
+    (a.name === 'reset-two-factor' && signIn?.twoFactor) || (a.name === 'remove-passkeys' && (signIn?.passkeys ?? 0) > 0))
+})
 
 const staff = ref(false)
 const superuser = ref(false)
@@ -120,6 +132,30 @@ function toggleGroup(groupId: number, on: boolean | 'indeterminate'): void {
               variant="subtle"
             />
           </div>
+
+          <section class="space-y-3" data-testid="sign-in-methods">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.auth.user.signInMethods') }}</h2>
+              <ULink :to="`/admin/users/${encodeURIComponent(detail.user.id)}`" class="text-sm text-primary">{{ t('knit.auth.user.editAccount') }}</ULink>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <UBadge v-if="detail.signIn.password" :label="t('knit.auth.user.methodPassword')" icon="i-lucide-lock-keyhole" color="neutral" variant="outline" />
+              <UBadge v-for="provider in detail.signIn.providers" :key="provider" :label="provider" icon="i-lucide-link" color="neutral" variant="outline" />
+              <UBadge
+                :label="detail.signIn.twoFactor ? t('knit.auth.user.twoFactorOn') : t('knit.auth.user.twoFactorOff')"
+                icon="i-lucide-shield-check"
+                :color="detail.signIn.twoFactor ? 'success' : 'neutral'"
+                variant="subtle"
+              />
+              <UBadge
+                :label="t('knit.auth.user.passkeys', { count: n(detail.signIn.passkeys) }, detail.signIn.passkeys)"
+                icon="i-lucide-fingerprint"
+                color="neutral"
+                variant="subtle"
+              />
+            </div>
+            <AdminObjectActions v-if="signInActions.length" :actions="signInActions" inline slug="users" :id="detail.user.id" @done="refresh" />
+          </section>
 
           <section class="grid gap-4 sm:grid-cols-2">
             <UCard :ui="{ body: 'sm:p-4' }">

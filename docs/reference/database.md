@@ -413,7 +413,7 @@ const account: PgTable // auth_account: id, accountId, providerId, userId, acces
 
 `import { account } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L60)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L62)
 
 ### adminLogEntry
 
@@ -426,7 +426,7 @@ const adminLogEntry: PgTable // admin_log_entry: id, actionTime, userId, model, 
 
 `import { adminLogEntry } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L201)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L247)
 
 ### AdminLogEntryRow
 
@@ -438,7 +438,7 @@ type AdminLogEntryRow = typeof adminLogEntry.$inferSelect;
 
 `import { AdminLogEntryRow } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L244)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L290)
 
 ### authGroup
 
@@ -450,7 +450,7 @@ const authGroup: PgTable // auth_group: id, name, createdAt, updatedAt
 
 `import { authGroup } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L105)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L151)
 
 ### AuthGroup
 
@@ -462,7 +462,7 @@ type AuthGroup = typeof authGroup.$inferSelect;
 
 `import { AuthGroup } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L240)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L286)
 
 ### authGroupPermissions
 
@@ -474,7 +474,7 @@ const authGroupPermissions: PgTable // auth_group_permissions: id, groupId, perm
 
 `import { authGroupPermissions } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L158)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L204)
 
 ### authPermission
 
@@ -487,7 +487,7 @@ const authPermission: PgTable // auth_permission: id, app, model, codename, name
 
 `import { authPermission } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L116)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L162)
 
 ### AuthPermission
 
@@ -499,7 +499,7 @@ type AuthPermission = typeof authPermission.$inferSelect;
 
 `import { AuthPermission } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L242)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L288)
 
 ### authUserGroups
 
@@ -511,7 +511,7 @@ const authUserGroups: PgTable // auth_user_groups: id, userId, groupId
 
 `import { authUserGroups } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L137)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L183)
 
 ### authUserPermissions
 
@@ -523,7 +523,7 @@ const authUserPermissions: PgTable // auth_user_permissions: id, userId, permiss
 
 `import { authUserPermissions } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L179)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L225)
 
 ### knitTask
 
@@ -550,6 +550,18 @@ const knitTaskSchedule: PgTable // knit_task_schedule: name, runAt, claimedBy, c
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L46)
 
+### passkey
+
+`auth_passkey`: a user's registered passkeys (WebAuthn credentials).
+
+```ts
+const passkey: PgTable // auth_passkey: id, name, publicKey, userId, credentialID, counter, deviceType, backedUp, transports, aaguid, createdAt
+```
+
+`import { passkey } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L123)
+
 ### session
 
 `auth_session`: Better Auth sign-in sessions, one row per signed-in browser or device.
@@ -560,7 +572,7 @@ const session: PgTable // auth_session: id, expiresAt, token, ipAddress, userAge
 
 `import { session } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L38)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L40)
 
 ### Session
 
@@ -572,14 +584,26 @@ type Session = typeof session.$inferSelect;
 
 `import { Session } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L238)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L284)
+
+### twoFactor
+
+`auth_two_factor`: a user's authenticator-app secret and backup codes (both encrypted), once two-factor authentication is set up.
+
+```ts
+const twoFactor: PgTable // auth_two_factor: id, secret, backupCodes, userId, verified, failedVerificationCount, lockedUntil
+```
+
+`import { twoFactor } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L103)
 
 ### user
 
-`auth_user`: Better Auth users, with the admin plugin's `role` and ban fields.
+`auth_user`: Better Auth users, with the admin plugin's `role` and ban fields and the two-factor plugin's flag.
 
 ```ts
-const user: PgTable // auth_user: id, name, email, emailVerified, image, role, banned, banReason, banExpires, createdAt, updatedAt
+const user: PgTable // auth_user: id, name, email, emailVerified, image, role, banned, banReason, banExpires, twoFactorEnabled, createdAt, updatedAt
 ```
 
 `import { user } from '@knit-framework/core/schema'`
@@ -596,7 +620,7 @@ type User = typeof user.$inferSelect;
 
 `import { User } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L236)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L282)
 
 ### verification
 
@@ -608,7 +632,7 @@ const verification: PgTable // auth_verification: id, identifier, value, expires
 
 `import { verification } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L85)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L87)
 
 ## See also
 

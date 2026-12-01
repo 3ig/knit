@@ -3,16 +3,15 @@
  *
  * - Anyone lists approved comments: `GET /api/r/comments?postId=3`.
  * - Signed-in users comment; the author comes from the session and `approved` is read-only.
- * - Authors see their own comments while they await moderation, and may edit or delete them.
- * - Moderators (`blog.change_comment`) see everything.
+ *
+ * Who sees and changes which comment (authors their own pending ones, moderators everything) is
+ * the comment model's row-level policy, in `server/database/schema.ts`: this resource applies it.
  */
-import { and, eq, inArray, or } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { user } from '@knit-framework/core/schema'
 import { ValidationError } from '@knit-framework/core/models'
-import { defineResource, isOwner } from '@knit-framework/core/resources'
+import { defineResource } from '@knit-framework/core/resources'
 import { comment, post } from '../database/schema'
-
-const MODERATE = 'blog.change_comment'
 
 export default defineResource(comment, {
   slug: 'comments',
@@ -28,14 +27,9 @@ export default defineResource(comment, {
     list: 'public',
     retrieve: 'public',
     create: 'authenticated',
-    update: [isOwner('authorId'), MODERATE],
-    delete: [isOwner('authorId'), 'blog.delete_comment'],
-  },
-
-  // Row-level scoping: visitors see approved comments, authors also their own pending ones.
-  scope(ctx) {
-    if (ctx.can(MODERATE)) return undefined
-    return ctx.user ? or(eq(comment.approved, true), eq(comment.authorId, ctx.user.id)) : { approved: true }
+    // Which comments: the model's policy (their own, or any for moderators).
+    update: 'authenticated',
+    delete: 'authenticated',
   },
 
   async beforeCreate(data, ctx) {

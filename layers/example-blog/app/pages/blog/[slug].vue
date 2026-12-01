@@ -24,7 +24,7 @@ const { items, total, refresh } = comments.list({
 })
 
 // Live updates: `broadcastModel(comment, …)` publishes every comment write on
-// `comments:post:<id>` (server/channels/comments.ts decides who hears what); the list re-reads
+// `comments:post:<id>` (the comment model's policy decides who hears what); the list re-reads
 // through the resource, so moderation and scoping apply exactly as on the first load.
 const live = useRealtimeModel({ refresh }, () => (post.value ? `comments:post:${post.value.id}` : null))
 

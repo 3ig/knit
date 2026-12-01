@@ -8,6 +8,7 @@ export {
   ModelError,
   DoesNotExistError,
   MultipleObjectsReturnedError,
+  PermissionDeniedError,
   ValidationError,
   type FieldIssue,
   type ValidationErrorInput,
@@ -15,6 +16,7 @@ export {
 export { defineModelMeta, getModelMeta, setModelDatabase } from './registry'
 export { buildWhere, useModel, type ModelService, type UseModelOptions } from './service'
 export { ModelSignal, signals } from './signals'
+export { allRules, checkPolicyRule, isRowOwner, policyApplies, policyContext, type ModelActor, type ModelPolicy, type PolicyContext, type PolicyRule } from './policy'
 export { atomic, inAtomicBlock, onCommit, type CommitCallback } from './transaction'
 export { columnKeyForName, columnsOf, modelNameOf, primaryKeyOf, sortByDependencies, tablesOf, type PrimaryKey } from './table'
 export type {
@@ -23,6 +25,7 @@ export type {
   FieldKey,
   FieldValidator,
   FindOptions,
+  MaybePromise,
   ModelDatabase,
   ModelMeta,
   NewRow,

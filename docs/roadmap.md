@@ -27,11 +27,10 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **Sign-in options.** OAuth providers, passkeys, two-factor authentication and organizations, through BetterAuth plugins, with admin screens. | Email and password is a starting point; most real projects need at least one of these. | M |
-| **Row-level permissions.** "Editors can change their own posts" as a declared rule that the admin, resources and channels all respect. | Today row-level rules exist for resources and channels but not in the admin. | M |
 | **Admin extension points.** Custom pages, dashboard cards, field widgets, list columns and theming, without overriding whole components. | Every admin eventually needs one screen the generator can't produce. | L |
 | **Data features.** Soft delete, change history for any model, Postgres full-text search, and a typed client SDK generated from the OpenAPI document. | Common needs that are easy to get subtly wrong. | M each |
 | **A Nuxt DevTools tab.** Models, routes, tasks, the mail outbox and realtime channels, live. | The information `describe` prints, where developers are already looking. | M |
+| **Organizations.** Members, roles and invitations for teams sharing an account, with admin screens, built on row-level permissions. | Most business apps sell to teams, not individuals. | M |
 | **Multi-tenancy.** One deployment, many isolated customers, by row or by schema. | Common for SaaS; hard to retrofit. | L |
 
 ## Ecosystem and stability

@@ -13,6 +13,8 @@ import { AdminCellValue, AdminEditableCell, NuxtLink, UButton, UDropdownMenu } f
 
 // Resolved by name like the Nuxt UI table examples: the typed import trips `h()`'s overloads.
 const UCheckbox = resolveComponent('UCheckbox')
+const UTooltip = resolveComponent('UTooltip')
+const UIcon = resolveComponent('UIcon')
 
 definePageMeta({ layout: 'admin' })
 
@@ -20,7 +22,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const { t, n } = useI18n()
-const { localizeMeta, modelParams, countOf } = useAdminI18n()
+const { actionMessage, localizeMeta, modelParams, countOf } = useAdminI18n()
 const slug = computed(() => String(route.params['model']))
 
 const { data: rawMeta, error: metaError } = await useFetch<AdminModelMeta>(() => `/api/_admin/${slug.value}/_meta`)
@@ -45,6 +47,8 @@ const perPage = ref(queryNumber(route.query['perPage']) ?? rawMeta.value.perPage
 const search = ref(typeof route.query['q'] === 'string' ? route.query['q'] : '')
 const q = ref(search.value)
 const sort = ref<string | undefined>(typeof route.query['sort'] === 'string' ? route.query['sort'] : undefined)
+/** Only rows the user owns (models whose row-level policy names an owner field). */
+const mine = ref(route.query['mine'] === '1')
 
 /** `listFilter` / `dateHierarchy` params (`f.<field>[__lookup]`), mirrored to the URL as-is. */
 function readFilters(): Record<string, string> {
@@ -68,22 +72,23 @@ watch(search, (value) => {
     page.value = 1
   }, 250)
 })
-watch([perPage, filters], () => {
+watch([perPage, filters, mine], () => {
   page.value = 1
 })
-watch([page, perPage, q, sort, filters], () => {
+watch([page, perPage, q, sort, filters, mine], () => {
   void router.replace({
     query: {
       page: page.value > 1 ? page.value : undefined,
       perPage: perPage.value !== meta.value?.perPage ? perPage.value : undefined,
       q: q.value || undefined,
       sort: sort.value,
+      mine: mine.value ? '1' : undefined,
       ...filters.value,
     },
   })
 })
 
-const listQuery = computed(() => ({ page: page.value, perPage: perPage.value, q: q.value || undefined, sort: sort.value, ...filters.value }))
+const listQuery = computed(() => ({ page: page.value, perPage: perPage.value, q: q.value || undefined, sort: sort.value, mine: mine.value ? '1' : undefined, ...filters.value }))
 const { data: list, status, error: listError, refresh } = await useFetch<AdminListResponse>(() => `/api/_admin/${slug.value}`, {
   query: listQuery,
 })
@@ -140,10 +145,13 @@ const selectedRows = computed<AdminRow[]>(() =>
 )
 
 const rowId = (row: AdminRow): string | number => row[meta.value!.primaryKey] as string | number
+/** Model permission, narrowed by the row-level policy when the model has one (`list.access`). */
+const canChangeRow = (row: AdminRow): boolean => Boolean(meta.value?.permissions.update) && (list.value?.access?.[String(rowId(row))]?.change ?? true)
+const canDeleteRow = (row: AdminRow): boolean => Boolean(meta.value?.permissions.delete) && (list.value?.access?.[String(rowId(row))]?.delete ?? true)
 const rowLabel = (row: AdminRow): string => String(row[meta.value!.displayField] ?? rowId(row))
 const editPath = (row: AdminRow): string => `/admin/${slug.value}/${encodeURIComponent(String(rowId(row)))}`
 
-const pendingDelete = ref<{ ids: (string | number)[], label: string } | null>(null)
+const pendingDelete = ref<{ ids: (string | number)[], label: string, skipped: number } | null>(null)
 const deleting = ref(false)
 const deleteOpen = computed({
   get: () => pendingDelete.value !== null,
@@ -152,16 +160,23 @@ const deleteOpen = computed({
   },
 })
 
+/** Deletes only the rows the user may delete (row-level policy); says how many it leaves alone. */
 function askDelete(rows: AdminRow[]): void {
   if (!rows.length) return
-  pendingDelete.value = { ids: rows.map(rowId), label: rowLabel(rows[0]!) }
+  const allowed = rows.filter(canDeleteRow)
+  if (!allowed.length) {
+    toast.add({ title: t('knit.admin.list.noneAllowed', { count: rows.length }, rows.length), color: 'warning', icon: 'i-lucide-lock' })
+    return
+  }
+  pendingDelete.value = { ids: allowed.map(rowId), label: rowLabel(allowed[0]!), skipped: rows.length - allowed.length }
 }
 const deleteDescription = computed(() => {
   const pending = pendingDelete.value
   if (!pending) return undefined
-  return pending.ids.length === 1
+  const text = pending.ids.length === 1
     ? t('knit.admin.list.deleteOneDescription', { name: pending.label })
     : t('knit.admin.list.deleteManyDescription', { count: counted(pending.ids.length) })
+  return pending.skipped ? `${text} ${t('knit.admin.list.skippedRows', { count: pending.skipped }, pending.skipped)}` : text
 })
 
 async function confirmDelete(): Promise<void> {
@@ -216,8 +231,17 @@ const actionItems = computed<DropdownMenuItem[][]>(() => {
 })
 
 function askAction(action: AdminActionMeta): void {
-  const ids = selectedRows.value.map(rowId)
-  if (!ids.length) return
+  // Actions change rows: only the ones the row-level policy lets the user change.
+  const selected = selectedRows.value
+  const ids = selected.filter(canChangeRow).map(rowId)
+  if (!selected.length) return
+  if (!ids.length) {
+    toast.add({ title: t('knit.admin.list.noneAllowed', { count: selected.length }, selected.length), color: 'warning', icon: 'i-lucide-lock' })
+    return
+  }
+  if (ids.length < selected.length) {
+    toast.add({ title: t('knit.admin.list.skippedRows', { count: selected.length - ids.length }, selected.length - ids.length), color: 'neutral', icon: 'i-lucide-lock' })
+  }
   if (action.confirm) pendingAction.value = { action, ids }
   else void runAction(action, ids)
 }
@@ -226,8 +250,8 @@ async function runAction(action: AdminActionMeta, ids: (string | number)[]): Pro
   runningAction.value = true
   try {
     const url: string = `/api/_admin/${slug.value}/_actions/${action.name}`
-    const { message } = await $fetch<AdminActionResponse>(url, { method: 'POST', body: { ids } })
-    toast.add({ title: message, color: 'success', icon: action.icon ?? 'i-lucide-circle-check' })
+    const response = await $fetch<AdminActionResponse>(url, { method: 'POST', body: { ids } })
+    toast.add({ title: actionMessage(slug.value, 'actions', action.name, response), color: 'success', icon: action.icon ?? 'i-lucide-circle-check' })
     pendingAction.value = null
     await Promise.all([refresh(), refreshAdminIndex()])
   }
@@ -256,11 +280,11 @@ function rowActions(row: AdminRow): DropdownMenuItem[][] {
   const m = meta.value!
   const siteUrl = list.value?.siteUrls[String(rowId(row))]
   const items: DropdownMenuItem[][] = [[
-    { label: m.permissions.update ? t('knit.common.edit') : t('knit.common.view'), icon: m.permissions.update ? 'i-lucide-pencil' : 'i-lucide-eye', to: editPath(row) },
+    { label: canChangeRow(row) ? t('knit.common.edit') : t('knit.common.view'), icon: canChangeRow(row) ? 'i-lucide-pencil' : 'i-lucide-eye', to: editPath(row) },
     { label: t('knit.admin.list.history'), icon: 'i-lucide-history', to: `${editPath(row)}/history` },
     ...(siteUrl ? [{ label: t('knit.admin.list.viewOnSite'), icon: 'i-lucide-external-link', to: siteUrl, target: '_blank' }] : []),
   ]]
-  if (m.permissions.delete) {
+  if (canDeleteRow(row)) {
     items.push([{ label: t('knit.common.delete'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => askDelete([row]) }])
   }
   return items
@@ -289,7 +313,7 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
         }),
       cell: ({ row }) => {
         const value = row.original[field.key]
-        if (index > 0 && m.permissions.update && m.listEditable.includes(field.key)) {
+        if (index > 0 && canChangeRow(row.original) && m.listEditable.includes(field.key)) {
           return h(AdminEditableCell, {
             field,
             value,
@@ -300,10 +324,15 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
           })
         }
         const cell = h(AdminCellValue, { field, value, relationLabel: list.value?.labels[field.key]?.[String(value)] })
-        // The first column links to the change form.
-        return index === 0
-          ? h(NuxtLink, { to: editPath(row.original), class: 'font-medium text-highlighted hover:text-primary' }, () => cell)
-          : cell
+        if (index !== 0) return cell
+        // The first column links to the change form; a lock marks rows the row-level policy keeps read-only.
+        const link = h(NuxtLink, { to: editPath(row.original), class: 'font-medium text-highlighted hover:text-primary' }, () => cell)
+        if (!list.value?.access || canChangeRow(row.original)) return link
+        return h('span', { class: 'inline-flex items-center gap-1.5' }, [
+          h(UTooltip, { text: t('knit.admin.list.rowReadOnly', params.value) }, () =>
+            h(UIcon, { 'name': 'i-lucide-lock', 'class': 'size-3.5 shrink-0 text-dimmed', 'aria-label': t('knit.admin.list.rowReadOnly', params.value) })),
+          link,
+        ])
       },
     }))
 
@@ -404,6 +433,14 @@ defineShortcuts({
 
       <UDashboardToolbar>
         <template #left>
+          <USwitch
+            v-if="meta?.ownerField"
+            v-model="mine"
+            :label="t('knit.admin.list.mine')"
+            :title="t('knit.admin.list.mineHint', params)"
+            size="sm"
+            class="shrink-0"
+          />
           <UInput
             v-if="meta?.searchFields.length"
             ref="searchInput"
@@ -468,7 +505,7 @@ defineShortcuts({
             color="neutral"
             variant="ghost"
             :aria-label="t('knit.admin.list.rowsPerPage')"
-            class="w-32"
+            class="hidden w-32 sm:flex"
           />
         </template>
       </UDashboardToolbar>

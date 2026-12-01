@@ -99,7 +99,9 @@ function resetState(row: AdminRow | null | undefined, ctx?: AdminFormContext | n
   snapshot.value = serialize()
 }
 
-const canEdit = computed(() => (isNew.value ? meta.value?.permissions.create : meta.value?.permissions.update) ?? false)
+// Model permissions, narrowed by the row-level policy for this row (`context.access`) when the model has one.
+const canEdit = computed(() => (isNew.value ? meta.value?.permissions.create : (meta.value?.permissions.update && (context.value?.access?.change ?? true))) ?? false)
+const canDelete = computed(() => !isNew.value && Boolean(meta.value?.permissions.delete) && (context.value?.access?.delete ?? true))
 const editableFields = computed(() => (meta.value?.fields ?? []).filter(f => !f.readonly))
 const readonlyFields = computed(() => (meta.value?.fields ?? []).filter(f => f.readonly))
 const fieldByKey = computed(() => new Map((meta.value?.fields ?? []).map(f => [f.key, f])))
@@ -412,8 +414,17 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             :close="{ color: 'error', variant: 'link' }"
             @update:open="formError = ''"
           />
+          <!-- The row-level policy keeps this row read-only, though the model is editable. -->
           <UAlert
-            v-if="!canEdit && !isNew"
+            v-if="!canEdit && !isNew && meta?.permissions.update"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-lock"
+            :title="t('knit.admin.form.rowReadOnly', params)"
+            :description="t('knit.admin.form.rowReadOnlyDescription', params)"
+          />
+          <UAlert
+            v-else-if="!canEdit && !isNew"
             color="neutral"
             variant="subtle"
             icon="i-lucide-lock"
@@ -486,7 +497,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </div>
 
         <aside class="space-y-4 lg:sticky lg:top-0">
-          <UCard v-if="canEdit || (!isNew && meta?.permissions.delete)" :ui="{ header: 'flex items-center justify-between gap-2 py-3 sm:px-5', body: 'space-y-2 sm:p-5' }">
+          <UCard v-if="canEdit || canDelete" :ui="{ header: 'flex items-center justify-between gap-2 py-3 sm:px-5', body: 'space-y-2 sm:p-5' }">
             <template #header>
               <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.admin.form.actions') }}</h2>
               <UBadge v-if="dirty" color="warning" variant="subtle" size="sm" :label="t('knit.admin.form.unsavedChanges')" />
@@ -532,7 +543,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               />
             </template>
 
-            <template v-if="!isNew && meta?.permissions.delete">
+            <template v-if="canDelete">
               <USeparator v-if="canEdit" class="py-2" />
               <UButton
                 type="button"

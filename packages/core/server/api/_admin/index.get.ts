@@ -21,7 +21,8 @@ export default defineEventHandler(async (event): Promise<AdminIndexResponse> => 
     let rows = 0
     let unmigrated = false
     try {
-      const [row] = await db.select({ value: count() }).from(model.table)
+      // Counted within the user's row-level scope, like the list.
+      const [row] = await db.select({ value: count() }).from(model.table).where(await adminScope(event, model.table))
       rows = row?.value ?? 0
     }
     catch (error) {

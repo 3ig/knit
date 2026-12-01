@@ -10,7 +10,7 @@ Knit is built so coding agents can learn a project quickly, change it safely and
 | **`knit` MCP server** | The project describes itself: models, resources, routes, checks, migrations, guides | `pnpm -s manage mcp`, preconfigured in `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` |
 | **`manage … --json`** | The same information, and the result of every change, in scripts and CI | Most commands: see [Output for scripts and agents](cli.md#output-for-scripts-and-agents) |
 | **Generators** | New files that already follow the conventions | `pnpm manage startapp`, `pnpm manage generate` |
-| **Skills** | Step-by-step recipes for Claude Code; other agents follow them through `AGENTS.md` | `.claude/skills/`: `knit-add-model`, `knit-add-api`, `knit-add-permission`, `knit-add-translation`, `knit-add-task`, `knit-write-e2e-test`, `knit-deploy` |
+| **Skills** | Step-by-step recipes for Claude Code; other agents follow them through `AGENTS.md` | `.claude/skills/`: `knit-add-model`, `knit-add-api`, `knit-add-permission`, `knit-add-sign-in`, `knit-add-translation`, `knit-add-task`, `knit-write-e2e-test`, `knit-deploy` |
 | **`llms.txt`** | An index of the guides for LLM tools | [`llms.txt`](../llms.txt) in the project; online at `https://3ig.github.io/knit/llms.txt` |
 | **Library MCP servers** | Current Nuxt, Nuxt UI and BetterAuth APIs | `nuxt`, `nuxt-ui`, `better-auth` in the same MCP configs |
 | **Errors with hints** | Common errors are logged with what to do next ("run makemigrations, then migrate") | Server log and `manage` output |

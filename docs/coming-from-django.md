@@ -112,9 +112,9 @@ Guide: [Admin](admin.md).
 | `Serializer.Meta.fields` / `exclude` / `read_only_fields` | `fields` / `exclude` / `readonlyFields` |
 | `Serializer.to_representation()` | `serialize(row, ctx, prefetched)` |
 | `queryset.prefetch_related(...)` | `prefetch(rows, ctx)` (runs once per response, result passed to `serialize`) |
-| `get_queryset()` (row-level filtering) | `scope(ctx) => where` |
+| `get_queryset()` (row-level filtering) | `scope(ctx) => where` on a resource, or a model policy's `scope` everywhere ([Row-level permissions](permissions.md)) |
 | `perform_create()` / `perform_update()` | `beforeCreate(data, ctx)` / `beforeUpdate(data, ctx)` |
-| `permission_classes`, `has_object_permission()` | `permissions: { list, retrieve, create, update, delete }` (functions see `ctx.row`) |
+| `permission_classes`, `has_object_permission()` | `permissions: { list, retrieve, create, update, delete }` (functions see `ctx.row`); for every consumer at once, a model policy's `change`/`delete` rules |
 | `AllowAny` / `IsAuthenticated` / `IsAdminUser` / `DjangoModelPermissions` | `'public'` / `'authenticated'` / `'staff'` / `'blog.add_comment'` |
 | `SearchFilter.search_fields` | `searchFields` → `?q=` |
 | django-filter `filterset_fields` | `filterFields` → `?postId=3`, `?createdAt__gte=2026-01-01` |

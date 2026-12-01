@@ -19,6 +19,7 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 - [Rendering modes](docs/rendering.md): SSR by default; SPA per route, per path or per layer; prerender and caching
 - [Admin](docs/admin.md): `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API
 - [Auth & permissions](docs/auth.md): Users, staff, superusers, groups, permissions, `/accounts/*` pages
+- [Row-level permissions](docs/permissions.md): `defineModelMeta(table, { policy })`, `useModel(table).as(actor)`, what the admin, resources and realtime apply
 - [Internationalization](docs/i18n.md): Translations, locales per layer, translating models, the language switcher
 - [Email](docs/email.md): `sendMail()`, mailers, templates, auth emails
 - [Background tasks](docs/tasks.md): `defineTask`, `enqueue`, the worker, cron schedules

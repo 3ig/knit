@@ -90,6 +90,7 @@ async function resend(): Promise<void> {
 
       <div class="flex flex-wrap gap-2">
         <UButton to="/accounts/password" icon="i-lucide-lock-keyhole" :label="t('knit.accounts.password.title')" color="neutral" variant="subtle" />
+        <UButton to="/accounts/security" icon="i-lucide-shield-check" :label="t('knit.accounts.security.title')" color="neutral" variant="subtle" />
         <UButton v-if="canAccessAdmin" to="/admin" icon="i-lucide-shield-check" :label="t('knit.accounts.profile.admin')" color="neutral" variant="subtle" />
         <UButton to="/accounts/logout" icon="i-lucide-log-out" :label="t('knit.accounts.profile.signOut')" color="error" variant="ghost" />
       </div>

@@ -1,14 +1,17 @@
 /**
  * Nitro auto-imports for the model layer. `useModel(table)` defaults to `useDB()`.
  */
+import type { H3Event } from 'h3'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { useModel as createModelService, type ModelService, type UseModelOptions } from '../lib/models'
+import { NO_ACCESS } from '../../shared/auth'
+import { useModel as createModelService, type ModelActor, type ModelService, type UseModelOptions } from '../lib/models'
 
 export {
   defineModelMeta,
   DoesNotExistError,
   getModelMeta,
   MultipleObjectsReturnedError,
+  PermissionDeniedError,
   signals,
   ValidationError,
 } from '../lib/models'
@@ -29,5 +32,23 @@ export {
  * ```
  */
 export function useModel<T extends PgTable>(table: T, options: UseModelOptions = {}): ModelService<T> {
-  return createModelService(table, { db: options.db ?? useDB() })
+  return createModelService(table, { db: options.db ?? useDB(), ...(options.actor ? { actor: options.actor } : {}) })
+}
+
+/**
+ * The request's user as a model actor (anonymous: `user: null`), for `useModel(table).as(actor)`:
+ * the model's row-level policy then applies to every read and write.
+ * @example
+ * ```ts
+ * export default defineEventHandler(async (event) => {
+ *   const posts = useModel(tables.post).as(await requestActor(event))
+ *   return posts.find()   // only the posts the policy lets this user see
+ * })
+ * ```
+ */
+export async function requestActor(event: H3Event): Promise<ModelActor> {
+  const session = await getAuthSession(event)
+  return session && !session.user.banned
+    ? { user: session.user as ModelActor['user'], access: session.access }
+    : { user: null, access: NO_ACCESS }
 }

@@ -15,6 +15,7 @@ import type {
 } from '../../../shared/admin'
 import { buildAdminEntry, getAdminModels, type RegisteredAdminModel } from './registry'
 import { knitError } from '../../../shared/errors'
+import { getModelMeta } from '../models'
 
 export interface InlineRuntime {
   meta: AdminInlineMeta
@@ -320,6 +321,10 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     fieldsets,
     listFilter,
     dateHierarchy,
+    ownerField: (() => {
+      const owner = getModelMeta(table).policy?.assignOwner
+      return owner && fieldByKey.has(owner) ? owner : null
+    })(),
     listEditable,
     actions: (config.actions ?? []).map(a => ({
       name: a.name,

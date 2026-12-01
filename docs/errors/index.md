@@ -122,6 +122,8 @@ In your own code, `KnitError` and `getErrorCode()` are exported from `@knit-fram
 | [KNIT_E1905](KNIT_E1905.md) | No user with that email |
 | [KNIT_E1906](KNIT_E1906.md) | The password was not accepted |
 | [KNIT_E1907](KNIT_E1907.md) | Signing in from a test failed |
+| [KNIT_E1908](KNIT_E1908.md) | Staff must set up two-factor authentication |
+| [KNIT_E1909](KNIT_E1909.md) | This sign-in method is turned off |
 
 ## Command line
 

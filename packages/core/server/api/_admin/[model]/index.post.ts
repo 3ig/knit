@@ -1,6 +1,4 @@
 import type { AdminRow } from '../../../../shared/admin'
-// Explicit: Vue also exports a global `useModel` (v-model helper) that shadows the auto-import.
-import { useModel } from '../../../utils/models'
 
 /**
  * Create. Goes through `useModel`, so the model's validators, `clean()` and save signals run
@@ -11,7 +9,8 @@ export default defineEventHandler(async (event): Promise<AdminRow> => {
   assertAdminPermission(info, 'create')
 
   const body = await readBody(event)
-  const created = await useModel(model.table).createFromInput(body, { fields: info.writableKeys })
+  // Acting as the signed-in user: the policy's `assignOwner` and `create` rule apply.
+  const created = await (await adminObjects(event, model.table)).createFromInput(body, { fields: info.writableKeys })
   const row = adminRowView(info, created)
 
   const id = row[info.meta.primaryKey]

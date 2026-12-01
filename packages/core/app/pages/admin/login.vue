@@ -6,12 +6,17 @@ const { t } = useI18n()
 useHead({ title: () => `${t('knit.admin.login.title')} · ${config.value.title}` })
 
 const route = useRoute()
-const { signIn, canAccessAdmin } = useAuth()
+const { signIn, signInWithPasskey, verifyTotp, verifyBackupCode, canAccessAdmin } = useAuth()
+const { data: signInOptions } = await useSignInOptions()
 
 const state = reactive({ email: '', password: '' })
-const errorMessage = ref('')
+// A failed provider sign-in comes back with `?error=<code>`.
+const errorMessage = ref(typeof route.query['error'] === 'string' ? t('knit.admin.login.providerFailed') : '')
 const loading = ref(false)
 const showPassword = ref(false)
+
+/** The second step, shown when the account uses two-factor authentication. */
+const twoFactor = reactive({ active: false, backup: false, code: '', trust: false })
 
 const redirectTo = computed(() => {
   const r = route.query['redirect']
@@ -22,21 +27,58 @@ async function onSubmit(): Promise<void> {
   errorMessage.value = ''
   loading.value = true
   try {
-    const { error } = await signIn(state.email, state.password)
+    const { error, twoFactorRequired } = await signIn(state.email, state.password, { twoFactorPage: false })
     if (error) {
       errorMessage.value = error.message ?? t('knit.admin.login.invalid')
       return
     }
-    if (!canAccessAdmin.value) {
-      errorMessage.value = t('knit.admin.login.noAccess')
+    if (twoFactorRequired) {
+      twoFactor.active = true
       return
     }
-    await navigateTo(redirectTo.value)
+    await enter()
   }
   finally {
     loading.value = false
   }
 }
+
+async function enter(): Promise<void> {
+  if (!canAccessAdmin.value) {
+    errorMessage.value = t('knit.admin.login.noAccess')
+    return
+  }
+  await navigateTo(redirectTo.value)
+}
+
+async function onVerify(): Promise<void> {
+  errorMessage.value = ''
+  loading.value = true
+  try {
+    const code = twoFactor.code.replace(/\s+/g, '')
+    const { error } = twoFactor.backup ? await verifyBackupCode(code, twoFactor.trust) : await verifyTotp(code, twoFactor.trust)
+    if (error) {
+      errorMessage.value = error.message ?? t('knit.admin.login.invalidCode')
+      return
+    }
+    await enter()
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+async function onPasskey(): Promise<void> {
+  errorMessage.value = ''
+  const { error } = await signInWithPasskey()
+  if (error) {
+    errorMessage.value = error.message ?? t('knit.admin.login.passkeyFailed')
+    return
+  }
+  await enter()
+}
+
+const providers = useSignInButtons(signInOptions, redirectTo, onPasskey)
 </script>
 
 <template>
@@ -67,7 +109,43 @@ async function onSubmit(): Promise<void> {
       </div>
 
       <UCard :ui="{ body: 'sm:p-6' }">
-        <UForm :state="state" class="space-y-5" @submit="onSubmit">
+        <UForm v-if="twoFactor.active" :state="twoFactor" class="space-y-5" @submit="onVerify">
+          <div>
+            <h2 class="font-medium text-highlighted">{{ t('knit.admin.login.twoFactorTitle') }}</h2>
+            <p class="mt-1 text-sm text-muted">{{ twoFactor.backup ? t('knit.admin.login.backupDescription') : t('knit.admin.login.twoFactorDescription') }}</p>
+          </div>
+          <UFormField :label="twoFactor.backup ? t('knit.admin.login.backupCode') : t('knit.admin.login.code')" name="code" required>
+            <UInput
+              v-model="twoFactor.code"
+              :autocomplete="twoFactor.backup ? 'off' : 'one-time-code'"
+              :inputmode="twoFactor.backup ? 'text' : 'numeric'"
+              icon="i-lucide-shield-check"
+              size="lg"
+              class="w-full"
+              autofocus
+            />
+          </UFormField>
+          <UCheckbox v-model="twoFactor.trust" :label="t('knit.admin.login.trustDevice')" />
+          <UAlert v-if="errorMessage" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="errorMessage" />
+          <UButton type="submit" :label="t('knit.admin.login.verify')" size="lg" block :loading="loading" />
+          <UButton
+            :label="twoFactor.backup ? t('knit.admin.login.useApp') : t('knit.admin.login.useBackupCode')"
+            variant="link"
+            size="sm"
+            block
+            @click="twoFactor.backup = !twoFactor.backup; errorMessage = ''"
+          />
+          <UButton
+            :label="t('knit.accounts.twoFactor.backToSignIn')"
+            icon="i-lucide-arrow-left"
+            color="neutral"
+            variant="link"
+            size="sm"
+            block
+            @click="Object.assign(twoFactor, { active: false, backup: false, code: '' }); errorMessage = ''"
+          />
+        </UForm>
+        <UForm v-else :state="state" class="space-y-5" @submit="onSubmit">
           <UFormField :label="t('knit.common.email')" name="email" required>
             <UInput
               v-model="state.email"
@@ -111,6 +189,12 @@ async function onSubmit(): Promise<void> {
             :title="errorMessage"
           />
           <UButton type="submit" :label="t('knit.admin.login.submit')" size="lg" block :loading="loading" />
+          <template v-if="providers.length">
+            <USeparator :label="t('knit.admin.login.or')" />
+            <div class="space-y-2">
+              <UButton v-for="(button, index) in providers" :key="index" v-bind="button" color="neutral" variant="subtle" size="lg" block />
+            </div>
+          </template>
         </UForm>
       </UCard>
 

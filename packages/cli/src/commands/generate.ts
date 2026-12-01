@@ -1,13 +1,16 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { toAppLabel } from '@knit-framework/core/kernel'
 import { tablesOf } from '@knit-framework/core/models'
+import { getTableColumns, getTableName } from 'drizzle-orm'
+import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { join, relative, resolve } from 'pathe'
 import { BUILTIN_COMMANDS } from '../builtins'
 import { loadProject, resolveProject, type Project } from '../project'
 import {
+  addPolicyToSchema,
   channelFile,
   commandFile,
   GENERATE_KINDS,
@@ -32,6 +35,41 @@ const NEXT: Record<GenerateKind, (app: AppNames, name: string, label: string) =>
   command: (_app, name) => `Run it: pnpm manage ${name}`,
   test: () => 'Run it: pnpm manage test --unit',
   page: (app, name) => `Open /${app.kebab}${name === 'index' ? '' : `/${name}`} (a running \`pnpm dev\` picks new pages up by itself).`,
+  policy: () => 'Edit the rules at the bottom of the schema; the admin, resources and broadcasts apply them at once. Then test it: sign in as two users and check that one cannot change the other\'s row (docs/permissions.md, "Testing").',
+}
+
+/** The column whose foreign key points at the users table (`auth_user`), as the table's property name. */
+function ownerFieldOf(table: PgTable): string | undefined {
+  const columns = Object.entries(getTableColumns(table))
+  for (const fk of getTableConfig(table).foreignKeys) {
+    const reference = fk.reference()
+    if (getTableName(reference.foreignTable) !== 'auth_user' || reference.columns.length !== 1) continue
+    const found = columns.find(([, column]) => column === reference.columns[0])
+    if (found) return found[0]
+  }
+  return undefined
+}
+
+/** `generate policy <app> <model>`: appends a commented policy to the app's schema.ts. */
+async function generatePolicy(project: Project, layerDir: string, app: string, model: string, args: { 'dry-run': boolean, json: boolean }): Promise<void> {
+  const loaded = await loadSchemaTable(layerDir, app, model)
+  const source = readFileSync(loaded.schemaPath, 'utf8')
+  const ownerField = ownerFieldOf(loaded.table)
+  const contents = addPolicyToSchema(source, { exportName: loaded.model.exportName, label: loaded.model.label, model: loaded.model.model, ...(ownerField ? { ownerField } : {}) })
+  const file = relative(project.root, loaded.schemaPath)
+  if (args['dry-run']) {
+    if (args.json) console.log(JSON.stringify({ kind: 'policy', app, files: [file], contents: { [file]: contents }, dryRun: true }, null, 2))
+    else consola.log(`Would add a policy for ${loaded.model.exportName} to ${file} (and its imports):\n${contents.slice(contents.lastIndexOf('\n// Row-level policy'))}`)
+    return
+  }
+  writeFileSync(loaded.schemaPath, contents)
+  if (args.json) {
+    console.log(JSON.stringify({ kind: 'policy', app, files: [file], ownerField: ownerField ?? null }, null, 2))
+    return
+  }
+  consola.log(`  updated ${file}`)
+  if (!ownerField) consola.warn(`\`${loaded.model.exportName}\` has no column pointing at the users table, so every rule starts commented out.`)
+  consola.info(NEXT.policy({} as AppNames, '', ''))
 }
 
 function appDirs(project: Project): string[] {
@@ -48,6 +86,11 @@ function readAppLabel(layerDir: string, app: string): string {
 
 /** Imports the app's schema and returns the model `--table` names (or the app's only model). */
 async function loadModel(layerDir: string, app: string, table: string | undefined): Promise<ModelInfo> {
+  return (await loadSchemaTable(layerDir, app, table)).model
+}
+
+/** The model's table, its `ModelInfo` and the schema file; `table` is the export name or the model name (`post`). */
+async function loadSchemaTable(layerDir: string, app: string, table: string | undefined): Promise<{ model: ModelInfo, table: PgTable, schemaPath: string }> {
   const project = await loadProject()
   const schema = project.schemas.find(s => resolve(s.rootDir) === layerDir)
   const where = relative(project.root, join(layerDir, 'server/database/schema.ts'))
@@ -55,12 +98,13 @@ async function loadModel(layerDir: string, app: string, table: string | undefine
   const tables = tablesOf(await import(pathToFileURL(schema.schemaPath).href) as Record<string, unknown>)
   const exports = Object.keys(tables).sort()
   if (!exports.length) throw knitError('KNIT_E2006', `${where} exports no tables yet. Add a \`pgTable(...)\` first.`)
-  const exportName = table ?? (exports.length === 1 ? exports[0] : undefined)
+  const label = schema.apps[0] ?? readAppLabel(layerDir, app)
+  const byModel = table === undefined ? undefined : exports.find(e => modelFromTable(e, tables[e]!, label).model === table.replace(/-/g, '_'))
+  const exportName = table === undefined ? (exports.length === 1 ? exports[0] : undefined) : (tables[table] ? table : byModel ?? table)
   if (exportName === undefined) throw knitError('KNIT_E2006', `App "${app}" has several models. Pass --table with one of: ${exports.join(', ')}.`)
   const found = tables[exportName]
   if (!found) throw knitError('KNIT_E2006', `${where} has no table exported as "${exportName}". Tables: ${exports.join(', ')}.`)
-  const label = schema.apps[0] ?? readAppLabel(layerDir, app)
-  return modelFromTable(exportName, found, label)
+  return { model: modelFromTable(exportName, found, label), table: found as PgTable, schemaPath: schema.schemaPath }
 }
 
 /** Finds the resource that serves the model, so a page can list it through `useResource`. */
@@ -86,7 +130,7 @@ export default defineCommand({
   args: {
     kind: { type: 'positional', description: `What to create: ${GENERATE_KINDS.join(' | ')}`, required: true },
     app: { type: 'positional', description: 'The app (a folder in the layers directory), e.g. `shop`', required: true },
-    name: { type: 'positional', description: 'File name without extension, e.g. `order-items`', required: true },
+    name: { type: 'positional', description: 'File name without extension, e.g. `order-items` (for policy: the model, e.g. `shopItem`)', required: true },
     table: { type: 'string', description: `For ${TABLE_KINDS.join(', ')}: the model's export name in the app's schema, e.g. \`shopItem\` (default: the app's only model)` },
     resource: { type: 'string', description: 'For page with --table: slug of the resource to read (default: the app\'s resource for that table)' },
     'dry-run': { type: 'boolean', description: 'Write nothing; print the file and its contents', default: false },
@@ -102,6 +146,11 @@ export default defineCommand({
     }
     const app = namesOf(args.app)
     if (!app) throw knitError('KNIT_E2001', `Invalid app name "${args.app}".`)
+    if (kind === 'policy') {
+      if (args.table !== undefined || args.resource !== undefined) throw knitError('KNIT_E2001', '`generate policy <app> <model>` takes the model as its name (its export, e.g. `shopItem`, or `item`), not --table or --resource.')
+      await generatePolicy(project, join(project.layersDir, args.app), args.app, args.name, { 'dry-run': args['dry-run'], json: args.json })
+      return
+    }
     const name = assertName(`${kind} name`, args.name)
     const layerDir = join(project.layersDir, args.app)
     const path = GENERATED_PATHS[kind](app, name)

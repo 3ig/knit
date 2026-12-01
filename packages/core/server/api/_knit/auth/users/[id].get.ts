@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm'
 import type { UserAccessDetail } from '../../../../../shared/auth'
-import { authUserGroups, authUserPermissions, user } from '../../../../database/schema'
+import { account, authUserGroups, authUserPermissions, passkey, user } from '../../../../database/schema'
 import { resolveAccess } from '../../../../lib/permissions'
 
-/** A user's groups, direct permissions and effective access. */
+/** A user's groups, direct permissions, effective access and sign-in methods. */
 export default defineEventHandler(async (event): Promise<UserAccessDetail> => {
   await requireAdminPermission(event, 'auth.view_user')
   const id = decodeURIComponent(getRouterParam(event, 'id') ?? '')
@@ -16,6 +16,7 @@ export default defineEventHandler(async (event): Promise<UserAccessDetail> => {
       role: user.role,
       banned: user.banned,
       emailVerified: user.emailVerified,
+      twoFactorEnabled: user.twoFactorEnabled,
     })
     .from(user)
     .where(eq(user.id, id))
@@ -25,10 +26,19 @@ export default defineEventHandler(async (event): Promise<UserAccessDetail> => {
     .select({ id: authUserPermissions.permissionId })
     .from(authUserPermissions)
     .where(eq(authUserPermissions.userId, id))
+  const providers = await db.select({ providerId: account.providerId }).from(account).where(eq(account.userId, id))
+  const passkeys = await db.select({ id: passkey.id }).from(passkey).where(eq(passkey.userId, id))
+  const { twoFactorEnabled, ...summary } = row
   return {
-    user: { ...row, banned: Boolean(row.banned) },
+    user: { ...summary, banned: Boolean(row.banned) },
     groupIds: groups.map(g => g.id),
     permissionIds: perms.map(p => p.id),
     access: await resolveAccess(db, row),
+    signIn: {
+      password: providers.some(p => p.providerId === 'credential'),
+      providers: providers.map(p => p.providerId).filter(p => p !== 'credential'),
+      twoFactor: Boolean(twoFactorEnabled),
+      passkeys: passkeys.length,
+    },
   }
 })

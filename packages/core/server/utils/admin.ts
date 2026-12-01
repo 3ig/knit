@@ -1,6 +1,8 @@
 import type { H3Event } from 'h3'
-import type { PgColumn } from 'drizzle-orm/pg-core'
-import type { AdminRow, AdminValidationIssue } from '../../shared/admin'
+import type { SQL } from 'drizzle-orm'
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
+import type { AdminRow, AdminRowAccess, AdminValidationIssue } from '../../shared/admin'
+import { buildWhere, checkPolicyRule, getModelMeta, PermissionDeniedError, policyApplies, policyContext, useModel as createModelService, type ModelService, type WhereInput } from '../lib/models'
 import {
   getAdminModel,
   logAdminEntries,
@@ -155,4 +157,84 @@ export function parseAdminIds(raw: (string | number)[], column: PgColumn): (stri
 export function adminChangedFields(before: Record<string, unknown>, after: Record<string, unknown>, keys: string[]): string[] {
   const norm = (v: unknown): string => (v instanceof Date ? v.toISOString() : JSON.stringify(v ?? null))
   return keys.filter(k => k in after && norm(before[k]) !== norm(after[k]))
+}
+
+// --- Row-level policy (defineModelMeta(table, { policy })) ---
+
+/**
+ * @internal The model service acting as the signed-in user: the model's row-level policy applies
+ * (reads scoped, writes checked against the locked row).
+ */
+export async function adminObjects<T extends PgTable>(event: H3Event, table: T): Promise<ModelService<T>> {
+  return createModelService(table, { db: useDB(), actor: await requestActor(event) })
+}
+
+/** @internal The policy's `scope` as SQL, for the admin's own queries; `undefined` when no policy applies. */
+export async function adminScope(event: H3Event, table: PgTable): Promise<SQL | undefined> {
+  const policy = getModelMeta(table).policy
+  const actor = await requestActor(event)
+  if (!policyApplies(policy, actor) || !policy.scope) return undefined
+  return buildWhere(table, await policy.scope(policyContext(actor)) as WhereInput<PgTable> | undefined)
+}
+
+/**
+ * @internal Per-row `{ change, delete }` for `rows` (by primary key), when a policy applies to the
+ * user; `undefined` otherwise. Rules see the full stored rows, not the admin's trimmed columns.
+ */
+export async function adminRowAccess(event: H3Event, table: PgTable, primaryKey: string, rows: readonly AdminRow[]): Promise<Record<string, AdminRowAccess> | undefined> {
+  const actor = await requestActor(event)
+  if (!policyApplies(getModelMeta(table).policy, actor) || !rows.length) return undefined
+  const objects = createModelService(table, { db: useDB(), actor })
+  const full = await createModelService(table, { db: useDB() }).find({ where: { [primaryKey]: rows.map(r => r[primaryKey]) } as WhereInput<PgTable> })
+  const access: Record<string, AdminRowAccess> = {}
+  for (const row of full) {
+    access[String((row as Record<string, unknown>)[primaryKey])] = { change: await objects.can('change', row), delete: await objects.can('delete', row) }
+  }
+  return access
+}
+
+/**
+ * @internal Throws 404 when `row` is outside the policy's scope or view rule, and 403 when `action`
+ * (`change` or `delete`) is refused: for admin handlers that read or write without `useModel`.
+ */
+export async function assertAdminRowAllowed(event: H3Event, table: PgTable, primaryKey: string, row: AdminRow, action: 'view' | 'change' | 'delete'): Promise<void> {
+  const actor = await requestActor(event)
+  const policy = getModelMeta(table).policy
+  if (!policyApplies(policy, actor)) return
+  const objects = createModelService(table, { db: useDB(), actor })
+  const id = row[primaryKey] as string | number
+  if (!(await objects.exists({ [primaryKey]: id } as WhereInput<PgTable>))) throw createError({ statusCode: 404, statusMessage: `${getModelMeta(table).verboseName} not found` })
+  const [full] = await createModelService(table, { db: useDB() }).find({ where: { [primaryKey]: id } as WhereInput<PgTable> })
+  if (!full || !(await objects.can('view', full))) throw createError({ statusCode: 404, statusMessage: `${getModelMeta(table).verboseName} not found` })
+  if (action !== 'view' && !(await objects.can(action, full))) throw new PermissionDeniedError(getModelMeta(table).verboseName, action)
+}
+
+/**
+ * @internal Checks inline child rows against the child model's own policy before `applyRelated` writes
+ * them without `useModel`: changed and deleted children must pass `change`/`delete` (404 when the user
+ * may not see them), new ones `create`; new children get `assignOwner` like any created row.
+ */
+export async function assertAdminInlinesAllowed(event: H3Event, inlines: readonly { inline: { table: PgTable, info: IntrospectedModel }, inserts: Record<string, unknown>[], updates: { pk: string | number }[], deleted: (string | number)[] }[]): Promise<void> {
+  const actor = await requestActor(event)
+  for (const { inline, inserts, updates, deleted } of inlines) {
+    const policy = getModelMeta(inline.table).policy
+    if (!policyApplies(policy, actor)) continue
+    const label = getModelMeta(inline.table).verboseName
+    const objects = createModelService(inline.table, { db: useDB(), actor })
+    const primaryKey = inline.info.meta.primaryKey
+    const ids = [...updates.map(u => u.pk), ...deleted]
+    const rows = ids.length ? await createModelService(inline.table, { db: useDB() }).find({ where: { [primaryKey]: ids } as WhereInput<PgTable> }) : []
+    const byId = new Map(rows.map(row => [String((row as Record<string, unknown>)[primaryKey]), row]))
+    const visible = ids.length ? new Set((await objects.find({ where: { [primaryKey]: ids } as WhereInput<PgTable> })).map(row => String((row as Record<string, unknown>)[primaryKey]))) : new Set<string>()
+    for (const [id, action] of [...updates.map(u => [u.pk, 'change'] as const), ...deleted.map(d => [d, 'delete'] as const)]) {
+      const row = byId.get(String(id))
+      if (!row) continue // gone already: applyRelated reports it
+      if (!visible.has(String(id)) || !(await objects.can('view', row))) throw createError({ statusCode: 404, statusMessage: `${label} not found` })
+      if (!(await objects.can(action, row))) throw new PermissionDeniedError(label, action)
+    }
+    for (const values of inserts) {
+      if (policy.assignOwner && actor.user && (values[policy.assignOwner] === undefined || values[policy.assignOwner] === null)) values[policy.assignOwner] = actor.user.id
+      if (!(await checkPolicyRule(policy.create, policyContext(actor, { values: values as never })))) throw new PermissionDeniedError(label, 'create')
+    }
+  }
 }

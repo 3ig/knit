@@ -14,8 +14,8 @@ const timestamps = {
 }
 
 /**
- * `auth_user`: Better Auth users, with the admin plugin's `role` and ban fields.
- * @signature const user: PgTable // auth_user: id, name, email, emailVerified, image, role, banned, banReason, banExpires, createdAt, updatedAt
+ * `auth_user`: Better Auth users, with the admin plugin's `role` and ban fields and the two-factor plugin's flag.
+ * @signature const user: PgTable // auth_user: id, name, email, emailVerified, image, role, banned, banReason, banExpires, twoFactorEnabled, createdAt, updatedAt
  */
 export const user = pgTable('auth_user', {
   id: text('id').primaryKey(),
@@ -28,6 +28,8 @@ export const user = pgTable('auth_user', {
   banned: boolean('banned').default(false),
   banReason: text('ban_reason'),
   banExpires: timestamp('ban_expires', { withTimezone: true }),
+  // twoFactor() plugin
+  twoFactorEnabled: boolean('two_factor_enabled').default(false),
   ...timestamps,
 })
 
@@ -92,6 +94,50 @@ export const verification = pgTable(
     ...timestamps,
   },
   t => [index('auth_verification_identifier_idx').on(t.identifier)],
+)
+
+/**
+ * `auth_two_factor`: a user's authenticator-app secret and backup codes (both encrypted), once two-factor authentication is set up.
+ * @signature const twoFactor: PgTable // auth_two_factor: id, secret, backupCodes, userId, verified, failedVerificationCount, lockedUntil
+ */
+export const twoFactor = pgTable(
+  'auth_two_factor',
+  {
+    id: text('id').primaryKey(),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    verified: boolean('verified').default(true),
+    failedVerificationCount: integer('failed_verification_count').default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  },
+  t => [index('auth_two_factor_secret_idx').on(t.secret), index('auth_two_factor_user_id_idx').on(t.userId)],
+)
+
+/**
+ * `auth_passkey`: a user's registered passkeys (WebAuthn credentials).
+ * @signature const passkey: PgTable // auth_passkey: id, name, publicKey, userId, credentialID, counter, deviceType, backedUp, transports, aaguid, createdAt
+ */
+export const passkey = pgTable(
+  'auth_passkey',
+  {
+    id: text('id').primaryKey(),
+    name: text('name'),
+    publicKey: text('public_key').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    credentialID: text('credential_id').notNull(),
+    counter: integer('counter').notNull(),
+    deviceType: text('device_type').notNull(),
+    backedUp: boolean('backed_up').notNull(),
+    transports: text('transports'),
+    aaguid: text('aaguid'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  },
+  t => [index('auth_passkey_user_id_idx').on(t.userId), index('auth_passkey_credential_id_idx').on(t.credentialID)],
 )
 
 // ---------------------------------------------------------------------------

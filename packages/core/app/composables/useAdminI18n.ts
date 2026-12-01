@@ -46,6 +46,8 @@ export interface AdminModelParams {
  * - `knit.models.<slug>.fieldsets.<title key>.title` / `.description`
  * - `knit.models.<slug>.actions.<name>.label` / `.confirm` (bulk actions)
  * - `knit.models.<slug>.objectActions.<name>.label` / `.confirm` / `.inputs.<key>.label|help|placeholder`
+ * - `knit.models.<slug>.actions.<name>.done` / `.objectActions.<name>.done`: the toast after an action
+ *   ran, with the values its handler returned in `params` (`count` picks the plural form)
  * - `knit.models.<slug>.inlines.<name>`, `.manyToMany.<name>`
  * - `knit.groups.<group key>`
  *
@@ -203,7 +205,16 @@ export function useAdminI18n() {
     return i18n.t('knit.admin.count', { ...modelParams(meta), count: i18n.n(count) }, count)
   }
 
+  /** The toast after an action: its translation (`….<name>.done`, or the key the handler chose) if there is one, else the server's message. */
+  function actionMessage(slug: string, kind: 'actions' | 'objectActions', name: string, response: { message: string, params?: Record<string, string | number>, key?: string }): string {
+    const key = `${base(slug)}.${kind}.${name}.${response.key ?? 'done'}`
+    if (!i18n.te(key)) return response.message
+    const params = response.params ?? {}
+    return typeof params['count'] === 'number' ? i18n.t(key, { ...params, count: i18n.n(params['count']) }, params['count']) : i18n.t(key, params)
+  }
+
   return {
+    actionMessage,
     adminI18nKey,
     modelLabel,
     modelLabelPlural,

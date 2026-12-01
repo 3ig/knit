@@ -165,6 +165,8 @@ export interface UserSummary {
   role: string | null
   /** Whether the user is banned. */
   banned: boolean
+  /** Whether the user has turned on two-factor authentication (in the list; the detail has `signIn.twoFactor`). */
+  twoFactor?: boolean
 }
 
 /** @internal One user's groups, direct permissions and effective access (`GET /api/_knit/auth/users/:id`). */
@@ -177,6 +179,20 @@ export interface UserAccessDetail {
   permissionIds: number[]
   /** The user's effective access. */
   access: AuthAccess
+  /** How the user can sign in: a password, linked providers, two-factor and passkeys. */
+  signIn: UserSignInMethods
+}
+
+/** @internal A user's sign-in methods, for the admin's user screen. */
+export interface UserSignInMethods {
+  /** The user has a password. */
+  password: boolean
+  /** Linked provider ids (`github`, `oidc`, …). */
+  providers: string[]
+  /** Two-factor authentication is on. */
+  twoFactor: boolean
+  /** Number of registered passkeys. */
+  passkeys: number
 }
 
 /** @internal Body of `PUT /api/_knit/auth/users/:id`; omitted fields stay unchanged. */

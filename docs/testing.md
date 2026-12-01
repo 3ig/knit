@@ -12,7 +12,8 @@ The helpers come from `@knit-framework/core/testing`:
 | --- | --- |
 | `createTestDatabase({ schema })` | A fresh in-memory PGlite with your migrations applied. `reset()` truncates; `close()` disposes |
 | `defineFactory(table, n => defaults)` | Builds rows with defaults: `build()`, `create(db)`, `createMany(db, n)`, all typed against the table |
-| `createTestClient(baseURL)` | An HTTP client: `get/post/patch/delete` with a cookie jar, plus `signIn(email, password)` |
+| `createTestClient(baseURL)` | An HTTP client: `get/post/patch/delete` with a cookie jar, plus `signIn(email, password)` (`signIn(email, password, { totp })` for accounts with two-factor authentication) |
+| `totpCode(secret)` | The current authenticator code for a two-factor secret or `otpauth://` URI ([example](auth.md#testing)) |
 | `setup({ rootDir })` from `@nuxt/test-utils/e2e` | Builds and boots the real app for end-to-end tests |
 
 Put app tests in `layers/<app>/test/*.test.ts`. They are picked up automatically (see [`layers/example-blog/test/blog.test.ts`](../layers/example-blog/test/blog.test.ts)). A test database applies the project's migrations, so run `pnpm manage makemigrations` after a schema change before testing it:

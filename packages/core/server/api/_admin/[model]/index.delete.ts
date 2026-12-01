@@ -1,7 +1,5 @@
 import { z } from 'zod'
 import type { AdminBulkDeleteResponse } from '../../../../shared/admin'
-// Explicit: Vue also exports a global `useModel` (v-model helper) that shadows the auto-import.
-import { useModel } from '../../../utils/models'
 
 const bodySchema = z.object({
   ids: z.array(z.union([z.string(), z.number()])).min(1).max(500),
@@ -23,7 +21,8 @@ export default defineEventHandler(async (event): Promise<AdminBulkDeleteResponse
     }
   }
 
-  const objects = useModel(model.table)
+  // As the signed-in user: only rows in the policy's scope, and none the policy refuses (all or nothing).
+  const objects = await adminObjects(event, model.table)
   const rows = (await objects.find({ where: { [info.meta.primaryKey]: ids } })).map(r => adminRowView(info, r))
   const count = await objects.bulkDelete(ids)
 

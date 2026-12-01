@@ -35,6 +35,7 @@ export default defineEventHandler(async (event): Promise<AdminActionResponse> =>
   const db = useAdminDB()
   const [row] = (await db.select().from(model.table).where(eq(info.primaryColumn, id)).limit(1)) as AdminRow[]
   if (!row) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
+  await assertAdminRowAllowed(event, model.table, info.meta.primaryKey, row, 'change')
   if (action.visible && !action.visible(row)) {
     throw createError({ statusCode: 400, statusMessage: `“${action.label}” isn’t available for this ${info.meta.label.toLowerCase()}` })
   }
@@ -82,5 +83,10 @@ export default defineEventHandler(async (event): Promise<AdminActionResponse> =>
   }])
 
   const redirect = result?.redirect && result.redirect.startsWith('/') && !result.redirect.startsWith('//') ? result.redirect : undefined
-  return { message, ...(redirect !== undefined ? { redirect } : {}) }
+  return {
+    message,
+    ...(result?.params !== undefined ? { params: result.params } : {}),
+    ...(result?.key !== undefined ? { key: result.key } : {}),
+    ...(redirect !== undefined ? { redirect } : {}),
+  }
 })

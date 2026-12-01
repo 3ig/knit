@@ -68,6 +68,8 @@ export const GENERATED_PATHS = {
   command: (_app: AppNames, name: string): string => `commands/${name}.ts`,
   test: (_app: AppNames, name: string): string => `test/${name}.test.ts`,
   page: (app: AppNames, name: string): string => `app/pages/${app.kebab}/${name}.vue`,
+  // Added to the existing schema, not a new file: a policy sits in the model's meta.
+  policy: (): string => 'server/database/schema.ts',
 } as const
 
 export type GenerateKind = keyof typeof GENERATED_PATHS
@@ -404,4 +406,91 @@ ${secondary ? `      <p v-if="row.${secondary}" class="line-clamp-3 text-sm text
   </UContainer>
 </template>
 `
+}
+
+// ── a row-level policy, appended to server/database/schema.ts ────────────────
+
+export interface PolicyTemplate {
+  /** The table's export, e.g. `post`. */
+  exportName: string
+  /** App label, the permission namespace, e.g. `blog`. */
+  label: string
+  /** Model name without the app prefix, e.g. `post`. */
+  model: string
+  /** A column holding the owning user's id (a foreign key to the users table), when the model has one. */
+  ownerField?: string
+}
+
+const MODELS_IMPORT = /^import\s*\{([^}]*)\}\s*from\s*['"]@knit-framework\/core\/models['"][ \t]*;?[ \t]*$/m
+
+/** Adds `names` to the file's `@knit-framework/core/models` import, or a new import after the last one. */
+function withModelsImport(source: string, names: readonly string[]): string {
+  const found = MODELS_IMPORT.exec(source)
+  if (found) {
+    const current = found[1]!.split(',').map(n => n.trim()).filter(Boolean)
+    const missing = names.filter(n => !current.includes(n))
+    if (!missing.length) return source
+    const merged = [...current, ...missing].sort((a, b) => a.localeCompare(b))
+    return source.replace(found[0], `import { ${merged.join(', ')} } from '@knit-framework/core/models'`)
+  }
+  const line = `import { ${[...names].sort((a, b) => a.localeCompare(b)).join(', ')} } from '@knit-framework/core/models'\n`
+  let end = -1
+  for (const m of source.matchAll(/^import\b[\s\S]*?\bfrom\s*['"][^'"]+['"][ \t]*;?[ \t]*$/gm)) end = m.index + m[0].length
+  if (end < 0) return line + source
+  return `${source.slice(0, end + 1)}${line}${source.slice(end + 1)}`
+}
+
+/** Whether the schema already gives this table a policy (`defineModelMeta(<export>, { … policy … })`). */
+export function schemaHasPolicy(source: string, exportName: string): boolean {
+  for (const m of source.matchAll(new RegExp(`defineModelMeta\\(\\s*${exportName}\\s*,`, 'g'))) {
+    const rest = source.slice(m.index)
+    const block = rest.slice(0, rest.search(/\n\}\)/) + 3 || undefined)
+    if (/\bpolicy\s*:/.test(block)) return true
+  }
+  return false
+}
+
+/**
+ * The schema with a row-level policy for the model appended (and the imports it needs). With an owner
+ * column, owners change and delete their own rows; otherwise every rule starts commented out.
+ */
+export function addPolicyToSchema(source: string, t: PolicyTemplate): string {
+  if (schemaHasPolicy(source, t.exportName)) throw knitError('KNIT_E2004', `\`${t.exportName}\` already has a policy in its defineModelMeta(...): edit it there.`)
+  const any = `${t.label}.change_any_${t.model}`
+  const body = t.ownerField
+    ? [
+        `    // A new row's owner is the signed-in user who creates it.`,
+        `    assignOwner: ${quote(t.ownerField)},`,
+        `    // Owners change and delete their own rows. To let some users change any row, register a custom`,
+        `    // permission in admin.ts (customPermissions: ['change_any_${t.model}']) and use`,
+        `    // [isRowOwner(${quote(t.ownerField)}), ${quote(any)}] for both rules.`,
+        `    change: isRowOwner(${quote(t.ownerField)}),`,
+        `    delete: isRowOwner(${quote(t.ownerField)}),`,
+        `    // Rows a user must not see at all (a scope applies to visitors of public resources too):`,
+        `    // scope: ctx => ({ ${t.ownerField}: ctx.user?.id ?? '' }),`,
+      ]
+    : [
+        `    // Rows a user may see at all, e.g. their team's (a scope applies to visitors of public resources too):`,
+        `    // scope: ctx => ({ teamId: ctx.user?.teamId as number }),`,
+        `    // Who may change or delete a row, checked against the stored row, e.g. its owner`,
+        `    // (with \`isRowOwner\` from '@knit-framework/core/models'):`,
+        `    // assignOwner: 'ownerId',`,
+        `    // change: isRowOwner('ownerId'),`,
+        `    // delete: isRowOwner('ownerId'),`,
+        `    // A permission, 'authenticated' or a list (any one allows) work too: change: ['${any}'].`,
+      ]
+  const block = [
+    '',
+    `// Row-level policy for \`${t.exportName}\`: which rows each user may see, change and delete. The admin, resources,`,
+    `// model broadcasts and \`useModel(${t.exportName}).as(actor)\` apply it; superusers bypass it. Guide: docs/permissions.md`,
+    `defineModelMeta(${t.exportName}, {`,
+    `  ...getModelMeta(${t.exportName}),`,
+    '  policy: {',
+    ...body,
+    '  },',
+    '})',
+    '',
+  ].join('\n')
+  const names = ['defineModelMeta', 'getModelMeta', ...(t.ownerField ? ['isRowOwner'] : [])]
+  return `${withModelsImport(source, names).replace(/\s*$/, '\n')}${block}`
 }

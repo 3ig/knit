@@ -146,6 +146,8 @@ export async function adminDateHierarchy(
   model: RegisteredAdminModel,
   info: IntrospectedModel,
   query: AdminListQuery,
+  /** More conditions (the row-level policy's scope), ANDed in. */
+  scope?: SQL,
 ): Promise<AdminDateHierarchy | null> {
   const field = info.meta.dateHierarchy
   const column = field ? info.columns[field] : undefined
@@ -164,7 +166,7 @@ export async function adminDateHierarchy(
   const rows = await db
     .select({ value: part, count: count() })
     .from(model.table)
-    .where(and(isNotNull(column), buildAdminWhere(info, query, { skipDatePart: level })))
+    .where(and(isNotNull(column), buildAdminWhere(info, query, { skipDatePart: level }), scope))
     .groupBy(part)
     .orderBy(part)
 

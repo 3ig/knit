@@ -191,7 +191,8 @@ describe('first run → admin API', () => {
     expect((await staff.get('/api/_admin/blog_category/_meta')).status).toBe(403)
 
     // A staff edit succeeds and is recorded under the staff user (history used to require a superuser).
-    const hello = (await admin.post<{ id: number }>('/api/_admin/blog_post', { title: 'For staff', slug: 'for-staff' })).data
+    // The example blog's policy lets editors change their own posts: this one is Ed's.
+    const hello = (await admin.post<{ id: number }>('/api/_admin/blog_post', { title: 'For staff', slug: 'for-staff', authorId: found!.id })).data
     const edited = await staff.patch<{ title: string }>(`/api/_admin/blog_post/${hello.id}`, { title: 'Hello (edited by staff)' })
     expect(edited.status).toBe(200)
     expect(edited.data.title).toBe('Hello (edited by staff)')

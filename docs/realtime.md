@@ -66,20 +66,19 @@ Subscribing to a name that matches no declared channel is denied. A denied reque
 
 Rules run when the client subscribes. The session is read once per connection: signing out in another tab does not end an open stream, so for sensitive channels keep connections short or re-check in `filter`.
 
-**Filtering per subscriber.** `filter(message, ctx)` runs for every message and every subscriber. Return `true` to deliver, `false` to skip, or `{ event?, data? }` to deliver a modified message. The blog's comment channel uses it for moderation:
+**Filtering per subscriber.** `filter(message, ctx)` runs for every message and every subscriber. Return `true` to deliver, `false` to skip, or `{ event?, data? }` to deliver a modified message:
 
 ```ts
-export const postComments = defineChannel('comments:post:{id}', {
-  authorize: ctx => /^\d+$/.test(ctx.params.id ?? ''),       // public, numeric ids only
+export const orderUpdates = defineChannel('shop:orders', {
+  authorize: 'authenticated',
   filter(message, ctx) {
-    if (ctx.can('blog.change_comment')) return true            // moderators see everything
-    const c = message.data as { id: number, authorId: string, approved: boolean }
-    if (c.approved || c.authorId === ctx.user?.id) return true // approved, or your own
-    if (message.event === 'created') return false              // pending: say nothing
-    return { event: 'deleted', data: { id: c.id } }            // unapproved again: remove it
+    const order = message.data as { id: number, customerId: string }
+    return ctx.can('shop.view_order') || order.customerId === ctx.user?.id // staff, or your own order
   },
 })
 ```
+
+For model broadcasts, prefer a [row-level policy](permissions.md) on the model to a `filter`: the same rule then covers the API and the admin too. The blog's comment moderation is one (see below).
 
 ### Typed channels
 
@@ -111,6 +110,8 @@ await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 `publish` works in route handlers, signal receivers, tasks (`server/tasks/*.ts`), `manage` commands and `pnpm manage shell`. Outside Nitro, the broker configures itself from `NUXT_KNIT_REALTIME_BACKEND` and `DATABASE_URL`. With the `memory` backend, an event published by a separate `manage worker` process reaches nobody, because no browser is connected to that process. Use `postgres` when a worker publishes.
 
 ## Broadcasting model writes
+
+With a [row-level policy](permissions.md) on the model, `broadcastModel` sends a row's events only to subscribers who may see that row (its `scope` and `view` rule), on top of the channel's `authorize` and `filter`. An update that takes a row out of a subscriber's view reaches them as `deleted` with only the primary key (`{ id }`), so the row disappears from their page. They get that only if they could see the row before, or if Knit can't tell (a scope written as SQL). The blog's comments work this way: unapproving a comment removes it for visitors, live, with no `filter` on the channel.
 
 `broadcastModel(table, options)` connects `postSave` / `postDelete` receivers that publish `created`, `updated` and `deleted`. Call it at the bottom of the layer's `server/database/schema.ts`, next to the other signal receivers, so that the server and `manage` processes both broadcast:
 

@@ -15,6 +15,10 @@ if (!config.value.allowSignup) {
   throw createError({ statusCode: 404, statusMessage: t('knit.accounts.signup.disabled') })
 }
 
+const { data: signInOptions } = await useSignInOptions()
+// Signing up with a provider creates the account on the way back (passkeys need an account first).
+const providers = useSignInButtons(signInOptions, () => accountsSafeRedirect(route.query['redirect'], config.value.loginRedirect))
+
 const fields = computed<AuthFormField[]>(() => [
   { name: 'name', type: 'text', label: t('knit.common.name'), autocomplete: 'name', required: true },
   { name: 'email', type: 'email', label: t('knit.common.email'), placeholder: t('knit.common.emailPlaceholder'), autocomplete: 'email', required: true },
@@ -78,6 +82,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
       v-else
       :schema="schema"
       :fields="fields"
+      :providers="providers"
+      :separator="t('knit.accounts.providers.or')"
       :loading="loading"
       icon="i-lucide-user-plus"
       :title="t('knit.accounts.signup.title')"

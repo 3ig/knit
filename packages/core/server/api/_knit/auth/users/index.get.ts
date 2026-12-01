@@ -11,10 +11,10 @@ export default defineEventHandler(async (event): Promise<UserSummary[]> => {
   const { q } = await getValidatedQuery(event, querySchema.parse)
   const pattern = q ? `%${q.replace(/[\\%_]/g, c => `\\${c}`)}%` : undefined
   const rows = await useDB()
-    .select({ id: user.id, name: user.name, email: user.email, role: user.role, banned: user.banned })
+    .select({ id: user.id, name: user.name, email: user.email, role: user.role, banned: user.banned, twoFactor: user.twoFactorEnabled })
     .from(user)
     .where(pattern ? or(ilike(user.email, pattern), ilike(user.name, pattern)) : undefined)
     .orderBy(asc(user.email))
     .limit(50)
-  return rows.map(r => ({ ...r, banned: Boolean(r.banned) }))
+  return rows.map(r => ({ ...r, banned: Boolean(r.banned), twoFactor: Boolean(r.twoFactor) }))
 })

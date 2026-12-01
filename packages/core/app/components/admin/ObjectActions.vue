@@ -6,10 +6,13 @@ const props = defineProps<{
   actions: AdminObjectActionMeta[]
   slug: string
   id: string
+  /** Lay the buttons out in a row at their own width (beside other content) instead of full-width stacked. */
+  inline?: boolean
 }>()
 const emit = defineEmits<{ done: [] }>()
 const toast = useToast()
 const { t } = useI18n()
+const { actionMessage } = useAdminI18n()
 
 const active = ref<AdminObjectActionMeta | null>(null)
 const input = reactive<Record<string, unknown>>({})
@@ -70,7 +73,7 @@ async function run(action: AdminObjectActionMeta): Promise<void> {
     const url: string = `/api/_admin/${props.slug}/${encodeURIComponent(props.id)}/_object_actions/${action.name}`
     const result = await $fetch<AdminActionResponse>(url, { method: 'POST', body: { input: body } })
     active.value = null
-    toast.add({ title: result.message, color: 'success', icon: action.icon ?? 'i-lucide-circle-check' })
+    toast.add({ title: actionMessage(props.slug, 'objectActions', action.name, result), color: 'success', icon: action.icon ?? 'i-lucide-circle-check' })
     if (result.redirect) {
       // Full navigation: the action may have changed the session (e.g. impersonation).
       await navigateTo(result.redirect, { external: true })
@@ -92,7 +95,7 @@ async function run(action: AdminObjectActionMeta): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-2">
+  <div :class="inline ? 'flex flex-wrap gap-2' : 'space-y-2'">
     <UButton
       v-for="action in actions"
       :key="action.name"
@@ -100,9 +103,10 @@ async function run(action: AdminObjectActionMeta): Promise<void> {
       :icon="action.icon"
       :label="action.label"
       :color="action.color"
-      variant="soft"
-      block
-      class="justify-start"
+      :variant="inline ? 'outline' : 'soft'"
+      :size="inline ? 'sm' : 'md'"
+      :block="!inline"
+      :class="inline ? undefined : 'justify-start'"
       :loading="running && active === null"
       @click="start(action)"
     />

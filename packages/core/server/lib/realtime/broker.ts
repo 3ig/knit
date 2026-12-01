@@ -207,7 +207,7 @@ export class RealtimeBroker {
    * Publishes `event` with `data` (anything JSON-serializable; it is sent as JSON, so subscribers
    * see dates as ISO strings) to everyone subscribed to `channel`.
    */
-  async publish<T>(channel: string, event: string, data: T): Promise<RealtimeMessage> {
+  async publish<T>(channel: string, event: string, data: T, local?: object): Promise<RealtimeMessage> {
     if (this.closed) throw new RealtimeError('KNIT_E1604', 'The broker is closed.')
     if (!isValidChannelName(channel)) throw new RealtimeError('KNIT_E1602', `Invalid channel name "${channel}".`)
     if (!event || event.length > 100) throw new RealtimeError('KNIT_E1602', 'Event names must be 1–100 characters.')
@@ -221,6 +221,7 @@ export class RealtimeBroker {
     // The memory backend only needs the receiving side when someone listens; for postgres the
     // publisher does not have to listen at all (a worker process only sends).
     if (this.backend.name === 'memory') await this.start()
+    if (local) rememberLocal(message.id, local)
     await withSpan(`realtime.publish ${channel}`, { 'knit.realtime.channel': channel, 'knit.realtime.event': event, 'knit.realtime.bytes': size, 'knit.realtime.backend': this.backend.name }, () => this.backend.publish(message, encoded), { kind: 'producer' })
     return message
   }
@@ -366,4 +367,35 @@ export async function closeRealtime(): Promise<void> {
  */
 export async function publish<T, const C extends string = string>(channel: KnitChannelInput<C>, event: string, data: T): Promise<RealtimeMessage> {
   return (await getBroker()).publish(channel, event, data)
+}
+
+// Server-side context for a message published in this process (the row behind a model broadcast),
+// looked up by message id when it is delivered here. Never sent anywhere; kept for a minute.
+const LOCAL_KEY = Symbol.for('knit.realtime.local')
+function localStore(): Map<string, object> {
+  const g = globalThis as typeof globalThis & { [LOCAL_KEY]?: Map<string, object> }
+  return (g[LOCAL_KEY] ??= new Map())
+}
+
+function rememberLocal(id: string, local: object): void {
+  const store = localStore()
+  store.set(id, local)
+  setTimeout(() => store.delete(id), 60_000).unref?.()
+}
+
+/**
+ * The server-side context published with message `id` in this process, if any.
+ * @internal
+ */
+export function localMessageContext(id: string): object | undefined {
+  return localStore().get(id)
+}
+
+/**
+ * `publish()` with server-side context kept in this process for delivery-time checks (`broadcastModel`
+ * keeps the row, so each subscriber only gets rows the model's policy lets them see).
+ * @internal
+ */
+export async function publishWithContext<T>(channel: string, event: string, data: T, local: object): Promise<RealtimeMessage> {
+  return (await getBroker()).publish(channel, event, data, local)
 }

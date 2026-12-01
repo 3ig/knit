@@ -66,6 +66,8 @@ may export several). Knit discovers these files at build time, the same way it f
 
 ## Permissions
 
+A model's [row-level policy](permissions.md) applies to every resource on the table, ANDed with the resource's own `scope` and rules below: a resource can narrow further, never widen.
+
 Each action takes a rule:
 
 | Rule | Allows |

@@ -37,7 +37,8 @@
       "superuser": "Superuser",
       "staff": "Mitarbeiter",
       "member": "Mitglied",
-      "banned": "Gesperrt"
+      "banned": "Gesperrt",
+      "backTo": "Zurück zu {page}"
     },
     "admin": {
       "breadcrumb": "Admin",
@@ -147,7 +148,12 @@
         "deleteOneDescription": "„{name}“ wird endgültig gelöscht.",
         "deleteManyDescription": "{count} werden endgültig gelöscht.",
         "cantUndo": "Das kann nicht rückgängig gemacht werden.",
-        "cascadeWarning": "Je nach Fremdschlüssel-Regeln werden verknüpfte Datensätze ebenfalls gelöscht oder ihre Verknüpfung entfernt."
+        "cascadeWarning": "Je nach Fremdschlüssel-Regeln werden verknüpfte Datensätze ebenfalls gelöscht oder ihre Verknüpfung entfernt.",
+        "rowReadOnly": "Du kannst diesen Eintrag ansehen, aber nicht ändern",
+        "noneAllowed": "Du darfst die ausgewählte Zeile nicht ändern | Du darfst keine der {count} ausgewählten Zeilen ändern",
+        "skippedRows": "{count} ausgewählte Zeile, die du nicht ändern darfst, bleibt unverändert. | {count} ausgewählte Zeilen, die du nicht ändern darfst, bleiben unverändert.",
+        "mine": "Meine",
+        "mineHint": "Nur eigene Einträge ({models})"
       },
       "dates": {
         "nav": "Datumsnavigation",
@@ -199,7 +205,9 @@
         "deleteFailed": "Löschen fehlgeschlagen",
         "leaveConfirm": "Du hast ungespeicherte Änderungen. Seite verlassen, ohne zu speichern?",
         "invalidDateTime": "Ungültiges Datum oder ungültige Uhrzeit.",
-        "invalidJson": "Ungültiges JSON."
+        "invalidJson": "Ungültiges JSON.",
+        "rowReadOnly": "Du kannst diesen Eintrag ansehen, aber nicht ändern",
+        "rowReadOnlyDescription": "Nur bestimmte Personen dürfen ihn ändern, etwa der Besitzer: Das legen die Regeln für dieses Modell fest. Frag eine dieser Personen oder einen Administrator."
       },
       "fields": {
         "select": "{field} auswählen …",
@@ -257,7 +265,20 @@
         "submit": "Anmelden",
         "invalid": "E-Mail-Adresse oder Passwort ist falsch.",
         "noAccess": "Dieses Konto hat keinen Admin-Zugang.",
-        "noAdmin": "Noch kein Admin? Führe {command} aus"
+        "noAdmin": "Noch kein Admin? Führe {command} aus",
+        "providerFailed": "Die Anmeldung über den Anbieter ist fehlgeschlagen.",
+        "twoFactorTitle": "Zwei-Faktor-Authentifizierung",
+        "twoFactorDescription": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
+        "backupDescription": "Gib einen deiner Backup-Codes ein. Jeder Code funktioniert nur einmal.",
+        "code": "Authentifizierungscode",
+        "backupCode": "Backup-Code",
+        "trustDevice": "Diesem Gerät 30 Tage vertrauen",
+        "verify": "Bestätigen",
+        "useApp": "Authenticator-App verwenden",
+        "useBackupCode": "Backup-Code verwenden",
+        "invalidCode": "Ungültiger Code.",
+        "passkeyFailed": "Anmeldung mit Passkey fehlgeschlagen.",
+        "or": "oder"
       }
     },
     "setup": {
@@ -323,7 +344,13 @@
         "effective": "Effektive Berechtigungen",
         "effectiveSuperuser": "Superuser: alle Berechtigungen.",
         "none": "Keine.",
-        "notStaff": "Kein Mitarbeiter: Diese Berechtigungen gelten auf der Website, aber der Benutzer kann den Admin nicht betreten."
+        "notStaff": "Kein Mitarbeiter: Diese Berechtigungen gelten auf der Website, aber der Benutzer kann den Admin nicht betreten.",
+        "signInMethods": "Anmeldemethoden",
+        "editAccount": "Konto bearbeiten",
+        "methodPassword": "Passwort",
+        "twoFactorOn": "Zwei-Faktor an",
+        "twoFactorOff": "Zwei-Faktor aus",
+        "passkeys": "Keine Passkeys | {count} Passkey | {count} Passkeys"
       },
       "userList": {
         "title": "Benutzerberechtigungen",
@@ -442,6 +469,85 @@
         "invalidLinkDescription": "Der Link ist ungültig oder abgelaufen. Fordere einen neuen an.",
         "requestNew": "Neuen Link anfordern",
         "submit": "Passwort festlegen"
+      },
+      "providers": {
+        "continueWith": "Weiter mit {provider}",
+        "or": "oder",
+        "failed": "Die Anmeldung über den Anbieter ist fehlgeschlagen. Versuche es erneut oder melde dich anders an."
+      },
+      "passkey": {
+        "signIn": "Mit Passkey anmelden",
+        "failed": "Anmeldung mit Passkey fehlgeschlagen."
+      },
+      "twoFactor": {
+        "title": "Zwei-Faktor-Authentifizierung",
+        "description": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
+        "backupDescription": "Gib einen deiner Backup-Codes ein. Jeder Code funktioniert nur einmal.",
+        "code": "Authentifizierungscode",
+        "backupCode": "Backup-Code",
+        "codeRequired": "Gib den Code ein.",
+        "trustDevice": "Diesem Gerät 30 Tage vertrauen",
+        "verify": "Bestätigen",
+        "useBackupCode": "Backup-Code verwenden",
+        "useApp": "Authenticator-App verwenden",
+        "invalid": "Ungültiger Code.",
+        "expired": "Die Anmeldung hat zu lange gedauert. Melde dich erneut an.",
+        "backToSignIn": "Zurück zur Anmeldung"
+      },
+      "security": {
+        "title": "Sicherheit",
+        "password": "Passwort",
+        "linkFailed": "Das Konto konnte nicht verbunden werden.",
+        "unlinkFailed": "Das Konto konnte nicht getrennt werden.",
+        "unlinked": "{provider} getrennt",
+        "twoFactorFailed": "Die Zwei-Faktor-Authentifizierung konnte nicht geändert werden.",
+        "twoFactorEnabled": "Zwei-Faktor-Authentifizierung ist aktiv",
+        "twoFactorDisabled": "Zwei-Faktor-Authentifizierung ist aus",
+        "passkeyFailed": "Die Passkeys konnten nicht geändert werden.",
+        "passkeyAdded": "Passkey hinzugefügt",
+        "passkeyRemoved": "Passkey entfernt",
+        "sessionsFailed": "Die anderen Sitzungen konnten nicht abgemeldet werden.",
+        "sessionsRevoked": "Andere Sitzungen abgemeldet",
+        "enrolRequired": "Zwei-Faktor-Authentifizierung einrichten",
+        "enrolRequiredDescription": "Mitarbeiterkonten brauchen auf dieser Website eine Zwei-Faktor-Authentifizierung, bevor sie den Admin nutzen können.",
+        "enrolDone": "Die Zwei-Faktor-Authentifizierung ist eingerichtet. Du kannst den Admin jetzt nutzen.",
+        "twoFactor": "Zwei-Faktor-Authentifizierung",
+        "twoFactorDescription": "Nach dem Passwort zusätzlich einen Code aus einer Authenticator-App abfragen.",
+        "on": "An",
+        "off": "Aus",
+        "scan": "Scanne diesen QR-Code mit einer Authenticator-App und gib dann den angezeigten Code ein.",
+        "secret": "Oder gib diesen Schlüssel ein:",
+        "confirm": "Aktivieren",
+        "backupCodes": "Backup-Codes",
+        "backupCodesDescription": "Bewahre sie sicher auf: Jeder Code meldet dich einmal an, falls du dein Telefon verlierst. Sie werden nur jetzt angezeigt.",
+        "newBackupCodes": "Neue Backup-Codes",
+        "turnOff": "Deaktivieren",
+        "turnOn": "Zwei-Faktor-Authentifizierung aktivieren",
+        "passkeys": "Passkeys",
+        "passkeysDescription": "Melde dich mit Fingerabdruck, Gesicht oder Geräte-PIN statt mit einem Passwort an.",
+        "unnamedPasskey": "Passkey",
+        "rename": "Umbenennen",
+        "remove": "Entfernen",
+        "noPasskeys": "Noch keine Passkeys.",
+        "passkeyName": "Name",
+        "passkeyNamePlaceholder": "z. B. Arbeitslaptop",
+        "addPasskey": "Passkey hinzufügen",
+        "connected": "Verbundene Konten",
+        "connectedDescription": "Die Wege, auf denen du dich bei diesem Konto anmelden kannst.",
+        "unlink": "Trennen",
+        "link": "{provider} verbinden",
+        "sessions": "Andere Sitzungen",
+        "otherSessions": "Keine anderen aktiven Sitzungen | {count} andere aktive Sitzung | {count} andere aktive Sitzungen",
+        "revokeOthers": "Andere Sitzungen abmelden",
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "copyFailed": "Kopieren nicht möglich: Markiere den Text und kopiere ihn von Hand.",
+        "download": "Herunterladen",
+        "removeConfirm": "Diesen Passkey entfernen? Du kannst dich danach nicht mehr damit anmelden.",
+        "staffNeedsTwoFactor": "Mitarbeiterkonten auf dieser Website brauchen die Zwei-Faktor-Authentifizierung: Wenn du sie ausschaltest, kommst du erst wieder in den Admin, wenn du sie erneut einschaltest.",
+        "openInApp": "In der Authenticator-App öffnen",
+        "passkeyExists": "Dieses Gerät hat schon einen Passkey für dieses Konto. Füge einen auf einem anderen Gerät hinzu oder entferne zuerst den alten.",
+        "passkeyCancelled": "Kein Passkey hinzugefügt: Die Abfrage wurde geschlossen."
       }
     },
     "groups": {
@@ -463,7 +569,8 @@
           "banReason": "Sperrgrund",
           "banExpires": "Gesperrt bis",
           "createdAt": "Erstellt am",
-          "updatedAt": "Aktualisiert am"
+          "updatedAt": "Aktualisiert am",
+          "twoFactorEnabled": "Zwei-Faktor"
         },
         "help": {
           "role": "Kommagetrennte Rollen. `admin` = Superuser (alles); `staff` = darf diesen Admin betreten, beschränkt durch Berechtigungen. Gruppen und Berechtigungen vergibst du unter /admin/auth/users.",
@@ -485,7 +592,8 @@
         "actions": {
           "revoke-sessions": {
             "label": "Überall abmelden",
-            "confirm": "Alle aktiven Sitzungen der ausgewählten Benutzer beenden? Sie müssen sich erneut anmelden."
+            "confirm": "Alle aktiven Sitzungen der ausgewählten Benutzer beenden? Sie müssen sich erneut anmelden.",
+            "done": "{count} Sitzung beendet | {count} Sitzungen beendet"
           }
         },
         "objectActions": {
@@ -495,7 +603,8 @@
               "newPassword": {
                 "label": "Neues Passwort"
               }
-            }
+            },
+            "done": "Passwort geändert"
           },
           "ban": {
             "label": "Sperren",
@@ -508,18 +617,33 @@
                 "label": "Gesperrt bis",
                 "help": "Leer lassen für eine dauerhafte Sperre."
               }
-            }
+            },
+            "done": "Gesperrt bis {until}",
+            "donePermanent": "Dauerhaft gesperrt"
           },
           "unban": {
-            "label": "Entsperren"
+            "label": "Entsperren",
+            "done": "Sperre aufgehoben"
           },
           "revoke-sessions": {
             "label": "Überall abmelden",
-            "confirm": "Alle aktiven Sitzungen dieses Benutzers beenden?"
+            "confirm": "Alle aktiven Sitzungen dieses Benutzers beenden?",
+            "done": "Alle Sitzungen beendet"
           },
           "impersonate": {
             "label": "Als Benutzer handeln",
-            "confirm": "Als dieser Benutzer anmelden? Du verlässt den Admin, bis du den Identitätswechsel beendest (über das Banner auf der Website)."
+            "confirm": "Als dieser Benutzer anmelden? Du verlässt den Admin, bis du den Identitätswechsel beendest (über das Banner auf der Website).",
+            "done": "Du handelst jetzt als dieser Benutzer"
+          },
+          "reset-two-factor": {
+            "label": "Zwei-Faktor zurücksetzen",
+            "confirm": "Zwei-Faktor-Authentifizierung für diesen Benutzer ausschalten? Bis zur erneuten Einrichtung genügt das Passwort zur Anmeldung.",
+            "done": "Zwei-Faktor-Authentifizierung zurückgesetzt"
+          },
+          "remove-passkeys": {
+            "label": "Passkeys entfernen",
+            "confirm": "Alle Passkeys dieses Benutzers entfernen?",
+            "done": "{count} Passkey entfernt | {count} Passkeys entfernt"
           }
         }
       },
@@ -575,7 +699,8 @@
         "actions": {
           "retry": {
             "label": "Auswahl erneut ausführen",
-            "confirm": "Die ausgewählten Aufgaben jetzt erneut einreihen?"
+            "confirm": "Die ausgewählten Aufgaben jetzt erneut einreihen?",
+            "done": "{count} Aufgabe wird erneut ausgeführt | {count} Aufgaben werden erneut ausgeführt"
           }
         }
       }
@@ -586,7 +711,7 @@
       "cancel": "Abbrechen",
       "loading": "Wird geladen…",
       "error": "Speichern fehlgeschlagen",
-      "forbidden": "Dazu fehlt Ihnen die Berechtigung."
+      "forbidden": "Dazu fehlt dir die Berechtigung."
     }
   }
 }

@@ -73,6 +73,14 @@ export const UPGRADE_STEPS: UpgradeStep[] = [
       'Knit\'s `knit_task` table has a new `trace_context` column: the upgrade generated its migration; apply it with `pnpm manage migrate` (or `NUXT_KNIT_AUTO_MIGRATE=always`) before the new version runs tasks.',
     ],
   },
+  {
+    version: '0.7.0',
+    codemods: [],
+    manual: [
+      'Sign-in options add the `auth_two_factor` and `auth_passkey` tables and the `auth_user.two_factor_enabled` column: the upgrade generated their migration; apply it with `pnpm manage migrate` (or `NUXT_KNIT_AUTO_MIGRATE=always`) before the new version serves sign-ins.',
+      'Two-factor authentication is `optional` by default (users can turn it on at /accounts/security). For production, consider NUXT_KNIT_AUTH_TWO_FACTOR=staff so staff must enrol before using the admin; `pnpm manage check --deploy` reports it.',
+    ],
+  },
 ]
 
 /** `1.2.3` → [1, 2, 3]; anything after the patch number (`-beta.1`) is ignored. */

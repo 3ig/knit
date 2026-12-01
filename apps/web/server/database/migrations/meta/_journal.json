@@ -36,6 +36,13 @@
       "when": 1796135080380,
       "tag": "0004_task_trace_context",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796139772141,
+      "tag": "0005_auth_sign_in_options",
+      "breakpoints": true
     }
   ]
 }

@@ -34,7 +34,8 @@ This file is for agents changing the framework (`packages/core`, `packages/cli`)
 | `packages/core/server/lib/migrations.ts` | `migrationStatus` / `applyMigrations` / `readMigrationSql` on both backends |
 | `packages/core/server/lib/setup.ts`, `server/utils/ready.ts`, `server/middleware/00.knit-ready.ts` | First-run state, and startup work (dev auto-migrate) every request waits for |
 | **Auth** | |
-| `packages/core/server/lib/auth.ts` | `createAuth()`: BetterAuth + drizzle adapter + `admin()` + `customSession` (`access`), reset/verification emails, rate limiting |
+| `packages/core/server/lib/auth.ts` | `createAuth()`: BetterAuth + drizzle adapter + `admin()` + `customSession` (`access`), reset/verification emails, rate limiting, social providers, `genericOAuth` (`oidc`), `twoFactor`, `passkey` (always registered, so session types never depend on settings) |
+| `packages/core/shared/sign-in.ts`, `server/lib/sign-in.ts`, `server/api/_knit/auth/options.get.ts` | Sign-in options: provider catalog, `GET /api/_knit/auth/options`, which `/api/auth/*` routes a turned-off feature refuses (in `server/api/auth/[...all].ts`, 404 `KNIT_E1909`), provider avatar hosts for the CSP. `requireAdminAccess` refuses unenrolled staff with `NUXT_KNIT_AUTH_TWO_FACTOR=staff` (403 `KNIT_E1908`) |
 | `packages/core/server/lib/permissions/`, `shared/auth.ts` | Groups & permissions (`syncPermissions`, `resolveAccess`, `userHasPerm(s)`, `set*`); pure rules (`#knit/auth-types`) |
 | `packages/core/server/utils/{auth,permissions}.ts` | `requireAuth` / `requireStaff` / `requireSuperuser` / `requirePermission`, `hasPerm(s)`, `effectiveAdminPermissions`, `getAdminModelAccess` |
 | `packages/core/server/plugins/auth.ts` | Boot: configures mail, syncs permissions for registered models |

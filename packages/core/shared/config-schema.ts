@@ -12,6 +12,7 @@
  * No Nitro or h3 imports: this file is loaded by the CLI and by nuxt.config.ts.
  */
 import { errorDocsUrl } from './error-codes'
+import { SOCIAL_PROVIDER_INFO, SOCIAL_PROVIDERS, type SocialProviderId, type TwoFactorMode } from './sign-in'
 
 /** How a value is read and checked. */
 export type SettingKind =
@@ -50,10 +51,10 @@ export interface SettingSpec {
 }
 
 /** The docs section a setting is listed under. */
-export type SettingGroup = 'Database' | 'Site' | 'Logging' | 'Telemetry' | 'Security' | 'Auth' | 'Email' | 'Tasks' | 'Cache' | 'Realtime' | 'Storage'
+export type SettingGroup = 'Database' | 'Site' | 'Logging' | 'Telemetry' | 'Security' | 'Auth' | 'Sign-in' | 'Email' | 'Tasks' | 'Cache' | 'Realtime' | 'Storage'
 
 /** The setting groups, in the order docs/configuration.md lists them. */
-export const SETTING_GROUPS: readonly SettingGroup[] = ['Database', 'Site', 'Auth', 'Email', 'Security', 'Logging', 'Telemetry', 'Tasks', 'Cache', 'Realtime', 'Storage']
+export const SETTING_GROUPS: readonly SettingGroup[] = ['Database', 'Site', 'Auth', 'Sign-in', 'Email', 'Security', 'Logging', 'Telemetry', 'Tasks', 'Cache', 'Realtime', 'Storage']
 
 const string = { type: 'string' } as const
 const boolean = { type: 'boolean' } as const
@@ -66,6 +67,15 @@ export function envName(path: string): string {
 
 type SpecInput = Omit<SettingSpec, 'env'> & { env?: string }
 const spec = (input: SpecInput): SettingSpec => ({ ...input, env: input.env ?? envName(input.path) })
+
+/** The client id and secret settings of one built-in social provider. */
+function providerSettings(id: SocialProviderId): SettingSpec[] {
+  const { label } = SOCIAL_PROVIDER_INFO[id]
+  return [
+    spec({ path: `knit.auth.providers.${id}.clientId`, group: 'Sign-in', kind: string, default: '', description: `${label} OAuth client id. With the secret, adds "Sign in with ${label}"; the callback URL to register is \`<site>/api/auth/callback/${id}\`.`, example: `${id}-client-id` }),
+    spec({ path: `knit.auth.providers.${id}.clientSecret`, group: 'Sign-in', kind: string, default: '', secret: true, description: `${label} OAuth client secret.`, example: `${id}-client-secret` }),
+  ]
+}
 
 /** Every setting, in documentation order within each group. */
 export const SETTINGS: readonly SettingSpec[] = [
@@ -93,6 +103,15 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'betterAuth.requireEmailVerification', group: 'Auth', kind: boolean, default: false, description: 'Block sign-in until the email address is verified.', example: 'true' }),
   spec({ path: 'betterAuth.rateLimit', group: 'Auth', kind: boolean, default: true, description: 'Rate-limit sign-in, sign-up and password-reset requests.', example: 'false' }),
   spec({ path: 'betterAuth.trustProxy', group: 'Auth', kind: boolean, default: false, description: 'Read the client IP for rate limiting from `X-Forwarded-For` (only behind a proxy you control).', example: 'true' }),
+
+  // --- Sign-in ---
+  ...SOCIAL_PROVIDERS.flatMap(id => providerSettings(id)),
+  spec({ path: 'knit.auth.oidc.discoveryUrl', group: 'Sign-in', kind: { type: 'url', protocols: ['http', 'https'] }, default: '', description: 'OpenID Connect discovery document of a generic sign-in provider (Keycloak, Authentik, Okta, Entra ID, …). Turns on the `oidc` provider together with the client id; its callback URL is `<site>/api/auth/callback/oidc`.', example: 'https://id.example.com/realms/acme/.well-known/openid-configuration' }),
+  spec({ path: 'knit.auth.oidc.clientId', group: 'Sign-in', kind: string, default: '', description: 'Client id registered at the OpenID Connect provider.', example: 'knit-web' }),
+  spec({ path: 'knit.auth.oidc.clientSecret', group: 'Sign-in', kind: string, default: '', secret: true, description: 'Client secret registered at the OpenID Connect provider (empty for a public client).', example: 'oidc-client-secret' }),
+  spec({ path: 'knit.auth.oidc.label', group: 'Sign-in', kind: string, default: 'Single sign-on', description: 'Label of the OpenID Connect sign-in button.', example: 'Acme SSO' }),
+  spec({ path: 'knit.auth.twoFactor', group: 'Sign-in', kind: { type: 'enum', choices: ['off', 'optional', 'staff'] }, default: 'optional', description: 'Two-factor authentication (authenticator app codes and backup codes): `off`, `optional` (users may turn it on), or `staff` (staff and superusers must enrol before they can use the admin).', example: 'staff' }),
+  spec({ path: 'knit.auth.passkeys', group: 'Sign-in', kind: boolean, default: true, description: 'Let users register passkeys (WebAuthn) and sign in with them. The relying party is the host of `NUXT_KNIT_SITE_URL` or `NUXT_BETTER_AUTH_URL` (the request\'s host in development).', example: 'false' }),
 
   // --- Email ---
   spec({ path: 'mail.mailer', group: 'Email', kind: { type: 'enum', choices: ['console', 'smtp', 'memory', ''] }, default: '', description: 'How mail is sent: `console` (printed), `smtp` or `memory` (kept for tests). Empty: `smtp` when `NUXT_MAIL_URL` is set, else `console`.', example: 'smtp' }),
@@ -192,6 +211,20 @@ export function runtimeConfigDefaults() {
         redact: knit('log.redact') as string,
       },
       siteUrl: knit('siteUrl') as string,
+      auth: {
+        providers: Object.fromEntries(SOCIAL_PROVIDERS.map(id => [id, {
+          clientId: knit(`auth.providers.${id}.clientId`) as string,
+          clientSecret: knit(`auth.providers.${id}.clientSecret`) as string,
+        }])) as Record<SocialProviderId, { clientId: string, clientSecret: string }>,
+        oidc: {
+          discoveryUrl: knit('auth.oidc.discoveryUrl') as string,
+          clientId: knit('auth.oidc.clientId') as string,
+          clientSecret: knit('auth.oidc.clientSecret') as string,
+          label: knit('auth.oidc.label') as string,
+        },
+        twoFactor: knit('auth.twoFactor') as string,
+        passkeys: knit('auth.passkeys') as boolean,
+      },
       telemetry: {
         enabled: knit('telemetry.enabled') as boolean,
         serviceName: knit('telemetry.serviceName') as string,
@@ -281,6 +314,13 @@ export interface KnitConfig {
     allowSetup: Toggle
     log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] }
     siteUrl: string
+    /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */
+    auth: {
+      providers: Record<SocialProviderId, { clientId: string, clientSecret: string }>
+      oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string }
+      twoFactor: TwoFactorMode
+      passkeys: boolean
+    }
     telemetry: { enabled: boolean, serviceName: string }
     security: {
       csrf: boolean
@@ -512,10 +552,35 @@ export function parseKnitConfig(source: unknown, options: ParseConfigOptions): P
   }
   if (config.databaseDirectUrl && !config.databaseUrl) need('env:DATABASE_URL', 'DATABASE_DIRECT_URL is set but DATABASE_URL is not: the direct URL is a second way into the same Postgres database.')
   if (config.knit.realtime.backend === 'postgres' && !config.databaseUrl) need('env:DATABASE_URL', 'NUXT_KNIT_REALTIME_BACKEND is postgres, which needs DATABASE_URL.')
+  for (const id of SOCIAL_PROVIDERS) {
+    const { clientId, clientSecret } = config.knit.auth.providers[id]
+    const prefix = `knit.auth.providers.${id}`
+    if (clientId && !clientSecret) need(`${prefix}.clientSecret`, `${envName(`${prefix}.clientId`)} is set but ${envName(`${prefix}.clientSecret`)} is not: ${SOCIAL_PROVIDER_INFO[id].label} sign-in needs both.`)
+    if (clientSecret && !clientId) need(`${prefix}.clientId`, `${envName(`${prefix}.clientSecret`)} is set but ${envName(`${prefix}.clientId`)} is not: ${SOCIAL_PROVIDER_INFO[id].label} sign-in needs both.`)
+  }
+  const oidc = config.knit.auth.oidc
+  if (oidc.discoveryUrl && !oidc.clientId) need('knit.auth.oidc.clientId', 'NUXT_KNIT_AUTH_OIDC_DISCOVERY_URL is set but NUXT_KNIT_AUTH_OIDC_CLIENT_ID is not: OpenID Connect sign-in needs both.')
+  if ((oidc.clientId || oidc.clientSecret) && !oidc.discoveryUrl) need('knit.auth.oidc.discoveryUrl', 'An OpenID Connect client id or secret is set but NUXT_KNIT_AUTH_OIDC_DISCOVERY_URL is not: OpenID Connect sign-in needs the provider\'s discovery URL.')
   if (options.production && !config.betterAuth.secret) need('betterAuth.secret', 'NUXT_BETTER_AUTH_SECRET is not set, and production needs it.', 'KNIT_E1003')
 
   problems.push(...unknownEnvProblems(env))
   return { config, problems }
+}
+
+/**
+ * The sign-in methods the settings turn on, e.g. `['password', 'github', 'oidc', 'two-factor (staff)', 'passkeys']`.
+ * Used by `manage describe`.
+ * @param config Validated settings from `parseKnitConfig()` (or `useKnitConfig()`).
+ */
+export function enabledSignInMethods(config: KnitConfig): string[] {
+  const auth = config.knit.auth
+  return [
+    'password',
+    ...SOCIAL_PROVIDERS.filter(id => auth.providers[id].clientId && auth.providers[id].clientSecret),
+    ...(auth.oidc.discoveryUrl && auth.oidc.clientId ? ['oidc'] : []),
+    ...(auth.twoFactor === 'off' ? [] : [`two-factor (${auth.twoFactor})`]),
+    ...(auth.passkeys ? ['passkeys'] : []),
+  ]
 }
 
 /** Edit distance, for "did you mean". */

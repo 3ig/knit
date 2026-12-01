@@ -8,7 +8,7 @@ import { discoverLayerModules, renderModulesBarrel } from '../../kernel/platform
 import { NO_ACCESS, type AuthAccess } from '../../shared/auth'
 import { isValidChannelName, parseClientMessage, parseServerMessage } from '../../shared/realtime'
 import type { AuthSession } from '../../server/lib/auth'
-import { atomic, onCommit, useModel, type ModelDatabase } from '../../server/lib/models'
+import { atomic, onCommit, setModelDatabase, useModel, type ModelDatabase } from '../../server/lib/models'
 import {
   authorizeChannel,
   broadcastModel,
@@ -157,32 +157,10 @@ describe('channel authorization', () => {
   })
 })
 
-describe('the blog comments channel (moderation filter)', () => {
-  const message = (event: string, data: Record<string, unknown>): RealtimeMessage =>
-    ({ channel: 'comments:post:1', event, id: '1', data: { id: 9, authorId: 'bob', approved: false, ...data } })
-  const deliver = async (msg: RealtimeMessage, who: Who) => {
-    const verdict = await authorizeChannel('comments:post:1', session(who), EVENT, [postComments])
-    if (!verdict.ok) throw new Error(`denied: ${verdict.status}`)
-    return filterForSubscriber(verdict.definition, msg, verdict.ctx)
-  }
-
+describe('the blog comments channel', () => {
   it('is public for numeric post ids only', async () => {
     expect((await authorizeChannel('comments:post:abc', null, EVENT, [postComments])).ok).toBe(false)
     expect((await authorizeChannel('comments:post:1', null, EVENT, [postComments])).ok).toBe(true)
-  })
-
-  it('shows pending comments to moderators and their authors only', async () => {
-    const pending = message('created', {})
-    expect(await deliver(pending, {})).toBeNull()
-    expect(await deliver(pending, { id: 'ann' })).toBeNull()
-    expect(await deliver(pending, { id: 'bob' })).toBe(pending)
-    expect(await deliver(pending, MODERATOR)).toBe(pending)
-  })
-
-  it('delivers approvals to everyone, and turns an unapproval into a delete for visitors', async () => {
-    const approved = message('updated', { approved: true })
-    expect(await deliver(approved, {})).toBe(approved)
-    expect(await deliver(message('updated', { approved: false }), {})).toMatchObject({ event: 'deleted', data: { id: 9 } })
   })
 })
 
@@ -333,6 +311,52 @@ describe('onCommit and broadcastModel', () => {
     off = (await getBroker()).subscribe(`comments:post:${postId}`, m => received.push(m))
   })
   afterEach(() => off())
+
+  it('delivers comment events per subscriber under the comment policy (moderation), with no channel filter', async () => {
+    setModelDatabase(t.db)
+    try {
+      await t.db.insert(coreSchema.user).values([
+        { id: 'bob', name: 'Bob', email: 'bob@example.com' },
+        { id: 'mod', name: 'Mod', email: 'mod@example.com' },
+      ])
+      const deliver = async (who: Who): Promise<RealtimeMessage | null> => {
+        const verdict = await authorizeChannel(`comments:post:${postId}`, session(who), EVENT, [postComments])
+        if (!verdict.ok) throw new Error(`denied: ${verdict.status}`)
+        return filterForSubscriber(verdict.definition, received.at(-1)!, verdict.ctx)
+      }
+      const visitor: Who = {}
+      const ann: Who = { id: 'ann' }
+      const bob: Who = { id: 'bob' }
+      const comments = useModel(blogSchema.comment, { db: db() })
+
+      // Pending: only its author and moderators hear about it.
+      const comment = await comments.create({ postId, authorId: 'ann', body: 'Pending for now' })
+      expect(await deliver(visitor)).toBeNull()
+      expect(await deliver(bob)).toBeNull()
+      expect((await deliver(ann))?.event).toBe('created')
+      expect((await deliver(MODERATOR))?.event).toBe('created')
+
+      // Approved: everyone.
+      await comments.update(comment.id, { approved: true })
+      expect((await deliver(visitor))?.event).toBe('updated')
+      expect((await deliver(bob))?.event).toBe('updated')
+
+      // Unapproved again: it leaves the others' view, as a delete carrying only the id; the author still sees it.
+      await comments.update(comment.id, { approved: false })
+      expect(await deliver(visitor)).toMatchObject({ event: 'deleted', data: { id: comment.id } })
+      expect((await deliver(visitor))?.data).toEqual({ id: comment.id })
+      expect(await deliver(bob)).toMatchObject({ event: 'deleted', data: { id: comment.id } })
+      expect((await deliver(ann))?.event).toBe('updated')
+      expect((await deliver(MODERATOR))?.event).toBe('updated')
+
+      // A pending comment edited by its author: a visitor who never saw it hears nothing.
+      await comments.update(comment.id, { body: 'Edited while pending' })
+      expect(await deliver(visitor)).toBeNull()
+    }
+    finally {
+      setModelDatabase(undefined)
+    }
+  })
 
   it('runs callbacks after the outermost commit, and never after a rollback', async () => {
     const order: string[] = []
