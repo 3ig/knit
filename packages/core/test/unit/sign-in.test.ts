@@ -27,7 +27,7 @@ describe('sign-in settings', () => {
     expect(config.knit.auth.twoFactor).toBe('optional')
     expect(config.knit.auth.passkeys).toBe(true)
     expect(enabledSignInMethods(config)).toEqual(['password', 'two-factor (optional)', 'passkeys'])
-    expect(signInOptionsFrom(config)).toEqual({ providers: [], oidc: null, twoFactor: 'optional', passkeys: true })
+    expect(signInOptionsFrom(config)).toEqual({ providers: [], oidc: null, twoFactor: 'optional', passkeys: true, organizations: false })
   })
 
   it('enable a provider only with both its client id and secret', () => {
@@ -60,6 +60,23 @@ describe('sign-in settings', () => {
     expect(errors(withAuth({ twoFactor: 'required' }))[0]).toMatchObject({ code: 'KNIT_E1001', env: 'NUXT_KNIT_AUTH_TWO_FACTOR' })
     expect(errors(withAuth({ passkeys: 'maybe' }))[0]?.env).toBe('NUXT_KNIT_AUTH_PASSKEYS')
   })
+
+  it('default organizations to off, with users allowed to create them, `owner` creators, 48-hour invitations and 100 members', () => {
+    const { config } = parse(runtimeConfigDefaults())
+    expect(config.knit.auth.organizations).toEqual({ enabled: false, allowUserToCreate: true, creatorRole: 'owner', invitationExpiresIn: 172_800, membershipLimit: 100 })
+  })
+
+  it('check the organization settings', () => {
+    const organizations = (values: Record<string, unknown>) => withAuth({ organizations: { ...runtimeConfigDefaults().knit.auth.organizations, ...values } })
+    const { config, problems } = parse(organizations({ enabled: 'true', allowUserToCreate: 'false', creatorRole: 'ADMIN', invitationExpiresIn: '3600', membershipLimit: '5' }))
+    expect(problems).toEqual([])
+    expect(config.knit.auth.organizations).toEqual({ enabled: true, allowUserToCreate: false, creatorRole: 'admin', invitationExpiresIn: 3600, membershipLimit: 5 })
+    expect(signInOptionsFrom(config).organizations).toBe(true)
+    expect(errors(organizations({ creatorRole: 'member' }))[0]).toMatchObject({ code: 'KNIT_E1001', env: 'NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE' })
+    expect(errors(organizations({ invitationExpiresIn: '10' }))[0]?.env).toBe('NUXT_KNIT_AUTH_ORGANIZATIONS_INVITATION_EXPIRES_IN')
+    expect(errors(organizations({ membershipLimit: '0' }))[0]?.env).toBe('NUXT_KNIT_AUTH_ORGANIZATIONS_MEMBERSHIP_LIMIT')
+    expect(errors(organizations({ enabled: 'perhaps' }))[0]?.env).toBe('NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED')
+  })
 })
 
 describe('sign-in routes and headers', () => {
@@ -71,6 +88,9 @@ describe('sign-in routes and headers', () => {
     expect(refusedAuthRoute('/two-factor/send-otp', { ...options, twoFactor: 'optional' })).toMatch(/one-time codes/)
     expect(refusedAuthRoute('/sign-in/social', options, 'google')).toMatch(/"google" is not enabled/)
     expect(refusedAuthRoute('/sign-in/social', options, 'oidc')).toMatch(/not enabled/)
+    expect(refusedAuthRoute('/organization/create', options)).toMatch(/Organizations are turned off/)
+    expect(refusedAuthRoute('/organization/accept-invitation', options)).toMatch(/NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED/)
+    expect(refusedAuthRoute('/organization/create', { ...options, organizations: true })).toBeNull()
   })
 
   it('let the rest through, including the code step of users who enrolled earlier', () => {

@@ -3,6 +3,8 @@ import { accessCanEnterAdmin, accessHasPerm, accessHasPerms, NO_ACCESS, type Aut
 import { ADMIN_ROLE, createAuth, hasRole, type AuthSession } from '../lib/auth'
 import { userHasPerm, userHasPerms, type PermissionSubject } from '../lib/permissions'
 import { needsTwoFactorEnrolment } from '../../shared/sign-in'
+import type { ActorOrganization } from '../lib/models'
+import { activeOrganizationIdOf, resolveActorOrganization } from '../lib/organizations'
 
 type ServerAuth = ReturnType<typeof createAuth<Knit.Schema>>
 
@@ -31,6 +33,7 @@ export function useServerAuth(): ServerAuth {
       providers: config.knit.auth.providers,
       oidc: config.knit.auth.oidc,
       twoFactor: config.knit.auth.twoFactor,
+      organizations: config.knit.auth.organizations,
       siteName: config.betterAuth.appName,
       requireEmailVerification: config.betterAuth.requireEmailVerification,
       rateLimit: config.betterAuth.rateLimit,
@@ -56,10 +59,36 @@ export function useServerAuth(): ServerAuth {
 export async function getAuthSession(event: H3Event): Promise<AuthSession | null> {
   if (event.context.authSession !== undefined) return event.context.authSession
   const result = await useServerAuth().api.getSession({ headers: event.headers })
+  // Resolved with the session, so the model layer's request context (plain `useModel` writes,
+  // signals, history) knows the organization without another await.
+  event.context.authOrganization = await sessionOrganization(result ?? null)
   event.context.authSession = result ?? null
   // Every later log line of this request carries the user (see plugins/0.logger.ts).
   if (result) event.context.logger?.withContext({ userId: result.user.id })
   return event.context.authSession
+}
+
+/**
+ * The organization a session acts in: its active organization and the user's role there, or
+ * `null` (organizations off, none active, banned user, or no longer a member).
+ */
+export async function sessionOrganization(session: AuthSession | null): Promise<ActorOrganization | null> {
+  if (!session || session.user.banned || !useKnitConfig().knit.auth.organizations.enabled) return null
+  return resolveActorOrganization(useDB(), session.user.id, activeOrganizationIdOf(session))
+}
+
+/**
+ * The request's active organization and the signed-in user's role in it, or `null`. Cached per
+ * request (resolved together with the session).
+ * @example
+ * ```ts
+ * const org = await requestOrganization(event)
+ * if (!org) throw createError({ statusCode: 400, statusMessage: 'Choose an organization first' })
+ * ```
+ */
+export async function requestOrganization(event: H3Event): Promise<ActorOrganization | null> {
+  await getAuthSession(event)
+  return event.context.authOrganization ?? null
 }
 
 /** The signed-in user's effective access; no access when signed out. */
@@ -170,5 +199,7 @@ export async function hasPerms(target: PermissionTarget | null | undefined, perm
 declare module 'h3' {
   interface H3EventContext {
     authSession?: AuthSession | null
+    /** The session's active organization with the user's role (see `requestOrganization`). */
+    authOrganization?: ActorOrganization | null
   }
 }

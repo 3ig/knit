@@ -419,6 +419,11 @@ export interface PolicyTemplate {
   model: string
   /** A column holding the owning user's id (a foreign key to the users table), when the model has one. */
   ownerField?: string
+  /**
+   * `--organization`: rows belong to an organization through this column (e.g. `organizationId`):
+   * they are scoped to the active organization and new rows land in it.
+   */
+  organizationField?: string
 }
 
 const MODELS_IMPORT = /^import\s*\{([^}]*)\}\s*from\s*['"]@knit-framework\/core\/models['"][ \t]*;?[ \t]*$/m
@@ -457,28 +462,47 @@ export function schemaHasPolicy(source: string, exportName: string): boolean {
 export function addPolicyToSchema(source: string, t: PolicyTemplate): string {
   if (schemaHasPolicy(source, t.exportName)) throw knitError('KNIT_E2004', `\`${t.exportName}\` already has a policy in its defineModelMeta(...): edit it there.`)
   const any = `${t.label}.change_any_${t.model}`
-  const body = t.ownerField
+  const org = t.organizationField
+  const body = org
     ? [
-        `    // A new row's owner is the signed-in user who creates it.`,
-        `    assignOwner: ${quote(t.ownerField)},`,
-        `    // Owners change and delete their own rows. To let some users change any row, register a custom`,
-        `    // permission in admin.ts (customPermissions: ['change_any_${t.model}']) and use`,
-        `    // [isRowOwner(${quote(t.ownerField)}), ${quote(any)}] for both rules.`,
-        `    change: isRowOwner(${quote(t.ownerField)}),`,
-        `    delete: isRowOwner(${quote(t.ownerField)}),`,
-        `    // Rows a user must not see at all (a scope applies to visitors of public resources too):`,
-        `    // scope: ctx => ({ ${t.ownerField}: ctx.user?.id ?? '' }),`,
+        `    // Only the rows of the active organization (none without one); a new row lands in it, and`,
+        `    // a row can't be created in or moved to another organization. Guide: docs/organizations.md`,
+        `    scope: inActiveOrganization(${quote(org)}),`,
+        `    assignOrganization: ${quote(org)},`,
+        ...(t.ownerField
+          ? [
+              `    assignOwner: ${quote(t.ownerField)},`,
+              `    // Owners change and delete their own rows; the organization's owners and admins any of its rows.`,
+              `    change: [isRowOwner(${quote(t.ownerField)}), hasOrganizationRole('owner', 'admin')],`,
+              `    delete: [isRowOwner(${quote(t.ownerField)}), hasOrganizationRole('owner', 'admin')],`,
+            ]
+          : [
+              `    // Every member changes rows; the organization's owners and admins delete them.`,
+              `    delete: hasOrganizationRole('owner', 'admin'),`,
+            ]),
       ]
-    : [
-        `    // Rows a user may see at all, e.g. their team's (a scope applies to visitors of public resources too):`,
-        `    // scope: ctx => ({ teamId: ctx.user?.teamId as number }),`,
-        `    // Who may change or delete a row, checked against the stored row, e.g. its owner`,
-        `    // (with \`isRowOwner\` from '@knit-framework/core/models'):`,
-        `    // assignOwner: 'ownerId',`,
-        `    // change: isRowOwner('ownerId'),`,
-        `    // delete: isRowOwner('ownerId'),`,
-        `    // A permission, 'authenticated' or a list (any one allows) work too: change: ['${any}'].`,
-      ]
+    : t.ownerField
+      ? [
+          `    // A new row's owner is the signed-in user who creates it.`,
+          `    assignOwner: ${quote(t.ownerField)},`,
+          `    // Owners change and delete their own rows. To let some users change any row, register a custom`,
+          `    // permission in admin.ts (customPermissions: ['change_any_${t.model}']) and use`,
+          `    // [isRowOwner(${quote(t.ownerField)}), ${quote(any)}] for both rules.`,
+          `    change: isRowOwner(${quote(t.ownerField)}),`,
+          `    delete: isRowOwner(${quote(t.ownerField)}),`,
+          `    // Rows a user must not see at all (a scope applies to visitors of public resources too):`,
+          `    // scope: ctx => ({ ${t.ownerField}: ctx.user?.id ?? '' }),`,
+        ]
+      : [
+          `    // Rows a user may see at all, e.g. their team's (a scope applies to visitors of public resources too):`,
+          `    // scope: ctx => ({ teamId: ctx.user?.teamId as number }),`,
+          `    // Who may change or delete a row, checked against the stored row, e.g. its owner`,
+          `    // (with \`isRowOwner\` from '@knit-framework/core/models'):`,
+          `    // assignOwner: 'ownerId',`,
+          `    // change: isRowOwner('ownerId'),`,
+          `    // delete: isRowOwner('ownerId'),`,
+          `    // A permission, 'authenticated' or a list (any one allows) work too: change: ['${any}'].`,
+        ]
   const block = [
     '',
     `// Row-level policy for \`${t.exportName}\`: which rows each user may see, change and delete. The admin, resources,`,
@@ -491,6 +515,6 @@ export function addPolicyToSchema(source: string, t: PolicyTemplate): string {
     '})',
     '',
   ].join('\n')
-  const names = ['defineModelMeta', 'getModelMeta', ...(t.ownerField ? ['isRowOwner'] : [])]
+  const names = ['defineModelMeta', 'getModelMeta', ...(t.ownerField ? ['isRowOwner'] : []), ...(org ? ['hasOrganizationRole', 'inActiveOrganization'] : [])]
   return `${withModelsImport(source, names).replace(/\s*$/, '\n')}${block}`
 }

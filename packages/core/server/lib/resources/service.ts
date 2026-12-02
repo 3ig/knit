@@ -61,7 +61,7 @@ export async function resolveScope(ctx: ResourceContext): Promise<SQL | undefine
 
 /** The request's user as a model actor, for the model's row-level policy. */
 function resourceActor(ctx: ResourceContext): ModelActor {
-  return { user: ctx.user as ModelActor['user'], access: ctx.access }
+  return { user: ctx.user as ModelActor['user'], access: ctx.access, organization: ctx.organization ?? null }
 }
 
 /** The model service acting as the request's user: the model's policy checks every write. */

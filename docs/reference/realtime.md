@@ -12,12 +12,12 @@ Decides whether `session` may subscribe to `name`. Unknown and invalid names are
 denied signed-out visitor gets 401 (sign in might help), a signed-in user 403.
 
 ```ts
-async function authorizeChannel(name: string, session: AuthSession | null, event: ChannelEvent, channels?: readonly ChannelDefinition[]): Promise<ChannelVerdict>;
+async function authorizeChannel(name: string, session: AuthSession | null, event: ChannelEvent, channels?: readonly ChannelDefinition[], organization: ActorOrganization | null = null): Promise<ChannelVerdict>;
 ```
 
 `import { authorizeChannel } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L279)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L284)
 
 ### broadcastModel
 
@@ -79,6 +79,7 @@ interface ChannelContext<Params = Record<string, string>> {
     user: AuthSession['user'] | null;
     access: AuthAccess;
     can: (perm: KnitPermissionInput) => boolean;
+    organization: ActorOrganization | null;
     event: ChannelEvent;
 }
 ```
@@ -93,9 +94,10 @@ interface ChannelContext<Params = Record<string, string>> {
 | `user` | `AuthSession['user'] | null` |  | The signed-in user, or `null`. |
 | `access` | `AuthAccess` |  | The user's staff/superuser flags and permissions (empty when signed out). |
 | `can` | `(perm: KnitPermissionInput) => boolean` |  | True if the user holds the permission; superusers hold every permission. |
+| `organization` | `ActorOrganization | null` |  | The session's active organization and the user's role in it, or `null` (see docs/organizations.md). |
 | `event` | `ChannelEvent` |  | The request behind the subscription. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L74)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L75)
 
 ### ChannelDefinition
 
@@ -119,7 +121,7 @@ interface ChannelDefinition<Name extends string = string> {
 | `pattern` | `ChannelPattern` |  | The compiled pattern. |
 | `options` | `ChannelOptions` |  | The options passed to `defineChannel()`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L122)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L125)
 
 ### ChannelEvent
 
@@ -140,7 +142,7 @@ interface ChannelEvent {
 | `path` | `string` |  | Request path, including the query string. |
 | `headers` | `Headers` |  | Request headers. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L66)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L67)
 
 ### ChannelFilterResult
 
@@ -156,7 +158,7 @@ type ChannelFilterResult = boolean | null | undefined | {
 
 `import { ChannelFilterResult } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L106)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L109)
 
 ### ChannelOptions
 
@@ -178,7 +180,7 @@ interface ChannelOptions<Params = Record<string, string>> {
 | `filter?` | `(message: RealtimeMessage, ctx: ChannelContext<Params>) => MaybePromise<ChannelFilterResult>` |  | Runs for every message and subscriber; use it to hide data some subscribers may not see. |
 | `description?` | `string` |  | Shown in logs and docs. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L109)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L112)
 
 ### ChannelPattern
 
@@ -232,7 +234,7 @@ type ChannelRule<Params = Record<string, string>> = ResourceLevel | KnitPermissi
 
 `import { ChannelRule } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L96)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L99)
 
 ### ChannelVerdict
 
@@ -252,7 +254,7 @@ type ChannelVerdict = {
 
 `import { ChannelVerdict } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L271)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L276)
 
 ### checkChannelRule
 
@@ -264,7 +266,7 @@ async function checkChannelRule(rule: ChannelRule, ctx: ChannelContext): Promise
 
 `import { checkChannelRule } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L247)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L252)
 
 ### clearChannels
 
@@ -276,7 +278,7 @@ function clearChannels(): void;
 
 `import { clearChannels } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L199)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L202)
 
 ### closeRealtime
 
@@ -288,7 +290,7 @@ async function closeRealtime(): Promise<void>;
 
 `import { closeRealtime } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L379)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L388)
 
 ### configureRealtime
 
@@ -308,19 +310,19 @@ async function configureRealtime(settings: Partial<RealtimeSettings> = {}): Prom
 await configureRealtime({ backend: 'memory', history: 0 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L352)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L361)
 
 ### createChannelContext
 
 Builds the context for a subscription. Banned users are treated as signed out.
 
 ```ts
-function createChannelContext(channel: string, params: Record<string, string>, session: AuthSession | null, event: ChannelEvent): ChannelContext;
+function createChannelContext(channel: string, params: Record<string, string>, session: AuthSession | null, event: ChannelEvent, organization: ActorOrganization | null = null): ChannelContext;
 ```
 
 `import { createChannelContext } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L227)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L230)
 
 ### DEFAULT_MAX_QUEUE
 
@@ -332,7 +334,7 @@ const DEFAULT_MAX_QUEUE: 1000
 
 `import { DEFAULT_MAX_QUEUE } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L26)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L27)
 
 ### DEFAULT_REALTIME_SETTINGS
 
@@ -356,7 +358,7 @@ const DEFAULT_REVALIDATE_MS: 60000
 
 `import { DEFAULT_REVALIDATE_MS } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L28)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L29)
 
 ### defineChannel
 
@@ -380,7 +382,7 @@ export const inbox = defineChannel('inbox:{userId}', {
 export const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L146)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L149)
 
 ### filterForSubscriber
 
@@ -392,7 +394,7 @@ async function filterForSubscriber(definition: ChannelDefinition, message: Realt
 
 `import { filterForSubscriber } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L302)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L308)
 
 ### getBroker
 
@@ -404,7 +406,7 @@ async function getBroker(): Promise<RealtimeBroker>;
 
 `import { getBroker } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L371)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L380)
 
 ### getChannels
 
@@ -416,7 +418,7 @@ function getChannels(): ChannelDefinition[];
 
 `import { getChannels } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L194)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L197)
 
 ### isTrustedOrigin
 
@@ -540,7 +542,7 @@ await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 await publish(`comments:post:${post.id}`, 'created', { id: comment.id })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L401)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L410)
 
 ### REALTIME_BASE
 
@@ -631,6 +633,7 @@ class RealtimeBroker {
             n += set.size;
         return n;
     }
+    subscriberCounts(): Map<string, number>;
     since(lastId: string, channels: ReadonlySet<string>): RealtimeMessage[] | null;
     onResync(listener: () => void): () => void;
     async close(): Promise<void>;
@@ -704,7 +707,7 @@ type RealtimeMessage<T = unknown> = RealtimeEnvelope<T> & {
 
 `import { RealtimeMessage } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L40)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L41)
 
 ### RealtimeModelMarker
 
@@ -730,7 +733,7 @@ interface RealtimeModelMarker {
 | `id` | `string | number` |  | The row's primary key value. |
 | `policy` | `boolean` |  | Whether the model had a row-level policy when the message was published. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L25)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L26)
 
 ### RealtimeSettings
 
@@ -785,7 +788,7 @@ function resolveChannel(name: string, channels: readonly ChannelDefinition[] = g
 
 `import { resolveChannel } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L215)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L218)
 
 ### ResolvedChannel
 
@@ -805,7 +808,7 @@ interface ResolvedChannel {
 | `definition` | `ChannelDefinition` |  | The matching declaration. |
 | `params` | `Record<string, string>` |  | Values of the pattern's `{name}` segments. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L204)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L207)
 
 ### RevokedChannel
 
@@ -819,7 +822,7 @@ type RevokedChannel = Extract<ChannelVerdict, {
 
 `import { RevokedChannel } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L31)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L32)
 
 ## `@knit-framework/core/realtime/types`
 

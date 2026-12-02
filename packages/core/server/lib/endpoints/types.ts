@@ -4,7 +4,7 @@ import type { AuthAccess } from '../../../shared/auth'
 import type { KnitPermissionInput, KnitPermissionRule } from '../../../shared/knit-types'
 import type { ResourceLevel } from '../../../shared/resources'
 import type { AuthSession } from '../auth'
-import type { ModelActor, ModelDatabase } from '../models'
+import type { ActorOrganization, ModelActor, ModelDatabase } from '../models'
 import type { ResourceEvent, ResourceUser } from '../resources/types'
 
 type MaybePromise<T> = T | Promise<T>
@@ -24,6 +24,8 @@ export interface EndpointAuthContext {
   access: AuthAccess
   /** True if the user holds the permission; superusers hold every permission. */
   can: (perm: KnitPermissionInput) => boolean
+  /** The session's active organization and the user's role there, or `null` (see docs/organizations.md). */
+  organization: ActorOrganization | null
   /** The user as the model service sees it: `useModel(table).as(ctx.actor)` applies row-level policies. */
   actor: ModelActor
   /** The request's database (`useDB()`). */

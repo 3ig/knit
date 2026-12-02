@@ -260,6 +260,15 @@ export class RealtimeBroker {
   }
 
   /**
+   * Local subscriptions per channel name (the Knit DevTools tab). Read from the listener sets, so
+   * subscribing costs nothing extra.
+   * @internal
+   */
+  subscriberCounts(): Map<string, number> {
+    return new Map([...this.listeners].map(([channel, set]) => [channel, set.size]))
+  }
+
+  /**
    * Messages after `lastId` on the given channels, from this process's recent history
    * (`Last-Event-ID` replay). `null` when `lastId` is no longer (or never was) in the history.
    */

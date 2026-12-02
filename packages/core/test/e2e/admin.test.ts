@@ -41,6 +41,16 @@ describe('first run → admin API', () => {
     expect(res.data).toEqual({ ok: true })
   })
 
+  it('mounts no dev-only route in production (DevTools page, overview, dev bridge)', async () => {
+    // A client of its own: the 404 page would set the locale cookie the language test relies on.
+    const visitor = createTestClient(url('/'))
+    for (const path of ['/__knit/devtools', '/api/_knit/dev/overview', '/api/_knit/dev/run-task', '/api/_knit/dev/migrate', '/api/_knit/dev/migrations', '/api/_knit/dev/errors']) {
+      const res = await visitor.get(path)
+      expect(res.status, path).toBe(404)
+      expect(res.headers.get('set-cookie') ?? '', path).not.toContain('knit_devtools')
+    }
+  })
+
   it('locks the admin API before sign-in', async () => {
     expect((await admin.get('/api/_admin')).status).toBe(401)
   })

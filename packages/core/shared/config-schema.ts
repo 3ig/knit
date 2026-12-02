@@ -113,6 +113,11 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.auth.oidc.label', group: 'Sign-in', kind: string, default: 'Single sign-on', description: 'Label of the OpenID Connect sign-in button.', example: 'Acme SSO' }),
   spec({ path: 'knit.auth.twoFactor', group: 'Sign-in', kind: { type: 'enum', choices: ['off', 'optional', 'staff'] }, default: 'optional', description: 'Two-factor authentication (authenticator app codes and backup codes): `off`, `optional` (users may turn it on), or `staff` (staff and superusers must enrol before they can use the admin).', example: 'staff' }),
   spec({ path: 'knit.auth.passkeys', group: 'Sign-in', kind: boolean, default: true, description: 'Let users register passkeys (WebAuthn) and sign in with them. The relying party is the host of `NUXT_KNIT_SITE_URL` or `NUXT_BETTER_AUTH_URL` (the request\'s host in development).', example: 'false' }),
+  spec({ path: 'knit.auth.organizations.enabled', group: 'Sign-in', kind: boolean, default: false, description: 'Organizations: users create organizations, invite members by email and switch the active one; policies can scope rows to it (docs/organizations.md). Off: the `/api/auth/organization/*` routes answer 404 and the pages are hidden.', example: 'true' }),
+  spec({ path: 'knit.auth.organizations.allowUserToCreate', group: 'Sign-in', kind: boolean, default: true, description: 'Let every signed-in user create organizations. Off: only superusers can (from the admin or the server).', example: 'false' }),
+  spec({ path: 'knit.auth.organizations.creatorRole', group: 'Sign-in', kind: { type: 'enum', choices: ['owner', 'admin'] }, default: 'owner', description: 'The role the creator of an organization gets: `owner` or `admin`.', example: 'admin' }),
+  spec({ path: 'knit.auth.organizations.invitationExpiresIn', group: 'Sign-in', kind: { type: 'integer', min: 60 }, default: 172800, description: 'How long an invitation link works, in seconds.', example: '604800' }),
+  spec({ path: 'knit.auth.organizations.membershipLimit', group: 'Sign-in', kind: { type: 'integer', min: 1 }, default: 100, description: 'The most members one organization may have.', example: '500' }),
 
   // --- Email ---
   spec({ path: 'mail.mailer', group: 'Email', kind: { type: 'enum', choices: ['console', 'smtp', 'memory', ''] }, default: '', description: 'How mail is sent: `console` (printed), `smtp` or `memory` (kept for tests). Empty: `smtp` when `NUXT_MAIL_URL` is set, else `console`.', example: 'smtp' }),
@@ -231,6 +236,13 @@ export function runtimeConfigDefaults() {
         },
         twoFactor: knit('auth.twoFactor') as string,
         passkeys: knit('auth.passkeys') as boolean,
+        organizations: {
+          enabled: knit('auth.organizations.enabled') as boolean,
+          allowUserToCreate: knit('auth.organizations.allowUserToCreate') as boolean,
+          creatorRole: knit('auth.organizations.creatorRole') as string,
+          invitationExpiresIn: knit('auth.organizations.invitationExpiresIn') as number,
+          membershipLimit: knit('auth.organizations.membershipLimit') as number,
+        },
       },
       telemetry: {
         enabled: knit('telemetry.enabled') as boolean,
@@ -326,12 +338,14 @@ export interface KnitConfig {
     history: { keepDays: number }
     log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] }
     siteUrl: string
-    /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */
+    /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor, passkeys and organizations. */
     auth: {
       providers: Record<SocialProviderId, { clientId: string, clientSecret: string }>
       oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string }
       twoFactor: TwoFactorMode
       passkeys: boolean
+      /** Organizations (`knit.auth.organizations.*`). */
+      organizations: { enabled: boolean, allowUserToCreate: boolean, creatorRole: 'owner' | 'admin', invitationExpiresIn: number, membershipLimit: number }
     }
     telemetry: { enabled: boolean, serviceName: string }
     security: {
@@ -657,6 +671,7 @@ function formatDefault(s: SettingSpec): string {
   if (s.path === 'knit.storage.maxSize') return '`10485760` (10 MiB)'
   if (s.path === 'knit.security.maxBodySize') return '`1048576` (1 MiB)'
   if (s.path === 'knit.storage.allowedTypes') return 'images, PDF, text, CSV, zip'
+  if (s.path === 'knit.auth.organizations.invitationExpiresIn') return '`172800` (48 hours)'
   return `\`${String(s.default)}\``
 }
 

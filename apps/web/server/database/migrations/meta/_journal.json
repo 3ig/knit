@@ -57,6 +57,13 @@
       "when": 1796220952914,
       "tag": "0007_knit_0_8_data",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796223452635,
+      "tag": "0008_auth_organizations",
+      "breakpoints": true
     }
   ]
 }

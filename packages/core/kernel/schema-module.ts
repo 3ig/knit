@@ -205,8 +205,11 @@ export default defineNuxtModule<KnitSchemaModuleOptions>({
       if (!listener.url) return
       logger.box(`Knit admin → ${new URL('/admin', listener.url).href}`)
       if (!devToken) return
-      const dataDir = resolve(nuxt.options.rootDir, process.env['NUXT_KNIT_DATA_DIR'] || DEFAULT_DATA_DIR)
-      if (dataDir.includes('://')) return
+      // `memory://` and other URLs have no folder to write next to (checked before `resolve`, which
+      // would turn `memory://` into a relative path).
+      const configured = process.env['NUXT_KNIT_DATA_DIR'] || DEFAULT_DATA_DIR
+      if (configured.includes('://')) return
+      const dataDir = resolve(nuxt.options.rootDir, configured)
       bridgeFile = devBridgeFile(dataDir)
       const info: DevBridgeInfo = { url: listener.url, token: devToken, pid: process.pid }
       mkdirSync(dirname(bridgeFile), { recursive: true })

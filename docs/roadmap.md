@@ -27,8 +27,6 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **A Nuxt DevTools tab.** Models, routes, tasks, the mail outbox and realtime channels, live. | The information `describe` prints, where developers are already looking. | M |
-| **Organizations.** Members, roles and invitations for teams sharing an account, with admin screens, built on row-level permissions. | Most business apps sell to teams, not individuals. | M |
 | **Multi-tenancy.** One deployment, many isolated customers, by row or by schema. | Common for SaaS; hard to retrofit. | L |
 
 ## Ecosystem and stability

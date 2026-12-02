@@ -62,6 +62,8 @@ pnpm manage …     # management commands (the `knit` command; `pnpm manage --ve
 | `pnpm manage openapi [-o <file>]` | The OpenAPI 3.1 document of the project's resources, without a running server |
 | `pnpm -s manage mcp [--allow-writes]` | MCP server (stdio) for coding agents. See [Working with AI agents](ai-agents.md) |
 
+With `pnpm dev` running, the Knit tab in Nuxt DevTools shows much of this in the browser (models with row counts, routes, tasks with a **Run now** button, sent mail, live channel subscriptions, errors, pending migrations with an **Apply** button). See [Knit in Nuxt DevTools](devtools.md).
+
 ## Tasks, cache, tests
 
 | Command | Description |

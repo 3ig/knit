@@ -413,7 +413,7 @@ const account: PgTable // auth_account: id, accountId, providerId, userId, acces
 
 `import { account } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L62)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L64)
 
 ### adminLogEntry
 
@@ -426,7 +426,7 @@ const adminLogEntry: PgTable // admin_log_entry: id, actionTime, userId, model, 
 
 `import { adminLogEntry } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L247)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L314)
 
 ### AdminLogEntryRow
 
@@ -438,7 +438,7 @@ type AdminLogEntryRow = typeof adminLogEntry.$inferSelect;
 
 `import { AdminLogEntryRow } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L318)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L385)
 
 ### authGroup
 
@@ -450,7 +450,7 @@ const authGroup: PgTable // auth_group: id, name, createdAt, updatedAt
 
 `import { authGroup } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L151)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L218)
 
 ### AuthGroup
 
@@ -462,7 +462,7 @@ type AuthGroup = typeof authGroup.$inferSelect;
 
 `import { AuthGroup } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L314)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L381)
 
 ### authGroupPermissions
 
@@ -474,7 +474,7 @@ const authGroupPermissions: PgTable // auth_group_permissions: id, groupId, perm
 
 `import { authGroupPermissions } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L204)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L271)
 
 ### authPermission
 
@@ -487,7 +487,7 @@ const authPermission: PgTable // auth_permission: id, app, model, codename, name
 
 `import { authPermission } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L162)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L229)
 
 ### AuthPermission
 
@@ -499,7 +499,7 @@ type AuthPermission = typeof authPermission.$inferSelect;
 
 `import { AuthPermission } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L316)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L383)
 
 ### authUserGroups
 
@@ -511,7 +511,7 @@ const authUserGroups: PgTable // auth_user_groups: id, userId, groupId
 
 `import { authUserGroups } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L183)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L250)
 
 ### authUserPermissions
 
@@ -523,7 +523,19 @@ const authUserPermissions: PgTable // auth_user_permissions: id, userId, permiss
 
 `import { authUserPermissions } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L225)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L292)
+
+### invitation
+
+`auth_invitation`: an emailed invitation to join an organization (`pending`, `accepted`, `rejected` or `canceled`).
+
+```ts
+const invitation: PgTable // auth_invitation: id, organizationId, email, role, status, expiresAt, inviterId, createdAt
+```
+
+`import { invitation } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L191)
 
 ### knitHistory
 
@@ -536,7 +548,7 @@ const knitHistory: PgTable // knit_history: id, time, table, objectId, action, u
 
 `import { knitHistory } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L271)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L338)
 
 ### KnitHistoryRow
 
@@ -548,7 +560,7 @@ type KnitHistoryRow = typeof knitHistory.$inferSelect;
 
 `import { KnitHistoryRow } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L320)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L387)
 
 ### knitTask
 
@@ -575,6 +587,30 @@ const knitTaskSchedule: PgTable // knit_task_schedule: name, runAt, claimedBy, c
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L53)
 
+### member
+
+`auth_member`: a user's membership in an organization, with their role there (`owner`, `admin` or `member`; comma-separated for several).
+
+```ts
+const member: PgTable // auth_member: id, organizationId, userId, role, createdAt
+```
+
+`import { member } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L168)
+
+### organization
+
+`auth_organization`: an organization (a team, a company, a customer account) users belong to.
+
+```ts
+const organization: PgTable // auth_organization: id, name, slug, logo, metadata, createdAt
+```
+
+`import { organization } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L153)
+
 ### passkey
 
 `auth_passkey`: a user's registered passkeys (WebAuthn credentials).
@@ -585,7 +621,7 @@ const passkey: PgTable // auth_passkey: id, name, publicKey, userId, credentialI
 
 `import { passkey } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L123)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L125)
 
 ### searchIndex
 
@@ -679,7 +715,7 @@ type SearchWeight = 'A' | 'B' | 'C' | 'D';
 `auth_session`: Better Auth sign-in sessions, one row per signed-in browser or device.
 
 ```ts
-const session: PgTable // auth_session: id, expiresAt, token, ipAddress, userAgent, userId, impersonatedBy, createdAt, updatedAt
+const session: PgTable // auth_session: id, expiresAt, token, ipAddress, userAgent, userId, impersonatedBy, activeOrganizationId, createdAt, updatedAt
 ```
 
 `import { session } from '@knit-framework/core/schema'`
@@ -696,7 +732,7 @@ type Session = typeof session.$inferSelect;
 
 `import { Session } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L312)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L379)
 
 ### softDeleteColumn
 
@@ -738,7 +774,7 @@ const twoFactor: PgTable // auth_two_factor: id, secret, backupCodes, userId, ve
 
 `import { twoFactor } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L103)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L105)
 
 ### user
 
@@ -762,7 +798,7 @@ type User = typeof user.$inferSelect;
 
 `import { User } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L310)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L377)
 
 ### verification
 
@@ -774,7 +810,7 @@ const verification: PgTable // auth_verification: id, identifier, value, expires
 
 `import { verification } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L87)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L89)
 
 ## See also
 

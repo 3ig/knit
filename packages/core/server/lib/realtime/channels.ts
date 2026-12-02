@@ -12,6 +12,7 @@ import type { KnitChannelParams, KnitPermissionInput, KnitPermissionRule } from 
 import type { RealtimeEnvelope } from '../../../shared/realtime'
 import type { ResourceLevel } from '../../../shared/resources'
 import type { AuthSession } from '../auth'
+import type { ActorOrganization } from '../models'
 import { compileChannelPattern, type ChannelPattern } from './patterns'
 import { broadcastAllowed } from './model'
 
@@ -84,6 +85,8 @@ export interface ChannelContext<Params = Record<string, string>> {
   access: AuthAccess
   /** True if the user holds the permission; superusers hold every permission. */
   can: (perm: KnitPermissionInput) => boolean
+  /** The session's active organization and the user's role in it, or `null` (see docs/organizations.md). */
+  organization: ActorOrganization | null
   /** The request behind the subscription. */
   event: ChannelEvent
 }
@@ -229,6 +232,7 @@ export function createChannelContext(
   params: Record<string, string>,
   session: AuthSession | null,
   event: ChannelEvent,
+  organization: ActorOrganization | null = null,
 ): ChannelContext {
   const active = session && !session.user.banned ? session : null
   const access = active?.access ?? NO_ACCESS
@@ -239,6 +243,7 @@ export function createChannelContext(
     user: active?.user ?? null,
     access,
     can: perm => Boolean(active) && accessHasPerm(access, perm),
+    organization: active ? organization : null,
     event,
   }
 }
@@ -281,10 +286,11 @@ export async function authorizeChannel(
   session: AuthSession | null,
   event: ChannelEvent,
   channels?: readonly ChannelDefinition[],
+  organization: ActorOrganization | null = null,
 ): Promise<ChannelVerdict> {
   const resolved = resolveChannel(name, channels)
   if (!resolved) return { ok: false, status: 403, message: `Unknown channel "${name.slice(0, 200)}"` }
-  const ctx = createChannelContext(name, resolved.params, session, event)
+  const ctx = createChannelContext(name, resolved.params, session, event, organization)
   let allowed = false
   try {
     allowed = await checkChannelRule(resolved.definition.options.authorize ?? 'authenticated', ctx)

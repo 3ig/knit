@@ -21,6 +21,7 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 - [Admin](docs/admin.md): `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API
 - [Auth & permissions](docs/auth.md): Users, staff, superusers, groups, permissions, `/accounts/*` pages
 - [Row-level permissions](docs/permissions.md): `defineModelMeta(table, { policy })`, `useModel(table).as(actor)`, what the admin, resources and realtime apply
+- [Organizations](docs/organizations.md): `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED`, invitations, roles, `inActiveOrganization` / `hasOrganizationRole` / `assignOrganization`, `useOrganization()`, `switchOrganization()` in tests
 - [Internationalization](docs/i18n.md): Translations, locales per layer, translating models, the language switcher
 - [Email](docs/email.md): `sendMail()`, mailers, templates, auth emails
 - [Background tasks](docs/tasks.md): `defineTask`, `enqueue`, the worker, cron schedules
@@ -32,6 +33,7 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 - [Logging](docs/logging.md): LogLayer: pretty dev output, JSON in production, request logs, redaction
 - [Security](docs/security.md): CSRF, security headers, CSP
 - [Testing](docs/testing.md): Test databases, factories, the HTTP client, `pnpm test`
+- [Knit in Nuxt DevTools](docs/devtools.md): the dev-only Knit tab (models, routes, tasks, mail, realtime, errors, migrations), its actions and who may read it
 - [`manage` CLI](docs/cli.md): Every command, `startapp` and `generate`, JSON output for scripts and agents, seeds, custom commands
 - [Configuration](docs/configuration.md): Every environment variable and setting
 - [Deployment](docs/deployment/index.md): production checklist, what Knit needs from a host, and one page per host (Docker, VPS with systemd and Caddy, Fly.io, Railway, Render; Vercel and Netlify with limits; Cloudflare not supported)

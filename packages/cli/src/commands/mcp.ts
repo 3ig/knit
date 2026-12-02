@@ -730,11 +730,12 @@ export function createKnitMcpServer(root: string, options: McpOptions): McpServe
         app: argument('The app (layer folder name), e.g. blog'),
         name: pathArgument('Name of the new resource, task, channel, command, test or page; for a policy, the model'),
         table: argument('For a resource: the export name of its table in the app\'s schema.ts').optional(),
+        organization: z.boolean().optional().describe('For a policy: scope the rows to the active organization (the model needs an organizationId column)'),
         dryRun,
       },
       outputSchema: open,
       annotations: writes,
-    }, ({ kind, app, name, table, dryRun: preview }) => afterWrite(() => manageJson(['generate', kind, app, name, ...(table ? ['--table', table] : []), ...(preview ? ['--dry-run'] : []), '--json'], root)))
+    }, ({ kind, app, name, table, organization, dryRun: preview }) => afterWrite(() => manageJson(['generate', kind, app, name, ...(table ? ['--table', table] : []), ...(organization ? ['--organization'] : []), ...(preview ? ['--dry-run'] : []), '--json'], root)))
 
     server.registerTool('knit_startapp', {
       title: 'Create an app',

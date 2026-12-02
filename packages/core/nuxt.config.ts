@@ -31,6 +31,8 @@ export default defineNuxtConfig({
     resolveLocal('./kernel/platform-module.ts'),
     resolveLocal('./kernel/resources-module.ts'),
     resolveLocal('./kernel/rendering-module.ts'),
+    // Dev only: the Knit tab in Nuxt DevTools (page, JSON routes, dock entry).
+    resolveLocal('./kernel/devtools-module.ts'),
   ],
 
   /**

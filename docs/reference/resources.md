@@ -497,6 +497,7 @@ interface ResourceContext<T extends PgTable = PgTable> {
     user: ResourceUser | null;
     access: AuthAccess;
     can: (perm: KnitPermissionInput) => boolean;
+    organization?: ActorOrganization | null;
     db: ModelDatabase;
     resource: ResourceDefinition<T>;
     row?: Row<T>;
@@ -513,6 +514,7 @@ interface ResourceContext<T extends PgTable = PgTable> {
 | `user` | `ResourceUser | null` |  | `null` when signed out (or banned). |
 | `access` | `AuthAccess` |  | The user's roles and permissions (empty when signed out). |
 | `can` | `(perm: KnitPermissionInput) => boolean` |  | True if the user holds the permission; superusers hold every permission. |
+| `organization?` | `ActorOrganization | null` |  | The session's active organization and the user's role there, or `null` (see docs/organizations.md). |
 | `db` | `ModelDatabase` |  | The request's database (`useDB()`). |
 | `resource` | `ResourceDefinition<T>` |  | The resource handling the request. |
 | `row?` | `Row<T>` |  | The row being retrieved, updated or deleted (inside `scope`), for row-level rules. |
@@ -542,7 +544,7 @@ interface ResourceDefinition<T extends PgTable = PgTable, Slug extends string = 
 | `slug` | `Slug` |  | URL segment under the resource prefix. |
 | `options` | `ResourceOptions<T, unknown>` |  | The options passed to `defineResource()`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L178)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L180)
 
 ### ResourceEvent
 
@@ -649,7 +651,7 @@ interface ResourceOptions<T extends PgTable, P = undefined, Slug extends string 
 | `prefetch?` | `(rows: Row<T>[], ctx: ResourceContext<T>) => MaybePromise<P>` |  | Runs once per response before `serialize`, with every row about to be serialized: load related data in one query and return it. |
 | `serialize?` | `(row: Row<T>, ctx: ResourceContext<T>, prefetched: P) => MaybePromise<Serialized>` | `the visible fields` | Shapes one row for output. `row` is the full row (excluded fields included). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L73)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L75)
 
 ### resourceOrderBy
 
@@ -690,7 +692,7 @@ type ResourcePermissions<T extends PgTable = PgTable> = Partial<Record<ResourceA
 
 `import { ResourcePermissions } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L64)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L66)
 
 ### ResourceQuery
 
@@ -733,7 +735,7 @@ type ResourceRule<T extends PgTable = PgTable> = ResourceLevel | KnitPermissionR
 
 `import { ResourceRule } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L57)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L59)
 
 ### resourceSchema
 
@@ -805,7 +807,7 @@ type SerializedRow = Record<string, unknown>;
 
 `import { SerializedRow } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L67)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L69)
 
 ### serializeRows
 

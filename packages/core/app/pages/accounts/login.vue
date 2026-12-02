@@ -94,7 +94,7 @@ async function resend(): Promise<void> {
       <template v-if="config.allowSignup" #description>
         <i18n-t keypath="knit.accounts.login.noAccount" scope="global">
           <template #link>
-            <ULink to="/accounts/signup" class="font-medium text-primary">{{ t('knit.accounts.login.createOne') }}</ULink>
+            <ULink :to="route.query['redirect'] ? { path: '/accounts/signup', query: { redirect: redirectTo } } : '/accounts/signup'" class="font-medium text-primary">{{ t('knit.accounts.login.createOne') }}</ULink>
           </template>
         </i18n-t>
       </template>

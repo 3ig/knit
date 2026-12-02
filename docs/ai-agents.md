@@ -43,7 +43,7 @@ Knit is built so coding agents can learn a project quickly, change it safely and
 
 **Write tools are opt-in.** By default the server only reads. Start it with `pnpm -s manage mcp --allow-writes` to add four tools that change the project: `knit_startapp`, `knit_generate`, `knit_makemigrations` and `knit_migrate`. They run the same commands you would run by hand and return the same JSON. Each takes `dryRun: true`, which changes nothing and returns what it would do: the files and their contents, the migration SQL, or the migrations that would be applied.
 
-**The dev-server tools** (`knit_errors`, `knit_outbox`, `knit_tasks`) read what the running `pnpm dev` keeps in memory, over the same token-protected local bridge `pnpm manage migrate` uses. Nothing is kept outside `nuxt dev`, and without a dev server they answer `running: false` instead of failing.
+**The dev-server tools** (`knit_errors`, `knit_outbox`, `knit_tasks`) read what the running `pnpm dev` keeps in memory, over the same token-protected local bridge `pnpm manage migrate` uses. Nothing is kept outside `nuxt dev`, and without a dev server they answer `running: false` instead of failing. People see the same records, with the models, routes, channels and migrations, in the Knit tab of Nuxt DevTools ([Knit in Nuxt DevTools](devtools.md)).
 
 **Speed.** The project document is cached between calls and rebuilt when a file it depends on changes (schemas, `admin.ts`, resources, tasks, channels, pages, config, migrations). Migration status is always read fresh.
 

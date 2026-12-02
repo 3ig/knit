@@ -28,7 +28,7 @@ type AuthSession = KnitAuth['$Infer']['Session'];
 
 `import { AuthSession } from '@knit-framework/core/auth'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L182)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L221)
 
 ### CLIENT_IP_HEADER
 
@@ -64,7 +64,7 @@ type KnitAuth = ReturnType<typeof createAuth<Record<string, unknown>>>;
 
 `import { KnitAuth } from '@knit-framework/core/auth'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L180)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L219)
 
 ### STAFF_ROLE
 

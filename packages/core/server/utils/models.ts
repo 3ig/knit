@@ -39,7 +39,8 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
 
 /**
  * The request's user as a model actor (anonymous: `user: null`), for `useModel(table).as(actor)`:
- * the model's row-level policy then applies to every read and write.
+ * the model's row-level policy then applies to every read and write. `organization` is the
+ * session's active organization with the user's role there (or `null`).
  * @example
  * ```ts
  * export default defineEventHandler(async (event) => {
@@ -51,6 +52,6 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
 export async function requestActor(event: H3Event): Promise<ModelActor> {
   const session = await getAuthSession(event)
   return session && !session.user.banned
-    ? { user: session.user as ModelActor['user'], access: session.access }
-    : { user: null, access: NO_ACCESS }
+    ? { user: session.user as ModelActor['user'], access: session.access, organization: await requestOrganization(event) }
+    : { user: null, access: NO_ACCESS, organization: null }
 }

@@ -8,7 +8,7 @@ import { enableRecent, recordRecent } from '../lib/dev/recent'
 import { prettyTransport } from '../lib/logger/pretty'
 
 /** Paths that would only add noise to request logs. */
-const QUIET = /^\/(?:_nuxt|__nuxt|_ipx|favicon|api\/_nuxt_icon|_i18n|api\/_knit\/health)/
+const QUIET = /^\/(?:_nuxt|__nuxt|_ipx|favicon|api\/_nuxt_icon|_i18n|api\/_knit\/health|api\/_knit\/dev\/overview)/
 
 /**
  * Logging bootstrap (runs first): configures LogLayer from `runtimeConfig.knit.log`, gives every

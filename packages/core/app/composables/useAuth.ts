@@ -1,5 +1,5 @@
 import { createAuthClient } from 'better-auth/vue'
-import { adminClient, customSessionClient, twoFactorClient } from 'better-auth/client/plugins'
+import { adminClient, customSessionClient, organizationClient, twoFactorClient } from 'better-auth/client/plugins'
 import { passkeyClient } from '@better-auth/passkey/client'
 import {
   accessCanEnterAdmin,
@@ -21,6 +21,8 @@ function makeClient(baseURL: string, headers?: Record<string, string>) {
       // `signIn()` handles the second step itself (see `twoFactorRequired`); no page reload here.
       twoFactorClient({ onTwoFactorRedirect: () => {} }),
       passkeyClient(),
+      // Organizations: `useOrganization()` wraps it (the routes answer 404 while they are off).
+      organizationClient(),
       customSessionClient<KnitAuth>(),
     ],
     fetchOptions: headers ? { headers } : undefined,
@@ -54,7 +56,8 @@ let _client: AuthClient | undefined
  * `changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`), the
  * sign-in options (`signInWith(provider)`, `signInWithPasskey()`, `verifyTotp`, `verifyBackupCode`,
  * `enableTwoFactor`, `disableTwoFactor`, `generateBackupCodes`) and `client`, the full BetterAuth
- * Vue client (passkeys: `client.passkey.*`; linked accounts: `client.listAccounts()`, `client.linkSocial()`).
+ * Vue client (passkeys: `client.passkey.*`; linked accounts: `client.listAccounts()`, `client.linkSocial()`;
+ * organizations: `client.organization.*`, or `useOrganization()`).
  * `can()` is for the UI only; the server always enforces.
  * @example
  * ```ts

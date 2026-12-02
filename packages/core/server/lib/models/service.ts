@@ -412,14 +412,34 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     return row
   }
 
+  /**
+   * The policy's `assignOrganization` field may only hold the actor's active organization (a
+   * superuser, or a plain service without an actor, may set any).
+   */
+  const assertOrganization = (values: AnyRow, action: 'create' | 'change'): void => {
+    const field = policy?.assignOrganization
+    if (!field || !(field in values)) return
+    if (values[field] !== (actor?.organization?.id ?? undefined)) throw new PermissionDeniedError(name, action)
+  }
+
   const insert = (values: unknown, fields?: readonly string[]): Promise<Row<T>> => {
+    // The active organization fills an empty `assignOrganization` field before validation, so a
+    // required column is satisfied (and again after it, when `fields` leaves the field out).
+    const orgField = rawMeta.policy?.assignOrganization
+    const activeOrg = actor?.organization?.id
+    const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === ''
+    const input = orgField && activeOrg && values && typeof values === 'object' && isEmpty((values as AnyRow)[orgField])
+      ? { ...(values as AnyRow), [orgField]: activeOrg }
+      : values
     // Typed callers are validated too.
-    const data = parseWrite(t, 'insert', values, fields)
+    const data = parseWrite(t, 'insert', input, fields)
     return run(async (tx) => {
       const issues = await runFieldValidators(rawMeta, data, Object.keys(rawMeta.validators ?? {}), { db: tx })
       if (issues.length) throw new ValidationError(issues)
       const owner = rawMeta.policy?.assignOwner
       if (owner && actor?.user && (data[owner] === undefined || data[owner] === null)) data[owner] = actor.user.id
+      if (orgField && activeOrg && isEmpty(data[orgField])) data[orgField] = activeOrg
+      assertOrganization(data, 'create')
       const changes = await rawMeta.clean?.(data, { created: true, db: tx })
       if (changes) Object.assign(data, changes)
       if (policy && !(await checkPolicyRule(policy.create, policyContext(actor!, { values: data as Partial<NewRow<PgTable>> })))) {
@@ -457,6 +477,8 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
       }
       const owner = policy?.assignOwner
       if (owner && owner in set && !sameValue(set[owner], existing[owner])) await assertOwnerChange(merged, set, 'change')
+      const orgField = policy?.assignOrganization
+      if (orgField && orgField in set && !sameValue(set[orgField], existing[orgField])) assertOrganization(set, 'change')
       let row = existing
       if (Object.keys(set).length) {
         const [updated] = await tx.update(t).set(set).where(eq(pkColumn, id)).returning() as AnyRow[]

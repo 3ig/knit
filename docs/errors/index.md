@@ -132,6 +132,7 @@ In your own code, `KnitError` and `getErrorCode()` are exported from `@knit-fram
 | [KNIT_E1907](KNIT_E1907.md) | Signing in from a test failed |
 | [KNIT_E1908](KNIT_E1908.md) | Staff must set up two-factor authentication |
 | [KNIT_E1909](KNIT_E1909.md) | This sign-in method is turned off |
+| [KNIT_E1910](KNIT_E1910.md) | Switching organizations from a test failed |
 
 ## Command line
 

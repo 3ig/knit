@@ -2,6 +2,30 @@
   "generated": "scripts/reference",
   "symbols": [
     {
+      "name": "ActorOrganization",
+      "kind": "interface",
+      "importFrom": "`import { ActorOrganization } from '@knit-framework/core/models'`",
+      "signature": "interface ActorOrganization {\n    id: string;\n    role: string;\n}",
+      "summary": "The organization a request acts in: the session's active organization and the user's role there.",
+      "params": [],
+      "members": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "summary": "The organization's id (`auth_organization.id`)."
+        },
+        {
+          "name": "role",
+          "type": "string",
+          "optional": false,
+          "summary": "The user's role in it: `owner`, `admin` or `member` (comma-separated when they have several)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L16"
+    },
+    {
       "name": "allRules",
       "kind": "function",
       "importFrom": "`import { allRules } from '@knit-framework/core/models'`",
@@ -16,7 +40,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L109"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L157"
     },
     {
       "name": "atomic",
@@ -62,7 +86,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L79"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L102"
     },
     {
       "name": "CleanContext",
@@ -316,6 +340,25 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L86"
     },
     {
+      "name": "hasOrganizationRole",
+      "kind": "function",
+      "importFrom": "`import { hasOrganizationRole } from '@knit-framework/core/models'`",
+      "signature": "function hasOrganizationRole<T extends PgTable>(...roles: string[]): (ctx: PolicyContext<T>) => boolean;",
+      "summary": "Row rule: the actor has one of `roles` in the active organization.",
+      "params": [
+        {
+          "name": "roles",
+          "type": "string[]",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\ndefineModelMeta(project, { policy: { delete: hasOrganizationRole('owner', 'admin') } })\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L152"
+    },
+    {
       "name": "HistoryAction",
       "kind": "type",
       "importFrom": "`import { HistoryAction } from '@knit-framework/core/models'`",
@@ -419,6 +462,25 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L232"
     },
     {
+      "name": "inActiveOrganization",
+      "kind": "function",
+      "importFrom": "`import { inActiveOrganization } from '@knit-framework/core/models'`",
+      "signature": "function inActiveOrganization<T extends PgTable>(field: keyof Row<T> & string): (ctx: PolicyContext<T>) => WhereInput<T>;",
+      "summary": "Scope: only the rows whose `field` holds the actor's active organization. Without an active\norganization the scope matches no rows.",
+      "params": [
+        {
+          "name": "field",
+          "type": "keyof { [Key in keyof T[\"_\"][\"columns\"] & string as Key]: T[\"_\"][\"columns\"][Key][\"_\"][\"notNull\"] extends true ? T[\"_\"][\"columns\"][Key][\"_\"][\"data\"] : T[\"_\"][\"columns\"][Key][\"_\"][\"data\"] | null; } & string",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\ndefineModelMeta(project, {\n  policy: { scope: inActiveOrganization('organizationId'), assignOrganization: 'organizationId' },\n})\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L141"
+    },
+    {
       "name": "inAtomicBlock",
       "kind": "function",
       "importFrom": "`import { inAtomicBlock } from '@knit-framework/core/models'`",
@@ -452,7 +514,7 @@
       "examples": [
         "```ts\ndefineModelMeta(posts, { policy: { change: isRowOwner('authorId') } })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L104"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L127"
     },
     {
       "name": "MaybePromise",
@@ -469,8 +531,8 @@
       "name": "ModelActor",
       "kind": "interface",
       "importFrom": "`import { ModelActor } from '@knit-framework/core/models'`",
-      "signature": "interface ModelActor {\n    user: {\n        id: string;\n        [key: string]: unknown;\n    } | null;\n    access: AuthAccess;\n}",
-      "summary": "Who is acting: the signed-in user (or `null`) and what they may do.",
+      "signature": "interface ModelActor {\n    user: {\n        id: string;\n        [key: string]: unknown;\n    } | null;\n    access: AuthAccess;\n    organization?: ActorOrganization | null;\n}",
+      "summary": "Who is acting: the signed-in user (or `null`), what they may do, and the organization they act in.",
       "params": [],
       "members": [
         {
@@ -484,10 +546,16 @@
           "type": "AuthAccess",
           "optional": false,
           "summary": "Their effective access (superuser, staff, permissions)."
+        },
+        {
+          "name": "organization",
+          "type": "ActorOrganization | null",
+          "optional": true,
+          "summary": "The active organization and the user's role in it, or `null`/absent when there is none\n(organizations off, none chosen, or no longer a member). `requestActor(event)` fills it."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L15"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L24"
     },
     {
       "name": "ModelDatabase",
@@ -657,7 +725,7 @@
       "name": "ModelPolicy",
       "kind": "interface",
       "importFrom": "`import { ModelPolicy } from '@knit-framework/core/models'`",
-      "signature": "interface ModelPolicy<T extends PgTable> {\n    scope?: (ctx: PolicyContext<T>) => MaybePromise<WhereInput<T> | undefined>;\n    view?: PolicyRule<T>;\n    change?: PolicyRule<T>;\n    delete?: PolicyRule<T>;\n    create?: PolicyRule<T>;\n    assignOwner?: keyof Row<T> & string;\n}",
+      "signature": "interface ModelPolicy<T extends PgTable> {\n    scope?: (ctx: PolicyContext<T>) => MaybePromise<WhereInput<T> | undefined>;\n    view?: PolicyRule<T>;\n    change?: PolicyRule<T>;\n    delete?: PolicyRule<T>;\n    create?: PolicyRule<T>;\n    assignOwner?: keyof Row<T> & string;\n    assignOrganization?: keyof Row<T> & string;\n}",
       "summary": "Row-level permissions for one model.",
       "params": [],
       "members": [
@@ -696,10 +764,16 @@
           "type": "keyof Row<T> & string",
           "optional": true,
           "summary": "On create by a signed-in actor (superusers included), set this field to their user id when it\nis empty: the author of a post, the owner of a document."
+        },
+        {
+          "name": "assignOrganization",
+          "type": "keyof Row<T> & string",
+          "optional": true,
+          "summary": "On create, set this field to the actor's active organization when it is empty. Acting as anyone\nbut a superuser, a row may only be created in, or moved to, the active organization (anything\nelse is a 403). Pair it with `scope: inActiveOrganization(field)`."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L47"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L63"
     },
     {
       "name": "ModelRequestContext",
@@ -1075,7 +1149,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L93"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L116"
     },
     {
       "name": "policyContext",
@@ -1097,13 +1171,13 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L69"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L91"
     },
     {
       "name": "PolicyContext",
       "kind": "interface",
       "importFrom": "`import { PolicyContext } from '@knit-framework/core/models'`",
-      "signature": "interface PolicyContext<T extends PgTable> {\n    user: ModelActor['user'];\n    access: AuthAccess;\n    can: (permission: KnitPermissionInput) => boolean;\n    row?: Row<T>;\n    values?: Partial<NewRow<T>>;\n}",
+      "signature": "interface PolicyContext<T extends PgTable> {\n    user: ModelActor['user'];\n    access: AuthAccess;\n    can: (permission: KnitPermissionInput) => boolean;\n    organization: ActorOrganization | null;\n    row?: Row<T>;\n    values?: Partial<NewRow<T>>;\n}",
       "summary": "What a policy rule receives.",
       "params": [],
       "members": [
@@ -1126,6 +1200,12 @@
           "summary": "True when the actor holds `permission` (superusers hold all)."
         },
         {
+          "name": "organization",
+          "type": "ActorOrganization | null",
+          "optional": false,
+          "summary": "The organization the actor acts in (the session's active one) and their role there, or `null`."
+        },
+        {
           "name": "row",
           "type": "Row<T>",
           "optional": true,
@@ -1139,7 +1219,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L23"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L37"
     },
     {
       "name": "PolicyRule",
@@ -1150,7 +1230,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L40"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L56"
     },
     {
       "name": "PostSaveArgs",
@@ -2252,7 +2332,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L62"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L64"
     },
     {
       "name": "adminLogEntry",
@@ -2263,7 +2343,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L247"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L314"
     },
     {
       "name": "AdminLogEntryRow",
@@ -2274,7 +2354,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L318"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L385"
     },
     {
       "name": "authGroup",
@@ -2285,7 +2365,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L151"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L218"
     },
     {
       "name": "AuthGroup",
@@ -2296,7 +2376,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L314"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L381"
     },
     {
       "name": "authGroupPermissions",
@@ -2307,7 +2387,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L204"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L271"
     },
     {
       "name": "authPermission",
@@ -2318,7 +2398,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L162"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L229"
     },
     {
       "name": "AuthPermission",
@@ -2329,7 +2409,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L316"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L383"
     },
     {
       "name": "authUserGroups",
@@ -2340,7 +2420,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L183"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L250"
     },
     {
       "name": "authUserPermissions",
@@ -2351,7 +2431,18 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L225"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L292"
+    },
+    {
+      "name": "invitation",
+      "kind": "const",
+      "importFrom": "`import { invitation } from '@knit-framework/core/schema'`",
+      "signature": "const invitation: PgTable // auth_invitation: id, organizationId, email, role, status, expiresAt, inviterId, createdAt",
+      "summary": "`auth_invitation`: an emailed invitation to join an organization (`pending`, `accepted`, `rejected` or `canceled`).",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L191"
     },
     {
       "name": "knitHistory",
@@ -2362,7 +2453,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L271"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L338"
     },
     {
       "name": "KnitHistoryRow",
@@ -2373,7 +2464,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L320"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L387"
     },
     {
       "name": "knitTask",
@@ -2398,6 +2489,28 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/schema.ts#L53"
     },
     {
+      "name": "member",
+      "kind": "const",
+      "importFrom": "`import { member } from '@knit-framework/core/schema'`",
+      "signature": "const member: PgTable // auth_member: id, organizationId, userId, role, createdAt",
+      "summary": "`auth_member`: a user's membership in an organization, with their role there (`owner`, `admin` or `member`; comma-separated for several).",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L168"
+    },
+    {
+      "name": "organization",
+      "kind": "const",
+      "importFrom": "`import { organization } from '@knit-framework/core/schema'`",
+      "signature": "const organization: PgTable // auth_organization: id, name, slug, logo, metadata, createdAt",
+      "summary": "`auth_organization`: an organization (a team, a company, a customer account) users belong to.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L153"
+    },
+    {
       "name": "passkey",
       "kind": "const",
       "importFrom": "`import { passkey } from '@knit-framework/core/schema'`",
@@ -2406,7 +2519,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L123"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L125"
     },
     {
       "name": "searchIndex",
@@ -2490,7 +2603,7 @@
       "name": "session",
       "kind": "const",
       "importFrom": "`import { session } from '@knit-framework/core/schema'`",
-      "signature": "const session: PgTable // auth_session: id, expiresAt, token, ipAddress, userAgent, userId, impersonatedBy, createdAt, updatedAt",
+      "signature": "const session: PgTable // auth_session: id, expiresAt, token, ipAddress, userAgent, userId, impersonatedBy, activeOrganizationId, createdAt, updatedAt",
       "summary": "`auth_session`: Better Auth sign-in sessions, one row per signed-in browser or device.",
       "params": [],
       "members": [],
@@ -2506,7 +2619,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L312"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L379"
     },
     {
       "name": "softDeleteColumn",
@@ -2536,7 +2649,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L103"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L105"
     },
     {
       "name": "user",
@@ -2558,7 +2671,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L310"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L377"
     },
     {
       "name": "verification",
@@ -2569,7 +2682,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L87"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L89"
     },
     {
       "name": "AdminAction",
@@ -6180,7 +6293,7 @@
       "name": "ResourceContext",
       "kind": "interface",
       "importFrom": "`import { ResourceContext } from '@knit-framework/core/resources'`",
-      "signature": "interface ResourceContext<T extends PgTable = PgTable> {\n    event: ResourceEvent;\n    action: ResourceAction;\n    session: AuthSession | null;\n    user: ResourceUser | null;\n    access: AuthAccess;\n    can: (perm: KnitPermissionInput) => boolean;\n    db: ModelDatabase;\n    resource: ResourceDefinition<T>;\n    row?: Row<T>;\n}",
+      "signature": "interface ResourceContext<T extends PgTable = PgTable> {\n    event: ResourceEvent;\n    action: ResourceAction;\n    session: AuthSession | null;\n    user: ResourceUser | null;\n    access: AuthAccess;\n    can: (perm: KnitPermissionInput) => boolean;\n    organization?: ActorOrganization | null;\n    db: ModelDatabase;\n    resource: ResourceDefinition<T>;\n    row?: Row<T>;\n}",
       "summary": "Everything a permission rule, scope, hook or serializer gets.",
       "params": [],
       "members": [
@@ -6219,6 +6332,12 @@
           "type": "(perm: KnitPermissionInput) => boolean",
           "optional": false,
           "summary": "True if the user holds the permission; superusers hold every permission."
+        },
+        {
+          "name": "organization",
+          "type": "ActorOrganization | null",
+          "optional": true,
+          "summary": "The session's active organization and the user's role there, or `null` (see docs/organizations.md)."
         },
         {
           "name": "db",
@@ -6276,7 +6395,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L178"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L180"
     },
     {
       "name": "ResourceEvent",
@@ -6488,7 +6607,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L73"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L75"
     },
     {
       "name": "resourceOrderBy",
@@ -6537,7 +6656,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L64"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L66"
     },
     {
       "name": "ResourceQuery",
@@ -6570,7 +6689,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L57"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L59"
     },
     {
       "name": "resourceSchema",
@@ -6675,7 +6794,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L67"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L69"
     },
     {
       "name": "serializeRows",
@@ -7346,7 +7465,7 @@
       "name": "EndpointAuthContext",
       "kind": "interface",
       "importFrom": "`import { EndpointAuthContext } from '@knit-framework/core/endpoints'`",
-      "signature": "interface EndpointAuthContext {\n    event: ResourceEvent;\n    session: AuthSession | null;\n    user: ResourceUser | null;\n    access: AuthAccess;\n    can: (perm: KnitPermissionInput) => boolean;\n    actor: ModelActor;\n    db: ModelDatabase;\n}",
+      "signature": "interface EndpointAuthContext {\n    event: ResourceEvent;\n    session: AuthSession | null;\n    user: ResourceUser | null;\n    access: AuthAccess;\n    can: (perm: KnitPermissionInput) => boolean;\n    organization: ActorOrganization | null;\n    actor: ModelActor;\n    db: ModelDatabase;\n}",
       "summary": "What a permission rule gets: the request and who makes it (before the input is read).",
       "params": [],
       "members": [
@@ -7379,6 +7498,12 @@
           "type": "(perm: KnitPermissionInput) => boolean",
           "optional": false,
           "summary": "True if the user holds the permission; superusers hold every permission."
+        },
+        {
+          "name": "organization",
+          "type": "ActorOrganization | null",
+          "optional": false,
+          "summary": "The session's active organization and the user's role there, or `null` (see docs/organizations.md)."
         },
         {
           "name": "actor",
@@ -7424,7 +7549,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L34"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L36"
     },
     {
       "name": "EndpointDefinition",
@@ -7448,7 +7573,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L102"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L104"
     },
     {
       "name": "EndpointHandler",
@@ -7459,7 +7584,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L110"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L112"
     },
     {
       "name": "EndpointModule",
@@ -7608,7 +7733,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L60"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L62"
     },
     {
       "name": "endpointPaths",
@@ -7642,7 +7767,7 @@
       "name": "EndpointRequest",
       "kind": "interface",
       "importFrom": "`import { EndpointRequest } from '@knit-framework/core/endpoints'`",
-      "signature": "interface EndpointRequest {\n    event: ResourceEvent;\n    session: AuthSession | null;\n    db: ModelDatabase;\n    params?: Record<string, string>;\n    query?: Record<string, unknown>;\n    body?: () => MaybePromise<unknown>;\n}",
+      "signature": "interface EndpointRequest {\n    event: ResourceEvent;\n    session: AuthSession | null;\n    organization?: ActorOrganization | null;\n    db: ModelDatabase;\n    params?: Record<string, string>;\n    query?: Record<string, unknown>;\n    body?: () => MaybePromise<unknown>;\n}",
       "summary": "A request as `runEndpoint()` needs it, already read from the event.",
       "params": [],
       "members": [
@@ -7657,6 +7782,12 @@
           "type": "AuthSession | null",
           "optional": false,
           "summary": "The session (banned users are treated as signed out)."
+        },
+        {
+          "name": "organization",
+          "type": "ActorOrganization | null",
+          "optional": true,
+          "summary": "The session's active organization and the user's role there. Default: none."
         },
         {
           "name": "db",
@@ -7731,7 +7862,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L118"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L120"
     },
     {
       "name": "EndpointRule",
@@ -7742,7 +7873,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L50"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L52"
     },
     {
       "name": "EndpointRunner",
@@ -7839,7 +7970,7 @@
       "examples": [
         "```ts\nimport { runEndpoint } from '@knit-framework/core/endpoints'\nimport wordCount from '../server/api/blog/word-count.post'\n\nawait expect(runEndpoint(wordCount, { event, session: null, db, body: () => ({ postId: 1 }) }))\n  .rejects.toMatchObject({ statusCode: 401 })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L160"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L162"
     },
     {
       "name": "SchemaOutput",
@@ -7850,7 +7981,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L57"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L59"
     },
     {
       "name": "setEndpointRunner",
@@ -7902,7 +8033,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L182"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L221"
     },
     {
       "name": "CLIENT_IP_HEADER",
@@ -7946,7 +8077,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L180"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L219"
     },
     {
       "name": "STAFF_ROLE",
@@ -10022,7 +10153,7 @@
       "name": "authorizeChannel",
       "kind": "function",
       "importFrom": "`import { authorizeChannel } from '@knit-framework/core/realtime'`",
-      "signature": "async function authorizeChannel(name: string, session: AuthSession | null, event: ChannelEvent, channels?: readonly ChannelDefinition[]): Promise<ChannelVerdict>;",
+      "signature": "async function authorizeChannel(name: string, session: AuthSession | null, event: ChannelEvent, channels?: readonly ChannelDefinition[], organization: ActorOrganization | null = null): Promise<ChannelVerdict>;",
       "summary": "Decides whether `session` may subscribe to `name`. Unknown and invalid names are denied; a\ndenied signed-out visitor gets 401 (sign in might help), a signed-in user 403.",
       "params": [
         {
@@ -10032,7 +10163,7 @@
         },
         {
           "name": "session",
-          "type": "{ user: { id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; banned: boolean | null | undefined; role?: string | null | undefined; banReason?: string | null | undefined; banExpires?: Date | null | undefined; twoFactorEnabled: boolean | null | undefined; }; session: { id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; impersonatedBy?: string | null | undefined; }; access: AuthAccess; } | null",
+          "type": "{ user: { id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; banned: boolean | null | undefined; role?: string | null | undefined; banReason?: string | null | undefined; banExpires?: Date | null | undefined; twoFactorEnabled: boolean | null | undefined; }; session: { id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; impersonatedBy?: string | null | undefined; activeOrganizationId?: string | null | undefined; }; access: AuthAccess; } | null",
           "summary": ""
         },
         {
@@ -10044,11 +10175,16 @@
           "name": "channels",
           "type": "readonly ChannelDefinition<string>[] | undefined",
           "summary": ""
+        },
+        {
+          "name": "organization",
+          "type": "ActorOrganization | null",
+          "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L279"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L284"
     },
     {
       "name": "broadcastModel",
@@ -10109,7 +10245,7 @@
       "name": "ChannelContext",
       "kind": "interface",
       "importFrom": "`import { ChannelContext } from '@knit-framework/core/realtime'`",
-      "signature": "interface ChannelContext<Params = Record<string, string>> {\n    channel: string;\n    params: Params;\n    session: AuthSession | null;\n    user: AuthSession['user'] | null;\n    access: AuthAccess;\n    can: (perm: KnitPermissionInput) => boolean;\n    event: ChannelEvent;\n}",
+      "signature": "interface ChannelContext<Params = Record<string, string>> {\n    channel: string;\n    params: Params;\n    session: AuthSession | null;\n    user: AuthSession['user'] | null;\n    access: AuthAccess;\n    can: (perm: KnitPermissionInput) => boolean;\n    organization: ActorOrganization | null;\n    event: ChannelEvent;\n}",
       "summary": "What `authorize` rules and `filter` receive. `Params` comes from the pattern's `{name}` segments.",
       "params": [],
       "members": [
@@ -10150,6 +10286,12 @@
           "summary": "True if the user holds the permission; superusers hold every permission."
         },
         {
+          "name": "organization",
+          "type": "ActorOrganization | null",
+          "optional": false,
+          "summary": "The session's active organization and the user's role in it, or `null` (see docs/organizations.md)."
+        },
+        {
           "name": "event",
           "type": "ChannelEvent",
           "optional": false,
@@ -10157,7 +10299,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L74"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L75"
     },
     {
       "name": "ChannelDefinition",
@@ -10193,7 +10335,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L122"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L125"
     },
     {
       "name": "ChannelEvent",
@@ -10217,7 +10359,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L66"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L67"
     },
     {
       "name": "ChannelFilterResult",
@@ -10228,7 +10370,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L106"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L109"
     },
     {
       "name": "ChannelOptions",
@@ -10259,7 +10401,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L109"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L112"
     },
     {
       "name": "ChannelPattern",
@@ -10323,7 +10465,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L96"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L99"
     },
     {
       "name": "ChannelVerdict",
@@ -10334,7 +10476,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L271"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L276"
     },
     {
       "name": "checkChannelRule",
@@ -10356,7 +10498,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L247"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L252"
     },
     {
       "name": "clearChannels",
@@ -10367,7 +10509,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L199"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L202"
     },
     {
       "name": "closeRealtime",
@@ -10378,7 +10520,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L379"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L388"
     },
     {
       "name": "configureRealtime",
@@ -10397,13 +10539,13 @@
       "examples": [
         "await configureRealtime({ backend: 'memory', history: 0 })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L352"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L361"
     },
     {
       "name": "createChannelContext",
       "kind": "function",
       "importFrom": "`import { createChannelContext } from '@knit-framework/core/realtime'`",
-      "signature": "function createChannelContext(channel: string, params: Record<string, string>, session: AuthSession | null, event: ChannelEvent): ChannelContext;",
+      "signature": "function createChannelContext(channel: string, params: Record<string, string>, session: AuthSession | null, event: ChannelEvent, organization: ActorOrganization | null = null): ChannelContext;",
       "summary": "Builds the context for a subscription. Banned users are treated as signed out.",
       "params": [
         {
@@ -10418,18 +10560,23 @@
         },
         {
           "name": "session",
-          "type": "{ user: { id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; banned: boolean | null | undefined; role?: string | null | undefined; banReason?: string | null | undefined; banExpires?: Date | null | undefined; twoFactorEnabled: boolean | null | undefined; }; session: { id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; impersonatedBy?: string | null | undefined; }; access: AuthAccess; } | null",
+          "type": "{ user: { id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; banned: boolean | null | undefined; role?: string | null | undefined; banReason?: string | null | undefined; banExpires?: Date | null | undefined; twoFactorEnabled: boolean | null | undefined; }; session: { id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; impersonatedBy?: string | null | undefined; activeOrganizationId?: string | null | undefined; }; access: AuthAccess; } | null",
           "summary": ""
         },
         {
           "name": "event",
           "type": "ChannelEvent",
           "summary": ""
+        },
+        {
+          "name": "organization",
+          "type": "ActorOrganization | null",
+          "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L227"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L230"
     },
     {
       "name": "DEFAULT_MAX_QUEUE",
@@ -10440,7 +10587,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L26"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L27"
     },
     {
       "name": "DEFAULT_REALTIME_SETTINGS",
@@ -10462,7 +10609,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L28"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L29"
     },
     {
       "name": "defineChannel",
@@ -10486,7 +10633,7 @@
       "examples": [
         "// layers/blog/server/channels/comments.ts\nexport const announcements = defineChannel('site:announcements', { authorize: 'public' })\nexport const inbox = defineChannel('inbox:{userId}', {\n  authorize: ctx => ctx.user?.id === ctx.params.userId,\n})\nexport const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L146"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L149"
     },
     {
       "name": "filterForSubscriber",
@@ -10513,7 +10660,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L302"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L308"
     },
     {
       "name": "getBroker",
@@ -10524,7 +10671,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L371"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L380"
     },
     {
       "name": "getChannels",
@@ -10535,7 +10682,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L194"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L197"
     },
     {
       "name": "isTrustedOrigin",
@@ -10668,7 +10815,7 @@
       "examples": [
         "await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })\n\n// Send ids and small display fields; clients fetch the rest through the API\nawait publish(`comments:post:${post.id}`, 'created', { id: comment.id })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L401"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L410"
     },
     {
       "name": "REALTIME_BASE",
@@ -10754,7 +10901,7 @@
       "name": "RealtimeBroker",
       "kind": "class",
       "importFrom": "`import { RealtimeBroker } from '@knit-framework/core/realtime'`",
-      "signature": "class RealtimeBroker {\n    constructor(readonly backend: RealtimeBackend, readonly settings: RealtimeSettings);\n    start(): Promise<void>;\n    async publish<T>(channel: string, event: string, data: T, local?: object, model?: RealtimeModelMarker): Promise<RealtimeMessage>;\n    subscribe(channel: string, listener: RealtimeListener): () => void;\n    get listenerCount(): number {\n        let n = 0;\n        for (const set of this.listeners.values())\n            n += set.size;\n        return n;\n    }\n    since(lastId: string, channels: ReadonlySet<string>): RealtimeMessage[] | null;\n    onResync(listener: () => void): () => void;\n    async close(): Promise<void>;\n}",
+      "signature": "class RealtimeBroker {\n    constructor(readonly backend: RealtimeBackend, readonly settings: RealtimeSettings);\n    start(): Promise<void>;\n    async publish<T>(channel: string, event: string, data: T, local?: object, model?: RealtimeModelMarker): Promise<RealtimeMessage>;\n    subscribe(channel: string, listener: RealtimeListener): () => void;\n    get listenerCount(): number {\n        let n = 0;\n        for (const set of this.listeners.values())\n            n += set.size;\n        return n;\n    }\n    subscriberCounts(): Map<string, number>;\n    since(lastId: string, channels: ReadonlySet<string>): RealtimeMessage[] | null;\n    onResync(listener: () => void): () => void;\n    async close(): Promise<void>;\n}",
       "summary": "Publishes messages through a backend and delivers them to this process's subscribers, keeping a\nshort history for replay. There is one per process: get it with `getBroker()`.",
       "params": [],
       "members": [],
@@ -10828,7 +10975,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L40"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L41"
     },
     {
       "name": "RealtimeModelMarker",
@@ -10864,7 +11011,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L25"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L26"
     },
     {
       "name": "RealtimeSettings",
@@ -10956,7 +11103,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L215"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L218"
     },
     {
       "name": "ResolvedChannel",
@@ -10980,7 +11127,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L204"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L207"
     },
     {
       "name": "RevokedChannel",
@@ -10991,7 +11138,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L31"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L32"
     },
     {
       "name": "CHANNEL_NAME_RE",
@@ -11661,6 +11808,89 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L40"
     },
     {
+      "name": "invitationEmail",
+      "kind": "const",
+      "importFrom": "`import { invitationEmail } from '@knit-framework/core/mail/templates'`",
+      "signature": "const invitationEmail: MailTemplate<InvitationEmailProps>",
+      "summary": "The organization invitation email Knit's auth sends: a link to `url` (`/accounts/invitations/<id>`),\nwhere the invited person accepts or declines. Written in English, German or Spanish (`locale`).",
+      "params": [],
+      "members": [],
+      "examples": [
+        "await invitationEmail.send('grace@example.com', { name: 'grace@example.com', inviter: 'Ada', organization: 'Acme', role: 'member', url, siteName: 'Knit', locale: 'de' })",
+        "await invitationEmail.send('grace@example.com', { name: 'grace@example.com', inviter: 'Ada', organization: 'Acme', role: 'member', url, siteName: 'Knit', locale: 'de' })"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L160"
+    },
+    {
+      "name": "invitationEmailLocale",
+      "kind": "function",
+      "importFrom": "`import { invitationEmailLocale } from '@knit-framework/core/mail/templates'`",
+      "signature": "function invitationEmailLocale(cookie: string | null | undefined, acceptLanguage: string | null | undefined): InvitationEmailLocale;",
+      "summary": "Picks the invitation email's language from a `Cookie` header (`knit_locale`) and an\n`Accept-Language` header; English when neither names `de` or `es`.",
+      "params": [
+        {
+          "name": "cookie",
+          "type": "string | null | undefined",
+          "summary": ""
+        },
+        {
+          "name": "acceptLanguage",
+          "type": "string | null | undefined",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L139"
+    },
+    {
+      "name": "InvitationEmailLocale",
+      "kind": "type",
+      "importFrom": "`import { InvitationEmailLocale } from '@knit-framework/core/mail/templates'`",
+      "signature": "type InvitationEmailLocale = 'en' | 'de' | 'es';",
+      "summary": "The languages the invitation email is written in.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L74"
+    },
+    {
+      "name": "InvitationEmailProps",
+      "kind": "interface",
+      "importFrom": "`import { InvitationEmailProps } from '@knit-framework/core/mail/templates'`",
+      "signature": "interface InvitationEmailProps extends ActionEmailProps {\n    inviter: string;\n    organization: string;\n    role: string;\n    locale?: InvitationEmailLocale;\n}",
+      "summary": "What the invitation email shows.",
+      "params": [],
+      "members": [
+        {
+          "name": "inviter",
+          "type": "string",
+          "optional": false,
+          "summary": "Who invited them (name, or email)."
+        },
+        {
+          "name": "organization",
+          "type": "string",
+          "optional": false,
+          "summary": "The organization's name."
+        },
+        {
+          "name": "role",
+          "type": "string",
+          "optional": false,
+          "summary": "The role they will have (`member`, `admin`, `owner`)."
+        },
+        {
+          "name": "locale",
+          "type": "InvitationEmailLocale",
+          "optional": true,
+          "summary": "The language: the inviter's (`knit_locale` cookie, then `Accept-Language`). Default: `en`."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L77"
+    },
+    {
       "name": "passwordResetEmail",
       "kind": "const",
       "importFrom": "`import { passwordResetEmail } from '@knit-framework/core/mail/templates'`",
@@ -11683,7 +11913,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L74"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L176"
     },
     {
       "name": "verifyEmailEmail",
@@ -14134,7 +14364,7 @@
       "examples": [
         "```ts\nconst client = createTestClient(url('/'))\nawait client.signIn('admin@example.com', 'correct-horse-battery')\nconst res = await client.post('/api/r/comments', { postId: 1, body: 'Nice!' })\nexpect(res.status).toBe(201)\nawait client.signOut()\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L104"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L110"
     },
     {
       "name": "createTestDatabase",
@@ -14243,7 +14473,7 @@
       "name": "TestClient",
       "kind": "interface",
       "importFrom": "`import { TestClient } from '@knit-framework/core/testing'`",
-      "signature": "interface TestClient {\n    get<T = unknown>(path: string): Promise<TestResponse<T>>;\n    post<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    patch<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    put<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    delete<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    signIn(email: string, password: string, options?: TestSignInOptions): Promise<void>;\n    signOut(): Promise<void>;\n    readonly cookies: string;\n}",
+      "signature": "interface TestClient {\n    get<T = unknown>(path: string): Promise<TestResponse<T>>;\n    post<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    patch<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    put<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    delete<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;\n    signIn(email: string, password: string, options?: TestSignInOptions): Promise<void>;\n    signOut(): Promise<void>;\n    switchOrganization(organizationId: string | null): Promise<void>;\n    readonly cookies: string;\n}",
       "summary": "HTTP client returned by `createTestClient()`. Paths are resolved against its base URL.",
       "params": [],
       "members": [
@@ -14288,6 +14518,12 @@
           "type": "() => Promise<void>",
           "optional": false,
           "summary": "Signs out and clears the cookie jar."
+        },
+        {
+          "name": "switchOrganization",
+          "type": "(organizationId: string | null) => Promise<void>",
+          "optional": false,
+          "summary": "Makes `organizationId` the session's active organization (`null`: none), as the account menu's\nswitcher does; policies then see it as `ctx.organization`. Needs organizations on\n(`NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true`) and a signed-in member of that organization."
         },
         {
           "name": "cookies",
@@ -14381,7 +14617,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L43"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L49"
     },
     {
       "name": "totpCode",
@@ -14405,7 +14641,7 @@
       "examples": [
         "```ts\nconst { data } = await client.post<{ totpURI: string }>('/api/auth/two-factor/enable', { password })\nawait client.post('/api/auth/two-factor/verify-totp', { code: totpCode(data.totpURI) })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L81"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L87"
     },
     {
       "name": "ERROR_CODES",
@@ -14427,7 +14663,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L169"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L170"
     },
     {
       "name": "errorDocsUrl",
@@ -14438,13 +14674,13 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L172"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L173"
     },
     {
       "name": "errorReference",
@@ -14455,7 +14691,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
@@ -14498,7 +14734,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L177"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L178"
     },
     {
       "name": "knitError",
@@ -14509,7 +14745,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": "A code from `ERROR_CODES`."
         },
         {
@@ -14550,7 +14786,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L166"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L167"
     },
     {
       "name": "KnitErrorOptions",
@@ -14585,7 +14821,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L616"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L630"
     },
     {
       "name": "ConfigProblem",
@@ -14627,7 +14863,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L372"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L386"
     },
     {
       "name": "enabledSignInMethods",
@@ -14644,7 +14880,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L589"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L603"
     },
     {
       "name": "ENV_PREFIXES",
@@ -14655,7 +14891,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L187"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L192"
     },
     {
       "name": "envName",
@@ -14689,13 +14925,13 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L644"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L658"
     },
     {
       "name": "KnitConfig",
       "kind": "interface",
       "importFrom": "`import { KnitConfig } from '@knit-framework/core/config'`",
-      "signature": "interface KnitConfig {\n    databaseUrl: string;\n    databaseDirectUrl: string;\n    knit: {\n        database: {\n            poolMax: number;\n            idleTimeout: number;\n            statementTimeout: number;\n            ssl: '' | 'require' | 'no-verify';\n        };\n        dataDir: string;\n        rootDir: string;\n        devToken: string;\n        migrationsDir: string;\n        autoMigrate: Toggle;\n        allowSetup: Toggle;\n        history: {\n            keepDays: number;\n        };\n        log: {\n            level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';\n            format: '' | 'pretty' | 'json';\n            requests: boolean;\n            redact: string[];\n        };\n        siteUrl: string;\n        auth: {\n            providers: Record<SocialProviderId, {\n                clientId: string;\n                clientSecret: string;\n            }>;\n            oidc: {\n                discoveryUrl: string;\n                clientId: string;\n                clientSecret: string;\n                label: string;\n            };\n            twoFactor: TwoFactorMode;\n            passkeys: boolean;\n        };\n        telemetry: {\n            enabled: boolean;\n            serviceName: string;\n        };\n        security: {\n            csrf: boolean;\n            trustedOrigins: string[];\n            csrfExempt: string[];\n            csp: boolean;\n            cspReportOnly: boolean;\n            cspExtra: string;\n            frameOptions: '' | 'DENY' | 'SAMEORIGIN';\n            referrerPolicy: string;\n            crossOriginOpenerPolicy: string;\n            hstsSeconds: number;\n            hstsIncludeSubdomains: boolean;\n            hstsPreload: boolean;\n            trustProxy: boolean;\n            maxBodySize: number;\n            maxBodySizeExempt: string[];\n        };\n        tasks: {\n            backend: 'immediate' | 'database';\n            serverWorker: Toggle;\n            pollInterval: number;\n            maxAttempts: number;\n            retryDelay: number;\n            staleAfter: number;\n        };\n        cache: {\n            driver: 'memory' | 'fs' | 'redis';\n            base: string;\n            url: string;\n            ttl: number;\n            maxEntries: number;\n        };\n        realtime: {\n            backend: 'memory' | 'postgres';\n            heartbeat: number;\n            history: number;\n            maxPayload: number;\n            maxChannels: number;\n        };\n        storage: {\n            driver: 'fs' | 's3';\n            dir: string;\n            maxSize: number;\n            allowedTypes: string[];\n            s3: {\n                endpoint: string;\n                region: string;\n                bucket: string;\n                accessKeyId: string;\n                secretAccessKey: string;\n            };\n        };\n    };\n    betterAuth: {\n        secret: string;\n        url: string;\n        appName: string;\n        requireEmailVerification: boolean;\n        rateLimit: boolean;\n        trustProxy: boolean;\n    };\n    mail: {\n        mailer: '' | 'console' | 'smtp' | 'memory';\n        url: string;\n        from: string;\n    };\n}",
+      "signature": "interface KnitConfig {\n    databaseUrl: string;\n    databaseDirectUrl: string;\n    knit: {\n        database: {\n            poolMax: number;\n            idleTimeout: number;\n            statementTimeout: number;\n            ssl: '' | 'require' | 'no-verify';\n        };\n        dataDir: string;\n        rootDir: string;\n        devToken: string;\n        migrationsDir: string;\n        autoMigrate: Toggle;\n        allowSetup: Toggle;\n        history: {\n            keepDays: number;\n        };\n        log: {\n            level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';\n            format: '' | 'pretty' | 'json';\n            requests: boolean;\n            redact: string[];\n        };\n        siteUrl: string;\n        auth: {\n            providers: Record<SocialProviderId, {\n                clientId: string;\n                clientSecret: string;\n            }>;\n            oidc: {\n                discoveryUrl: string;\n                clientId: string;\n                clientSecret: string;\n                label: string;\n            };\n            twoFactor: TwoFactorMode;\n            passkeys: boolean;\n            organizations: {\n                enabled: boolean;\n                allowUserToCreate: boolean;\n                creatorRole: 'owner' | 'admin';\n                invitationExpiresIn: number;\n                membershipLimit: number;\n            };\n        };\n        telemetry: {\n            enabled: boolean;\n            serviceName: string;\n        };\n        security: {\n            csrf: boolean;\n            trustedOrigins: string[];\n            csrfExempt: string[];\n            csp: boolean;\n            cspReportOnly: boolean;\n            cspExtra: string;\n            frameOptions: '' | 'DENY' | 'SAMEORIGIN';\n            referrerPolicy: string;\n            crossOriginOpenerPolicy: string;\n            hstsSeconds: number;\n            hstsIncludeSubdomains: boolean;\n            hstsPreload: boolean;\n            trustProxy: boolean;\n            maxBodySize: number;\n            maxBodySizeExempt: string[];\n        };\n        tasks: {\n            backend: 'immediate' | 'database';\n            serverWorker: Toggle;\n            pollInterval: number;\n            maxAttempts: number;\n            retryDelay: number;\n            staleAfter: number;\n        };\n        cache: {\n            driver: 'memory' | 'fs' | 'redis';\n            base: string;\n            url: string;\n            ttl: number;\n            maxEntries: number;\n        };\n        realtime: {\n            backend: 'memory' | 'postgres';\n            heartbeat: number;\n            history: number;\n            maxPayload: number;\n            maxChannels: number;\n        };\n        storage: {\n            driver: 'fs' | 's3';\n            dir: string;\n            maxSize: number;\n            allowedTypes: string[];\n            s3: {\n                endpoint: string;\n                region: string;\n                bucket: string;\n                accessKeyId: string;\n                secretAccessKey: string;\n            };\n        };\n    };\n    betterAuth: {\n        secret: string;\n        url: string;\n        appName: string;\n        requireEmailVerification: boolean;\n        rateLimit: boolean;\n        trustProxy: boolean;\n    };\n    mail: {\n        mailer: '' | 'console' | 'smtp' | 'memory';\n        url: string;\n        from: string;\n    };\n}",
       "summary": "Every setting, checked and normalised: booleans are booleans, lists are arrays, enums are their choice.",
       "params": [],
       "members": [
@@ -14713,7 +14949,7 @@
         },
         {
           "name": "knit",
-          "type": "{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string migrationsDir: string autoMigrate: Toggle allowSetup: Toggle /** Model change history. */ history: { keepDays: number } log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean maxBodySize: number maxBodySizeExempt: string[] } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number, maxEntries: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }",
+          "type": "{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string migrationsDir: string autoMigrate: Toggle allowSetup: Toggle /** Model change history. */ history: { keepDays: number } log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor, passkeys and organizations. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean /** Organizations (`knit.auth.organizations.*`). */ organizations: { enabled: boolean, allowUserToCreate: boolean, creatorRole: 'owner' | 'admin', invitationExpiresIn: number, membershipLimit: number } } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean maxBodySize: number maxBodySizeExempt: string[] } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number, maxEntries: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }",
           "optional": false,
           "summary": "Knit's own settings (`NUXT_KNIT_*`): database, logging, security, tasks, cache, realtime, storage."
         },
@@ -14731,7 +14967,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L311"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L323"
     },
     {
       "name": "ParseConfigOptions",
@@ -14755,7 +14991,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L386"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L400"
     },
     {
       "name": "ParsedConfig",
@@ -14779,7 +15015,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L394"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L408"
     },
     {
       "name": "parseKnitConfig",
@@ -14801,7 +15037,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L533"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L547"
     },
     {
       "name": "runtimeConfigDefaults",
@@ -14812,7 +15048,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L194"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L199"
     },
     {
       "name": "SETTING_GROUPS",
@@ -14867,7 +15103,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L184"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L189"
     },
     {
       "name": "settingsMarkdown",
@@ -14878,7 +15114,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L668"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L683"
     },
     {
       "name": "SettingSpec",
@@ -14961,7 +15197,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L626"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L640"
     },
     {
       "name": "withSettingsTables",
@@ -14978,7 +15214,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L685"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L700"
     },
     {
       "name": "assertAdminPermission",
@@ -15033,7 +15269,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L66"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L95"
     },
     {
       "name": "getAuthSession",
@@ -15050,7 +15286,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L56"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L59"
     },
     {
       "name": "hasPerm",
@@ -15075,7 +15311,7 @@
         "if (await hasPerm(session, 'blog.change_post')) { … }",
         "if (await hasPerm(session, 'blog.change_post')) { … }"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L157"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L186"
     },
     {
       "name": "hasPerms",
@@ -15097,7 +15333,27 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L164"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L193"
+    },
+    {
+      "name": "requestOrganization",
+      "kind": "function",
+      "importFrom": "Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.",
+      "signature": "async function requestOrganization(event: H3Event): Promise<ActorOrganization | null>;",
+      "summary": "The request's active organization and the signed-in user's role in it, or `null`. Cached per\nrequest (resolved together with the session).",
+      "params": [
+        {
+          "name": "event",
+          "type": "H3Event<globalThis.EventHandlerRequest>",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\nconst org = await requestOrganization(event)\nif (!org) throw createError({ statusCode: 400, statusMessage: 'Choose an organization first' })\n```",
+        "```ts\nconst org = await requestOrganization(event)\nif (!org) throw createError({ statusCode: 400, statusMessage: 'Choose an organization first' })\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L89"
     },
     {
       "name": "requireAdmin",
@@ -15114,7 +15370,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L79"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L108"
     },
     {
       "name": "requireAdminAccess",
@@ -15131,7 +15387,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L102"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L131"
     },
     {
       "name": "requireAdminPermission",
@@ -15153,7 +15409,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L142"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L171"
     },
     {
       "name": "requireAuth",
@@ -15170,7 +15426,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L71"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L100"
     },
     {
       "name": "requirePermission",
@@ -15195,7 +15451,7 @@
         "```ts\n// server/api/posts/[id]/publish.post.ts\nexport default defineEventHandler(async (event) => {\n  await requirePermission(event, 'blog.publish_post')\n  const id = Number(getRouterParam(event, 'id'))\n  return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })\n})\n```",
         "```ts\n// server/api/posts/[id]/publish.post.ts\nexport default defineEventHandler(async (event) => {\n  await requirePermission(event, 'blog.publish_post')\n  const id = Number(getRouterParam(event, 'id'))\n  return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L132"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L161"
     },
     {
       "name": "requireStaff",
@@ -15212,7 +15468,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L91"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L120"
     },
     {
       "name": "requireSuperuser",
@@ -15229,7 +15485,24 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L88"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L117"
+    },
+    {
+      "name": "sessionOrganization",
+      "kind": "function",
+      "importFrom": "Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.",
+      "signature": "async function sessionOrganization(session: AuthSession | null): Promise<ActorOrganization | null>;",
+      "summary": "The organization a session acts in: its active organization and the user's role there, or\n`null` (organizations off, none active, banned user, or no longer a member).",
+      "params": [
+        {
+          "name": "session",
+          "type": "{ user: { id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; banned: boolean | null | undefined; role?: string | null | undefined; banReason?: string | null | undefined; banExpires?: Date | null | undefined; twoFactorEnabled: boolean | null | undefined; }; session: { id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; impersonatedBy?: string | null | undefined; activeOrganizationId?: string | null | undefined; }; access: AuthAccess; } | null",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L75"
     },
     {
       "name": "useServerAuth",
@@ -15240,7 +15513,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L14"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L16"
     },
     {
       "name": "cached",
@@ -15533,7 +15806,7 @@
       "kind": "function",
       "importFrom": "Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.",
       "signature": "async function requestActor(event: H3Event): Promise<ModelActor>;",
-      "summary": "The request's user as a model actor (anonymous: `user: null`), for `useModel(table).as(actor)`:\nthe model's row-level policy then applies to every read and write.",
+      "summary": "The request's user as a model actor (anonymous: `user: null`), for `useModel(table).as(actor)`:\nthe model's row-level policy then applies to every read and write. `organization` is the\nsession's active organization with the user's role there (or `null`).",
       "params": [
         {
           "name": "event",
@@ -15546,7 +15819,7 @@
         "```ts\nexport default defineEventHandler(async (event) => {\n  const posts = useModel(tables.post).as(await requestActor(event))\n  return posts.find()   // only the posts the policy lets this user see\n})\n```",
         "```ts\nexport default defineEventHandler(async (event) => {\n  const posts = useModel(tables.post).as(await requestActor(event))\n  return posts.find()   // only the posts the policy lets this user see\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L51"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L52"
     },
     {
       "name": "signals",
@@ -15862,7 +16135,7 @@
       "examples": [
         "// layers/blog/server/channels/comments.ts\nexport const announcements = defineChannel('site:announcements', { authorize: 'public' })\nexport const inbox = defineChannel('inbox:{userId}', {\n  authorize: ctx => ctx.user?.id === ctx.params.userId,\n})\nexport const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L146"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L149"
     },
     {
       "name": "getRealtimeSession",
@@ -15908,7 +16181,7 @@
       "examples": [
         "await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })\n\n// Send ids and small display fields; clients fetch the rest through the API\nawait publish(`comments:post:${post.id}`, 'created', { id: comment.id })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L401"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L410"
     },
     {
       "name": "useRealtimeChannels",
@@ -16357,14 +16630,14 @@
       "kind": "function",
       "importFrom": "Auto-imported in Vue components and pages.",
       "signature": "function useAuth();",
-      "summary": "Reactive BetterAuth state + actions. SSR-safe: the session is fetched with the\nincoming request's cookies on the server and hydrated into `useState` on the client.\n\nReturns `user`, `loggedIn`, `isSuperuser`, `isStaff`, `canAccessAdmin`, `permissions`, `can()`,\nthe actions (`signIn`, `signUp`, `signOut`, `requestPasswordReset`, `resetPassword`,\n`changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`), the\nsign-in options (`signInWith(provider)`, `signInWithPasskey()`, `verifyTotp`, `verifyBackupCode`,\n`enableTwoFactor`, `disableTwoFactor`, `generateBackupCodes`) and `client`, the full BetterAuth\nVue client (passkeys: `client.passkey.*`; linked accounts: `client.listAccounts()`, `client.linkSocial()`).\n`can()` is for the UI only; the server always enforces.",
+      "summary": "Reactive BetterAuth state + actions. SSR-safe: the session is fetched with the\nincoming request's cookies on the server and hydrated into `useState` on the client.\n\nReturns `user`, `loggedIn`, `isSuperuser`, `isStaff`, `canAccessAdmin`, `permissions`, `can()`,\nthe actions (`signIn`, `signUp`, `signOut`, `requestPasswordReset`, `resetPassword`,\n`changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`), the\nsign-in options (`signInWith(provider)`, `signInWithPasskey()`, `verifyTotp`, `verifyBackupCode`,\n`enableTwoFactor`, `disableTwoFactor`, `generateBackupCodes`) and `client`, the full BetterAuth\nVue client (passkeys: `client.passkey.*`; linked accounts: `client.listAccounts()`, `client.linkSocial()`;\norganizations: `client.organization.*`, or `useOrganization()`).\n`can()` is for the UI only; the server always enforces.",
       "params": [],
       "members": [],
       "examples": [
         "```ts\nconst { user, loggedIn, can, signIn, signOut } = useAuth()\n\nconst result = await signIn('ada@example.com', password.value, { rememberMe: true })\nif (result.error) toast.add({ title: result.error.message, color: 'error' })\n\nconst mayPublish = computed(() => can('blog.publish_post'))\n```",
         "```ts\nconst { user, loggedIn, can, signIn, signOut } = useAuth()\n\nconst result = await signIn('ada@example.com', password.value, { rememberMe: true })\nif (result.error) toast.add({ title: result.error.message, color: 'error' })\n\nconst mayPublish = computed(() => can('blog.publish_post'))\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L69"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L72"
     },
     {
       "name": "useSignInOptions",
@@ -16378,7 +16651,7 @@
         "```ts\nconst { data: options } = await useSignInOptions()\nconst { signInWith } = useAuth()\n// <UButton v-for=\"p in options.providers\" :label=\"p.label\"",
         "```ts\nconst { data: options } = await useSignInOptions()\nconst { signInWith } = useAuth()\n// <UButton v-for=\"p in options.providers\" :label=\"p.label\""
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L297"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L300"
     },
     {
       "name": "useFlash",
@@ -16401,6 +16674,20 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useKnitLocale.ts#L11"
+    },
+    {
+      "name": "useOrganization",
+      "kind": "function",
+      "importFrom": "Auto-imported in Vue components and pages.",
+      "signature": "function useOrganization();",
+      "summary": "Organizations of the signed-in user: the active one, the list, and the actions (switch, create,\ninvite, change roles, remove, leave, delete, accept or decline an invitation). A thin layer over\nBetterAuth's organization client (`useAuth().client.organization`): actions return its\n`{ data, error }`, reads throw on failure. Needs `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true`\n(otherwise every call answers 404); `useSignInOptions().organizations` says whether it is on.\nCall it in `<script setup>` (or before the first `await` of a composable).",
+      "params": [],
+      "members": [],
+      "examples": [
+        "```ts\nconst { organizations, activeOrganization, refresh, setActive } = useOrganization()\nawait refresh()\n// <USelect :items=\"organizations\" value-key=\"id\" label-key=\"name\"",
+        "```ts\nconst { organizations, activeOrganization, refresh, setActive } = useOrganization()\nawait refresh()\n// <USelect :items=\"organizations\" value-key=\"id\" label-key=\"name\""
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useOrganization.ts#L17"
     },
     {
       "name": "RealtimeEnvelope",
@@ -16990,6 +17277,11 @@
           "name": "--resource",
           "type": "string",
           "description": "For page with --table: slug of the resource to read (default: the app's resource for that table)"
+        },
+        {
+          "name": "--organization",
+          "type": "boolean",
+          "description": "For policy: scope the rows to the active organization (inActiveOrganization + assignOrganization on the model's organizationId column)"
         },
         {
           "name": "--dry-run",
@@ -17637,6 +17929,46 @@
       "default": true,
       "description": "Let users register passkeys (WebAuthn) and sign in with them. The relying party is the host of `NUXT_KNIT_SITE_URL` or `NUXT_BETTER_AUTH_URL` (the request's host in development).",
       "example": "false",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED",
+      "path": "knit.auth.organizations.enabled",
+      "default": false,
+      "description": "Organizations: users create organizations, invite members by email and switch the active one; policies can scope rows to it (docs/organizations.md). Off: the `/api/auth/organization/*` routes answer 404 and the pages are hidden.",
+      "example": "true",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_ORGANIZATIONS_ALLOW_USER_TO_CREATE",
+      "path": "knit.auth.organizations.allowUserToCreate",
+      "default": true,
+      "description": "Let every signed-in user create organizations. Off: only superusers can (from the admin or the server).",
+      "example": "false",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE",
+      "path": "knit.auth.organizations.creatorRole",
+      "default": "owner",
+      "description": "The role the creator of an organization gets: `owner` or `admin`.",
+      "example": "admin",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_ORGANIZATIONS_INVITATION_EXPIRES_IN",
+      "path": "knit.auth.organizations.invitationExpiresIn",
+      "default": 172800,
+      "description": "How long an invitation link works, in seconds.",
+      "example": "604800",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_ORGANIZATIONS_MEMBERSHIP_LIMIT",
+      "path": "knit.auth.organizations.membershipLimit",
+      "default": 100,
+      "description": "The most members one organization may have.",
+      "example": "500",
       "group": "Sign-in"
     },
     {

@@ -50,12 +50,31 @@ function ownerFieldOf(table: PgTable): string | undefined {
   return undefined
 }
 
+/**
+ * The column that ties a row to an organization: the one whose foreign key points at
+ * `auth_organization`, else a column named `organizationId`.
+ */
+function organizationFieldOf(table: PgTable): string | undefined {
+  const columns = Object.entries(getTableColumns(table))
+  for (const fk of getTableConfig(table).foreignKeys) {
+    const reference = fk.reference()
+    if (getTableName(reference.foreignTable) !== 'auth_organization' || reference.columns.length !== 1) continue
+    const found = columns.find(([, column]) => column === reference.columns[0])
+    if (found) return found[0]
+  }
+  return columns.some(([key]) => key === 'organizationId') ? 'organizationId' : undefined
+}
+
 /** `generate policy <app> <model>`: appends a commented policy to the app's schema.ts. */
-async function generatePolicy(project: Project, layerDir: string, app: string, model: string, args: { 'dry-run': boolean, json: boolean }): Promise<void> {
+async function generatePolicy(project: Project, layerDir: string, app: string, model: string, args: { 'dry-run': boolean, json: boolean, organization: boolean }): Promise<void> {
   const loaded = await loadSchemaTable(layerDir, app, model)
   const source = readFileSync(loaded.schemaPath, 'utf8')
   const ownerField = ownerFieldOf(loaded.table)
-  const contents = addPolicyToSchema(source, { exportName: loaded.model.exportName, label: loaded.model.label, model: loaded.model.model, ...(ownerField ? { ownerField } : {}) })
+  const organizationField = args.organization ? organizationFieldOf(loaded.table) : undefined
+  if (args.organization && !organizationField) {
+    throw knitError('KNIT_E2001', `\`${loaded.model.exportName}\` has no column for its organization. Add one to the table first, e.g. \`organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' })\` (with \`organization\` from '@knit-framework/core/schema'), then run this again (docs/organizations.md).`)
+  }
+  const contents = addPolicyToSchema(source, { exportName: loaded.model.exportName, label: loaded.model.label, model: loaded.model.model, ...(ownerField ? { ownerField } : {}), ...(organizationField ? { organizationField } : {}) })
   const file = relative(project.root, loaded.schemaPath)
   if (args['dry-run']) {
     if (args.json) console.log(JSON.stringify({ kind: 'policy', app, files: [file], contents: { [file]: contents }, dryRun: true }, null, 2))
@@ -64,11 +83,12 @@ async function generatePolicy(project: Project, layerDir: string, app: string, m
   }
   writeFileSync(loaded.schemaPath, contents)
   if (args.json) {
-    console.log(JSON.stringify({ kind: 'policy', app, files: [file], ownerField: ownerField ?? null }, null, 2))
+    console.log(JSON.stringify({ kind: 'policy', app, files: [file], ownerField: ownerField ?? null, organizationField: organizationField ?? null }, null, 2))
     return
   }
   consola.log(`  updated ${file}`)
-  if (!ownerField) consola.warn(`\`${loaded.model.exportName}\` has no column pointing at the users table, so every rule starts commented out.`)
+  if (organizationField) consola.info('Organizations must be on for the scope to match rows: NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true.')
+  else if (!ownerField) consola.warn(`\`${loaded.model.exportName}\` has no column pointing at the users table, so every rule starts commented out.`)
   consola.info(NEXT.policy({} as AppNames, '', ''))
 }
 
@@ -133,6 +153,7 @@ export default defineCommand({
     name: { type: 'positional', description: 'File name without extension, e.g. `order-items` (for policy: the model, e.g. `shopItem`)', required: true },
     table: { type: 'string', description: `For ${TABLE_KINDS.join(', ')}: the model's export name in the app's schema, e.g. \`shopItem\` (default: the app's only model)` },
     resource: { type: 'string', description: 'For page with --table: slug of the resource to read (default: the app\'s resource for that table)' },
+    organization: { type: 'boolean', description: 'For policy: scope the rows to the active organization (inActiveOrganization + assignOrganization on the model\'s organizationId column)', default: false },
     'dry-run': { type: 'boolean', description: 'Write nothing; print the file and its contents', default: false },
     json: { type: 'boolean', description: 'Print `{ kind, app, files }` as JSON (with --dry-run: `{ kind, app, files, contents }`)', default: false },
   },
@@ -148,9 +169,10 @@ export default defineCommand({
     if (!app) throw knitError('KNIT_E2001', `Invalid app name "${args.app}".`)
     if (kind === 'policy') {
       if (args.table !== undefined || args.resource !== undefined) throw knitError('KNIT_E2001', '`generate policy <app> <model>` takes the model as its name (its export, e.g. `shopItem`, or `item`), not --table or --resource.')
-      await generatePolicy(project, join(project.layersDir, args.app), args.app, args.name, { 'dry-run': args['dry-run'], json: args.json })
+      await generatePolicy(project, join(project.layersDir, args.app), args.app, args.name, { 'dry-run': args['dry-run'], json: args.json, organization: args.organization })
       return
     }
+    if (args.organization) throw knitError('KNIT_E2001', '--organization goes with `generate policy <app> <model>`.')
     const name = assertName(`${kind} name`, args.name)
     const layerDir = join(project.layersDir, args.app)
     const path = GENERATED_PATHS[kind](app, name)

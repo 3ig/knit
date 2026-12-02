@@ -92,6 +92,11 @@ async function save(): Promise<void> {
   }
 }
 
+/** A member role's label (`owner` → "Owner"); several comma-separated roles are joined. */
+function membershipRole(role: string): string {
+  return role.split(',').map(r => r.trim()).filter(Boolean).map(r => (['owner', 'admin', 'member'].includes(r) ? t(`knit.accounts.organizations.roles.${r}`) : r)).join(', ')
+}
+
 function toggleGroup(groupId: number, on: boolean | 'indeterminate'): void {
   const next = new Set(groupIds.value)
   if (on === true) next.add(groupId)
@@ -155,6 +160,26 @@ function toggleGroup(groupId: number, on: boolean | 'indeterminate'): void {
               />
             </div>
             <AdminObjectActions v-if="signInActions.length" :actions="signInActions" inline slug="users" :id="detail.user.id" @done="refresh" />
+          </section>
+
+          <section v-if="detail.memberships.length" class="space-y-3" data-testid="memberships">
+            <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.auth.user.memberships') }}</h2>
+            <div class="flex flex-wrap gap-1.5">
+              <UButton
+                v-for="membership in detail.memberships"
+                :key="membership.id"
+                :to="`/admin/organizations/${encodeURIComponent(membership.organizationId)}`"
+                :label="membership.organizationName"
+                icon="i-lucide-building-2"
+                color="neutral"
+                variant="outline"
+                size="xs"
+              >
+                <template #trailing>
+                  <UBadge :label="membershipRole(membership.role)" color="neutral" variant="subtle" size="sm" />
+                </template>
+              </UButton>
+            </div>
           </section>
 
           <section class="grid gap-4 sm:grid-cols-2">

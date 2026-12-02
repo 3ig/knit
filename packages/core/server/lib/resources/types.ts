@@ -5,7 +5,7 @@ import type { AuthAccess } from '../../../shared/auth'
 import type { KnitPermissionInput, KnitPermissionRule, KnitResourceTypeInfo } from '../../../shared/knit-types'
 import type { ResourceAction, ResourceLevel } from '../../../shared/resources'
 import type { AuthSession } from '../auth'
-import type { FieldKey, ModelDatabase, NewRow, Row, WhereInput } from '../models'
+import type { ActorOrganization, FieldKey, ModelDatabase, NewRow, Row, WhereInput } from '../models'
 
 export type { ResourceAction, ResourceLevel } from '../../../shared/resources'
 
@@ -39,6 +39,8 @@ export interface ResourceContext<T extends PgTable = PgTable> {
   access: AuthAccess
   /** True if the user holds the permission; superusers hold every permission. */
   can: (perm: KnitPermissionInput) => boolean
+  /** The session's active organization and the user's role there, or `null` (see docs/organizations.md). */
+  organization?: ActorOrganization | null
   /** The request's database (`useDB()`). */
   db: ModelDatabase
   /** The resource handling the request. */

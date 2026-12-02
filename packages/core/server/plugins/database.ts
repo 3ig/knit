@@ -17,7 +17,7 @@ export default defineNitroPlugin((nitroApp) => {
     const event = useEvent()
     const session = event.context.authSession
     return {
-      actor: session && !session.user.banned ? { user: session.user as ModelActor['user'], access: session.access } : null,
+      actor: session && !session.user.banned ? { user: session.user as ModelActor['user'], access: session.access, organization: event.context.authOrganization ?? null } : null,
       requestId: typeof event.context.requestId === 'string' ? event.context.requestId : null,
     }
   })

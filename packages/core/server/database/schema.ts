@@ -35,7 +35,7 @@ export const user = pgTable('auth_user', {
 
 /**
  * `auth_session`: Better Auth sign-in sessions, one row per signed-in browser or device.
- * @signature const session: PgTable // auth_session: id, expiresAt, token, ipAddress, userAgent, userId, impersonatedBy, createdAt, updatedAt
+ * @signature const session: PgTable // auth_session: id, expiresAt, token, ipAddress, userAgent, userId, impersonatedBy, activeOrganizationId, createdAt, updatedAt
  */
 export const session = pgTable(
   'auth_session',
@@ -50,6 +50,8 @@ export const session = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     // admin() plugin
     impersonatedBy: text('impersonated_by'),
+    // organization() plugin: the organization the session acts in (`ctx.organization` in policies).
+    activeOrganizationId: text('active_organization_id'),
     ...timestamps,
   },
   t => [index('auth_session_user_id_idx').on(t.userId)],
@@ -138,6 +140,71 @@ export const passkey = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   },
   t => [index('auth_passkey_user_id_idx').on(t.userId), index('auth_passkey_credential_id_idx').on(t.credentialID)],
+)
+
+// ---------------------------------------------------------------------------
+// Organizations (BetterAuth organization() plugin; on with NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED)
+// ---------------------------------------------------------------------------
+
+/**
+ * `auth_organization`: an organization (a team, a company, a customer account) users belong to.
+ * @signature const organization: PgTable // auth_organization: id, name, slug, logo, metadata, createdAt
+ */
+export const organization = pgTable('auth_organization', {
+  // BetterAuth sets the id; rows added from the admin get a random one.
+  id: text('id').primaryKey().$defaultFn(() => globalThis.crypto.randomUUID()),
+  name: text('name').notNull(),
+  slug: text('slug').notNull().unique(),
+  logo: text('logo'),
+  /** JSON text BetterAuth reads and writes as an object. */
+  metadata: text('metadata'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/**
+ * `auth_member`: a user's membership in an organization, with their role there (`owner`, `admin` or `member`; comma-separated for several).
+ * @signature const member: PgTable // auth_member: id, organizationId, userId, role, createdAt
+ */
+export const member = pgTable(
+  'auth_member',
+  {
+    id: text('id').primaryKey().$defaultFn(() => globalThis.crypto.randomUUID()),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    role: text('role').notNull().default('member'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique('auth_member_organization_user_unique').on(t.organizationId, t.userId),
+    index('auth_member_user_id_idx').on(t.userId),
+  ],
+)
+
+/**
+ * `auth_invitation`: an emailed invitation to join an organization (`pending`, `accepted`, `rejected` or `canceled`).
+ * @signature const invitation: PgTable // auth_invitation: id, organizationId, email, role, status, expiresAt, inviterId, createdAt
+ */
+export const invitation = pgTable(
+  'auth_invitation',
+  {
+    id: text('id').primaryKey().$defaultFn(() => globalThis.crypto.randomUUID()),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    role: text('role'),
+    status: text('status').notNull().default('pending'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    inviterId: text('inviter_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('auth_invitation_organization_id_idx').on(t.organizationId), index('auth_invitation_email_idx').on(t.email)],
 )
 
 // ---------------------------------------------------------------------------

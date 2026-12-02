@@ -98,6 +98,13 @@ export const UPGRADE_STEPS: UpgradeStep[] = [
       'If you turn on `softDelete` for a model, raw `useDB()` reads of it need `notDeletedWhere(table)`, and plain unique constraints should become partial unique indexes (`pnpm manage check` warns).',
     ],
   },
+  {
+    version: '0.9.0',
+    codemods: [],
+    manual: [
+      'Knit has new `auth_organization`, `auth_member` and `auth_invitation` tables and an `auth_session.active_organization_id` column (organizations): the upgrade generated their migration; apply it with `pnpm manage migrate`. Organizations stay off until you set `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true`.',
+    ],
+  },
 ]
 
 /** `1.2.3` → [1, 2, 3]; anything after the patch number (`-beta.1`) is ignored. */

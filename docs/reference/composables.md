@@ -229,7 +229,8 @@ the actions (`signIn`, `signUp`, `signOut`, `requestPasswordReset`, `resetPasswo
 `changePassword`, `sendVerificationEmail`, `verifyEmail`, `updateProfile`, `fetchSession`), the
 sign-in options (`signInWith(provider)`, `signInWithPasskey()`, `verifyTotp`, `verifyBackupCode`,
 `enableTwoFactor`, `disableTwoFactor`, `generateBackupCodes`) and `client`, the full BetterAuth
-Vue client (passkeys: `client.passkey.*`; linked accounts: `client.listAccounts()`, `client.linkSocial()`).
+Vue client (passkeys: `client.passkey.*`; linked accounts: `client.listAccounts()`, `client.linkSocial()`;
+organizations: `client.organization.*`, or `useOrganization()`).
 `can()` is for the UI only; the server always enforces.
 
 ```ts
@@ -260,7 +261,7 @@ if (result.error) toast.add({ title: result.error.message, color: 'error' })
 const mayPublish = computed(() => can('blog.publish_post'))
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L69)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L72)
 
 ### useSignInOptions
 
@@ -287,7 +288,7 @@ const { data: options } = await useSignInOptions()
 const { signInWith } = useAuth()
 // <UButton v-for="p in options.providers" :label="p.label"
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L297)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L300)
 
 ## useFlash
 
@@ -319,6 +320,39 @@ function useKnitLocale();
 Auto-imported in Vue components and pages.
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useKnitLocale.ts#L11)
+
+## useOrganization
+
+### useOrganization
+
+Organizations of the signed-in user: the active one, the list, and the actions (switch, create,
+invite, change roles, remove, leave, delete, accept or decline an invitation). A thin layer over
+BetterAuth's organization client (`useAuth().client.organization`): actions return its
+`{ data, error }`, reads throw on failure. Needs `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true`
+(otherwise every call answers 404); `useSignInOptions().organizations` says whether it is on.
+Call it in `<script setup>` (or before the first `await` of a composable).
+
+```ts
+function useOrganization();
+```
+
+Auto-imported in Vue components and pages.
+
+**Example**
+
+```ts
+const { organizations, activeOrganization, refresh, setActive } = useOrganization()
+await refresh()
+// <USelect :items="organizations" value-key="id" label-key="name"
+
+**Example**
+
+```ts
+const { organizations, activeOrganization, refresh, setActive } = useOrganization()
+await refresh()
+// <USelect :items="organizations" value-key="id" label-key="name"
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useOrganization.ts#L17)
 
 ## useRealtime
 

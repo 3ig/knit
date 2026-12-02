@@ -95,6 +95,18 @@ export const shopOrder = pgTable('shop_order', { id: serial().primaryKey(), owne
     expect(out.match(/@knit-framework\/core\/models/g)).toHaveLength(2) // the import, and the hint in a comment
   })
 
+  it('scopes rows to the active organization with --organization', () => {
+    const out = addPolicyToSchema(schema, { exportName: 'shopOrder', label: 'shop', model: 'order', ownerField: 'ownerId', organizationField: 'organizationId' })
+    expect(out).toContain(`import { defineModelMeta, getModelMeta, hasOrganizationRole, inActiveOrganization, isRowOwner } from '@knit-framework/core/models'\n`)
+    expect(out).toContain(`scope: inActiveOrganization('organizationId'),`)
+    expect(out).toContain(`assignOrganization: 'organizationId',`)
+    expect(out).toContain(`change: [isRowOwner('ownerId'), hasOrganizationRole('owner', 'admin')],`)
+    const withoutOwner = addPolicyToSchema(schema, { exportName: 'shopOrder', label: 'shop', model: 'order', organizationField: 'orgId' })
+    expect(withoutOwner).toContain(`scope: inActiveOrganization('orgId'),`)
+    expect(withoutOwner).toContain(`delete: hasOrganizationRole('owner', 'admin'),`)
+    expect(withoutOwner).not.toContain('isRowOwner')
+  })
+
   it('refuses a model that already has a policy', () => {
     const has = `${schema}defineModelMeta(shopOrder, {\n  policy: { change: 'authenticated' },\n})\n`
     expect(schemaHasPolicy(has, 'shopOrder')).toBe(true)

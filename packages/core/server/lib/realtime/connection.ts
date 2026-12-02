@@ -11,6 +11,7 @@
  *   once `revalidateMs` has passed.
  */
 import type { AuthSession } from '../auth'
+import type { ActorOrganization } from '../models'
 import type { RealtimeBroker } from './broker'
 import {
   authorizeChannel,
@@ -38,6 +39,8 @@ export interface RealtimeConnectionOptions {
   event: ChannelEvent
   /** Reads the subscriber's session again. If it throws, the current session is kept until the next check. */
   readSession: () => Promise<AuthSession | null>
+  /** The session's active organization and the user's role there (`ctx.organization`). Default: none. */
+  readOrganization?: (session: AuthSession | null) => Promise<ActorOrganization | null>
   /** The declared channels. */
   channels: () => readonly ChannelDefinition[]
   /** Sends one message, already filtered for this subscriber. */
@@ -117,8 +120,9 @@ export class RealtimeConnection {
   }
 
   /** Decides whether the current session may subscribe to `channel`. */
-  authorize(channel: string): Promise<ChannelVerdict> {
-    return authorizeChannel(channel, this.session, this.options.event, this.options.channels())
+  async authorize(channel: string): Promise<ChannelVerdict> {
+    const organization = this.session && this.options.readOrganization ? await this.options.readOrganization(this.session) : null
+    return authorizeChannel(channel, this.session, this.options.event, this.options.channels(), organization)
   }
 
   /** Starts delivering `channel` (authorized by the caller) through the queue. */

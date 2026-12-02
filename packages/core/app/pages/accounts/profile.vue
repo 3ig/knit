@@ -7,6 +7,7 @@ useHead({ title: () => t('knit.accounts.profile.title') })
 const route = useRoute()
 const toast = useToast()
 const { user, isSuperuser, isStaff, canAccessAdmin, permissions, updateProfile, sendVerificationEmail } = useAuth()
+const { data: signInOptions } = await useSignInOptions()
 
 const state = reactive({ name: user.value?.name ?? '' })
 const saving = ref(false)
@@ -91,6 +92,7 @@ async function resend(): Promise<void> {
       <div class="flex flex-wrap gap-2">
         <UButton to="/accounts/password" icon="i-lucide-lock-keyhole" :label="t('knit.accounts.password.title')" color="neutral" variant="subtle" />
         <UButton to="/accounts/security" icon="i-lucide-shield-check" :label="t('knit.accounts.security.title')" color="neutral" variant="subtle" />
+        <UButton v-if="signInOptions.organizations" to="/accounts/organizations" icon="i-lucide-building-2" :label="t('knit.accounts.profile.organizations')" color="neutral" variant="subtle" />
         <UButton v-if="canAccessAdmin" to="/admin" icon="i-lucide-shield-check" :label="t('knit.accounts.profile.admin')" color="neutral" variant="subtle" />
         <UButton to="/accounts/logout" icon="i-lucide-log-out" :label="t('knit.accounts.profile.signOut')" color="error" variant="ghost" />
       </div>

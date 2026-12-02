@@ -50,6 +50,7 @@ export default defineEventHandler(async (event) => {
     event,
     // A fresh read (not the per-request cache), so a signed-out or banned user is noticed.
     readSession: () => getRealtimeSession(event.headers),
+    readOrganization: session => sessionOrganization(session),
     channels: useRealtimeChannels,
     send: async (message) => {
       if (!ended) await stream?.push({ id: message.id, data: JSON.stringify(message) })

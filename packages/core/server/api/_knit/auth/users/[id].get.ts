@@ -1,9 +1,9 @@
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import type { UserAccessDetail } from '../../../../../shared/auth'
-import { account, authUserGroups, authUserPermissions, passkey, user } from '../../../../database/schema'
+import { account, authUserGroups, authUserPermissions, member, organization, passkey, user } from '../../../../database/schema'
 import { resolveAccess } from '../../../../lib/permissions'
 
-/** A user's groups, direct permissions, effective access and sign-in methods. */
+/** A user's groups, direct permissions, effective access, sign-in methods and organization memberships. */
 export default defineEventHandler(async (event): Promise<UserAccessDetail> => {
   await requireAdminPermission(event, 'auth.view_user')
   const id = decodeURIComponent(getRouterParam(event, 'id') ?? '')
@@ -28,6 +28,14 @@ export default defineEventHandler(async (event): Promise<UserAccessDetail> => {
     .where(eq(authUserPermissions.userId, id))
   const providers = await db.select({ providerId: account.providerId }).from(account).where(eq(account.userId, id))
   const passkeys = await db.select({ id: passkey.id }).from(passkey).where(eq(passkey.userId, id))
+  const memberships = useKnitConfig().knit.auth.organizations.enabled
+    ? await db
+        .select({ id: member.id, organizationId: member.organizationId, organizationName: organization.name, role: member.role })
+        .from(member)
+        .innerJoin(organization, eq(organization.id, member.organizationId))
+        .where(eq(member.userId, id))
+        .orderBy(asc(organization.name))
+    : []
   const { twoFactorEnabled, ...summary } = row
   return {
     user: { ...summary, banned: Boolean(row.banned) },
@@ -40,5 +48,6 @@ export default defineEventHandler(async (event): Promise<UserAccessDetail> => {
       twoFactor: Boolean(twoFactorEnabled),
       passkeys: passkeys.length,
     },
+    memberships,
   }
 })

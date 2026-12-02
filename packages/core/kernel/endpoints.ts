@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'pathe'
 import { layerName, toImportPath, type LayerLike } from './discover'
 
-/** A route file that declares an endpoint. */
+/** A route file (from `discoverLayerEndpoints`: one that declares an endpoint). */
 export interface DiscoveredEndpoint {
   /** Layer name. */
   layer: string
@@ -59,8 +59,11 @@ export function declaresEndpoint(path: string): boolean {
   }
 }
 
-/** Every endpoint file in the layers, core first and the app last (so the app's file wins a clash). */
-export function discoverLayerEndpoints(layers: readonly LayerLike[]): DiscoveredEndpoint[] {
+/**
+ * Every route file in the layers' `server/api/**` and `server/routes/**`, core first and the app
+ * last (so the app's file wins a clash), with the method and path its file name gives.
+ */
+export function discoverLayerRouteFiles(layers: readonly LayerLike[]): DiscoveredEndpoint[] {
   const ordered = layers.length > 1 ? [...layers.slice(1), layers[0]!] : [...layers]
   const seen = new Set<string>()
   const found: DiscoveredEndpoint[] = []
@@ -71,7 +74,7 @@ export function discoverLayerEndpoints(layers: readonly LayerLike[]): Discovered
       const base = join(serverDir, dir)
       for (const file of listFiles(base)) {
         const path = join(base, file)
-        if (seen.has(path) || !declaresEndpoint(path)) continue
+        if (seen.has(path)) continue
         seen.add(path)
         const { method, path: route } = apiRoute(file, prefix)
         found.push({ layer: layerName(layer), path, method, route })
@@ -79,6 +82,11 @@ export function discoverLayerEndpoints(layers: readonly LayerLike[]): Discovered
     }
   }
   return found
+}
+
+/** Every endpoint file in the layers, core first and the app last (so the app's file wins a clash). */
+export function discoverLayerEndpoints(layers: readonly LayerLike[]): DiscoveredEndpoint[] {
+  return discoverLayerRouteFiles(layers).filter(e => declaresEndpoint(e.path))
 }
 
 /**

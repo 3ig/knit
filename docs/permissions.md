@@ -32,15 +32,16 @@ defineModelMeta(post, {
 | `delete` | Whether the user may delete the row | 403 |
 | `create` | Whether the user may create a row with these values (`ctx.values`) | 403 |
 | `assignOwner` | A field set to the user's id when a signed-in user creates a row and leaves it empty. Setting it to someone else (on create or change) needs the `change` rule to pass for the new row | 403 |
+| `assignOrganization` | A field set to the active organization when a row is created with it empty. Anyone but a superuser may only create rows in, or move rows to, the active organization ([Organizations](organizations.md)) | 403 |
 
 A rule is one of:
 
 - `'authenticated'`: any signed-in user;
 - a permission, `'blog.change_any_post'`;
-- a function of the context, `ctx => ctx.row?.status === 'draft'`; the context has `user`, `access`, `can(permission)`, `row` (view, change, delete) and `values` (create, and the incoming changes for change): `ctx => ctx.values?.status !== 'published'` refuses publishing;
+- a function of the context, `ctx => ctx.row?.status === 'draft'`; the context has `user`, `access`, `can(permission)`, `organization` (the active organization's `{ id, role }`, or `null`), `row` (view, change, delete) and `values` (create, and the incoming changes for change): `ctx => ctx.values?.status !== 'published'` refuses publishing;
 - a list: any one rule allows (`[isRowOwner('authorId'), 'blog.change_any_post']`).
 
-`isRowOwner(field)` and `allRules(...rules)` (every rule must allow) come from `@knit-framework/core/models`. A `scope` returns a filter (the same `{ field: value }` objects, SQL, or column callbacks as `useModel().find({ where })`):
+`isRowOwner(field)`, `allRules(...rules)` (every rule must allow), and for [organizations](organizations.md) `inActiveOrganization(field)` (a scope) and `hasOrganizationRole(...roles)` (a rule), come from `@knit-framework/core/models`. A `scope` returns a filter (the same `{ field: value }` objects, SQL, or column callbacks as `useModel().find({ where })`):
 
 ```ts
 policy: {
@@ -92,7 +93,7 @@ export default defineEventHandler(async (event) => {
 })
 ```
 
-`requestActor(event)` (auto-imported in server code) returns `{ user, access }` for the signed-in user, or `{ user: null }` for a visitor. Writes check the rule against the row locked inside the write's transaction, so there is no gap between the check and the write. `posts.can('change', row)` tells you whether a button should show.
+`requestActor(event)` (auto-imported in server code) returns `{ user, access, organization }` for the signed-in user (`organization` is the active organization with their role, or `null`), or `{ user: null }` for a visitor. Writes check the rule against the row locked inside the write's transaction, so there is no gap between the check and the write. `posts.can('change', row)` tells you whether a button should show.
 
 A refused write throws `PermissionDeniedError` (a 403 the API returns as such); a row outside the scope throws `DoesNotExistError` (404).
 
@@ -113,6 +114,7 @@ For the HTTP side, sign in two users with `createTestClient` and check that one 
 ## See also
 
 - [Auth & permissions](auth.md)
+- [Organizations](organizations.md)
 - [Models & data](models.md)
 - [Admin](admin.md)
 - [Resources & forms](resources.md#permissions)

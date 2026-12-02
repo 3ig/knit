@@ -382,7 +382,9 @@
         "methodPassword": "Passwort",
         "twoFactorOn": "Zwei-Faktor an",
         "twoFactorOff": "Zwei-Faktor aus",
-        "passkeys": "Keine Passkeys | {count} Passkey | {count} Passkeys"
+        "passkeys": "Keine Passkeys | {count} Passkey | {count} Passkeys",
+        "memberships": "Organisationen",
+        "noMemberships": "In keiner Organisation Mitglied."
       },
       "userList": {
         "title": "Benutzerberechtigungen",
@@ -453,7 +455,8 @@
         "superuserPermissions": "Superuser haben alle Berechtigungen.",
         "noPermissions": "Keine Berechtigungen zugewiesen.",
         "admin": "Admin",
-        "signOut": "Abmelden"
+        "signOut": "Abmelden",
+        "organizations": "Organisationen"
       },
       "signup": {
         "title": "Konto erstellen",
@@ -581,6 +584,77 @@
         "openInApp": "In der Authenticator-App öffnen",
         "passkeyExists": "Dieses Gerät hat schon einen Passkey für dieses Konto. Füge einen auf einem anderen Gerät hinzu oder entferne zuerst den alten.",
         "passkeyCancelled": "Kein Passkey hinzugefügt: Die Abfrage wurde geschlossen."
+      },
+      "organizations": {
+        "title": "Organisationen",
+        "description": "Organisationen, in denen du Mitglied bist. Die aktive bestimmt, welche gemeinsamen Daten du siehst.",
+        "empty": "Du bist noch in keiner Organisation.",
+        "active": "Aktiv",
+        "switch": "Aktiv setzen",
+        "switched": "Du arbeitest jetzt in {name}",
+        "switchFailed": "Die Organisation konnte nicht gewechselt werden.",
+        "manage": "Verwalten",
+        "create": "Neue Organisation",
+        "createSubmit": "Organisation erstellen",
+        "created": "Organisation erstellt",
+        "createFailed": "Die Organisation konnte nicht erstellt werden.",
+        "name": "Name",
+        "slug": "Kurzname",
+        "slugHelp": "Kleinbuchstaben, Ziffern und Bindestriche; auf dieser Website eindeutig.",
+        "switcher": "Organisation",
+        "none": "Keine Organisation",
+        "all": "Alle Organisationen",
+        "loadFailed": "Deine Organisationen konnten nicht geladen werden.",
+        "roles": {
+          "owner": "Inhaber",
+          "admin": "Admin",
+          "member": "Mitglied"
+        }
+      },
+      "organization": {
+        "backToList": "Alle Organisationen",
+        "notFound": "Diese Organisation gibt es nicht, oder du bist kein Mitglied.",
+        "members": "Mitglieder",
+        "you": "du",
+        "role": "Rolle",
+        "roleChanged": "Rolle geändert",
+        "roleFailed": "Die Rolle konnte nicht geändert werden.",
+        "remove": "Entfernen",
+        "removeConfirm": "{name} aus dieser Organisation entfernen?",
+        "removed": "Mitglied entfernt",
+        "removeFailed": "Das Mitglied konnte nicht entfernt werden.",
+        "invite": "Jemanden einladen",
+        "inviteDescription": "Die Person bekommt eine E-Mail mit einem Link zum Annehmen oder Ablehnen.",
+        "inviteSubmit": "Einladung senden",
+        "invited": "Einladung an {email} gesendet",
+        "inviteFailed": "Die Einladung konnte nicht gesendet werden.",
+        "pending": "Offene Einladungen",
+        "expires": "läuft ab am {date}",
+        "cancelInvitation": "Zurückziehen",
+        "invitationCanceled": "Einladung zurückgezogen",
+        "cancelFailed": "Die Einladung konnte nicht zurückgezogen werden.",
+        "leave": "Organisation verlassen",
+        "leaveConfirm": "{name} verlassen? Um zurückzukommen, brauchst du eine neue Einladung.",
+        "left": "Du hast {name} verlassen",
+        "leaveFailed": "Die Organisation konnte nicht verlassen werden.",
+        "delete": "Organisation löschen",
+        "deleteConfirm": "{name} mit allen Mitgliedschaften und Einladungen löschen? Das lässt sich nicht rückgängig machen.",
+        "deleted": "Organisation gelöscht",
+        "deleteFailed": "Die Organisation konnte nicht gelöscht werden.",
+        "dangerZone": "Verlassen oder löschen"
+      },
+      "invitation": {
+        "title": "Einladung",
+        "heading": "{organization} beitreten",
+        "body": "{inviter} hat dich eingeladen, {organization} als {role} beizutreten.",
+        "accept": "Annehmen",
+        "decline": "Ablehnen",
+        "accepted": "Willkommen bei {organization}",
+        "declined": "Einladung abgelehnt",
+        "failed": "Die Einladung konnte nicht beantwortet werden.",
+        "invalid": "Diese Einladung ist nicht mehr gültig, oder sie wurde an eine andere E-Mail-Adresse geschickt.",
+        "signedInAs": "Angemeldet als {email}",
+        "switchAccount": "Anderes Konto verwenden"
       }
     },
     "groups": {
@@ -754,6 +828,56 @@
             "confirm": "Die ausgewählten Aufgaben jetzt erneut einreihen?",
             "done": "{count} Aufgabe wird erneut ausgeführt | {count} Aufgaben werden erneut ausgeführt"
           }
+        }
+      },
+      "organizations": {
+        "label": "Organisation",
+        "labelPlural": "Organisationen",
+        "fields": {
+          "id": "ID",
+          "name": "Name",
+          "slug": "Kurzname",
+          "logo": "Logo",
+          "metadata": "Metadaten",
+          "createdAt": "Erstellt am"
+        },
+        "help": {
+          "metadata": "JSON-Text, den dein eigener Code liest.",
+          "slug": "Eindeutiger Kurzname: Kleinbuchstaben, Ziffern und Bindestriche."
+        },
+        "inlines": {
+          "auth_member": "Mitglieder"
+        }
+      },
+      "members": {
+        "label": "Mitglied",
+        "labelPlural": "Mitglieder",
+        "fields": {
+          "id": "ID",
+          "organizationId": "Organisation",
+          "userId": "Benutzer",
+          "role": "Rolle",
+          "createdAt": "Beigetreten am"
+        },
+        "help": {
+          "role": "`owner`, `admin` oder `member`; mehrere kommagetrennt."
+        }
+      },
+      "invitations": {
+        "label": "Einladung",
+        "labelPlural": "Einladungen",
+        "fields": {
+          "id": "ID",
+          "organizationId": "Organisation",
+          "email": "E-Mail",
+          "role": "Rolle",
+          "status": "Status",
+          "expiresAt": "Läuft ab am",
+          "inviterId": "Eingeladen von",
+          "createdAt": "Erstellt am"
+        },
+        "help": {
+          "status": "`pending`, `accepted`, `rejected` oder `canceled`."
         }
       }
     },

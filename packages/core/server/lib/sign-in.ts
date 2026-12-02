@@ -13,7 +13,7 @@ export function signInOptionsFrom(config: KnitConfig): SignInOptions {
     .filter(id => auth.providers[id].clientId && auth.providers[id].clientSecret)
     .map(id => ({ id, label: SOCIAL_PROVIDER_INFO[id].label, icon: SOCIAL_PROVIDER_INFO[id].icon }))
   const oidc = auth.oidc.discoveryUrl && auth.oidc.clientId ? { label: auth.oidc.label || 'Single sign-on' } : null
-  return { providers, oidc, twoFactor: auth.twoFactor, passkeys: auth.passkeys }
+  return { providers, oidc, twoFactor: auth.twoFactor, passkeys: auth.passkeys, organizations: auth.organizations.enabled }
 }
 
 /** Provider ids `signIn.social` accepts with these options (`github`, …, `oidc`). */
@@ -43,6 +43,7 @@ export function refusedAuthRoute(route: string, options: SignInOptions, provider
   if (TWO_FACTOR_OTP_ROUTES.has(route)) return 'Email one-time codes are not enabled.'
   if (options.twoFactor === 'off' && TWO_FACTOR_ENROL_ROUTES.has(route)) return 'Two-factor authentication is turned off (NUXT_KNIT_AUTH_TWO_FACTOR=off).'
   if (!options.passkeys && route.startsWith('/passkey/')) return 'Passkeys are turned off (NUXT_KNIT_AUTH_PASSKEYS=false).'
+  if (!options.organizations && route.startsWith('/organization/')) return 'Organizations are turned off (NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=false).'
   if (PROVIDER_ROUTES.has(route) && !enabledProviderIds(options).includes(String(provider ?? ''))) {
     return `Sign-in with "${String(provider ?? '')}" is not enabled.`
   }

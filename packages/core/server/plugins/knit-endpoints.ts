@@ -14,6 +14,7 @@ export default defineNitroPlugin(() => {
     const result = await runEndpoint(definition, {
       event: h3Event,
       session: await getAuthSession(h3Event),
+      organization: await requestOrganization(h3Event),
       db: useDB() as unknown as ModelDatabase,
       params: getRouterParams(h3Event, { decode: true }),
       query: getQuery(h3Event),

@@ -137,6 +137,7 @@ pnpm manage generate <kind> <app> <name>
 | `<name>` | positional |  | File name without extension, e.g. `order-items` (for policy: the model, e.g. `shopItem`) |
 | `--table` | string |  | For resource, test, page: the model's export name in the app's schema, e.g. `shopItem` (default: the app's only model) |
 | `--resource` | string |  | For page with --table: slug of the resource to read (default: the app's resource for that table) |
+| `--organization` | boolean |  | For policy: scope the rows to the active organization (inActiveOrganization + assignOrganization on the model's organizationId column) |
 | `--dry-run` | boolean |  | Write nothing; print the file and its contents |
 | `--json` | boolean |  | Print `{ kind, app, files }` as JSON (with --dry-run: `{ kind, app, files, contents }`) |
 

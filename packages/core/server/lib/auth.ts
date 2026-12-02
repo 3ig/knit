@@ -3,13 +3,13 @@
  */
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { admin, customSession, genericOAuth, twoFactor as twoFactorPlugin } from 'better-auth/plugins'
+import { admin, customSession, genericOAuth, organization as organizationPlugin, twoFactor as twoFactorPlugin } from 'better-auth/plugins'
 import { passkey as passkeyPlugin } from '@better-auth/passkey'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import { ADMIN_ROLE, STAFF_ROLE, hasRole } from '../../shared/auth'
 import { OIDC_PROVIDER_ID, SOCIAL_PROVIDERS, type SocialProviderId } from '../../shared/sign-in'
-import { account, passkey, session, twoFactor, user, verification } from '../database/schema'
-import { passwordResetEmail, verifyEmailEmail } from './mail/templates'
+import { account, invitation, member, organization, passkey, session, twoFactor, user, verification } from '../database/schema'
+import { invitationEmail, invitationEmailLocale, passwordResetEmail, verifyEmailEmail } from './mail/templates'
 import { resolveAccess } from './permissions'
 
 /** BetterAuth's provider callback routes (social providers and the generic OpenID Connect one). */
@@ -48,8 +48,26 @@ export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
    * them. Default: `off` (no such restriction).
    */
   twoFactor?: 'off' | 'optional' | 'staff'
+  /**
+   * Organizations (`knit.auth.organizations.*`). The plugin is always registered; whether its routes
+   * answer is decided by the Nitro auth route. Default: users may create organizations, the creator
+   * is `owner`, invitations last 48 hours, 100 members at most.
+   */
+  organizations?: Partial<OrganizationSettings>
   /** Receives BetterAuth's log lines (default: BetterAuth's own console logger). */
   log?: (level: 'debug' | 'info' | 'warn' | 'error', message: string, ...args: unknown[]) => void
+}
+
+/** @internal Organization options for `createAuth` (`knit.auth.organizations.*` without `enabled`). */
+export interface OrganizationSettings {
+  /** Every signed-in user may create organizations; otherwise only superusers. */
+  allowUserToCreate: boolean
+  /** The creator's role in a new organization. */
+  creatorRole: 'owner' | 'admin'
+  /** How long an invitation works, in seconds. */
+  invitationExpiresIn: number
+  /** The most members an organization may have. */
+  membershipLimit: number
 }
 
 /** The relying party for passkeys: the site's host and origin, or nothing (BetterAuth then uses `localhost` and the request's origin). */
@@ -67,7 +85,7 @@ function passkeyRelyingParty(url: string | undefined): { rpID: string, origin: s
 /**
  * @internal
  * Builds the Better Auth instance: email and password sign-in, email verification, rate limiting,
- * social and OpenID Connect providers, two-factor authentication, passkeys, the admin plugin, and
+ * social and OpenID Connect providers, two-factor authentication, passkeys, organizations, the admin plugin, and
  * the user's effective permissions on every session as `access`. The server calls it through
  * `useAuth()`. Every plugin is registered whatever the settings say, so the session's type never
  * depends on them; the Nitro auth route refuses the routes of features that are off.
@@ -92,7 +110,7 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
     ...(options.log ? { logger: { log: options.log } } : {}),
     database: drizzleAdapter(options.db, {
       provider: 'pg',
-      schema: { user, session, account, verification, twoFactor, passkey },
+      schema: { user, session, account, verification, twoFactor, passkey, organization, member, invitation },
     }),
     socialProviders,
     // A provider account joins an existing user with the same email only when the provider says
@@ -145,6 +163,27 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
       // Users without a password (provider or passkey sign-in only) may manage two-factor too.
       twoFactorPlugin({ issuer: siteName, allowPasswordless: true }),
       passkeyPlugin({ rpName: siteName, ...passkeyRelyingParty(options.siteUrl || options.baseURL) }),
+      organizationPlugin({
+        // Superusers may always create organizations; others when the setting allows it.
+        allowUserToCreateOrganization: user => (options.organizations?.allowUserToCreate ?? true) || hasRole((user as { role?: string | null }).role ?? null, ADMIN_ROLE),
+        creatorRole: options.organizations?.creatorRole ?? 'owner',
+        invitationExpiresIn: options.organizations?.invitationExpiresIn ?? 60 * 60 * 48,
+        membershipLimit: options.organizations?.membershipLimit ?? 100,
+        // A second invitation to the same address replaces the first instead of failing.
+        cancelPendingInvitationsOnReInvite: true,
+        async sendInvitationEmail({ id, email, role, organization, inviter }, request) {
+          const origin = options.baseURL || (request ? new URL(request.url).origin : '')
+          await invitationEmail.send(email, {
+            name: email,
+            inviter: inviter.user.name || inviter.user.email,
+            organization: organization.name,
+            role,
+            url: `${origin}/accounts/invitations/${encodeURIComponent(id)}`,
+            siteName,
+            locale: invitationEmailLocale(request?.headers.get('cookie'), request?.headers.get('accept-language')),
+          })
+        },
+      }),
       genericOAuth({
         config: oidc
           ? [{

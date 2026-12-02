@@ -1,8 +1,8 @@
 import { eq, inArray } from 'drizzle-orm'
 import { ADMIN_ROLE, adminModelAccess, hasRole } from './shared/auth'
-import { AdminActionError, getAdminModels, registerAdminModel, registerAdminPage } from './server/lib/admin'
+import { AdminActionError, getAdminModels, registerAdminModel, registerAdminPage, tabularInline } from './server/lib/admin'
 import { defineModelMeta, getModelMeta, policyApplies } from './server/lib/models'
-import { adminLogEntry, authGroup, knitHistory, knitTask, passkey, session, twoFactor, user } from './server/database/schema'
+import { adminLogEntry, authGroup, invitation, knitHistory, knitTask, member, organization, passkey, session, twoFactor, user } from './server/database/schema'
 
 // Only superusers manage superusers. Staff who may change users (`auth.change_user`) can't edit a
 // superuser, make anyone one, or act on one (reset two-factor, remove passkeys, sign out): the
@@ -228,6 +228,56 @@ registerAdminModel(authGroup, {
   ordering: ['name'],
   readonlyFields: ['createdAt', 'updatedAt'],
   help: { name: 'Assign this group\'s permissions and members at /admin/auth/groups.' },
+})
+
+// Organizations (NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED; the dashboard lists them only while it is on).
+// Members and invitations are normally managed by the organization's owners at /accounts/organizations.
+registerAdminModel(organization, {
+  slug: 'organizations',
+  icon: 'i-lucide-building-2',
+  group: 'Authentication',
+  label: 'Organization',
+  listDisplay: ['name', 'slug', 'createdAt'],
+  searchFields: ['name', 'slug'],
+  ordering: ['name'],
+  displayField: 'name',
+  readonlyFields: ['id', 'createdAt'],
+  prepopulatedFields: { slug: 'name' },
+  dateHierarchy: 'createdAt',
+  help: { metadata: 'JSON text, read by your own code.', slug: 'Unique short name: lowercase letters, digits and dashes.' },
+  inlines: [
+    tabularInline(member, { fkField: 'organizationId', fields: ['userId', 'role'], extra: 0 }),
+  ],
+})
+
+registerAdminModel(member, {
+  slug: 'members',
+  icon: 'i-lucide-contact',
+  group: 'Authentication',
+  label: 'Member',
+  listDisplay: ['userId', 'organizationId', 'role', 'createdAt'],
+  searchFields: ['role', 'userId', 'organizationId'],
+  ordering: ['-createdAt'],
+  readonlyFields: ['id', 'createdAt'],
+  listFilter: ['role', 'organizationId'],
+  help: { role: '`owner`, `admin` or `member`; comma-separated for several.' },
+})
+
+registerAdminModel(invitation, {
+  slug: 'invitations',
+  icon: 'i-lucide-mail-plus',
+  group: 'Authentication',
+  label: 'Invitation',
+  listDisplay: ['email', 'organizationId', 'role', 'status', 'expiresAt', 'inviterId'],
+  searchFields: ['email'],
+  ordering: ['-createdAt'],
+  displayField: 'email',
+  readonlyFields: ['id', 'createdAt'],
+  listFilter: ['status', 'role', 'organizationId', 'expiresAt'],
+  dateHierarchy: 'createdAt',
+  help: { status: '`pending`, `accepted`, `rejected` or `canceled`.' },
+  // Invitations are sent from the organization's page, which emails the link.
+  permissions: { create: false },
 })
 
 // Group and user permission pages (app/pages/admin/auth/**), linked under Authentication.

@@ -21,7 +21,7 @@ export { searchIndex, searchVector, searchVectorInfo, softDeleteColumn, type Sea
 export { modelOptionProblems, type ModelOptionProblem } from './checks'
 export { modelRequestContext, setModelRequestContext, type ModelRequestContext } from './context'
 export { ModelSignal, signals } from './signals'
-export { allRules, checkPolicyRule, filterViewRule, isRowOwner, policyApplies, policyContext, type ModelActor, type ModelPolicy, type PolicyContext, type PolicyRule } from './policy'
+export { allRules, checkPolicyRule, filterViewRule, hasOrganizationRole, inActiveOrganization, isRowOwner, policyApplies, policyContext, type ActorOrganization, type ModelActor, type ModelPolicy, type PolicyContext, type PolicyRule } from './policy'
 export { ambientTransaction, atomic, inAtomicBlock, onCommit, type CommitCallback } from './transaction'
 export { columnKeyForName, columnsOf, modelNameOf, primaryKeyOf, sortByDependencies, tablesOf, type PrimaryKey } from './table'
 export type {

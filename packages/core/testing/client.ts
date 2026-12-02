@@ -35,6 +35,12 @@ export interface TestClient {
   signIn(email: string, password: string, options?: TestSignInOptions): Promise<void>
   /** Signs out and clears the cookie jar. */
   signOut(): Promise<void>
+  /**
+   * Makes `organizationId` the session's active organization (`null`: none), as the account menu's
+   * switcher does; policies then see it as `ctx.organization`. Needs organizations on
+   * (`NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true`) and a signed-in member of that organization.
+   */
+  switchOrganization(organizationId: string | null): Promise<void>
   /** Current cookie header (for debugging). */
   readonly cookies: string
 }
@@ -161,6 +167,10 @@ export function createTestClient(baseURL: string): TestClient {
     async signOut() {
       await request('POST', '/api/auth/sign-out', {})
       jar.clear()
+    },
+    async switchOrganization(organizationId) {
+      const res = await request<{ message?: string }>('POST', '/api/auth/organization/set-active', { organizationId })
+      if (res.status !== 200) throw knitError('KNIT_E1910', `[knit:testing] switchOrganization failed (${res.status}): ${res.data?.message ?? ''}`)
     },
     get cookies() {
       return [...jar].map(([k, v]) => `${k}=${v}`).join('; ')

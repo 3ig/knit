@@ -31,7 +31,7 @@ expect(res.status).toBe(201)
 await client.signOut()
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L104)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L110)
 
 ### createTestDatabase
 
@@ -141,6 +141,7 @@ interface TestClient {
     delete<T = unknown>(path: string, body?: unknown): Promise<TestResponse<T>>;
     signIn(email: string, password: string, options?: TestSignInOptions): Promise<void>;
     signOut(): Promise<void>;
+    switchOrganization(organizationId: string | null): Promise<void>;
     readonly cookies: string;
 }
 ```
@@ -156,6 +157,7 @@ interface TestClient {
 | `delete` | `<T = unknown>(path: string, body?: unknown) => Promise<TestResponse<T>>` |  | Sends a DELETE request, with `body` as JSON if given. |
 | `signIn` | `(email: string, password: string, options?: TestSignInOptions) => Promise<void>` |  | Signs in through BetterAuth; subsequent requests carry the session cookie. For an account with two-factor authentication, pass `totp` (the secret or `otpauth://` URI the test got when enrolling; the current code is computed) or a `backupCode`. |
 | `signOut` | `() => Promise<void>` |  | Signs out and clears the cookie jar. |
+| `switchOrganization` | `(organizationId: string | null) => Promise<void>` |  | Makes `organizationId` the session's active organization (`null`: none), as the account menu's switcher does; policies then see it as `ctx.organization`. Needs organizations on (`NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true`) and a signed-in member of that organization. |
 | `cookies` | `string` |  | Current cookie header (for debugging). |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L19)
@@ -222,7 +224,7 @@ interface TestSignInOptions {
 | `totp?` | `string` |  | The authenticator secret (base32) or the `otpauth://` URI from enrolment; the client computes the current code. |
 | `backupCode?` | `string` |  | One of the backup codes from enrolment, instead of `totp`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L43)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L49)
 
 ### totpCode
 
@@ -247,7 +249,7 @@ const { data } = await client.post<{ totpURI: string }>('/api/auth/two-factor/en
 await client.post('/api/auth/two-factor/verify-totp', { code: totpCode(data.totpURI) })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L81)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L87)
 
 ## See also
 

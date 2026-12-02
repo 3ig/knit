@@ -51,6 +51,7 @@ export async function createResourceContext<T extends PgTable>(
     user: active?.user ?? null,
     access,
     can: perm => Boolean(active) && accessHasPerm(access, perm),
+    organization: active ? await requestOrganization(event) : null,
     db: useDB() as unknown as ModelDatabase,
     resource,
   }

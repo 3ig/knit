@@ -56,6 +56,7 @@ function createPeerState(peer: Sendable & { id: string }, handshake: Handshake, 
     broker,
     event: { path: REALTIME_WS_PATH, headers: handshake.headers },
     readSession: () => getRealtimeSession(handshake.headers),
+    readOrganization: session => sessionOrganization(session),
     channels: useRealtimeChannels,
     send: (message) => {
       sendJson(peer, message)

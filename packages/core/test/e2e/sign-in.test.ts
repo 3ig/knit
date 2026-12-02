@@ -114,6 +114,7 @@ describe('sign-in options', () => {
       oidc: { label: 'Mock SSO' },
       twoFactor: 'staff',
       passkeys: true,
+      organizations: false,
     })
     expect(JSON.stringify(res.data)).not.toContain('secret')
   })
@@ -358,6 +359,20 @@ describe('providers', () => {
     const res = await visitor.post<ErrorBody>('/api/auth/sign-in/social', { provider: 'google', callbackURL: '/' })
     expect(res.status).toBe(404)
     expect(res.data.data?.code).toBe('KNIT_E1909')
+  })
+
+  it('refuses the organization routes and hides the pages while organizations are off', async () => {
+    const visitor = createTestClient(url('/'))
+    for (const [method, path] of [['POST', '/api/auth/organization/create'], ['GET', '/api/auth/organization/list'], ['POST', '/api/auth/organization/accept-invitation']] as const) {
+      const res = method === 'POST' ? await visitor.post<ErrorBody>(path, {}) : await visitor.get<ErrorBody>(path)
+      expect(res.status, path).toBe(404)
+      expect(res.data.data?.code).toBe('KNIT_E1909')
+    }
+    const admin = createTestClient(url('/'))
+    await admin.signIn(ADMIN.email, ADMIN.password, { totp: adminTotpURI })
+    expect((await admin.get('/accounts/organizations')).status).toBe(404)
+    const index = await admin.get<{ groups: { models: { slug: string }[] }[] }>('/api/_admin')
+    expect(index.data.groups.flatMap(g => g.models.map(m => m.slug))).not.toContain('organizations')
   })
 
   it('renders the provider and passkey buttons on the sign-in pages', async () => {

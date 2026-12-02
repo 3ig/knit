@@ -15,9 +15,9 @@ export interface DocsGroupConfig {
 
 export const DOCS_GROUPS: readonly DocsGroupConfig[] = [
   { title: 'Start', icon: 'i-lucide-rocket', slugs: ['getting-started', 'development', 'architecture'] },
-  { title: 'Build', icon: 'i-lucide-hammer', slugs: ['models', 'admin', 'resources', 'endpoints', 'auth', 'permissions', 'email', 'files'] },
+  { title: 'Build', icon: 'i-lucide-hammer', slugs: ['models', 'admin', 'resources', 'endpoints', 'auth', 'permissions', 'organizations', 'email', 'files'] },
   { title: 'Batteries', icon: 'i-lucide-battery-charging', slugs: ['i18n', 'tasks', 'realtime', 'utilities', 'sitemaps-and-feeds', 'security'] },
-  { title: 'Operate', icon: 'i-lucide-server', slugs: ['rendering', 'logging', 'observability', 'testing', 'cli', 'configuration', 'deployment', 'postgres', 'upgrading', 'troubleshooting', 'errors'] },
+  { title: 'Operate', icon: 'i-lucide-server', slugs: ['rendering', 'logging', 'observability', 'testing', 'devtools', 'cli', 'configuration', 'deployment', 'postgres', 'upgrading', 'troubleshooting', 'errors'] },
   { title: 'Reference', icon: 'i-lucide-library', slugs: ['reference'] },
   { title: 'Agents', icon: 'i-lucide-bot', slugs: ['ai-agents'] },
   { title: 'More', icon: 'i-lucide-ellipsis', slugs: ['coming-from-django', 'roadmap'] },

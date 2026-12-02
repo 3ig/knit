@@ -72,6 +72,11 @@ A `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` or `NUXT_MAIL_*` variable that matches no 
 | `NUXT_KNIT_AUTH_OIDC_LABEL` | `Single sign-on` | Label of the OpenID Connect sign-in button. Example: `Acme SSO`. |
 | `NUXT_KNIT_AUTH_TWO_FACTOR` | `optional` | Two-factor authentication (authenticator app codes and backup codes): `off`, `optional` (users may turn it on), or `staff` (staff and superusers must enrol before they can use the admin). Example: `staff`. |
 | `NUXT_KNIT_AUTH_PASSKEYS` | `true` | Let users register passkeys (WebAuthn) and sign in with them. The relying party is the host of `NUXT_KNIT_SITE_URL` or `NUXT_BETTER_AUTH_URL` (the request's host in development). Example: `false`. |
+| `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED` | `false` | Organizations: users create organizations, invite members by email and switch the active one; policies can scope rows to it (docs/organizations.md). Off: the `/api/auth/organization/*` routes answer 404 and the pages are hidden. Example: `true`. |
+| `NUXT_KNIT_AUTH_ORGANIZATIONS_ALLOW_USER_TO_CREATE` | `true` | Let every signed-in user create organizations. Off: only superusers can (from the admin or the server). Example: `false`. |
+| `NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE` | `owner` | The role the creator of an organization gets: `owner` or `admin`. Example: `admin`. |
+| `NUXT_KNIT_AUTH_ORGANIZATIONS_INVITATION_EXPIRES_IN` | `172800` (48 hours) | How long an invitation link works, in seconds. Example: `604800`. |
+| `NUXT_KNIT_AUTH_ORGANIZATIONS_MEMBERSHIP_LIMIT` | `100` | The most members one organization may have. Example: `500`. |
 
 ### Email
 

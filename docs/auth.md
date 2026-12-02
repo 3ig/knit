@@ -140,6 +140,7 @@ With `knit.accounts.enabled` (the default), Knit serves the account pages, built
 | `/accounts/profile` | Name, verification status, permissions, links |
 | `/accounts/security` | Two-factor authentication, passkeys, connected accounts, signing out other sessions |
 | `/accounts/two-factor` | The code step after the password, for accounts with two-factor authentication |
+| `/accounts/organizations`, `/accounts/invitations/<id>` | Organizations and their members, and accepting an invitation, while [organizations](organizations.md) are on |
 
 ```ts
 // app/app.config.ts
@@ -211,7 +212,7 @@ On by default (`NUXT_KNIT_AUTH_PASSKEYS=false` turns them off). Signed-in users 
 
 ### The admin user screen
 
-`/admin/auth/users/<id>` shows how a user signs in (password, connected providers), whether two-factor is on and how many passkeys they have, with the **Reset two-factor** and **Remove passkeys** actions.
+`/admin/auth/users/<id>` shows how a user signs in (password, connected providers), whether two-factor is on and how many passkeys they have, with the **Reset two-factor** and **Remove passkeys** actions, and the [organizations](organizations.md) they belong to with their role in each.
 
 ### Testing
 
@@ -224,8 +225,13 @@ await client.signOut()
 await client.signIn(email, password, { totp: enable.data.totpURI })
 ```
 
+### Organizations
+
+Users can create organizations, invite members by email and switch the active one; a model's policy then shows each user only their organization's rows. Off by default: `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true`. See [Organizations](organizations.md).
+
 ## See also
 
+- [Organizations](organizations.md)
 - [Email](email.md)
 - [Admin](admin.md)
 - [Testing](testing.md)

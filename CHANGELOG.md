@@ -4,6 +4,22 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-02
+
+Organizations and a Knit tab in Nuxt DevTools.
+
+### Added
+
+- **Organizations** (`NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true`), built on BetterAuth's organization plugin. Users create organizations, invite members by email (in English, German or Spanish, linking to `/accounts/invitations/<id>`) and switch the active organization from `/accounts/organizations` or the admin's account menu. Owners and admins manage members and their roles (`owner`, `admin`, `member`). Settings decide who may create organizations, the creator's role, how long invitations last and the member limit.
+  - Policies scope rows to the active organization: `scope: inActiveOrganization('organizationId')`, `assignOrganization: 'organizationId'` and rules like `hasOrganizationRole('owner', 'admin')`. `ctx.organization` (`{ id, role }` or `null`) reaches every rule, `requestActor(event)`, resources, `defineEndpoint()` and realtime channels, so the admin, APIs and live updates respect it.
+  - `useOrganization()` on the client; the admin lists organizations, members and invitations and shows a user's memberships; `generate policy --organization`; the test client's `switchOrganization(id)`. While organizations are off, `/api/auth/organization/*` answers 404 (`KNIT_E1909`). Guide: [Organizations](docs/organizations.md).
+- **A Knit tab in Nuxt DevTools** (dev only, also at `/__knit/devtools`): models with their admin page, options and row counts; pages, server routes, resources and endpoints with their permissions; tasks with schedules, queue counts, recent runs and **Run now**; sent emails, the HTML in a sandboxed frame; channels with live subscriber counts; recent server errors with the stack, hint and error page; pending migrations with **Apply**. Its data endpoint only answers the dev token or the page's same-origin cookie, and production builds include none of it. See [DevTools](docs/devtools.md).
+
+### Changed
+
+- `ModelActor`, `PolicyContext`, `ResourceContext`, `ChannelContext` and the endpoint context carry `organization`. **Upgrade note:** Knit has new `auth_organization`, `auth_member` and `auth_invitation` tables and an `auth_session.active_organization_id` column. `pnpm manage upgrade` generates the migration; by hand, run `pnpm manage makemigrations --name auth_organizations` and `pnpm manage migrate`. Nothing changes until you turn organizations on.
+- A dev server with `NUXT_KNIT_DATA_DIR=memory://` no longer writes a stray `memory:.dev.json` file.
+
 ## [0.8.0] - 2026-12-02
 
 Admin extension points, soft delete, change history, full-text search and custom endpoints.
@@ -335,7 +351,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/3ig/knit/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/3ig/knit/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/3ig/knit/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/3ig/knit/compare/v0.6.1...v0.7.0

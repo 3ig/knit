@@ -190,6 +190,18 @@ export interface UserAccessDetail {
   access: AuthAccess
   /** How the user can sign in: a password, linked providers, two-factor and passkeys. */
   signIn: UserSignInMethods
+  /** The organizations the user belongs to, with their role in each (empty while organizations are off). */
+  memberships: UserMembership[]
+}
+
+/** @internal One of a user's organization memberships, for the admin's user screen. */
+export interface UserMembership {
+  /** The `auth_member` row's id. */
+  id: string
+  organizationId: string
+  organizationName: string
+  /** `owner`, `admin` or `member` (comma-separated for several). */
+  role: string
 }
 
 /** @internal A user's sign-in methods, for the admin's user screen. */

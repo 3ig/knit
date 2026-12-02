@@ -8,15 +8,29 @@
  */
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { accessHasPerm, type AuthAccess, type KnitPermissionInput } from '../../../shared/auth'
+import { memberHasRole } from '../../../shared/organizations'
 import type { MaybePromise, NewRow, Row, WhereInput } from './types'
 import { getModelMeta } from './registry'
 
-/** Who is acting: the signed-in user (or `null`) and what they may do. */
+/** The organization a request acts in: the session's active organization and the user's role there. */
+export interface ActorOrganization {
+  /** The organization's id (`auth_organization.id`). */
+  id: string
+  /** The user's role in it: `owner`, `admin` or `member` (comma-separated when they have several). */
+  role: string
+}
+
+/** Who is acting: the signed-in user (or `null`), what they may do, and the organization they act in. */
 export interface ModelActor {
   /** The signed-in user, or `null` for an anonymous request. */
   user: { id: string, [key: string]: unknown } | null
   /** Their effective access (superuser, staff, permissions). */
   access: AuthAccess
+  /**
+   * The active organization and the user's role in it, or `null`/absent when there is none
+   * (organizations off, none chosen, or no longer a member). `requestActor(event)` fills it.
+   */
+  organization?: ActorOrganization | null
 }
 
 /** What a policy rule receives. */
@@ -27,6 +41,8 @@ export interface PolicyContext<T extends PgTable> {
   access: AuthAccess
   /** True when the actor holds `permission` (superusers hold all). */
   can: (permission: KnitPermissionInput) => boolean
+  /** The organization the actor acts in (the session's active one) and their role there, or `null`. */
+  organization: ActorOrganization | null
   /** The row the rule is about (view, change, delete). */
   row?: Row<T>
   /** The values about to be inserted (create). */
@@ -63,6 +79,12 @@ export interface ModelPolicy<T extends PgTable> {
    * is empty: the author of a post, the owner of a document.
    */
   assignOwner?: keyof Row<T> & string
+  /**
+   * On create, set this field to the actor's active organization when it is empty. Acting as anyone
+   * but a superuser, a row may only be created in, or moved to, the active organization (anything
+   * else is a 403). Pair it with `scope: inActiveOrganization(field)`.
+   */
+  assignOrganization?: keyof Row<T> & string
 }
 
 /** The policy context for `actor`, about `row` or `values`. */
@@ -71,6 +93,7 @@ export function policyContext<T extends PgTable>(actor: ModelActor, extra: { row
     user: actor.user,
     access: actor.access,
     can: permission => accessHasPerm(actor.access, permission),
+    organization: actor.organization ?? null,
     ...extra,
   }
 }
@@ -103,6 +126,31 @@ export function policyApplies(policy: ModelPolicy<PgTable> | undefined, actor: M
  */
 export function isRowOwner<T extends PgTable>(field: keyof Row<T> & string): (ctx: PolicyContext<T>) => boolean {
   return ctx => Boolean(ctx.user && ((ctx.row ?? ctx.values) as Record<string, unknown> | undefined)?.[field] === ctx.user.id)
+}
+
+/**
+ * Scope: only the rows whose `field` holds the actor's active organization. Without an active
+ * organization the scope matches no rows.
+ * @example
+ * ```ts
+ * defineModelMeta(project, {
+ *   policy: { scope: inActiveOrganization('organizationId'), assignOrganization: 'organizationId' },
+ * })
+ * ```
+ */
+export function inActiveOrganization<T extends PgTable>(field: keyof Row<T> & string): (ctx: PolicyContext<T>) => WhereInput<T> {
+  return ctx => ({ [field]: ctx.organization?.id }) as WhereInput<T>
+}
+
+/**
+ * Row rule: the actor has one of `roles` in the active organization.
+ * @example
+ * ```ts
+ * defineModelMeta(project, { policy: { delete: hasOrganizationRole('owner', 'admin') } })
+ * ```
+ */
+export function hasOrganizationRole<T extends PgTable>(...roles: string[]): (ctx: PolicyContext<T>) => boolean {
+  return ctx => memberHasRole(ctx.organization?.role, ...roles)
 }
 
 /** Row rule: every rule allows. */

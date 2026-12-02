@@ -2,7 +2,7 @@ import type { z } from 'zod'
 import { accessHasPerm, NO_ACCESS } from '../../../shared/auth'
 import { knitError } from '../../../shared/errors'
 import type { AuthSession } from '../auth'
-import { ModelError, ValidationError, zodIssues, type FieldIssue, type ModelActor, type ModelDatabase } from '../models'
+import { ModelError, ValidationError, zodIssues, type ActorOrganization, type FieldIssue, type ModelActor, type ModelDatabase } from '../models'
 import { levelAllows } from '../resources/permissions'
 import type { ResourceEvent } from '../resources/types'
 import type {
@@ -135,6 +135,8 @@ export interface EndpointRequest {
   event: ResourceEvent
   /** The session (banned users are treated as signed out). */
   session: AuthSession | null
+  /** The session's active organization and the user's role there. Default: none. */
+  organization?: ActorOrganization | null
   /** The database the handler gets as `ctx.db`. */
   db: ModelDatabase
   /** Route parameters, decoded. */
@@ -162,13 +164,15 @@ export async function runEndpoint(endpoint: EndpointDefinition | EndpointHandler
   const { options } = definition
   const active = request.session && !request.session.user.banned ? request.session : null
   const access = active?.access ?? NO_ACCESS
+  const organization = active ? request.organization ?? null : null
   const auth: EndpointAuthContext = {
     event: request.event,
     session: active,
     user: active?.user ?? null,
     access,
     can: perm => Boolean(active) && accessHasPerm(access, perm),
-    actor: { user: (active?.user ?? null) as ModelActor['user'], access },
+    organization,
+    actor: { user: (active?.user ?? null) as ModelActor['user'], access, organization },
     db: request.db,
   }
   if (!(await checkEndpointRule(options.permission, auth))) throw new EndpointPermissionError(Boolean(active))

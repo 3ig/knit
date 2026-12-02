@@ -110,6 +110,7 @@ interface EndpointAuthContext {
     user: ResourceUser | null;
     access: AuthAccess;
     can: (perm: KnitPermissionInput) => boolean;
+    organization: ActorOrganization | null;
     actor: ModelActor;
     db: ModelDatabase;
 }
@@ -124,6 +125,7 @@ interface EndpointAuthContext {
 | `user` | `ResourceUser | null` |  | `null` when signed out (or banned). |
 | `access` | `AuthAccess` |  | The user's roles and permissions (empty when signed out). |
 | `can` | `(perm: KnitPermissionInput) => boolean` |  | True if the user holds the permission; superusers hold every permission. |
+| `organization` | `ActorOrganization | null` |  | The session's active organization and the user's role there, or `null` (see docs/organizations.md). |
 | `actor` | `ModelActor` |  | The user as the model service sees it: `useModel(table).as(ctx.actor)` applies row-level policies. |
 | `db` | `ModelDatabase` |  | The request's database (`useDB()`). |
 
@@ -149,7 +151,7 @@ interface EndpointContext<Body, Query, Params> extends EndpointAuthContext {
 | `query` | `Query` |  | The query string, parsed by the `query` schema (the raw values without one). |
 | `params` | `Params` |  | Route parameters (`[id]` in the file name), parsed by the `params` schema (raw strings without one). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L34)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L36)
 
 ### EndpointDefinition
 
@@ -169,7 +171,7 @@ interface EndpointDefinition {
 | `kind` | `'knit-endpoint'` |  | Marks the object as an endpoint definition. |
 | `options` | `EndpointOptions<z.ZodType | undefined, EndpointObjectSchema | undefined, EndpointObjectSchema | undefined, z.ZodType | undefined, unknown>` |  | The options given to `defineEndpoint()`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L102)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L104)
 
 ### EndpointHandler
 
@@ -184,7 +186,7 @@ type EndpointHandler<Output> = ((event: ResourceEvent) => Promise<Output>) & {
 
 `import { EndpointHandler } from '@knit-framework/core/endpoints'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L110)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L112)
 
 ### EndpointModule
 
@@ -272,7 +274,7 @@ interface EndpointOptions<Body extends z.ZodType | undefined, Query extends Endp
 | `response?` | `Response` |  | Schema for the response. The handler's result is parsed with it (unknown keys of objects are dropped, so nothing leaks by accident) and it types the response for the OpenAPI document. |
 | `handler` | `( ctx: EndpointContext<SchemaOutput<Body, undefined>, SchemaOutput<Query, Record<string, unknown>>, SchemaOutput<Params, Record<string, string>>>, ) => MaybePromise<Response extends z.ZodType ? z.input<Response> : Result>` |  | Does the work. Return the response body (JSON), or throw an h3 error / `ValidationError`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L60)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L62)
 
 ### endpointPaths
 
@@ -313,6 +315,7 @@ A request as `runEndpoint()` needs it, already read from the event.
 interface EndpointRequest {
     event: ResourceEvent;
     session: AuthSession | null;
+    organization?: ActorOrganization | null;
     db: ModelDatabase;
     params?: Record<string, string>;
     query?: Record<string, unknown>;
@@ -326,6 +329,7 @@ interface EndpointRequest {
 | --- | --- | --- | --- |
 | `event` | `ResourceEvent` |  | The request event (in tests, `{ path, headers }` is enough). |
 | `session` | `AuthSession | null` |  | The session (banned users are treated as signed out). |
+| `organization?` | `ActorOrganization | null` |  | The session's active organization and the user's role there. Default: none. |
 | `db` | `ModelDatabase` |  | The database the handler gets as `ctx.db`. |
 | `params?` | `Record<string, string>` |  | Route parameters, decoded. |
 | `query?` | `Record<string, unknown>` |  | The parsed query string. |
@@ -374,7 +378,7 @@ interface EndpointRoute {
 | `file?` | `string` |  | The file, relative to the project (for messages). |
 | `definition` | `EndpointDefinition` |  | The endpoint's options. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L118)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L120)
 
 ### EndpointRule
 
@@ -390,7 +394,7 @@ type EndpointRule = ResourceLevel | KnitPermissionRule | ((ctx: EndpointAuthCont
 
 `import { EndpointRule } from '@knit-framework/core/endpoints'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L50)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L52)
 
 ### EndpointRunner
 
@@ -474,7 +478,7 @@ await expect(runEndpoint(wordCount, { event, session: null, db, body: () => ({ p
   .rejects.toMatchObject({ statusCode: 401 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L160)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L162)
 
 ### SchemaOutput
 
@@ -486,7 +490,7 @@ type SchemaOutput<S, Fallback> = S extends z.ZodType ? z.output<S> : Fallback;
 
 `import { SchemaOutput } from '@knit-framework/core/endpoints'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L57)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L59)
 
 ### setEndpointRunner
 

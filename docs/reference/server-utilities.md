@@ -45,7 +45,7 @@ async function getAuthAccess(event: H3Event): Promise<AuthAccess>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L66)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L95)
 
 ### getAuthSession
 
@@ -57,7 +57,7 @@ async function getAuthSession(event: H3Event): Promise<AuthSession | null>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L56)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L59)
 
 ### hasPerm
 
@@ -81,7 +81,7 @@ if (await hasPerm(session, 'blog.change_post')) { … }
 if (await hasPerm(session, 'blog.change_post')) { … }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L157)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L186)
 
 ### hasPerms
 
@@ -93,7 +93,34 @@ async function hasPerms(target: PermissionTarget | null | undefined, perms: read
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L164)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L193)
+
+### requestOrganization
+
+The request's active organization and the signed-in user's role in it, or `null`. Cached per
+request (resolved together with the session).
+
+```ts
+async function requestOrganization(event: H3Event): Promise<ActorOrganization | null>;
+```
+
+Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
+
+**Example**
+
+```ts
+const org = await requestOrganization(event)
+if (!org) throw createError({ statusCode: 400, statusMessage: 'Choose an organization first' })
+```
+
+**Example**
+
+```ts
+const org = await requestOrganization(event)
+if (!org) throw createError({ statusCode: 400, statusMessage: 'Choose an organization first' })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L89)
 
 ### requireAdmin
 
@@ -105,7 +132,7 @@ async function requireAdmin(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L79)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L108)
 
 ### requireAdminAccess
 
@@ -119,7 +146,7 @@ async function requireAdminAccess(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L102)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L131)
 
 ### requireAdminPermission
 
@@ -131,7 +158,7 @@ async function requireAdminPermission(event: H3Event, perm: KnitPermissionInput 
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L142)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L171)
 
 ### requireAuth
 
@@ -143,7 +170,7 @@ async function requireAuth(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L71)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L100)
 
 ### requirePermission
 
@@ -183,7 +210,7 @@ export default defineEventHandler(async (event) => {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L132)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L161)
 
 ### requireStaff
 
@@ -195,7 +222,7 @@ async function requireStaff(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L91)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L120)
 
 ### requireSuperuser
 
@@ -207,7 +234,20 @@ function requireSuperuser(event: H3Event): Promise<AuthSession>
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L88)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L117)
+
+### sessionOrganization
+
+The organization a session acts in: its active organization and the user's role there, or
+`null` (organizations off, none active, banned user, or no longer a member).
+
+```ts
+async function sessionOrganization(session: AuthSession | null): Promise<ActorOrganization | null>;
+```
+
+Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L75)
 
 ### useServerAuth
 
@@ -219,7 +259,7 @@ function useServerAuth(): ServerAuth;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L14)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L16)
 
 ## cache
 
@@ -558,7 +598,8 @@ Auto-imported in server code (`server/**`). Tasks, channels and resources import
 ### requestActor
 
 The request's user as a model actor (anonymous: `user: null`), for `useModel(table).as(actor)`:
-the model's row-level policy then applies to every read and write.
+the model's row-level policy then applies to every read and write. `organization` is the
+session's active organization with the user's role there (or `null`).
 
 ```ts
 async function requestActor(event: H3Event): Promise<ModelActor>;
@@ -584,7 +625,7 @@ export default defineEventHandler(async (event) => {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L51)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L52)
 
 ### signals
 
@@ -905,7 +946,7 @@ export const inbox = defineChannel('inbox:{userId}', {
 export const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L146)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L149)
 
 ### getRealtimeSession
 
@@ -943,7 +984,7 @@ await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 await publish(`comments:post:${post.id}`, 'created', { id: comment.id })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L401)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L410)
 
 ### useRealtimeChannels
 

@@ -18,7 +18,7 @@ import type { PgTable } from 'drizzle-orm/pg-core'
 import type { KnitChannelInput } from '../../../shared/knit-types'
 import { MODEL_EVENTS, type ModelEvent } from '../../../shared/realtime'
 import { getLogger } from '../logger'
-import { getModelMeta, onCommit, policyApplies, policyContext, primaryKeyOf, signals, useModel, type ModelActor, type ModelDatabase, type Row, type WhereInput } from '../models'
+import { getModelMeta, onCommit, policyApplies, policyContext, primaryKeyOf, signals, useModel, type ActorOrganization, type ModelActor, type ModelDatabase, type Row, type WhereInput } from '../models'
 import type { AuthAccess } from '../../../shared/auth'
 import { localMessageContext, publishWithContext } from './broker'
 import type { RealtimeMessage, RealtimeModelMarker } from './channels'
@@ -170,7 +170,8 @@ async function visibleInMemory(policy: NonNullable<ReturnType<typeof getModelMet
 /** Identifies a subscriber for memoizing: the same user with the same access gets the same answer. */
 function actorKey(actor: ModelActor): string {
   const { access } = actor
-  return `${actor.user?.id ?? ''}|${access.isSuperuser ? 1 : 0}${access.isStaff ? 1 : 0}|${[...access.permissions].sort().join(',')}`
+  const org = actor.organization ? `${actor.organization.id}:${actor.organization.role}` : ''
+  return `${actor.user?.id ?? ''}|${access.isSuperuser ? 1 : 0}${access.isStaff ? 1 : 0}|${[...access.permissions].sort().join(',')}|${org}`
 }
 
 type BroadcastVerdict = boolean | { idOnly: Record<string, unknown> }
@@ -193,8 +194,8 @@ const verdicts = new WeakMap<RealtimeMessage, Map<string, Promise<BroadcastVerdi
  * filtered here. Pass the message (or, for a message published here, its id).
  * @internal
  */
-export async function broadcastAllowed(message: RealtimeMessage | string, subscriber: { user: { id: string } | null, access: AuthAccess }): Promise<BroadcastVerdict> {
-  const actor: ModelActor = { user: subscriber.user as ModelActor['user'], access: subscriber.access }
+export async function broadcastAllowed(message: RealtimeMessage | string, subscriber: { user: { id: string } | null, access: AuthAccess, organization?: ActorOrganization | null }): Promise<BroadcastVerdict> {
+  const actor: ModelActor = { user: subscriber.user as ModelActor['user'], access: subscriber.access, organization: subscriber.organization ?? null }
   if (typeof message === 'string') return decide(message, undefined, undefined, actor)
   // Not a model message (no marker, no context): left to the channel's rules, nothing to memoize.
   if (!message.model && !localMessageContext(message.id)) return true

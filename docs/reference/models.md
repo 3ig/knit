@@ -6,6 +6,26 @@ The model service (`useModel`), model metadata, validation errors and signals. F
 
 ## `@knit-framework/core/models`
 
+### ActorOrganization
+
+The organization a request acts in: the session's active organization and the user's role there.
+
+```ts
+interface ActorOrganization {
+    id: string;
+    role: string;
+}
+```
+
+`import { ActorOrganization } from '@knit-framework/core/models'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `id` | `string` |  | The organization's id (`auth_organization.id`). |
+| `role` | `string` |  | The user's role in it: `owner`, `admin` or `member` (comma-separated when they have several). |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L16)
+
 ### allRules
 
 Row rule: every rule allows.
@@ -16,7 +36,7 @@ function allRules<T extends PgTable>(...rules: PolicyRule<T>[]): (ctx: PolicyCon
 
 `import { allRules } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L109)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L157)
 
 ### atomic
 
@@ -51,7 +71,7 @@ async function checkPolicyRule<T extends PgTable>(rule: PolicyRule<T> | undefine
 
 `import { checkPolicyRule } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L79)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L102)
 
 ### CleanContext
 
@@ -262,6 +282,24 @@ function getModelMeta<T extends PgTable>(table: T): ResolvedModelMeta<T>;
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L86)
 
+### hasOrganizationRole
+
+Row rule: the actor has one of `roles` in the active organization.
+
+```ts
+function hasOrganizationRole<T extends PgTable>(...roles: string[]): (ctx: PolicyContext<T>) => boolean;
+```
+
+`import { hasOrganizationRole } from '@knit-framework/core/models'`
+
+**Example**
+
+```ts
+defineModelMeta(project, { policy: { delete: hasOrganizationRole('owner', 'admin') } })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L152)
+
 ### HistoryAction
 
 What a change-history entry records: `create`, `update`, `delete`, `soft_delete` or `restore`.
@@ -325,6 +363,27 @@ interface HistoryEntry {
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L232)
 
+### inActiveOrganization
+
+Scope: only the rows whose `field` holds the actor's active organization. Without an active
+organization the scope matches no rows.
+
+```ts
+function inActiveOrganization<T extends PgTable>(field: keyof Row<T> & string): (ctx: PolicyContext<T>) => WhereInput<T>;
+```
+
+`import { inActiveOrganization } from '@knit-framework/core/models'`
+
+**Example**
+
+```ts
+defineModelMeta(project, {
+  policy: { scope: inActiveOrganization('organizationId'), assignOrganization: 'organizationId' },
+})
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L141)
+
 ### inAtomicBlock
 
 True while `db` is a transaction opened by `atomic()`.
@@ -353,7 +412,7 @@ function isRowOwner<T extends PgTable>(field: keyof Row<T> & string): (ctx: Poli
 defineModelMeta(posts, { policy: { change: isRowOwner('authorId') } })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L104)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L127)
 
 ### MaybePromise
 
@@ -369,7 +428,7 @@ type MaybePromise<T> = T | Promise<T>;
 
 ### ModelActor
 
-Who is acting: the signed-in user (or `null`) and what they may do.
+Who is acting: the signed-in user (or `null`), what they may do, and the organization they act in.
 
 ```ts
 interface ModelActor {
@@ -378,6 +437,7 @@ interface ModelActor {
         [key: string]: unknown;
     } | null;
     access: AuthAccess;
+    organization?: ActorOrganization | null;
 }
 ```
 
@@ -387,8 +447,9 @@ interface ModelActor {
 | --- | --- | --- | --- |
 | `user` | `{ id: string, [key: string]: unknown } | null` |  | The signed-in user, or `null` for an anonymous request. |
 | `access` | `AuthAccess` |  | Their effective access (superuser, staff, permissions). |
+| `organization?` | `ActorOrganization | null` |  | The active organization and the user's role in it, or `null`/absent when there is none (organizations off, none chosen, or no longer a member). `requestActor(event)` fills it. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L15)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L24)
 
 ### ModelDatabase
 
@@ -532,6 +593,7 @@ interface ModelPolicy<T extends PgTable> {
     delete?: PolicyRule<T>;
     create?: PolicyRule<T>;
     assignOwner?: keyof Row<T> & string;
+    assignOrganization?: keyof Row<T> & string;
 }
 ```
 
@@ -545,8 +607,9 @@ interface ModelPolicy<T extends PgTable> {
 | `delete?` | `PolicyRule<T>` |  | May the actor delete this row? Failing it is a 403. |
 | `create?` | `PolicyRule<T>` |  | May the actor create a row with these values (`ctx.values`)? Failing it is a 403. |
 | `assignOwner?` | `keyof Row<T> & string` |  | On create by a signed-in actor (superusers included), set this field to their user id when it is empty: the author of a post, the owner of a document. |
+| `assignOrganization?` | `keyof Row<T> & string` |  | On create, set this field to the actor's active organization when it is empty. Acting as anyone but a superuser, a row may only be created in, or moved to, the active organization (anything else is a 403). Pair it with `scope: inActiveOrganization(field)`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L47)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L63)
 
 ### ModelRequestContext
 
@@ -803,7 +866,7 @@ function policyApplies(policy: ModelPolicy<PgTable> | undefined, actor: ModelAct
 
 `import { policyApplies } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L93)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L116)
 
 ### policyContext
 
@@ -818,7 +881,7 @@ function policyContext<T extends PgTable>(actor: ModelActor, extra: {
 
 `import { policyContext } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L69)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L91)
 
 ### PolicyContext
 
@@ -829,6 +892,7 @@ interface PolicyContext<T extends PgTable> {
     user: ModelActor['user'];
     access: AuthAccess;
     can: (permission: KnitPermissionInput) => boolean;
+    organization: ActorOrganization | null;
     row?: Row<T>;
     values?: Partial<NewRow<T>>;
 }
@@ -841,10 +905,11 @@ interface PolicyContext<T extends PgTable> {
 | `user` | `ModelActor['user']` |  | The signed-in user, or `null`. |
 | `access` | `AuthAccess` |  | Their effective access. |
 | `can` | `(permission: KnitPermissionInput) => boolean` |  | True when the actor holds `permission` (superusers hold all). |
+| `organization` | `ActorOrganization | null` |  | The organization the actor acts in (the session's active one) and their role there, or `null`. |
 | `row?` | `Row<T>` |  | The row the rule is about (view, change, delete). |
 | `values?` | `Partial<NewRow<T>>` |  | The values about to be inserted (create). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L23)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L37)
 
 ### PolicyRule
 
@@ -857,7 +922,7 @@ type PolicyRule<T extends PgTable> = 'authenticated' | KnitPermissionInput | ((c
 
 `import { PolicyRule } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L40)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L56)
 
 ### PostSaveArgs
 

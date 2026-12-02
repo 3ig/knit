@@ -382,7 +382,9 @@
         "methodPassword": "Password",
         "twoFactorOn": "Two-factor on",
         "twoFactorOff": "Two-factor off",
-        "passkeys": "No passkeys | {count} passkey | {count} passkeys"
+        "passkeys": "No passkeys | {count} passkey | {count} passkeys",
+        "memberships": "Organizations",
+        "noMemberships": "Not a member of any organization."
       },
       "userList": {
         "title": "User permissions",
@@ -453,7 +455,8 @@
         "superuserPermissions": "Superusers hold every permission.",
         "noPermissions": "No permissions assigned.",
         "admin": "Admin",
-        "signOut": "Sign out"
+        "signOut": "Sign out",
+        "organizations": "Organizations"
       },
       "signup": {
         "title": "Create an account",
@@ -581,6 +584,77 @@
         "openInApp": "Open in authenticator app",
         "passkeyExists": "This device already has a passkey for this account. Add one from another device, or remove the old one first.",
         "passkeyCancelled": "No passkey added: the prompt was closed."
+      },
+      "organizations": {
+        "title": "Organizations",
+        "description": "Organizations you belong to. The active one decides which shared data you see.",
+        "empty": "You don’t belong to any organization yet.",
+        "active": "Active",
+        "switch": "Make active",
+        "switched": "Now working in {name}",
+        "switchFailed": "Could not switch the organization.",
+        "manage": "Manage",
+        "create": "New organization",
+        "createSubmit": "Create organization",
+        "created": "Organization created",
+        "createFailed": "Could not create the organization.",
+        "name": "Name",
+        "slug": "Short name",
+        "slugHelp": "Lowercase letters, digits and dashes; unique on this site.",
+        "switcher": "Organization",
+        "none": "No organization",
+        "all": "All organizations",
+        "loadFailed": "Could not load your organizations.",
+        "roles": {
+          "owner": "Owner",
+          "admin": "Admin",
+          "member": "Member"
+        }
+      },
+      "organization": {
+        "backToList": "All organizations",
+        "notFound": "This organization does not exist, or you are not a member.",
+        "members": "Members",
+        "you": "you",
+        "role": "Role",
+        "roleChanged": "Role changed",
+        "roleFailed": "Could not change the role.",
+        "remove": "Remove",
+        "removeConfirm": "Remove {name} from this organization?",
+        "removed": "Member removed",
+        "removeFailed": "Could not remove the member.",
+        "invite": "Invite someone",
+        "inviteDescription": "They get an email with a link to accept or decline.",
+        "inviteSubmit": "Send invitation",
+        "invited": "Invitation sent to {email}",
+        "inviteFailed": "Could not send the invitation.",
+        "pending": "Pending invitations",
+        "expires": "expires {date}",
+        "cancelInvitation": "Withdraw",
+        "invitationCanceled": "Invitation withdrawn",
+        "cancelFailed": "Could not withdraw the invitation.",
+        "leave": "Leave organization",
+        "leaveConfirm": "Leave {name}? You will need a new invitation to come back.",
+        "left": "You left {name}",
+        "leaveFailed": "Could not leave the organization.",
+        "delete": "Delete organization",
+        "deleteConfirm": "Delete {name} with all its memberships and invitations? This cannot be undone.",
+        "deleted": "Organization deleted",
+        "deleteFailed": "Could not delete the organization.",
+        "dangerZone": "Leave or delete"
+      },
+      "invitation": {
+        "title": "Invitation",
+        "heading": "Join {organization}",
+        "body": "{inviter} invited you to join {organization} as {role}.",
+        "accept": "Accept",
+        "decline": "Decline",
+        "accepted": "Welcome to {organization}",
+        "declined": "Invitation declined",
+        "failed": "Could not answer the invitation.",
+        "invalid": "This invitation is not valid any more, or it was sent to another email address.",
+        "signedInAs": "Signed in as {email}",
+        "switchAccount": "Use another account"
       }
     },
     "groups": {
@@ -754,6 +828,56 @@
             "confirm": "Queue the selected tasks to run again now?",
             "done": "{count} task queued to run again | {count} tasks queued to run again"
           }
+        }
+      },
+      "organizations": {
+        "label": "Organization",
+        "labelPlural": "Organizations",
+        "fields": {
+          "id": "ID",
+          "name": "Name",
+          "slug": "Short name",
+          "logo": "Logo",
+          "metadata": "Metadata",
+          "createdAt": "Created at"
+        },
+        "help": {
+          "metadata": "JSON text, read by your own code.",
+          "slug": "Unique short name: lowercase letters, digits and dashes."
+        },
+        "inlines": {
+          "auth_member": "Members"
+        }
+      },
+      "members": {
+        "label": "Member",
+        "labelPlural": "Members",
+        "fields": {
+          "id": "ID",
+          "organizationId": "Organization",
+          "userId": "User",
+          "role": "Role",
+          "createdAt": "Joined at"
+        },
+        "help": {
+          "role": "`owner`, `admin` or `member`; comma-separated for several."
+        }
+      },
+      "invitations": {
+        "label": "Invitation",
+        "labelPlural": "Invitations",
+        "fields": {
+          "id": "ID",
+          "organizationId": "Organization",
+          "email": "Email",
+          "role": "Role",
+          "status": "Status",
+          "expiresAt": "Expires at",
+          "inviterId": "Invited by",
+          "createdAt": "Created at"
+        },
+        "help": {
+          "status": "`pending`, `accepted`, `rejected` or `canceled`."
         }
       }
     },

@@ -382,7 +382,9 @@
         "methodPassword": "Contraseña",
         "twoFactorOn": "Dos pasos activado",
         "twoFactorOff": "Dos pasos desactivado",
-        "passkeys": "Sin passkeys | {count} passkey | {count} passkeys"
+        "passkeys": "Sin passkeys | {count} passkey | {count} passkeys",
+        "memberships": "Organizaciones",
+        "noMemberships": "No es miembro de ninguna organización."
       },
       "userList": {
         "title": "Permisos de usuarios",
@@ -453,7 +455,8 @@
         "superuserPermissions": "Los superusuarios tienen todos los permisos.",
         "noPermissions": "No tienes permisos asignados.",
         "admin": "Admin",
-        "signOut": "Cerrar sesión"
+        "signOut": "Cerrar sesión",
+        "organizations": "Organizaciones"
       },
       "signup": {
         "title": "Crear una cuenta",
@@ -581,6 +584,77 @@
         "openInApp": "Abrir en la app de autenticación",
         "passkeyExists": "Este dispositivo ya tiene una passkey para esta cuenta. Añade una desde otro dispositivo o quita primero la anterior.",
         "passkeyCancelled": "No se añadió ninguna passkey: se cerró la ventana."
+      },
+      "organizations": {
+        "title": "Organizaciones",
+        "description": "Organizaciones a las que perteneces. La activa decide qué datos compartidos ves.",
+        "empty": "Todavía no perteneces a ninguna organización.",
+        "active": "Activa",
+        "switch": "Activar",
+        "switched": "Ahora trabajas en {name}",
+        "switchFailed": "No se pudo cambiar de organización.",
+        "manage": "Gestionar",
+        "create": "Nueva organización",
+        "createSubmit": "Crear organización",
+        "created": "Organización creada",
+        "createFailed": "No se pudo crear la organización.",
+        "name": "Nombre",
+        "slug": "Nombre corto",
+        "slugHelp": "Minúsculas, dígitos y guiones; único en este sitio.",
+        "switcher": "Organización",
+        "none": "Sin organización",
+        "all": "Todas las organizaciones",
+        "loadFailed": "No se pudieron cargar tus organizaciones.",
+        "roles": {
+          "owner": "Propietario",
+          "admin": "Administrador",
+          "member": "Miembro"
+        }
+      },
+      "organization": {
+        "backToList": "Todas las organizaciones",
+        "notFound": "Esta organización no existe o no eres miembro.",
+        "members": "Miembros",
+        "you": "tú",
+        "role": "Rol",
+        "roleChanged": "Rol cambiado",
+        "roleFailed": "No se pudo cambiar el rol.",
+        "remove": "Quitar",
+        "removeConfirm": "¿Quitar a {name} de esta organización?",
+        "removed": "Miembro quitado",
+        "removeFailed": "No se pudo quitar al miembro.",
+        "invite": "Invitar a alguien",
+        "inviteDescription": "Recibirá un correo con un enlace para aceptar o rechazar.",
+        "inviteSubmit": "Enviar invitación",
+        "invited": "Invitación enviada a {email}",
+        "inviteFailed": "No se pudo enviar la invitación.",
+        "pending": "Invitaciones pendientes",
+        "expires": "caduca el {date}",
+        "cancelInvitation": "Retirar",
+        "invitationCanceled": "Invitación retirada",
+        "cancelFailed": "No se pudo retirar la invitación.",
+        "leave": "Salir de la organización",
+        "leaveConfirm": "¿Salir de {name}? Necesitarás una nueva invitación para volver.",
+        "left": "Has salido de {name}",
+        "leaveFailed": "No se pudo salir de la organización.",
+        "delete": "Eliminar organización",
+        "deleteConfirm": "¿Eliminar {name} con todas sus membresías e invitaciones? No se puede deshacer.",
+        "deleted": "Organización eliminada",
+        "deleteFailed": "No se pudo eliminar la organización.",
+        "dangerZone": "Salir o eliminar"
+      },
+      "invitation": {
+        "title": "Invitación",
+        "heading": "Unirte a {organization}",
+        "body": "{inviter} te ha invitado a unirte a {organization} como {role}.",
+        "accept": "Aceptar",
+        "decline": "Rechazar",
+        "accepted": "Te damos la bienvenida a {organization}",
+        "declined": "Invitación rechazada",
+        "failed": "No se pudo responder a la invitación.",
+        "invalid": "Esta invitación ya no es válida o se envió a otra dirección de correo.",
+        "signedInAs": "Has iniciado sesión como {email}",
+        "switchAccount": "Usar otra cuenta"
       }
     },
     "groups": {
@@ -754,6 +828,56 @@
             "confirm": "¿Volver a poner en cola ahora las tareas seleccionadas?",
             "done": "{count} tarea en cola para ejecutarse de nuevo | {count} tareas en cola para ejecutarse de nuevo"
           }
+        }
+      },
+      "organizations": {
+        "label": "Organización",
+        "labelPlural": "Organizaciones",
+        "fields": {
+          "id": "ID",
+          "name": "Nombre",
+          "slug": "Nombre corto",
+          "logo": "Logotipo",
+          "metadata": "Metadatos",
+          "createdAt": "Creado el"
+        },
+        "help": {
+          "metadata": "Texto JSON que lee tu propio código.",
+          "slug": "Nombre corto único: minúsculas, dígitos y guiones."
+        },
+        "inlines": {
+          "auth_member": "Miembros"
+        }
+      },
+      "members": {
+        "label": "Miembro",
+        "labelPlural": "Miembros",
+        "fields": {
+          "id": "ID",
+          "organizationId": "Organización",
+          "userId": "Usuario",
+          "role": "Rol",
+          "createdAt": "Se unió el"
+        },
+        "help": {
+          "role": "`owner`, `admin` o `member`; varios separados por comas."
+        }
+      },
+      "invitations": {
+        "label": "Invitación",
+        "labelPlural": "Invitaciones",
+        "fields": {
+          "id": "ID",
+          "organizationId": "Organización",
+          "email": "Correo electrónico",
+          "role": "Rol",
+          "status": "Estado",
+          "expiresAt": "Caduca el",
+          "inviterId": "Invitado por",
+          "createdAt": "Creado el"
+        },
+        "help": {
+          "status": "`pending`, `accepted`, `rejected` o `canceled`."
         }
       }
     },

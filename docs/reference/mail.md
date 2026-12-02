@@ -408,6 +408,80 @@ interface SentMail {
 
 ## `@knit-framework/core/mail/templates`
 
+### invitationEmail
+
+The organization invitation email Knit's auth sends: a link to `url` (`/accounts/invitations/<id>`),
+where the invited person accepts or declines. Written in English, German or Spanish (`locale`).
+
+```ts
+const invitationEmail: MailTemplate<InvitationEmailProps>
+```
+
+`import { invitationEmail } from '@knit-framework/core/mail/templates'`
+
+**Example**
+
+```ts
+await invitationEmail.send('grace@example.com', { name: 'grace@example.com', inviter: 'Ada', organization: 'Acme', role: 'member', url, siteName: 'Knit', locale: 'de' })
+```
+
+**Example**
+
+```ts
+await invitationEmail.send('grace@example.com', { name: 'grace@example.com', inviter: 'Ada', organization: 'Acme', role: 'member', url, siteName: 'Knit', locale: 'de' })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L160)
+
+### invitationEmailLocale
+
+Picks the invitation email's language from a `Cookie` header (`knit_locale`) and an
+`Accept-Language` header; English when neither names `de` or `es`.
+
+```ts
+function invitationEmailLocale(cookie: string | null | undefined, acceptLanguage: string | null | undefined): InvitationEmailLocale;
+```
+
+`import { invitationEmailLocale } from '@knit-framework/core/mail/templates'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L139)
+
+### InvitationEmailLocale
+
+The languages the invitation email is written in.
+
+```ts
+type InvitationEmailLocale = 'en' | 'de' | 'es';
+```
+
+`import { InvitationEmailLocale } from '@knit-framework/core/mail/templates'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L74)
+
+### InvitationEmailProps
+
+What the invitation email shows.
+
+```ts
+interface InvitationEmailProps extends ActionEmailProps {
+    inviter: string;
+    organization: string;
+    role: string;
+    locale?: InvitationEmailLocale;
+}
+```
+
+`import { InvitationEmailProps } from '@knit-framework/core/mail/templates'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `inviter` | `string` |  | Who invited them (name, or email). |
+| `organization` | `string` |  | The organization's name. |
+| `role` | `string` |  | The role they will have (`member`, `admin`, `owner`). |
+| `locale?` | `InvitationEmailLocale` |  | The language: the inviter's (`knit_locale` cookie, then `Accept-Language`). Default: `en`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L77)
+
 ### passwordResetEmail
 
 The password-reset email Knit's auth sends: a link to `url` that expires in one hour.
@@ -442,7 +516,7 @@ const testEmail: MailTemplate<{ siteName: string; mailer: string; }>
 
 `import { testEmail } from '@knit-framework/core/mail/templates'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L74)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L176)
 
 ### verifyEmailEmail
 
