@@ -134,6 +134,9 @@ scheme, and `x-knit-permission` on each operation. Feed it to an SDK generator
 (`openapi-typescript`, `orval`, …) or to an agent. When a resource has `serialize`, its output schema
 lists the default fields and allows extra properties.
 
+Routes you write with [`defineEndpoint()`](endpoints.md) are in the same document, with their
+permission, parameters, body and response schemas.
+
 ## Client: `useResource`
 
 ```ts

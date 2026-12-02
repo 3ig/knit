@@ -32,7 +32,7 @@ Don't read files to find out what exists. Ask Knit:
 | Admin | `layers/<app>/admin.ts` → `registerAdminModel(table, { listDisplay, searchFields, … })` |
 | A public REST API + forms | `layers/<app>/server/resources/<name>.ts` → `export default defineResource(table, { permissions, … })`; `<KnitModelForm resource="…">` in pages |
 | Pages / components | `layers/<app>/app/pages/**`, `app/components/**` (Nuxt conventions) |
-| Server endpoints | `layers/<app>/server/api/**` (`useDB()`, `tables`, `useModel()` are auto-imported) |
+| Server endpoints | `layers/<app>/server/api/**` → `export default defineEndpoint({ permission, body, response, handler })` from `@knit-framework/core/endpoints` (validated, permission-checked, in the OpenAPI document). `useDB()`, `tables`, `useModel()` are auto-imported |
 | Background / scheduled work | `layers/<app>/server/tasks/*.ts` → `defineTask` from `@knit-framework/core/tasks` |
 | Realtime | `layers/<app>/server/channels/*.ts` → `defineChannel`; `broadcastModel` in the schema |
 | CLI commands / seeds | `layers/<app>/commands/<name>.ts` (`defineManageCommand`), `server/database/seed.ts` (`defineSeed`) |
@@ -48,6 +48,7 @@ Don't edit `packages/core` or `packages/cli` to build an app. Never edit generat
 - **Cross-app references** import the table: `import { user } from '@knit-framework/core/schema'`.
 - **Permissions on the server:** `requirePermission(event, 'shop.change_product')`. In the UI, `useAuth().can(perm)` is display-only.
 - **Row-level rules** ("users change only their own rows") are a `policy` in the model's meta, not checks in each route. In your own routes, act as the user so it applies: `useModel(table).as(await requestActor(event))`; plain `useModel(table)` and `useDB()` skip it. See `docs/permissions.md`.
+- **Custom JSON routes use `defineEndpoint`**, not a bare `defineEventHandler`: it requires a `permission`, validates `body`/`query`/`params` with zod (`z` comes from `@knit-framework/core/endpoints`; query and params arrive as strings, so `z.coerce`), answers with the same 422 `data.issues` as model validation, and lists the route in `/api/r/openapi.json`. Plain handlers are for non-JSON routes (downloads, redirects, raw-body webhooks). See `docs/endpoints.md`.
 - **Resources default to deny for writes.** List `fields` explicitly for public APIs. Server-set values (e.g. `authorId`) belong in `beforeCreate`.
 - **Files outside Nitro** (tasks, commands, seeds) don't get auto-imports: import from `@knit-framework/core/*` and use the `db`/`ctx.db` you are given.
 - **UI strings** go through `t()`; a literal `{`, `}`, `@` or `|` in a locale message breaks the whole language.

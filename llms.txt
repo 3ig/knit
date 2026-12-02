@@ -16,6 +16,7 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 - [Getting started](docs/getting-started.md): Install, project layout, your first app end to end
 - [Models & data](docs/models.md): Tables, migrations, `useModel`, validators, `clean()`, signals, Postgres
 - [Resources & forms](docs/resources.md): `defineResource` REST APIs, permissions, scoping, OpenAPI, `useResource`, `<KnitModelForm>`
+- [Custom endpoints](docs/endpoints.md): `defineEndpoint` routes with a permission, validated input and an entry in the OpenAPI document
 - [Rendering modes](docs/rendering.md): SSR by default; SPA per route, per path or per layer; prerender and caching
 - [Admin](docs/admin.md): `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API
 - [Auth & permissions](docs/auth.md): Users, staff, superusers, groups, permissions, `/accounts/*` pages

@@ -10,6 +10,7 @@ New to Knit? Start with **[Getting started](getting-started.md)**: it installs K
 | [Getting started](getting-started.md) | Install, project layout, your first app end to end |
 | [Models & data](models.md) | Tables, migrations, `useModel`, validators, `clean()`, signals, Postgres |
 | [Resources & forms](resources.md) | `defineResource` REST APIs, permissions, scoping, OpenAPI, `useResource`, `<KnitModelForm>` |
+| [Custom endpoints](endpoints.md) | `defineEndpoint` routes with a permission, validated input and an entry in the OpenAPI document |
 | [Rendering modes](rendering.md) | SSR by default; SPA per route, per path or per layer; prerender and caching |
 | [Admin](admin.md) | `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API |
 | [Auth & permissions](auth.md) | Users, staff, superusers, groups, permissions, `/accounts/*` pages |

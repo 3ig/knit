@@ -337,6 +337,53 @@ Auto-imported in server code (`server/**`). Tasks, channels and resources import
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/db.ts#L11)
 
+## endpoints
+
+### defineEndpoint
+
+A validated, permission-checked API route, with its schemas in the OpenAPI document.
+Export it as the default of a file under a layer's `server/api/` (or `server/routes/`); the file
+name sets the method and path as usual (`server/api/blog/word-count.post.ts` →
+`POST /api/blog/word-count`), and the route is added to `<prefix>/openapi.json` with its
+permission, input and response schemas.
+
+In order, a request: checks `permission` (401 signed out, 403 otherwise), parses `params` and
+`query` (400 with `data.issues`), reads and parses the JSON `body` (422 with `data.issues`, the
+same shape as model validation), runs `handler`, then parses its result with `response`.
+
+Throws `KNIT_E1504` when `permission` is missing. A result that `response` rejects is a 500 (`KNIT_E1506`).
+
+```ts
+function defineEndpoint(options: EndpointOptions): EndpointHandler
+```
+
+Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `options` | `EndpointOptions<Body, Query, Params, Response, Result>` | Permission, schemas, OpenAPI text and the handler; see `EndpointOptions`. |
+
+**Example**
+
+```ts
+// layers/blog/server/api/blog/posts/[id]/publish.post.ts
+import { z } from 'zod'
+
+export default defineEndpoint({
+  summary: 'Publish a post',
+  permission: 'blog.change_post',
+  params: z.object({ id: z.coerce.number().int().positive() }),
+  body: z.object({ at: z.coerce.date().optional() }),
+  response: z.object({ id: z.number(), publishedAt: z.date() }),
+  handler: async ({ params, body, actor }) => {
+    const post = await useModel(tables.post).as(actor).update(params.id, { published: true, publishedAt: body.at ?? new Date() })
+    return { id: post.id, publishedAt: post.publishedAt! }
+  },
+})
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L89)
+
 ## feeds
 
 ### defineFeed

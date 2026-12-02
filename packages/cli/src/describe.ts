@@ -14,6 +14,8 @@ import { modelIdentity } from '@knit-framework/core/auth/types'
 import { configureLogger } from '@knit-framework/core/logger'
 import { discoverLayerModules } from '@knit-framework/core/kernel/platform'
 import { discoverLayerResources, normalizeResourcePrefix } from '@knit-framework/core/kernel/resources'
+import { apiRoute, discoverLayerEndpoints, pageRoute, type DiscoveredEndpoint } from '@knit-framework/core/kernel/endpoints'
+import { defineEndpoint, describeEndpointRule, getEndpoints, registerEndpointModules, type EndpointModule } from '@knit-framework/core/endpoints'
 import { getChannels, registerChannelModules } from '@knit-framework/core/realtime'
 import { buildOpenApiDocument, describeRule, getResources, registerResourceModules, type OpenApiDocument } from '@knit-framework/core/resources'
 import { DEFAULT_RESOURCE_PREFIX, RESOURCE_ACTIONS, type ResourceAction } from '@knit-framework/core/resources/types'
@@ -105,7 +107,8 @@ export interface ProjectDescription {
   channels: { name: string, description?: string }[]
   routes: {
     pages: { path: string, file: string, layer: string }[]
-    api: { method: string, path: string, file: string, layer: string }[]
+    /** Server routes; those declared with `defineEndpoint()` also carry their `permission` and `summary`. */
+    api: { method: string, path: string, file: string, layer: string, permission?: string, summary?: string }[]
     /** Endpoints generated from `defineResource()`, plus the shared index, OpenAPI document and docs page. */
     resources: ResourceRoute[]
   }
@@ -124,23 +127,7 @@ function listFiles(dir: string, pattern: RegExp, base = dir): string[] {
   }).sort()
 }
 
-/** `blog/[slug].vue` → `/blog/:slug`, `docs/[...path].vue` → `/docs/:path*`, `index.vue` → `/`. */
-export function pageRoute(file: string): string {
-  const parts = file.replace(/\.(vue|tsx|jsx)$/, '').split('/').filter(p => !/^\(.*\)$/.test(p) && p !== 'index')
-  return `/${parts.map(p => p
-    .replace(/^\[\.\.\.(.+)\]$/, ':$1*')
-    .replace(/^\[\[(.+)\]\]$/, ':$1?')
-    .replace(/\[([^\]]+)\]/g, ':$1')).join('/')}`
-}
-
-/** `blog/posts/[id].patch.ts` under `server/api` → `PATCH /api/blog/posts/:id`. */
-export function apiRoute(file: string, prefix: '/api' | ''): { method: string, path: string } {
-  const withoutExt = file.replace(/\.(ts|js|mjs)$/, '')
-  const methodMatch = withoutExt.match(/\.(get|post|put|patch|delete|head|options)$/i)
-  const method = methodMatch ? methodMatch[1]!.toUpperCase() : 'ANY'
-  const route = pageRoute(withoutExt.replace(/\.(get|post|put|patch|delete|head|options)$/i, '') + '.vue')
-  return { method, path: `${prefix}${route === '/' ? (prefix ? '' : '/') : route}` || '/' }
-}
+export { apiRoute, pageRoute }
 
 /**
  * The REST endpoints of one resource. `permissions` (action → rule) annotates the CRUD routes;
@@ -209,6 +196,7 @@ export function resourceSettings(loaded: Pick<ProjectConfig, 'layers'>): Resourc
 function openApiFor(settings: ResourceSettings): OpenApiDocument {
   return buildOpenApiDocument(getResources(), {
     prefix: settings.prefix,
+    endpoints: getEndpoints(),
     ...(settings.title === undefined ? {} : { title: settings.title }),
   })
 }
@@ -224,7 +212,35 @@ export async function projectOpenApi(): Promise<{ document: OpenApiDocument, war
   // Checks the merged schema like the server does, before resource modules import their tables.
   await loadMergedSchema(loaded.project)
   registerResourceModules(await importModules(discoverLayerResources(loaded.layers), warnings, loaded.project.root))
+  registerEndpointModules(await importEndpointModules(discoverLayerEndpoints(loaded.layers), warnings, loaded.project.root))
   return { document: openApiFor(resourceSettings(loaded)), warnings }
+}
+
+/**
+ * Imports the route files that declare endpoints. They use the auto-imported `defineEndpoint`,
+ * which outside the server is provided as a global while they load; their handlers never run here.
+ */
+async function importEndpointModules(found: readonly DiscoveredEndpoint[], warnings: string[], root: string): Promise<EndpointModule[]> {
+  const scope = globalThis as { defineEndpoint?: unknown }
+  const previous = scope.defineEndpoint
+  scope.defineEndpoint = defineEndpoint
+  try {
+    const modules: EndpointModule[] = []
+    for (const endpoint of found) {
+      try {
+        const module = await import(pathToFileURL(resolve(endpoint.path)).href) as Record<string, unknown>
+        modules.push({ method: endpoint.method, path: endpoint.route, file: relative(root, endpoint.path), module })
+      }
+      catch (error) {
+        warnings.push(`Could not import ${relative(root, endpoint.path)}: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`)
+      }
+    }
+    return modules
+  }
+  finally {
+    if (previous === undefined) delete scope.defineEndpoint
+    else scope.defineEndpoint = previous
+  }
 }
 
 async function importModules(paths: { id: string, path: string }[], warnings: string[], root: string): Promise<Record<string, Record<string, unknown>>> {
@@ -318,12 +334,13 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
   registerTaskModules(await importModules(taskFiles, warnings, project.root))
   registerChannelModules(await importModules(channelFiles, warnings, project.root))
   registerResourceModules(await importModules(resourceFiles, warnings, project.root))
+  registerEndpointModules(await importEndpointModules(discoverLayerEndpoints(layers), warnings, project.root))
   const resourceConfig = resourceSettings(loaded)
   const prefix = resourceConfig.prefix
   // `_choices/:field` exists where the OpenAPI document has it (a foreign key to another resource).
   let openApiPaths: Record<string, unknown> = {}
   try {
-    openApiPaths = getResources().length ? openApiFor(resourceConfig).paths : {}
+    openApiPaths = getResources().length || getEndpoints().length ? openApiFor(resourceConfig).paths : {}
   }
   catch (error) {
     warnings.push(`Could not build the OpenAPI document: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`)
@@ -332,13 +349,22 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
   // Routes: every layer's pages and server/api files.
   const pages: ProjectDescription['routes']['pages'] = []
   const api: ProjectDescription['routes']['api'] = []
+  const endpointByRoute = new Map(getEndpoints().map(e => [`${e.method} ${e.path}`, e.definition]))
   for (const layer of project.layers) {
     const pagesDir = join(layer.rootDir, 'app', 'pages')
     for (const file of listFiles(pagesDir, /\.(vue|tsx|jsx)$/)) pages.push({ path: pageRoute(file), file: rel(join(pagesDir, file)), layer: layer.name })
     for (const [dir, routePrefix] of [['api', '/api'], ['routes', '']] as const) {
       const base = join(layer.rootDir, 'server', dir)
       for (const file of listFiles(base, /\.(ts|js|mjs)$/)) {
-        api.push({ ...apiRoute(file, routePrefix), file: rel(join(base, file)), layer: layer.name })
+        const route = apiRoute(file, routePrefix)
+        const endpoint = endpointByRoute.get(`${route.method} ${route.path}`)
+        api.push({
+          ...route,
+          file: rel(join(base, file)),
+          layer: layer.name,
+          ...(endpoint ? { permission: describeEndpointRule(endpoint.options.permission) } : {}),
+          ...(endpoint?.options.summary ? { summary: endpoint.options.summary } : {}),
+        })
       }
     }
   }

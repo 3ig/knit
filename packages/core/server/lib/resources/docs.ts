@@ -4,7 +4,7 @@
  */
 import type { OpenApiDocument } from './openapi'
 
-const METHODS = ['get', 'post', 'patch', 'put', 'delete'] as const
+const METHODS = ['get', 'post', 'patch', 'put', 'delete', 'head', 'options'] as const
 
 function escape(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[c]!)
@@ -53,12 +53,12 @@ th{font-size:.8rem;color:var(--muted);font-weight:600}
 code{background:var(--code);padding:.05rem .3rem;border-radius:.25rem;font-size:.85em}
 .params{font-size:.8rem;color:var(--muted);margin-top:.2rem}
 .m{display:inline-block;min-width:3.5rem;text-align:center;font-size:.75rem;font-weight:700;border-radius:.25rem;padding:.1rem .3rem;color:#fff}
-.m-get{background:#2563eb}.m-post{background:#16a34a}.m-patch,.m-put{background:#d97706}.m-delete{background:#dc2626}
+.m-get{background:#2563eb}.m-post{background:#16a34a}.m-patch,.m-put{background:#d97706}.m-delete{background:#dc2626}.m-head,.m-options{background:#57534e}
 a{color:inherit}
 </style></head>
 <body><main>
 <h1>${escape(doc.info.title)}</h1>
 <p>${escape(doc.info.description)} Machine-readable: <a href="${escape(openapiUrl)}">${escape(openapiUrl)}</a> (OpenAPI ${escape(doc.openapi)}).</p>
-${sections || '<p>No resources are registered.</p>'}
+${sections || '<p>No resources or endpoints are registered.</p>'}
 </main></body></html>`
 }

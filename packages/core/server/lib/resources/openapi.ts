@@ -5,7 +5,8 @@
  */
 import { createSchemaFactory } from 'drizzle-zod'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { z } from 'zod'
+import type { z } from 'zod'
+import { toJsonSchema, type JsonSchema } from './json-schema'
 import type { AdminFieldMeta } from '../../../shared/admin'
 import { RESOURCE_ACTIONS, resourceUrl, type ResourceAction } from '../../../shared/resources'
 import { modelSchemas } from '../models'
@@ -14,9 +15,11 @@ import { ruleFor } from './permissions'
 import { findResourceForTable } from './registry'
 import { relationTargetKey } from '../admin/introspect'
 import type { ResourceDefinition, ResourceRule } from './types'
+import { endpointPaths } from '../endpoints/openapi'
+import type { EndpointRoute } from '../endpoints/types'
 
-/** A JSON Schema object, as embedded in the OpenAPI document. */
-export type JsonSchema = Record<string, unknown>
+export type { JsonSchema } from './json-schema'
+
 
 /** The OpenAPI 3.1 document served at `<prefix>/openapi.json`. */
 export interface OpenApiDocument {
@@ -26,7 +29,7 @@ export interface OpenApiDocument {
   info: { title: string, version: string, description?: string }
   /** Base URL of the API, when `serverUrl` was given. */
   servers?: { url: string }[]
-  /** One tag per resource. */
+  /** One tag per resource, then the endpoints' tags. */
   tags: { name: string, description?: string }[]
   /** Operations by path and HTTP method. */
   paths: Record<string, Record<string, unknown>>
@@ -56,28 +59,15 @@ export interface OpenApiOptions {
   description?: string
   /** Absolute base URL for `servers` (omitted when empty: paths are then relative to the host). */
   serverUrl?: string
+  /** Custom routes declared with `defineEndpoint()`, documented next to the resources. */
+  endpoints?: readonly EndpointRoute[]
 }
 
 const { createSelectSchema } = createSchemaFactory({ coerce: { date: true } })
 
 type AnyObjectSchema = z.ZodObject<Record<string, z.ZodType>>
 
-function toJson(schema: z.ZodType, io: 'input' | 'output'): JsonSchema {
-  const json = z.toJSONSchema(schema, {
-    target: 'draft-2020-12',
-    io,
-    unrepresentable: 'any',
-    override: (ctx) => {
-      // Timestamps travel as ISO strings.
-      if ((ctx.zodSchema as unknown as { _zod: { def: { type: string } } })._zod.def.type === 'date') {
-        ctx.jsonSchema.type = 'string'
-        ctx.jsonSchema.format = 'date-time'
-      }
-    },
-  }) as JsonSchema
-  delete json['$schema']
-  return json
-}
+const toJson = toJsonSchema
 
 function pick(schema: AnyObjectSchema, keys: readonly string[]): AnyObjectSchema {
   const mask = Object.fromEntries(keys.filter(k => k in schema.shape).map(k => [k, true] as const)) as Record<string, true> & Record<number, never>
@@ -328,13 +318,19 @@ export function buildOpenApiDocument(resources: readonly ResourceDefinition[], o
     }
   }
 
+  if (options.endpoints?.length) {
+    const endpoints = endpointPaths(options.endpoints)
+    for (const [path, operations] of Object.entries(endpoints.paths)) paths[path] = { ...paths[path], ...operations }
+    for (const name of endpoints.tags) if (!tags.some(t => t.name === name)) tags.push({ name })
+  }
+
   const errorResponse = (description: string): JsonSchema => ({ description, content: jsonContent(ref('Error')) })
   return {
     openapi: '3.1.0',
     info: {
       title: options.title ?? 'Knit resources',
       version: options.version ?? '1.0.0',
-      description: options.description ?? 'Generated from defineResource() declarations. State-changing requests that carry the session cookie must be same-origin (CSRF guard).',
+      description: options.description ?? 'Generated from defineResource() and defineEndpoint() declarations. State-changing requests that carry the session cookie must be same-origin (CSRF guard).',
     },
     ...(options.serverUrl ? { servers: [{ url: options.serverUrl }] } : {}),
     tags,
@@ -345,7 +341,7 @@ export function buildOpenApiDocument(resources: readonly ResourceDefinition[], o
         cookieAuth: { type: 'apiKey', in: 'cookie', name: 'better-auth.session_token', description: 'BetterAuth session cookie (sign in with POST /api/auth/sign-in/email).' },
       },
       responses: {
-        Error400: errorResponse('Malformed request (bad page, sort or body).'),
+        Error400: errorResponse('Malformed request (bad page, sort, body, query string or route parameters).'),
         Error401: errorResponse('Authentication required.'),
         Error403: errorResponse('Permission denied (or cross-site request rejected by the CSRF guard).'),
         Error404: errorResponse('Not found, or outside the resource\'s scope for this user.'),

@@ -1,6 +1,7 @@
 /**
  * End-to-end: public resources (`defineResource`) over HTTP, using the example blog's
- * `comments` and `posts` resources: permissions, scope, hooks, 422s, `_schema`, OpenAPI, CSRF.
+ * `comments` and `posts` resources: permissions, scope, hooks, 422s, `_schema`, OpenAPI, CSRF;
+ * and a `defineEndpoint()` route (`POST /api/blog/word-count`).
  */
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
@@ -168,7 +169,29 @@ describe('public resources (/api/r)', () => {
     }
     const docs = await fetch(url('/api/r/docs'))
     expect(docs.headers.get('content-type')).toContain('text/html')
-    expect(await docs.text()).toContain('/api/r/comments')
+    const html = await docs.text()
+    expect(html).toContain('/api/r/comments')
+    // defineEndpoint() routes are listed too, with their permission.
+    expect(html).toMatch(/<code>\/api\/blog\/word-count<\/code>[\s\S]*?<code>authenticated<\/code>/)
+  })
+
+  it('serves defineEndpoint() routes with their permission, validation and OpenAPI entry', async () => {
+    const signedOut = await anon.post('/api/blog/word-count', { postId })
+    expect(signedOut.status).toBe(401)
+    const invalid = await ann.post<ErrorBody>('/api/blog/word-count', { postId: 'many' })
+    expect(invalid.status).toBe(422)
+    expect(invalid.data.data.issues.map(i => i.path)).toEqual(['postId'])
+    const counted = await ann.post<Record<string, unknown>>('/api/blog/word-count', { postId: String(postId) })
+    expect(counted.status).toBe(200)
+    // The response schema drops the task's other fields (name, attempts, error, runAt).
+    expect(Object.keys(counted.data).sort()).toEqual(['id', 'result', 'status'])
+    expect(counted.data['result']).toMatchObject({ postId, title: 'Open post', words: 1 })
+
+    const doc = await anon.get<{ paths: Record<string, Record<string, Record<string, unknown>>>, tags: { name: string }[] }>('/api/r/openapi.json')
+    const op = doc.data.paths['/api/blog/word-count']?.['post']
+    expect(op).toMatchObject({ 'x-knit-permission': 'authenticated', 'summary': 'Count the words in a post', 'tags': ['Blog'] })
+    expect(Object.keys(op?.['responses'] as object).sort()).toEqual(['200', '401', '403', '422'])
+    expect(doc.data.tags.map(t => t.name)).toContain('Blog')
   })
 
   it('rejects cross-site writes (CSRF guard) and unknown resources', async () => {

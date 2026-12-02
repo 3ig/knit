@@ -3,7 +3,7 @@
  * It routes to the framework-agnostic operations in `lib/resources`.
  *
  *   GET    <prefix>                          index
- *   GET    <prefix>/openapi.json             OpenAPI 3.1
+ *   GET    <prefix>/openapi.json             OpenAPI 3.1 (resources and defineEndpoint() routes)
  *   GET    <prefix>/docs                     HTML reference
  *   GET    <prefix>/<slug>                   list (?page, ?perPage, ?q, ?sort, ?<field>[__lookup])
  *   POST   <prefix>/<slug>                   create
@@ -14,6 +14,7 @@
  *   DELETE <prefix>/<slug>/<id>              delete
  */
 import type { H3Event } from 'h3'
+import { endpointModules } from '#knit/endpoints'
 import { resourceUrl, type ResourceAction, type ResourceIndex } from '../../shared/resources'
 import {
   buildOpenApiDocument,
@@ -30,14 +31,24 @@ import {
   type OpenApiDocument,
   type ResourceDefinition,
 } from '../lib/resources'
+import { getEndpoints, registerEndpointModules, type EndpointModule } from '../lib/endpoints'
 
+let endpointsLoaded = false
 let openapi: { prefix: string, doc: OpenApiDocument } | undefined
 
 function openApiDocument(prefix: string): OpenApiDocument {
   if (openapi?.prefix !== prefix || import.meta.dev) {
     const config = useRuntimeConfig() as { knitResources?: { title?: string } }
     const title = config.knitResources?.title
-    openapi = { prefix, doc: buildOpenApiDocument(useResourceRegistry(), { prefix, ...(title !== undefined ? { title } : {}) }) }
+    if (!endpointsLoaded) {
+      // `endpointModules` is used at runtime so production bundling keeps the list.
+      registerEndpointModules(endpointModules as unknown as EndpointModule[])
+      endpointsLoaded = true
+    }
+    openapi = {
+      prefix,
+      doc: buildOpenApiDocument(useResourceRegistry(), { prefix, endpoints: getEndpoints(), ...(title !== undefined ? { title } : {}) }),
+    }
   }
   return openapi.doc
 }

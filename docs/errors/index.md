@@ -85,6 +85,9 @@ In your own code, `KnitError` and `getErrorCode()` are exported from `@knit-fram
 | [KNIT_E1501](KNIT_E1501.md) | The resource URL prefix is not allowed |
 | [KNIT_E1502](KNIT_E1502.md) | A resource slug is not valid |
 | [KNIT_E1503](KNIT_E1503.md) | A resource slug is already used |
+| [KNIT_E1504](KNIT_E1504.md) | An endpoint has no permission |
+| [KNIT_E1505](KNIT_E1505.md) | An endpoint ran outside the server |
+| [KNIT_E1506](KNIT_E1506.md) | An endpoint returned a result its response schema rejects |
 
 ## Realtime
 

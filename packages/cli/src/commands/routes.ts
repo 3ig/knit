@@ -28,7 +28,7 @@ export function formatRoutes(routes: Partial<Routes>): string {
     lines.push(`${title}:`, ...(items.length ? items.map(i => `  ${i}`) : ['  (none)']))
   }
   section('Pages', routes.pages?.map(p => `${p.path}  (${p.file})`))
-  section('API', routes.api?.map(r => `${r.method.padEnd(6)} ${r.path}  (${r.file})`))
+  section('API', routes.api?.map(r => `${r.method.padEnd(6)} ${r.path}  (${r.file}${r.permission === undefined ? '' : `; endpoint: ${r.permission}`})`))
   section('Resources', routes.resources?.map((r) => {
     const note = r.permission === undefined ? r.action : `${r.action}: ${r.permission}`
     return `${r.method.padEnd(6)} ${r.path}  (${note})`

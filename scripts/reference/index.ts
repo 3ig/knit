@@ -23,7 +23,7 @@ const check = process.argv.includes('--check')
 const GENERATED = '<!-- Generated from the source by scripts/reference. Do not edit: change the TSDoc comments and run `pnpm docs:reference`. -->'
 
 /** Import paths for Knit's own tooling, not for apps. */
-const INTERNAL_ENTRIES = new Set(['.', './package.json', './kernel', './kernel/constants', './kernel/settings', './kernel/schema-check', './kernel/platform', './kernel/resources', './dev-bridge', './logger/pretty', './logger/hints', './setup'])
+const INTERNAL_ENTRIES = new Set(['.', './package.json', './kernel', './kernel/constants', './kernel/settings', './kernel/schema-check', './kernel/platform', './kernel/resources', './kernel/endpoints', './dev-bridge', './logger/pretty', './logger/hints', './setup'])
 
 interface PageSpec {
   slug: string
@@ -40,6 +40,7 @@ const PAGES: PageSpec[] = [
   { slug: 'database', title: 'Database and migrations', entries: ['./db', './migrations', './schema'], guide: '../models.md#databases', intro: 'Opening a database, applying migrations, and Knit\'s own tables.' },
   { slug: 'admin', title: 'Admin', entries: ['./admin', './admin/types'], guide: '../admin.md', intro: 'Registering models in the admin, actions, inlines and the admin\'s data types.' },
   { slug: 'resources', title: 'Resources', entries: ['./resources', './resources/types'], guide: '../resources.md', intro: 'REST APIs from models: `defineResource`, permission rules and the client types.' },
+  { slug: 'endpoints', title: 'Endpoints', entries: ['./endpoints'], guide: '../endpoints.md', intro: 'Custom API routes with a permission, validated input and an OpenAPI entry: `defineEndpoint`, `runEndpoint`.' },
   { slug: 'auth', title: 'Auth and permissions', entries: ['./auth', './auth/types', './permissions'], guide: '../auth.md', intro: 'The BetterAuth instance, sessions, access checks and permission management.' },
   { slug: 'tasks', title: 'Tasks', entries: ['./tasks'], guide: '../tasks.md', intro: 'Background tasks: `defineTask`, `enqueue`, the queue and the worker.' },
   { slug: 'realtime', title: 'Realtime', entries: ['./realtime', './realtime/types'], guide: '../realtime.md', intro: 'Channels, publishing, model broadcasts and the broker.' },

@@ -60,6 +60,8 @@
     "./fields": "./server/lib/storage/column.ts",
     "./resources": "./server/lib/resources/index.ts",
     "./resources/types": "./shared/resources.ts",
+    "./endpoints": "./server/lib/endpoints/index.ts",
+    "./kernel/endpoints": "./kernel/endpoints.ts",
     "./dev-bridge": "./shared/dev-bridge.ts",
     "./kernel/resources": "./kernel/resources.ts",
     "./logger": "./server/lib/logger/index.ts",

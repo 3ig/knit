@@ -3,7 +3,7 @@
  * the context, so it is unit-tested without a server.
  */
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { accessHasPerm } from '../../../shared/auth'
+import { accessHasPerm, type AuthAccess } from '../../../shared/auth'
 import type { ResourceAction } from '../../../shared/resources'
 import { ModelError } from '../models'
 import type { ResourceContext, ResourceRule } from './types'
@@ -40,18 +40,26 @@ export async function checkRule<T extends PgTable>(rule: ResourceRule<T> | null,
     }
     return false
   }
-  const signedIn = Boolean(ctx.user)
+  return levelAllows(rule as string, ctx)
+}
+
+/**
+ * Evaluates a string rule (`'public'`, `'authenticated'`, `'staff'`, `'superuser'` or a
+ * permission) for a user. Unknown strings without a dot deny. Shared with `defineEndpoint()`.
+ */
+export function levelAllows(rule: string, who: { user: unknown, access: AuthAccess }): boolean {
+  const signedIn = Boolean(who.user)
   switch (rule) {
     case 'public':
       return true
     case 'authenticated':
       return signedIn
     case 'staff':
-      return signedIn && ctx.access.isStaff
+      return signedIn && who.access.isStaff
     case 'superuser':
-      return signedIn && ctx.access.isSuperuser
+      return signedIn && who.access.isSuperuser
     default:
-      return signedIn && typeof rule === 'string' && rule.includes('.') && accessHasPerm(ctx.access, rule)
+      return signedIn && rule.includes('.') && accessHasPerm(who.access, rule)
   }
 }
 

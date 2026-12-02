@@ -4092,7 +4092,7 @@
       "examples": [
         "```ts\npermissions: {\n  // the author may edit, but only while they still hold the permission\n  update: allOf(isOwner('authorId'), 'blog.change_comment'),\n}\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L68"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L76"
     },
     {
       "name": "anyOf",
@@ -4111,7 +4111,7 @@
       "examples": [
         "```ts\npermissions: {\n  delete: anyOf(isOwner('authorId'), 'staff'),\n}\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L86"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L94"
     },
     {
       "name": "buildOpenApiDocument",
@@ -4133,7 +4133,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L162"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L152"
     },
     {
       "name": "checkRule",
@@ -4268,7 +4268,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L144"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L152"
     },
     {
       "name": "describeRule",
@@ -4285,7 +4285,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L100"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L90"
     },
     {
       "name": "findResourceForTable",
@@ -4349,7 +4349,7 @@
       "examples": [
         "```ts\npermissions: {\n  update: isOwner('authorId'),\n  delete: [isOwner('authorId'), 'blog.delete_comment'],\n}\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L102"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L110"
     },
     {
       "name": "isResource",
@@ -4377,7 +4377,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L19"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/json-schema.ts#L5"
     },
     {
       "name": "KnitResources",
@@ -4411,6 +4411,28 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/knit-types.ts#L337"
+    },
+    {
+      "name": "levelAllows",
+      "kind": "function",
+      "importFrom": "`import { levelAllows } from '@knit-framework/core/resources'`",
+      "signature": "function levelAllows(rule: string, who: {\n    user: unknown;\n    access: AuthAccess;\n}): boolean;",
+      "summary": "Evaluates a string rule (`'public'`, `'authenticated'`, `'staff'`, `'superuser'` or a\npermission) for a user. Unknown strings without a dot deny. Shared with `defineEndpoint()`.",
+      "params": [
+        {
+          "name": "rule",
+          "type": "string",
+          "summary": ""
+        },
+        {
+          "name": "who",
+          "type": "{ user: unknown; access: AuthAccess; }",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L50"
     },
     {
       "name": "listResource",
@@ -4464,7 +4486,7 @@
           "name": "tags",
           "type": "{ name: string, description?: string }[]",
           "optional": false,
-          "summary": "One tag per resource."
+          "summary": "One tag per resource, then the endpoints' tags."
         },
         {
           "name": "paths",
@@ -4480,13 +4502,13 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L22"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L25"
     },
     {
       "name": "OpenApiOptions",
       "kind": "interface",
       "importFrom": "`import { OpenApiOptions } from '@knit-framework/core/resources'`",
-      "signature": "interface OpenApiOptions {\n    prefix: string;\n    title?: string;\n    version?: string;\n    description?: string;\n    serverUrl?: string;\n}",
+      "signature": "interface OpenApiOptions {\n    prefix: string;\n    title?: string;\n    version?: string;\n    description?: string;\n    serverUrl?: string;\n    endpoints?: readonly EndpointRoute[];\n}",
       "summary": "Options for `buildOpenApiDocument()`.",
       "params": [],
       "members": [
@@ -4521,10 +4543,16 @@
           "type": "string",
           "optional": true,
           "summary": "Absolute base URL for `servers` (omitted when empty: paths are then relative to the host)."
+        },
+        {
+          "name": "endpoints",
+          "type": "readonly EndpointRoute[]",
+          "optional": true,
+          "summary": "Custom routes declared with `defineEndpoint()`, documented next to the resources."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L42"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L45"
     },
     {
       "name": "parseResourceId",
@@ -4982,7 +5010,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L110"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L118"
     },
     {
       "name": "ResourcePermissions",
@@ -5015,7 +5043,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L123"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L131"
     },
     {
       "name": "ResourceRule",
@@ -5711,6 +5739,632 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L112"
+    },
+    {
+      "name": "checkEndpointRule",
+      "kind": "function",
+      "importFrom": "`import { checkEndpointRule } from '@knit-framework/core/endpoints'`",
+      "signature": "async function checkEndpointRule(rule: EndpointRule, ctx: EndpointAuthContext): Promise<boolean>;",
+      "summary": "Evaluates an endpoint rule. Arrays are \"any of\". Unknown strings without a dot deny.",
+      "params": [
+        {
+          "name": "rule",
+          "type": "EndpointRule",
+          "summary": ""
+        },
+        {
+          "name": "ctx",
+          "type": "EndpointAuthContext",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L121"
+    },
+    {
+      "name": "clearEndpoints",
+      "kind": "function",
+      "importFrom": "`import { clearEndpoints } from '@knit-framework/core/endpoints'`",
+      "signature": "function clearEndpoints(): void;",
+      "summary": "Forgets every endpoint (tests).",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/registry.ts#L39"
+    },
+    {
+      "name": "defaultEndpointTag",
+      "kind": "function",
+      "importFrom": "`import { defaultEndpointTag } from '@knit-framework/core/endpoints'`",
+      "signature": "function defaultEndpointTag(path: string): string;",
+      "summary": "The first path segment after `/api`, capitalised (`/api/blog/x` → `Blog`); `API` when there is none.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/openapi.ts#L40"
+    },
+    {
+      "name": "defineEndpoint",
+      "kind": "function",
+      "importFrom": "`import { defineEndpoint } from '@knit-framework/core/endpoints'`",
+      "signature": "function defineEndpoint(options: EndpointOptions): EndpointHandler",
+      "summary": "A validated, permission-checked API route, with its schemas in the OpenAPI document.\nExport it as the default of a file under a layer's `server/api/` (or `server/routes/`); the file\nname sets the method and path as usual (`server/api/blog/word-count.post.ts` →\n`POST /api/blog/word-count`), and the route is added to `<prefix>/openapi.json` with its\npermission, input and response schemas.\n\nIn order, a request: checks `permission` (401 signed out, 403 otherwise), parses `params` and\n`query` (400 with `data.issues`), reads and parses the JSON `body` (422 with `data.issues`, the\nsame shape as model validation), runs `handler`, then parses its result with `response`.\n\nThrows `KNIT_E1504` when `permission` is missing. A result that `response` rejects is a 500 (`KNIT_E1506`).",
+      "params": [
+        {
+          "name": "options",
+          "type": "EndpointOptions<Body, Query, Params, Response, Result>",
+          "summary": "Permission, schemas, OpenAPI text and the handler; see `EndpointOptions`."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\n// layers/blog/server/api/blog/posts/[id]/publish.post.ts\nimport { z } from 'zod'\n\nexport default defineEndpoint({\n  summary: 'Publish a post',\n  permission: 'blog.change_post',\n  params: z.object({ id: z.coerce.number().int().positive() }),\n  body: z.object({ at: z.coerce.date().optional() }),\n  response: z.object({ id: z.number(), publishedAt: z.date() }),\n  handler: async ({ params, body, actor }) => {\n    const post = await useModel(tables.post).as(actor).update(params.id, { published: true, publishedAt: body.at ?? new Date() })\n    return { id: post.id, publishedAt: post.publishedAt! }\n  },\n})\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L89"
+    },
+    {
+      "name": "describeEndpointRule",
+      "kind": "function",
+      "importFrom": "`import { describeEndpointRule } from '@knit-framework/core/endpoints'`",
+      "signature": "function describeEndpointRule(rule: EndpointRule): string;",
+      "summary": "Human description of an endpoint rule (`x-knit-permission`).",
+      "params": [
+        {
+          "name": "rule",
+          "type": "EndpointRule",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/openapi.ts#L6"
+    },
+    {
+      "name": "EndpointAuthContext",
+      "kind": "interface",
+      "importFrom": "`import { EndpointAuthContext } from '@knit-framework/core/endpoints'`",
+      "signature": "interface EndpointAuthContext {\n    event: ResourceEvent;\n    session: AuthSession | null;\n    user: ResourceUser | null;\n    access: AuthAccess;\n    can: (perm: KnitPermissionInput) => boolean;\n    actor: ModelActor;\n    db: ModelDatabase;\n}",
+      "summary": "What a permission rule gets: the request and who makes it (before the input is read).",
+      "params": [],
+      "members": [
+        {
+          "name": "event",
+          "type": "ResourceEvent",
+          "optional": false,
+          "summary": "The request event. Inside Nitro this is the full h3 `H3Event`."
+        },
+        {
+          "name": "session",
+          "type": "AuthSession | null",
+          "optional": false,
+          "summary": "The current session, or `null` when signed out (or banned)."
+        },
+        {
+          "name": "user",
+          "type": "ResourceUser | null",
+          "optional": false,
+          "summary": "`null` when signed out (or banned)."
+        },
+        {
+          "name": "access",
+          "type": "AuthAccess",
+          "optional": false,
+          "summary": "The user's roles and permissions (empty when signed out)."
+        },
+        {
+          "name": "can",
+          "type": "(perm: KnitPermissionInput) => boolean",
+          "optional": false,
+          "summary": "True if the user holds the permission; superusers hold every permission."
+        },
+        {
+          "name": "actor",
+          "type": "ModelActor",
+          "optional": false,
+          "summary": "The user as the model service sees it: `useModel(table).as(ctx.actor)` applies row-level policies."
+        },
+        {
+          "name": "db",
+          "type": "ModelDatabase",
+          "optional": false,
+          "summary": "The request's database (`useDB()`)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L16"
+    },
+    {
+      "name": "EndpointContext",
+      "kind": "interface",
+      "importFrom": "`import { EndpointContext } from '@knit-framework/core/endpoints'`",
+      "signature": "interface EndpointContext<Body, Query, Params> extends EndpointAuthContext {\n    body: Body;\n    query: Query;\n    params: Params;\n}",
+      "summary": "What the handler gets: the auth context plus the validated input.",
+      "params": [],
+      "members": [
+        {
+          "name": "body",
+          "type": "Body",
+          "optional": false,
+          "summary": "The JSON body, parsed by the `body` schema (`undefined` without one: the body is not read)."
+        },
+        {
+          "name": "query",
+          "type": "Query",
+          "optional": false,
+          "summary": "The query string, parsed by the `query` schema (the raw values without one)."
+        },
+        {
+          "name": "params",
+          "type": "Params",
+          "optional": false,
+          "summary": "Route parameters (`[id]` in the file name), parsed by the `params` schema (raw strings without one)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L34"
+    },
+    {
+      "name": "EndpointDefinition",
+      "kind": "interface",
+      "importFrom": "`import { EndpointDefinition } from '@knit-framework/core/endpoints'`",
+      "signature": "interface EndpointDefinition {\n    kind: 'knit-endpoint';\n    options: EndpointOptions<z.ZodType | undefined, EndpointObjectSchema | undefined, EndpointObjectSchema | undefined, z.ZodType | undefined, unknown>;\n}",
+      "summary": "A registered endpoint, as the OpenAPI builder and the request runner see it.",
+      "params": [],
+      "members": [
+        {
+          "name": "kind",
+          "type": "'knit-endpoint'",
+          "optional": false,
+          "summary": "Marks the object as an endpoint definition."
+        },
+        {
+          "name": "options",
+          "type": "EndpointOptions<z.ZodType | undefined, EndpointObjectSchema | undefined, EndpointObjectSchema | undefined, z.ZodType | undefined, unknown>",
+          "optional": false,
+          "summary": "The options given to `defineEndpoint()`."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L102"
+    },
+    {
+      "name": "EndpointHandler",
+      "kind": "type",
+      "importFrom": "`import { EndpointHandler } from '@knit-framework/core/endpoints'`",
+      "signature": "type EndpointHandler<Output> = ((event: ResourceEvent) => Promise<Output>) & {\n    readonly __is_handler__: true;\n    readonly knitEndpoint: EndpointDefinition;\n};",
+      "summary": "What `defineEndpoint()` returns: a Nitro event handler carrying its definition.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L110"
+    },
+    {
+      "name": "EndpointModule",
+      "kind": "interface",
+      "importFrom": "`import { EndpointModule } from '@knit-framework/core/endpoints'`",
+      "signature": "interface EndpointModule {\n    method: string;\n    path: string;\n    file?: string;\n    module: Record<string, unknown>;\n}",
+      "summary": "A route file as the barrel lists it: its route and the imported module.",
+      "params": [],
+      "members": [
+        {
+          "name": "method",
+          "type": "string",
+          "optional": false,
+          "summary": "HTTP method from the file name, or `ANY`."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "summary": "Route path with `:param` placeholders."
+        },
+        {
+          "name": "file",
+          "type": "string",
+          "optional": true,
+          "summary": "The file, relative to the project (for messages)."
+        },
+        {
+          "name": "module",
+          "type": "Record<string, unknown>",
+          "optional": false,
+          "summary": "The imported module; its default export is checked for `defineEndpoint()`."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/registry.ts#L6"
+    },
+    {
+      "name": "EndpointObjectSchema",
+      "kind": "type",
+      "importFrom": "`import { EndpointObjectSchema } from '@knit-framework/core/endpoints'`",
+      "signature": "type EndpointObjectSchema = z.ZodObject<z.ZodRawShape>;",
+      "summary": "A zod object schema, as `query` and `params` take.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L13"
+    },
+    {
+      "name": "endpointOf",
+      "kind": "function",
+      "importFrom": "`import { endpointOf } from '@knit-framework/core/endpoints'`",
+      "signature": "function endpointOf(value: unknown): EndpointDefinition | undefined;",
+      "summary": "The endpoint definition carried by a module export, or `undefined` for anything else.",
+      "params": [
+        {
+          "name": "value",
+          "type": "unknown",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L112"
+    },
+    {
+      "name": "EndpointOptions",
+      "kind": "interface",
+      "importFrom": "`import { EndpointOptions } from '@knit-framework/core/endpoints'`",
+      "signature": "interface EndpointOptions<Body extends z.ZodType | undefined, Query extends EndpointObjectSchema | undefined, Params extends EndpointObjectSchema | undefined, Response extends z.ZodType | undefined, Result> {\n    permission: EndpointRule;\n    summary?: string;\n    description?: string;\n    tags?: readonly string[];\n    operationId?: string;\n    deprecated?: boolean;\n    status?: number;\n    body?: Body;\n    query?: Query;\n    params?: Params;\n    response?: Response;\n    handler: (ctx: EndpointContext<SchemaOutput<Body, undefined>, SchemaOutput<Query, Record<string, unknown>>, SchemaOutput<Params, Record<string, string>>>) => MaybePromise<Response extends z.ZodType ? z.input<Response> : Result>;\n}",
+      "summary": "Options for `defineEndpoint()`.",
+      "params": [],
+      "members": [
+        {
+          "name": "permission",
+          "type": "EndpointRule",
+          "optional": false,
+          "summary": "Who may call it. Required: there is no default, so every endpoint states its rule."
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "optional": true,
+          "summary": "One line for the OpenAPI document."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true,
+          "summary": "Longer description for the OpenAPI document (Markdown)."
+        },
+        {
+          "name": "tags",
+          "type": "readonly string[]",
+          "optional": true,
+          "summary": "OpenAPI tags. Default: the first path segment after `/api` (`blog` → `Blog`)."
+        },
+        {
+          "name": "operationId",
+          "type": "string",
+          "optional": true,
+          "summary": "OpenAPI `operationId`. Default: from the method and path (`postBlogWordCount`)."
+        },
+        {
+          "name": "deprecated",
+          "type": "boolean",
+          "optional": true,
+          "summary": "Marks the operation as deprecated in the OpenAPI document."
+        },
+        {
+          "name": "status",
+          "type": "number",
+          "optional": true,
+          "summary": "Status of a successful response.",
+          "default": "200"
+        },
+        {
+          "name": "body",
+          "type": "Body",
+          "optional": true,
+          "summary": "Schema for the JSON body. Failures are a 422 with `data.issues`, like model validation."
+        },
+        {
+          "name": "query",
+          "type": "Query",
+          "optional": true,
+          "summary": "Schema for the query string. Values arrive as strings: use `z.coerce.number()` and friends. Failures are a 400."
+        },
+        {
+          "name": "params",
+          "type": "Params",
+          "optional": true,
+          "summary": "Schema for the route parameters. Values arrive as strings. Failures are a 400."
+        },
+        {
+          "name": "response",
+          "type": "Response",
+          "optional": true,
+          "summary": "Schema for the response. The handler's result is parsed with it (unknown keys of objects are\ndropped, so nothing leaks by accident) and it types the response for the OpenAPI document."
+        },
+        {
+          "name": "handler",
+          "type": "( ctx: EndpointContext<SchemaOutput<Body, undefined>, SchemaOutput<Query, Record<string, unknown>>, SchemaOutput<Params, Record<string, string>>>, ) => MaybePromise<Response extends z.ZodType ? z.input<Response> : Result>",
+          "optional": false,
+          "summary": "Does the work. Return the response body (JSON), or throw an h3 error / `ValidationError`."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L60"
+    },
+    {
+      "name": "endpointPaths",
+      "kind": "function",
+      "importFrom": "`import { endpointPaths } from '@knit-framework/core/endpoints'`",
+      "signature": "function endpointPaths(endpoints: readonly EndpointRoute[]): {\n    paths: Record<string, Record<string, unknown>>;\n    tags: string[];\n};",
+      "summary": "Paths and tags for the endpoints, in the shape of the resources' document.",
+      "params": [
+        {
+          "name": "endpoints",
+          "type": "readonly EndpointRoute[]",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/openapi.ts#L68"
+    },
+    {
+      "name": "EndpointPermissionError",
+      "kind": "class",
+      "importFrom": "`import { EndpointPermissionError } from '@knit-framework/core/endpoints'`",
+      "signature": "class EndpointPermissionError extends ModelError {\n    readonly statusCode: 401 | 403;\n    readonly statusMessage: string;\n    constructor(signedIn: boolean);\n}",
+      "summary": "401 / 403 from an endpoint (an h3 error by duck typing, like the model errors).",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L20"
+    },
+    {
+      "name": "EndpointRequest",
+      "kind": "interface",
+      "importFrom": "`import { EndpointRequest } from '@knit-framework/core/endpoints'`",
+      "signature": "interface EndpointRequest {\n    event: ResourceEvent;\n    session: AuthSession | null;\n    db: ModelDatabase;\n    params?: Record<string, string>;\n    query?: Record<string, unknown>;\n    body?: () => MaybePromise<unknown>;\n}",
+      "summary": "A request as `runEndpoint()` needs it, already read from the event.",
+      "params": [],
+      "members": [
+        {
+          "name": "event",
+          "type": "ResourceEvent",
+          "optional": false,
+          "summary": "The request event (in tests, `{ path, headers }` is enough)."
+        },
+        {
+          "name": "session",
+          "type": "AuthSession | null",
+          "optional": false,
+          "summary": "The session (banned users are treated as signed out)."
+        },
+        {
+          "name": "db",
+          "type": "ModelDatabase",
+          "optional": false,
+          "summary": "The database the handler gets as `ctx.db`."
+        },
+        {
+          "name": "params",
+          "type": "Record<string, string>",
+          "optional": true,
+          "summary": "Route parameters, decoded."
+        },
+        {
+          "name": "query",
+          "type": "Record<string, unknown>",
+          "optional": true,
+          "summary": "The parsed query string."
+        },
+        {
+          "name": "body",
+          "type": "() => MaybePromise<unknown>",
+          "optional": true,
+          "summary": "Reads the body; called only when the endpoint has a `body` schema."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L133"
+    },
+    {
+      "name": "EndpointRequestError",
+      "kind": "class",
+      "importFrom": "`import { EndpointRequestError } from '@knit-framework/core/endpoints'`",
+      "signature": "class EndpointRequestError extends ModelError {\n    readonly statusCode;\n    readonly statusMessage: string;\n    declare data: {\n        issues: FieldIssue[];\n    };\n    constructor(part: 'query' | 'params', issues: FieldIssue[]);\n}",
+      "summary": "400 from an endpoint whose query string or route parameters fail their schema; `data.issues` says why.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L33"
+    },
+    {
+      "name": "EndpointRoute",
+      "kind": "interface",
+      "importFrom": "`import { EndpointRoute } from '@knit-framework/core/endpoints'`",
+      "signature": "interface EndpointRoute {\n    method: string;\n    path: string;\n    file?: string;\n    definition: EndpointDefinition;\n}",
+      "summary": "An endpoint with the route it is served at, as discovered from its file name.",
+      "params": [],
+      "members": [
+        {
+          "name": "method",
+          "type": "string",
+          "optional": false,
+          "summary": "HTTP method from the file name (`.post.ts`), or `ANY` without one."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "summary": "Route path, with `:param` placeholders (`/api/blog/posts/:slug`)."
+        },
+        {
+          "name": "file",
+          "type": "string",
+          "optional": true,
+          "summary": "The file, relative to the project (for messages)."
+        },
+        {
+          "name": "definition",
+          "type": "EndpointDefinition",
+          "optional": false,
+          "summary": "The endpoint's options."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L118"
+    },
+    {
+      "name": "EndpointRule",
+      "kind": "type",
+      "importFrom": "`import { EndpointRule } from '@knit-framework/core/endpoints'`",
+      "signature": "type EndpointRule = ResourceLevel | KnitPermissionRule | ((ctx: EndpointAuthContext) => MaybePromise<boolean>) | readonly EndpointRule[];",
+      "summary": "Who may call the endpoint:\n- `'public'`: anyone; `'authenticated'`: any signed-in user; `'staff'` / `'superuser'`: by role\n- `'<app>.<codename>'`: a permission (`blog.add_comment`)\n- a function `(ctx) => boolean`, which sees the session but not the input\n- an array: allowed if **any** entry allows",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L50"
+    },
+    {
+      "name": "EndpointRunner",
+      "kind": "type",
+      "importFrom": "`import { EndpointRunner } from '@knit-framework/core/endpoints'`",
+      "signature": "type EndpointRunner = (definition: EndpointDefinition, event: ResourceEvent) => Promise<unknown>;",
+      "summary": "Serves an endpoint inside the server: reads the request, calls `runEndpoint()`, sets the status.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L47"
+    },
+    {
+      "name": "getEndpoints",
+      "kind": "function",
+      "importFrom": "`import { getEndpoints } from '@knit-framework/core/endpoints'`",
+      "signature": "function getEndpoints(): EndpointRoute[];",
+      "summary": "Every registered endpoint, sorted by path then method.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/registry.ts#L34"
+    },
+    {
+      "name": "openApiMethod",
+      "kind": "function",
+      "importFrom": "`import { openApiMethod } from '@knit-framework/core/endpoints'`",
+      "signature": "function openApiMethod(route: EndpointRoute): string;",
+      "summary": "The OpenAPI method for a route. Files without a method suffix answer every method; they are\ndocumented as `post` when they take a body, `get` otherwise.",
+      "params": [
+        {
+          "name": "route",
+          "type": "EndpointRoute",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/openapi.ts#L25"
+    },
+    {
+      "name": "openApiPath",
+      "kind": "function",
+      "importFrom": "`import { openApiPath } from '@knit-framework/core/endpoints'`",
+      "signature": "function openApiPath(path: string): string;",
+      "summary": "`/api/blog/posts/:slug` → `/api/blog/posts/{slug}` (catch-alls and optional segments too).",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/openapi.ts#L13"
+    },
+    {
+      "name": "registerEndpointModules",
+      "kind": "function",
+      "importFrom": "`import { registerEndpointModules } from '@knit-framework/core/endpoints'`",
+      "signature": "function registerEndpointModules(modules: readonly EndpointModule[]): void;",
+      "summary": "Registers every module whose default export is a `defineEndpoint()`; others are skipped. A later file for the same route wins.",
+      "params": [
+        {
+          "name": "modules",
+          "type": "readonly EndpointModule[]",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/registry.ts#L20"
+    },
+    {
+      "name": "runEndpoint",
+      "kind": "function",
+      "importFrom": "`import { runEndpoint } from '@knit-framework/core/endpoints'`",
+      "signature": "async function runEndpoint(endpoint: EndpointDefinition | EndpointHandler<unknown>, request: EndpointRequest): Promise<unknown>;",
+      "summary": "Runs an endpoint for a request that is already read: permission, input validation, handler,\nresponse parsing. The server calls it for every request; tests can call it directly.",
+      "params": [
+        {
+          "name": "endpoint",
+          "type": "EndpointDefinition | EndpointHandler<unknown>",
+          "summary": ""
+        },
+        {
+          "name": "request",
+          "type": "EndpointRequest",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\nimport { runEndpoint } from '@knit-framework/core/endpoints'\nimport wordCount from '../server/api/blog/word-count.post'\n\nawait expect(runEndpoint(wordCount, { event, session: null, db, body: () => ({ postId: 1 }) }))\n  .rejects.toMatchObject({ statusCode: 401 })\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L160"
+    },
+    {
+      "name": "SchemaOutput",
+      "kind": "type",
+      "importFrom": "`import { SchemaOutput } from '@knit-framework/core/endpoints'`",
+      "signature": "type SchemaOutput<S, Fallback> = S extends z.ZodType ? z.output<S> : Fallback;",
+      "summary": "The output type of an optional schema, or `Fallback` without one.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L57"
+    },
+    {
+      "name": "setEndpointRunner",
+      "kind": "function",
+      "importFrom": "`import { setEndpointRunner } from '@knit-framework/core/endpoints'`",
+      "signature": "function setEndpointRunner(next: EndpointRunner | undefined): void;",
+      "summary": "Installs the request runner. The server does this at startup (`server/plugins/knit-endpoints.ts`).",
+      "params": [
+        {
+          "name": "next",
+          "type": "EndpointRunner | undefined",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L52"
+    },
+    {
+      "name": "z",
+      "kind": "const",
+      "importFrom": "`import { z } from '@knit-framework/core/endpoints'`",
+      "signature": "const z: typeof import(\"./external.d.cts\")",
+      "summary": "zod, re-exported so endpoint schemas use the same zod as Knit (which turns them into JSON\nSchema for the OpenAPI document). Apps don't need their own zod dependency.",
+      "params": [],
+      "members": [],
+      "examples": [
+        "```ts\nimport { defineEndpoint, z } from '@knit-framework/core/endpoints'\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/external.d.cts#L1"
     },
     {
       "name": "ADMIN_ROLE",
@@ -12240,7 +12894,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L161"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L164"
     },
     {
       "name": "errorDocsUrl",
@@ -12251,13 +12905,13 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L164"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L167"
     },
     {
       "name": "errorReference",
@@ -12268,7 +12922,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
@@ -12311,7 +12965,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L169"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L172"
     },
     {
       "name": "knitError",
@@ -12322,7 +12976,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": "A code from `ERROR_CODES`."
         },
         {
@@ -12363,7 +13017,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L158"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L161"
     },
     {
       "name": "KnitErrorOptions",
@@ -13150,6 +13804,25 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/db.ts#L11"
+    },
+    {
+      "name": "defineEndpoint",
+      "kind": "function",
+      "importFrom": "Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.",
+      "signature": "function defineEndpoint(options: EndpointOptions): EndpointHandler",
+      "summary": "A validated, permission-checked API route, with its schemas in the OpenAPI document.\nExport it as the default of a file under a layer's `server/api/` (or `server/routes/`); the file\nname sets the method and path as usual (`server/api/blog/word-count.post.ts` →\n`POST /api/blog/word-count`), and the route is added to `<prefix>/openapi.json` with its\npermission, input and response schemas.\n\nIn order, a request: checks `permission` (401 signed out, 403 otherwise), parses `params` and\n`query` (400 with `data.issues`), reads and parses the JSON `body` (422 with `data.issues`, the\nsame shape as model validation), runs `handler`, then parses its result with `response`.\n\nThrows `KNIT_E1504` when `permission` is missing. A result that `response` rejects is a 500 (`KNIT_E1506`).",
+      "params": [
+        {
+          "name": "options",
+          "type": "EndpointOptions<Body, Query, Params, Response, Result>",
+          "summary": "Permission, schemas, OpenAPI text and the handler; see `EndpointOptions`."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\n// layers/blog/server/api/blog/posts/[id]/publish.post.ts\nimport { z } from 'zod'\n\nexport default defineEndpoint({\n  summary: 'Publish a post',\n  permission: 'blog.change_post',\n  params: z.object({ id: z.coerce.number().int().positive() }),\n  body: z.object({ at: z.coerce.date().optional() }),\n  response: z.object({ id: z.number(), publishedAt: z.date() }),\n  handler: async ({ params, body, actor }) => {\n    const post = await useModel(tables.post).as(actor).update(params.id, { published: true, publishedAt: body.at ?? new Date() })\n    return { id: post.id, publishedAt: post.publishedAt! }\n  },\n})\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L89"
     },
     {
       "name": "defineFeed",

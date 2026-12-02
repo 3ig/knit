@@ -10,6 +10,7 @@ Every public function, type, component, setting and command in Knit, generated f
 | [Database and migrations](database.md) | Opening a database, applying migrations, and Knit's own tables. |
 | [Admin](admin.md) | Registering models in the admin, actions, inlines and the admin's data types. |
 | [Resources](resources.md) | REST APIs from models: `defineResource`, permission rules and the client types. |
+| [Endpoints](endpoints.md) | Custom API routes with a permission, validated input and an OpenAPI entry: `defineEndpoint`, `runEndpoint`. |
 | [Auth and permissions](auth.md) | The BetterAuth instance, sessions, access checks and permission management. |
 | [Tasks](tasks.md) | Background tasks: `defineTask`, `enqueue`, the queue and the worker. |
 | [Realtime](realtime.md) | Channels, publishing, model broadcasts and the broker. |

@@ -1,6 +1,6 @@
 ---
 name: knit-add-api
-description: Expose a Knit model as a public REST API with permissions (defineResource) and build forms or pages on it (useResource, KnitModelForm). Use when asked for an API endpoint, a public form, a CRUD page, or "let users create/edit X" in a Knit project.
+description: Expose a Knit model as a public REST API with permissions (defineResource), add custom JSON endpoints with validated input (defineEndpoint), and build forms or pages on them (useResource, KnitModelForm). Use when asked for an API endpoint, a public form, a CRUD page, an action route ("publish", "import", "checkout"), or "let users create/edit X" in a Knit project.
 ---
 
 # Add a public API (resource) and forms
@@ -39,4 +39,29 @@ description: Expose a Knit model as a public REST API with permissions (defineRe
    - `knit_check` / `pnpm -s manage check --json`, `pnpm typecheck` and `pnpm lint`.
    - An e2e test with `createTestClient` from `@knit-framework/core/testing` covering one allowed and one denied write.
 
-Guide: `knit_docs` topic `resources` (or `docs/resources.md`).
+## Not CRUD? A custom endpoint
+
+For an action on one or more tables ("publish this post", "count the words", "import a CSV"), write a route file with `defineEndpoint` instead of a bare `defineEventHandler`:
+
+```ts
+// layers/shop/server/api/shop/products/[id]/restock.post.ts
+import { defineEndpoint, z } from '@knit-framework/core/endpoints'
+
+export default defineEndpoint({
+  summary: 'Restock a product',
+  permission: 'shop.change_product',                                   // required
+  params: z.object({ id: z.coerce.number().int().positive() }),         // path and query values are strings: z.coerce
+  body: z.object({ quantity: z.number().int().positive() }),            // invalid → 422 with data.issues
+  response: z.object({ id: z.number(), stock: z.number() }),            // keys it doesn't list are dropped
+  handler: async ({ params, body, actor }) => {
+    const products = useModel(tables.product).as(actor)                 // applies row-level policies
+    const product = await products.get(params.id)
+    const saved = await products.update(params.id, { stock: product.stock + body.quantity })
+    return { id: saved.id, stock: saved.stock }
+  },
+})
+```
+
+It shows up in `/api/r/openapi.json` and in `pnpm -s manage routes --json --kind api` with its permission. Test one allowed and one denied call with `createTestClient`, or call `runEndpoint()` without a server.
+
+Guides: `knit_docs` topics `resources` and `endpoints` (or `docs/resources.md`, `docs/endpoints.md`).

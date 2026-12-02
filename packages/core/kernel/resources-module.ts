@@ -2,6 +2,7 @@
  * Public resources module: discovers each layer's `server/resources/*.ts`, generates the
  * `#knit/resources` barrel and mounts one Nitro handler under the prefix (default `/api/r`)
  * that serves list/create/retrieve/update/delete, `_schema`, `_choices`, `openapi.json` and `docs`.
+ * Also finds the `defineEndpoint()` route files (`#knit/endpoints`), which the OpenAPI document lists.
  *
  * Configure in nuxt.config: `knitResources: { prefix: '/api/v1', docs: false }`.
  */
@@ -10,6 +11,7 @@ import { relative, resolve } from 'pathe'
 import { DEFAULT_RESOURCE_PREFIX } from '../shared/resources'
 import type { DiscoveredModule } from './platform'
 import { discoverLayerResources, normalizeResourcePrefix, renderResourcesBarrel, RESOURCES_DIR } from './resources'
+import { declaresEndpoint, discoverLayerEndpoints, renderEndpointsBarrel, type DiscoveredEndpoint } from './endpoints'
 
 export interface KnitResourcesOptions {
   /** URL prefix, below `/api/`. Default `/api/r`. Routes are mounted at build time. */
@@ -21,6 +23,7 @@ export interface KnitResourcesOptions {
 }
 
 const BARREL = 'knit/resources.ts'
+const ENDPOINTS_BARREL = 'knit/endpoints.ts'
 const TYPES_FILENAME = 'types/knit-resources.d.ts'
 
 export default defineNuxtModule<KnitResourcesOptions>({
@@ -42,16 +45,24 @@ export default defineNuxtModule<KnitResourcesOptions>({
     refresh()
     if (modules.length) logger.info(`Discovered ${modules.length} resource module(s) under ${prefix}`)
 
+    let endpoints: DiscoveredEndpoint[] = discoverLayerEndpoints(nuxt.options._layers)
+    if (endpoints.length) logger.info(`Discovered ${endpoints.length} endpoint(s) declared with defineEndpoint()`)
+
     // Plain JavaScript (see AGENTS.md): the handler uses `resourceModules` at runtime, so
     // production bundling keeps every resource file.
     const barrel = addTemplate({ filename: BARREL, write: true, getContents: () => renderResourcesBarrel(modules) })
+    // Imports only the route files that declare an endpoint; the resources handler uses
+    // `endpointModules` at runtime (for the OpenAPI document), so bundling keeps the list.
+    const endpointsBarrel = addTemplate({ filename: ENDPOINTS_BARREL, write: true, getContents: () => renderEndpointsBarrel(endpoints, nuxt.options.rootDir) })
     const typesPath = resolveCore('../shared/resources.ts')
     nuxt.options.alias['#knit/resources'] = barrel.dst
     nuxt.options.alias['#knit/resources-types'] = typesPath
+    nuxt.options.alias['#knit/endpoints'] = endpointsBarrel.dst
     nuxt.hook('nitro:config', (nitroConfig) => {
       nitroConfig.alias ||= {}
       nitroConfig.alias['#knit/resources'] = barrel.dst
       nitroConfig.alias['#knit/resources-types'] = typesPath
+      nitroConfig.alias['#knit/endpoints'] = endpointsBarrel.dst
     })
 
     // `Knit.Resources` is derived from the barrel's type (shared/knit-types.ts). App and server
@@ -88,8 +99,21 @@ export default defineNuxtModule<KnitResourcesOptions>({
     addServerHandler({ route: `${prefix}/**`, handler })
 
     nuxt.hook('builder:watch', async (event, path) => {
+      const normalized = path.replace(/\\/g, '/')
+      if (/(^|\/)server\/(api|routes)\//.test(normalized)) {
+        if (event !== 'add' && event !== 'unlink' && event !== 'change') return
+        // A route file that starts or stops declaring an endpoint changes the barrel too.
+        const absolute = resolve(nuxt.options.srcDir, path)
+        const known = endpoints.some(e => e.path === absolute)
+        if (event === 'change' && known === declaresEndpoint(absolute)) return
+        if (event === 'add' && !declaresEndpoint(absolute)) return
+        if (event === 'unlink' && !known) return
+        endpoints = discoverLayerEndpoints(nuxt.options._layers)
+        await updateTemplates({ filter: t => t.filename === ENDPOINTS_BARREL })
+        return
+      }
       if (event !== 'add' && event !== 'unlink') return
-      if (!path.replace(/\\/g, '/').includes(`/server/${RESOURCES_DIR}/`)) return
+      if (!normalized.includes(`/server/${RESOURCES_DIR}/`)) return
       refresh()
       logger.info(`Resources changed (${event}: ${path}); regenerating.`)
       await updateTemplates({ filter: t => t.filename === BARREL })

@@ -25,7 +25,7 @@ permissions: {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L68)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L76)
 
 ### anyOf
 
@@ -45,7 +45,7 @@ permissions: {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L86)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L94)
 
 ### buildOpenApiDocument
 
@@ -57,7 +57,7 @@ function buildOpenApiDocument(resources: readonly ResourceDefinition[], options:
 
 `import { buildOpenApiDocument } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L162)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L152)
 
 ### checkRule
 
@@ -173,7 +173,7 @@ async function describePermissions(ctx: ResourceContext): Promise<Record<Resourc
 
 `import { describePermissions } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L144)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L152)
 
 ### describeRule
 
@@ -185,7 +185,7 @@ function describeRule(rule: ResourceRule | null): string;
 
 `import { describeRule } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L100)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L90)
 
 ### findResourceForTable
 
@@ -247,7 +247,7 @@ permissions: {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L102)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L110)
 
 ### isResource
 
@@ -271,7 +271,7 @@ type JsonSchema = Record<string, unknown>;
 
 `import { JsonSchema } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L19)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/json-schema.ts#L5)
 
 ### KnitResources
 
@@ -312,6 +312,22 @@ type KnitResourceSlugInput = (string & KnitResourceSlug) | (string & NonNullable
 `import { KnitResourceSlugInput } from '@knit-framework/core/resources'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/shared/knit-types.ts#L337)
+
+### levelAllows
+
+Evaluates a string rule (`'public'`, `'authenticated'`, `'staff'`, `'superuser'` or a
+permission) for a user. Unknown strings without a dot deny. Shared with `defineEndpoint()`.
+
+```ts
+function levelAllows(rule: string, who: {
+    user: unknown;
+    access: AuthAccess;
+}): boolean;
+```
+
+`import { levelAllows } from '@knit-framework/core/resources'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L50)
 
 ### listResource
 
@@ -360,11 +376,11 @@ interface OpenApiDocument {
 | `openapi` | `'3.1.0'` |  | OpenAPI version. |
 | `info` | `{ title: string, version: string, description?: string }` |  | API title, version and description. |
 | `servers?` | `{ url: string }[]` |  | Base URL of the API, when `serverUrl` was given. |
-| `tags` | `{ name: string, description?: string }[]` |  | One tag per resource. |
+| `tags` | `{ name: string, description?: string }[]` |  | One tag per resource, then the endpoints' tags. |
 | `paths` | `Record<string, Record<string, unknown>>` |  | Operations by path and HTTP method. |
 | `components` | `{ schemas: Record<string, JsonSchema> securitySchemes: Record<string, JsonSchema> responses: Record<string, JsonSchema> }` |  | Shared schemas (`<Label>`, `<Label>Create`, `<Label>Update`, `<Label>Page`), security schemes and error responses. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L22)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L25)
 
 ### OpenApiOptions
 
@@ -377,6 +393,7 @@ interface OpenApiOptions {
     version?: string;
     description?: string;
     serverUrl?: string;
+    endpoints?: readonly EndpointRoute[];
 }
 ```
 
@@ -389,8 +406,9 @@ interface OpenApiOptions {
 | `version?` | `string` | `'1.0.0'` | `info.version` of the document. |
 | `description?` | `string` |  | `info.description` of the document. |
 | `serverUrl?` | `string` |  | Absolute base URL for `servers` (omitted when empty: paths are then relative to the host). |
+| `endpoints?` | `readonly EndpointRoute[]` |  | Custom routes declared with `defineEndpoint()`, documented next to the resources. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L42)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L45)
 
 ### parseResourceId
 
@@ -658,7 +676,7 @@ class ResourcePermissionError extends ModelError {
 
 `import { ResourcePermissionError } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L110)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L118)
 
 ### ResourcePermissions
 
@@ -697,7 +715,7 @@ class ResourceRequestError extends ModelError {
 
 `import { ResourceRequestError } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L123)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L131)
 
 ### ResourceRule
 

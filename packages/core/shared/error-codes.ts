@@ -104,6 +104,9 @@ export const ERROR_CODES = {
   KNIT_E1501: { area: 'Resources', title: 'The resource URL prefix is not allowed' },
   KNIT_E1502: { area: 'Resources', title: 'A resource slug is not valid' },
   KNIT_E1503: { area: 'Resources', title: 'A resource slug is already used' },
+  KNIT_E1504: { area: 'Resources', title: 'An endpoint has no permission' },
+  KNIT_E1505: { area: 'Resources', title: 'An endpoint ran outside the server' },
+  KNIT_E1506: { area: 'Resources', title: 'An endpoint returned a result its response schema rejects' },
 
   // --- Realtime ---
   KNIT_E1601: { area: 'Realtime', title: 'A channel pattern is not valid' },

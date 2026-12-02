@@ -4,6 +4,11 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- **`defineEndpoint()`** for custom API routes (`@knit-framework/core/endpoints`, also auto-imported in server code). Export it from any `server/api/` file: it requires a `permission` (the same rules as resources), validates `body`, `query` and `params` with zod (422 with `data.issues` for the body, like model validation; 400 for the query string and route parameters), hands the handler typed input plus `user`, `access`, `can()` and `actor` (for `useModel(table).as(actor)`), and parses the result with an optional `response` schema, dropping keys it doesn't list. Endpoints are listed in `/api/r/openapi.json` and `pnpm manage openapi` next to the resources, with their permission, parameters, body and response schemas; `pnpm manage routes` and `describe` show their permission. `runEndpoint()` tests one without a server. `z` is re-exported, so apps don't need their own zod. Guide: [Custom endpoints](docs/endpoints.md).
+- The example blog's `POST /api/blog/word-count` is now an endpoint. Its response is `{ id, status, result }`, and an invalid `postId` is a 422 instead of a 400.
+
 ## [0.7.1] - 2026-12-01
 
 Security and robustness fixes from a review of the core. Upgrade soon if you use row-level policies, two-factor for staff, or give staff the permission to change users.
