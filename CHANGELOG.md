@@ -4,6 +4,10 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-02
+
+Admin extension points, soft delete, change history, full-text search and custom endpoints.
+
 ### Added
 
 - **`defineEndpoint()`** for custom API routes (`@knit-framework/core/endpoints`, also auto-imported in server code). Export it from any `server/api/` file: it requires a `permission` (the same rules as resources), validates `body`, `query` and `params` with zod (422 with `data.issues` for the body, like model validation; 400 for the query string and route parameters), hands the handler typed input plus `user`, `access`, `can()` and `actor` (for `useModel(table).as(actor)`), and parses the result with an optional `response` schema, dropping keys it doesn't list. Endpoints are listed in `/api/r/openapi.json` and `pnpm manage openapi` next to the resources, with their permission, parameters, body and response schemas; `pnpm manage routes` and `describe` show their permission. `runEndpoint()` tests one without a server. `z` is re-exported, so apps don't need their own zod. Guide: [Custom endpoints](docs/endpoints.md).
@@ -331,7 +335,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/3ig/knit/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/3ig/knit/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/3ig/knit/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/3ig/knit/compare/v0.6.0...v0.6.1
