@@ -39,52 +39,6 @@ const features = [
   { icon: 'i-lucide-book-open', title: 'An API reference', description: 'Every function, type, component, setting and command, generated from the source, for the version you run.' },
 ]
 
-/**
- * Whether a release (`0.7`) is newer than the Knit these docs were built from: when main moves ahead
- * of the latest tag, the latest release's site is rebuilt with today's landing page, but its docs
- * don't have the new release's guides yet. Those items are not linked (a link to a missing guide
- * fails the prerender), and the card says the release is coming.
- */
-function isUnreleased(release: string): boolean {
-  const [major = 0, minor = 0] = release.split('.').map(Number)
-  const built = /^(\d+)\.(\d+)/.exec(version)
-  if (!built) return false
-  return major > Number(built[1]) || (major === Number(built[1]) && minor > Number(built[2]))
-}
-
-/** The last three releases, newest first: what each added. */
-const releases = [
-  {
-    version: '0.7',
-    title: 'Sign-in options and row-level permissions',
-    items: [
-      { text: 'GitHub, Google and OpenID Connect sign-in', to: '/docs/auth#sign-in-options' },
-      { text: 'Two-factor codes and passkeys, required for staff if you like', to: '/docs/auth#sign-in-options' },
-      { text: 'Row-level policies, respected by the admin, APIs and realtime', to: '/docs/permissions' },
-    ],
-  },
-  {
-    version: '0.6',
-    title: 'Upgrades, traces and agents that see the app',
-    items: [
-      { text: 'pnpm manage upgrade, with codemods', to: '/docs/upgrading' },
-      { text: 'OpenTelemetry traces across requests and tasks', to: '/docs/observability' },
-      { text: 'MCP tools for recent errors, sent emails and tasks', to: '/docs/ai-agents' },
-      { text: 'Versioned docs and skills for the common jobs', to: '/docs/ai-agents' },
-    ],
-  },
-  {
-    version: '0.5',
-    title: 'Knit explains itself',
-    items: [
-      { text: 'Every setting checked at startup', to: '/docs/configuration' },
-      { text: 'Error codes with a page each', to: '/docs/errors' },
-      { text: 'pnpm manage doctor', to: '/docs/cli' },
-      { text: 'An API reference, and production Postgres and deployment guides', to: '/docs/reference' },
-    ],
-  },
-]
-
 const conventions = [
   { file: 'server/database/schema.ts', result: 'Tables merged into one typed useDB(), migrations, useModel' },
   { file: 'admin.ts', result: 'Admin screens, discovered at startup' },
@@ -195,41 +149,6 @@ const stack = ['Nuxt 4', 'Nitro', 'Vue 3', 'Nuxt UI 4', 'Tailwind CSS 4', 'Drizz
           eager
           class="mx-auto mt-16 max-w-6xl"
         />
-      </UContainer>
-    </section>
-
-    <!-- What's new -->
-    <section class="border-t border-default py-20 sm:py-24">
-      <UContainer>
-        <LandingSectionHeading eyebrow="What's new" title="Three releases, one direction">
-          <p>Knit explains itself, upgrades in one command, and covers more of what real apps need.</p>
-        </LandingSectionHeading>
-
-        <div class="mt-12 grid gap-6 lg:grid-cols-3">
-          <article v-for="release in releases" :key="release.version" class="flex flex-col rounded-xl border border-default bg-default p-6 sm:p-7">
-            <p class="flex items-center gap-2 font-mono text-sm font-medium text-primary">
-              v{{ release.version }}
-              <UBadge v-if="isUnreleased(release.version)" label="Unreleased" color="neutral" variant="subtle" size="sm" class="font-sans" />
-            </p>
-            <h3 class="mt-3 text-xl font-semibold text-balance text-highlighted">
-              {{ release.title }}
-            </h3>
-            <ul class="mt-4 space-y-2.5">
-              <li v-for="item in release.items" :key="item.text">
-                <span v-if="isUnreleased(release.version)" class="flex gap-2 text-pretty text-muted">
-                  <UIcon name="i-lucide-check" class="mt-1 size-4 shrink-0 text-primary" />
-                  <span>{{ item.text }}</span>
-                </span>
-                <NuxtLink v-else :to="item.to" class="group flex gap-2 text-pretty text-muted hover:text-highlighted">
-                  <UIcon name="i-lucide-check" class="mt-1 size-4 shrink-0 text-primary" />
-                  <span class="group-hover:underline">{{ item.text }}</span>
-                </NuxtLink>
-              </li>
-            </ul>
-          </article>
-        </div>
-
-        <UButton label="Read the changelog" to="/changelog" variant="link" trailing-icon="i-lucide-arrow-right" class="mt-8 px-0 text-base" />
       </UContainer>
     </section>
 
