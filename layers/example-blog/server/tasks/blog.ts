@@ -6,6 +6,7 @@
  *   pnpm manage runtask blog.word-count --payload '{"postId":1}'
  */
 import { count, eq } from 'drizzle-orm'
+import { notDeletedWhere } from '@knit-framework/core/models'
 import { defineTask } from '@knit-framework/core/tasks'
 import { post } from '../database/schema'
 
@@ -38,6 +39,7 @@ export const blogStats = defineTask({
     const rows = await ctx.db
       .select({ published: post.published, total: count() })
       .from(post)
+      .where(notDeletedWhere(post))
       .groupBy(post.published)
     const stats = {
       published: rows.find(r => r.published)?.total ?? 0,

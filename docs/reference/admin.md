@@ -32,7 +32,7 @@ interface AdminAction {
 | `color?` | `AdminColor` |  | Button color. |
 | `handler` | `(context: AdminActionContext) => AdminActionResult | void | Promise<AdminActionResult | void>` |  | Runs the action. Return `{ message }` to show a toast; throw `AdminActionError` to show an error. The run is recorded in the admin history. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L69)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L70)
 
 ### AdminActionContext
 
@@ -54,7 +54,7 @@ interface AdminActionContext {
 | `db` | `AdminDatabase` |  | The project's database (`useDB()`). |
 | `user` | `AdminActionUser` |  | The admin running the action. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L59)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L60)
 
 ### AdminActionError
 
@@ -68,7 +68,7 @@ class AdminActionError extends Error {
 
 `import { AdminActionError } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L38)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L39)
 
 ### AdminActionResult
 
@@ -90,7 +90,7 @@ interface AdminActionResult {
 | `params?` | `Record<string, string | number>` |  | Values for a translated toast: the admin shows `knit.models.<slug>.actions.<name>.done` (or `.objectActions.`) from the active language's messages when it exists, with these values (`count` picks the plural form), and `message` otherwise. Bulk actions get `count` (the rows acted on) by default. |
 | `key?` | `string` |  | Another translation under the action's key than `done`, e.g. `donePermanent`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L43)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L44)
 
 ### AdminActionUser
 
@@ -114,7 +114,64 @@ interface AdminActionUser {
 | `name` | `string` |  | Display name. |
 | `role?` | `string | null` |  | Better Auth role string (`admin`, `staff`, …). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L23)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L24)
+
+### AdminComponentReference
+
+Where an `app/admin/` component is used, for `pnpm manage check`.
+
+```ts
+interface AdminComponentReference {
+    where: string;
+    component: string;
+}
+```
+
+`import { AdminComponentReference } from '@knit-framework/core/admin'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `where` | `string` |  | The registration that uses it, e.g. `Admin "blog_post" widgets.body`. |
+| `component` | `string` |  | The component name as written (without the `Admin` prefix). |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L102)
+
+### adminComponentReferences
+
+Every `app/admin/` component that admin registrations name: widgets, computed columns, panels and dashboard cards.
+
+```ts
+function adminComponentReferences(models: readonly RegisteredAdminModel[], cards: readonly RegisteredDashboardCard[]): AdminComponentReference[];
+```
+
+`import { adminComponentReferences } from '@knit-framework/core/admin'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L110)
+
+### AdminComputedColumn
+
+A list column computed on the server for each row of the page, e.g. a count from another table.
+It can't be sorted, filtered or edited in place, and the export leaves it out.
+
+```ts
+interface AdminComputedColumn<T extends PgTable = PgTable> {
+    name: string;
+    label?: string;
+    value: (row: T['$inferSelect'], context: AdminRequestContext) => unknown;
+    component?: string;
+}
+```
+
+`import { AdminComputedColumn } from '@knit-framework/core/admin'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` |  | Column key (letters, digits and `_`); must not be a field of the table. |
+| `label?` | `string` |  | Column header. Default: the name, humanized. |
+| `value` | `(row: T['$inferSelect'], context: AdminRequestContext) => unknown` |  | The cell's value for one row (excluded fields are absent). May be async; must return JSON (numbers, strings, booleans, `null`, arrays, plain objects). |
+| `component?` | `string` |  | An `app/admin/` component that renders the value (gets `value`, `row` and `column`). Default: the value as text. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L210)
 
 ### adminConfigProblems
 
@@ -126,7 +183,7 @@ function adminConfigProblems<T extends PgTable>(table: T, config: AdminModelConf
 
 `import { adminConfigProblems } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L18)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L31)
 
 ### AdminCustomPermission
 
@@ -141,7 +198,39 @@ type AdminCustomPermission = string | {
 
 `import { AdminCustomPermission } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L21)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L22)
+
+### AdminDashboardCard
+
+Options for `registerDashboardCard`.
+
+```ts
+interface AdminDashboardCard<D = unknown> {
+    name: string;
+    component: string;
+    title?: string;
+    permission?: KnitPermissionInput;
+    size?: AdminCardSize;
+    order?: number;
+    props?: Record<string, unknown>;
+    data?: (context: AdminRequestContext) => D | Promise<D>;
+}
+```
+
+`import { AdminDashboardCard } from '@knit-framework/core/admin'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` |  | Identifier (letters, digits, `_` and `-`): its data is served at `GET /api/_admin/_cards/<name>`. |
+| `component` | `string` |  | Component name without the `Admin` prefix: the file name in `app/admin/`. It gets `data` and `refresh` props. |
+| `title?` | `string` |  | Card heading. Translated by `knit.dashboardCards.<name>` when the locale has it. Without one the component renders its own frame. |
+| `permission?` | `KnitPermissionInput` |  | Show the card, and serve its data, only to users with this permission. |
+| `size?` | `AdminCardSize` | `'sm'` | Width on wide screens: a quarter (`sm`), half (`md`) or the whole row (`lg`). |
+| `order?` | `number` | `0` | Position on the dashboard (lower first, then registration order). |
+| `props?` | `Record<string, unknown>` |  | Extra props for the component. |
+| `data?` | `(context: AdminRequestContext) => D | Promise<D>` |  | Loads the card's data on the server, as the signed-in admin. Return JSON. Use `objects(table)` so the row-level policies apply. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L476)
 
 ### AdminDatabase
 
@@ -153,7 +242,7 @@ type AdminDatabase = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 `import { AdminDatabase } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L35)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L36)
 
 ### AdminField
 
@@ -165,7 +254,7 @@ type AdminField<T extends PgTable> = Extract<keyof T['$inferSelect'], string>;
 
 `import { AdminField } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L15)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L16)
 
 ### AdminFieldset
 
@@ -191,7 +280,7 @@ interface AdminFieldset<T extends PgTable = PgTable> {
 | `collapsible?` | `boolean` |  | Render as a collapsible section. |
 | `collapsed?` | `boolean` |  | Start collapsed; implies `collapsible`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L137)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L138)
 
 ### AdminInline
 
@@ -220,7 +309,19 @@ interface AdminInline<C extends PgTable = PgTable> {
 | `label?` | `string` |  | Section title. Default: the child's plural label. |
 | `name?` | `string` |  | Payload key; defaults to the child table name. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L154)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L155)
+
+### AdminListColumn
+
+A column of the list view: a field key, or a computed column.
+
+```ts
+type AdminListColumn<T extends PgTable> = AdminField<T> | AdminComputedColumn<T>;
+```
+
+`import { AdminListColumn } from '@knit-framework/core/admin'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L225)
 
 ### AdminLogInput
 
@@ -248,7 +349,7 @@ interface AdminLogInput {
 | `actionFlag` | `AdminActionFlag` |  | What happened: `add`, `change`, `delete` or `action`. |
 | `changeMessage?` | `AdminChangeMessage` |  | Details: changed fields, action name, inline counts. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/log.ts#L11)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/log.ts#L12)
 
 ### AdminManyToMany
 
@@ -278,7 +379,7 @@ interface AdminManyToMany<J extends PgTable = PgTable> {
 | `name?` | `string` |  | Payload key. Default: the join table name. |
 | `help?` | `string` |  | Help text under the field. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L173)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L174)
 
 ### AdminModelConfig
 
@@ -290,7 +391,7 @@ interface AdminModelConfig<T extends PgTable = PgTable> {
     label?: string;
     labelPlural?: string;
     group?: string;
-    listDisplay?: AdminField<T>[];
+    listDisplay?: AdminListColumn<T>[];
     searchFields?: AdminField<T>[];
     ordering?: AdminOrdering<T>[];
     readonlyFields?: AdminField<T>[];
@@ -300,7 +401,7 @@ interface AdminModelConfig<T extends PgTable = PgTable> {
     icon?: string;
     help?: Partial<Record<AdminField<T>, string>>;
     prepopulatedFields?: Partial<Record<AdminField<T>, AdminField<T>>>;
-    widgets?: Partial<Record<AdminField<T>, AdminWidget>>;
+    widgets?: Partial<Record<AdminField<T>, AdminWidget | AdminCustomWidget>>;
     permissions?: Partial<AdminPermissions>;
     customPermissions?: AdminCustomPermission[];
     listFilter?: AdminField<T>[];
@@ -315,6 +416,7 @@ interface AdminModelConfig<T extends PgTable = PgTable> {
     autocompleteFields?: AdminField<T>[];
     rawIdFields?: AdminField<T>[];
     manyToMany?: AdminManyToMany[];
+    panels?: AdminPanel[];
 }
 ```
 
@@ -326,7 +428,7 @@ interface AdminModelConfig<T extends PgTable = PgTable> {
 | `label?` | `string` |  | Singular human label. Defaults to a title-cased table name. |
 | `labelPlural?` | `string` |  | Plural human label. Defaults to `label + "s"`. |
 | `group?` | `string` |  | Sidebar group. Defaults to the table-name prefix before `_`. |
-| `listDisplay?` | `AdminField<T>[]` |  | Columns shown in the list view. Defaults to all non-excluded fields. |
+| `listDisplay?` | `AdminListColumn<T>[]` |  | Columns shown in the list view: field names, and computed columns `{ name, label?, value(row, ctx), component? }`. Defaults to the first six non-excluded fields. |
 | `searchFields?` | `AdminField<T>[]` |  | Fields matched with ILIKE by the list view search box. |
 | `ordering?` | `AdminOrdering<T>[]` |  | Default ordering; prefix with `-` for descending. |
 | `readonlyFields?` | `AdminField<T>[]` |  | Shown but not editable in forms. |
@@ -336,7 +438,7 @@ interface AdminModelConfig<T extends PgTable = PgTable> {
 | `icon?` | `string` |  | Iconify icon for navigation, e.g. `i-lucide-file-text`. Defaults to `i-lucide-table-2`. |
 | `help?` | `Partial<Record<AdminField<T>, string>>` |  | Help text rendered under each form field. |
 | `prepopulatedFields?` | `Partial<Record<AdminField<T>, AdminField<T>>>` |  | Fill a field from another while creating, slugified. |
-| `widgets?` | `Partial<Record<AdminField<T>, AdminWidget>>` |  | Override the form widget inferred from the column type. |
+| `widgets?` | `Partial<Record<AdminField<T>, AdminWidget | AdminCustomWidget>>` |  | Override the form widget inferred from the column type: a built-in widget, or your own component from a layer's `app/admin/` folder. |
 | `permissions?` | `Partial<AdminPermissions>` |  | Disable create/update/delete for this model. All default to `true`. |
 | `customPermissions?` | `AdminCustomPermission[]` |  | Extra permissions created for this model at startup, checked with `hasPerm(user, '<app>.<codename>')`. |
 | `listFilter?` | `AdminField<T>[]` |  | Sidebar filters for boolean, enum, foreign-key, text and date fields. |
@@ -351,8 +453,9 @@ interface AdminModelConfig<T extends PgTable = PgTable> {
 | `autocompleteFields?` | `AdminField<T>[]` |  | Foreign keys edited with a searchable select. This is the default. |
 | `rawIdFields?` | `AdminField<T>[]` |  | Foreign keys edited as a plain id input with a lookup link. |
 | `manyToMany?` | `AdminManyToMany[]` |  | Many-to-many relations through join tables, edited with a multi-select. |
+| `panels?` | `AdminPanel[]` |  | Your own components on the edit page of an existing row, beside or under the form. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L201)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L253)
 
 ### AdminObjectAction
 
@@ -384,7 +487,7 @@ interface AdminObjectAction<T extends PgTable = PgTable> {
 | `visible?` | `(row: T['$inferSelect']) => boolean` |  | Hide the button for some rows (e.g. "Unban" only for banned users). |
 | `handler` | `(context: AdminObjectActionContext<T>) => AdminObjectActionResult | void | Promise<AdminObjectActionResult | void>` |  | Runs the action. Return `{ message }` for a toast and `{ redirect }` to navigate; throw `AdminActionError` to show an error. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L114)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L115)
 
 ### AdminObjectActionContext
 
@@ -416,7 +519,7 @@ interface AdminObjectActionContext<T extends PgTable = PgTable> {
 | `headers` | `Headers` |  | Incoming request headers (forward them to `auth.api.*` calls). |
 | `responseHeaders` | `Headers` |  | Headers to add to the response, e.g. `set-cookie` from `returnHeaders: true`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L88)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L89)
 
 ### AdminObjectActionResult
 
@@ -434,7 +537,7 @@ interface AdminObjectActionResult extends AdminActionResult {
 | --- | --- | --- | --- |
 | `redirect?` | `string` |  | Navigate the admin UI here afterwards (same-origin path). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L108)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L109)
 
 ### AdminOrdering
 
@@ -446,7 +549,96 @@ type AdminOrdering<T extends PgTable> = AdminField<T> | `-${AdminField<T>}`;
 
 `import { AdminOrdering } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L18)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L19)
+
+### AdminPageConfig
+
+Options for `registerAdminPage`.
+
+```ts
+interface AdminPageConfig {
+    path: string;
+    label: string;
+    icon?: string;
+    group: string;
+    permission?: KnitPermissionInput;
+    order?: number;
+}
+```
+
+`import { AdminPageConfig } from '@knit-framework/core/admin'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `path` | `string` |  | Path under `/admin`: `'blog-insights'` for the page `app/pages/admin/blog-insights.vue`. |
+| `label` | `string` |  | Sidebar and command palette text. Translated by `knit.adminPages.<path key>` when the locale has it. |
+| `icon?` | `string` | `'i-lucide-file'` | Iconify icon name. |
+| `group` | `string` |  | Sidebar group, e.g. the group of your models (`'Blog'` for the app label `blog`). A new name adds a group. |
+| `permission?` | `KnitPermissionInput` |  | Show the link only to users with this permission (superusers have all). Check it in the page's endpoints too. |
+| `order?` | `number` | `0` | Position among the group's pages (lower first, then registration order). |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L444)
+
+### adminPageProblems
+
+Custom pages whose path would hide a model's pages (`/admin/<slug>`).
+
+```ts
+function adminPageProblems(pages: readonly RegisteredAdminPage[], models: readonly RegisteredAdminModel[]): string[];
+```
+
+`import { adminPageProblems } from '@knit-framework/core/admin'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L143)
+
+### AdminPanel
+
+A panel on the edit page, rendered by an `app/admin/` component with `row`, `meta` and `refresh` props.
+
+```ts
+interface AdminPanel {
+    component: string;
+    position?: AdminPanelPosition;
+    title?: string;
+    props?: Record<string, unknown>;
+}
+```
+
+`import { AdminPanel } from '@knit-framework/core/admin'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `component` | `string` |  | Component name without the `Admin` prefix: the file name in `app/admin/`. |
+| `position?` | `AdminPanelPosition` | `'sidebar'` | The right-hand column, or under the form. |
+| `title?` | `string` |  | Card heading; without one the component renders its own frame. |
+| `props?` | `Record<string, unknown>` |  | Extra props for the component. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L228)
+
+### AdminRequestContext
+
+What card loaders and computed columns receive: the signed-in admin, and database access that
+respects their row-level policies (`objects`) or not (`db`).
+
+```ts
+interface AdminRequestContext {
+    db: AdminDatabase;
+    user: AdminActionUser;
+    actor: ModelActor;
+    objects: <T extends PgTable>(table: T) => ModelService<T>;
+}
+```
+
+`import { AdminRequestContext } from '@knit-framework/core/admin'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `db` | `AdminDatabase` |  | The project's database (`useDB()`); row-level policies don't apply to it. |
+| `user` | `AdminActionUser` |  | The signed-in admin. |
+| `actor` | `ModelActor` |  | The admin as a model actor, for `useModel(table).as(actor)`. |
+| `objects` | `<T extends PgTable>(table: T) => ModelService<T>` |  | The model service acting as the admin: the table's row-level policy applies. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L195)
 
 ### getAdminModel
 
@@ -458,7 +650,7 @@ function getAdminModel(slug: string): RegisteredAdminModel | undefined;
 
 `import { getAdminModel } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L376)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L437)
 
 ### getAdminModels
 
@@ -470,7 +662,43 @@ function getAdminModels(): RegisteredAdminModel[];
 
 `import { getAdminModels } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L371)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L432)
+
+### getAdminPages
+
+Every registered admin page, by `order`, then registration order.
+
+```ts
+function getAdminPages(): RegisteredAdminPage[];
+```
+
+`import { getAdminPages } from '@knit-framework/core/admin'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L564)
+
+### getDashboardCard
+
+The dashboard card with this name, or `undefined`.
+
+```ts
+function getDashboardCard(name: string): RegisteredDashboardCard | undefined;
+```
+
+`import { getDashboardCard } from '@knit-framework/core/admin'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L602)
+
+### getDashboardCards
+
+Every registered dashboard card, in display order.
+
+```ts
+function getDashboardCards(): RegisteredDashboardCard[];
+```
+
+`import { getDashboardCards } from '@knit-framework/core/admin'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L597)
 
 ### logAdminEntries
 
@@ -482,7 +710,7 @@ async function logAdminEntries(db: AdminDatabase, entries: AdminLogInput[]): Pro
 
 `import { logAdminEntries } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/log.ts#L64)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/log.ts#L65)
 
 ### manyToMany
 
@@ -494,7 +722,20 @@ function manyToMany<J extends PgTable>(through: J, config: Omit<AdminManyToMany<
 
 `import { manyToMany } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L196)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L248)
+
+### missingAdminComponents
+
+References to components that no layer provides: `available` are the registered names
+(`AdminColorPicker`) of every layer's `app/admin/*.vue`.
+
+```ts
+function missingAdminComponents(references: readonly AdminComponentReference[], available: Iterable<string>): string[];
+```
+
+`import { missingAdminComponents } from '@knit-framework/core/admin'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L135)
 
 ### registerAdminModel
 
@@ -520,7 +761,58 @@ registerAdminModel(post, {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L343)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L404)
+
+### registerAdminPage
+
+Adds a link to one of your own pages to the admin's sidebar and command palette. The page is an
+ordinary Nuxt page at `app/pages/admin/<path>.vue` with `definePageMeta({ layout: 'admin' })`:
+only admin users can open it. `permission` hides the link from users without it; check the
+permission in the page's endpoints too (`requirePermission`). Call it from a layer's `admin.ts`.
+Registering the same path again replaces the entry.
+
+```ts
+function registerAdminPage(config: AdminPageConfig): RegisteredAdminPage;
+```
+
+`import { registerAdminPage } from '@knit-framework/core/admin'`
+
+**Example**
+
+```ts
+registerAdminPage({ path: 'blog-insights', label: 'Insights', icon: 'i-lucide-chart-line', group: 'Blog', permission: 'blog.view_post' })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L553)
+
+### registerDashboardCard
+
+Adds a card to the admin dashboard, above the model cards. The card is your own component from a
+layer's `app/admin/` folder; it gets `data` (what `data()` returned, loaded from
+`GET /api/_admin/_cards/<name>`) and `refresh` props. `permission` hides the card and refuses
+its data to users without it. Call it from a layer's `admin.ts`. Registering the same name again
+replaces the card.
+
+```ts
+function registerDashboardCard<D>(card: AdminDashboardCard<D>): RegisteredDashboardCard;
+```
+
+`import { registerDashboardCard } from '@knit-framework/core/admin'`
+
+**Example**
+
+```ts
+registerDashboardCard({
+  name: 'blog-stats',
+  component: 'BlogStatsCard', // app/admin/BlogStatsCard.vue
+  title: 'Blog',
+  size: 'md',
+  permission: 'blog.view_post',
+  data: async ({ objects }) => ({ posts: await objects(post).count() }),
+})
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L587)
 
 ### RegisteredAdminModel
 
@@ -544,7 +836,49 @@ interface RegisteredAdminModel<T extends PgTable = PgTable> {
 | `table` | `T` |  | The Drizzle table. |
 | `config` | `Required<Pick<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon'>> & Omit<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon' | 'slug'>` |  | The registered config, with `label`, `labelPlural`, `group`, `perPage` and `icon` resolved. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L273)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L334)
+
+### RegisteredAdminPage
+
+A page in the admin registry.
+
+```ts
+interface RegisteredAdminPage extends AdminPageConfig {
+    path: string;
+    icon: string;
+    order: number;
+}
+```
+
+`import { RegisteredAdminPage } from '@knit-framework/core/admin'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `path` | `string` |  | The normalised path (no leading `/` or `admin/`). |
+| `icon` | `string` | `'i-lucide-file'` | The resolved icon. |
+| `order` | `number` | `0` | The resolved order. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L466)
+
+### RegisteredDashboardCard
+
+A dashboard card in the admin registry.
+
+```ts
+interface RegisteredDashboardCard extends AdminDashboardCard {
+    size: AdminCardSize;
+    order: number;
+}
+```
+
+`import { RegisteredDashboardCard } from '@knit-framework/core/admin'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `size` | `AdminCardSize` | `'sm'` | The resolved size. |
+| `order` | `number` | `0` | The resolved order. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L505)
 
 ### tabularInline
 
@@ -556,7 +890,7 @@ function tabularInline<C extends PgTable>(table: C, config: Omit<AdminInline<C>,
 
 `import { tabularInline } from '@knit-framework/core/admin'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L191)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L243)
 
 ## `@knit-framework/core/admin/types`
 
@@ -570,7 +904,7 @@ type AdminActionFlag = 'add' | 'change' | 'delete' | 'action';
 
 `import { AdminActionFlag } from '@knit-framework/core/admin/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L337)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L465)
 
 ### AdminActionInput
 
@@ -600,7 +934,7 @@ interface AdminActionInput {
 | `placeholder?` | `string` |  | Placeholder text. |
 | `minLength?` | `number` |  | Minimum length for text/password inputs. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L101)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L138)
 
 ### AdminActionInputType
 
@@ -612,7 +946,7 @@ type AdminActionInputType = 'text' | 'password' | 'textarea' | 'number' | 'boole
 
 `import { AdminActionInputType } from '@knit-framework/core/admin/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L98)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L135)
 
 ### AdminActionMeta
 
@@ -638,7 +972,7 @@ interface AdminActionMeta {
 | `color` | `AdminColor` |  | Button color. |
 | `confirm?` | `string | undefined` |  | Confirmation text; `undefined` runs the action immediately. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L84)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L121)
 
 ### AdminActionResponse
 
@@ -662,7 +996,7 @@ interface AdminActionResponse {
 | `key?` | `string` |  | Which translation to use under the action's key: `done` unless the handler chose another. |
 | `redirect?` | `string` |  | Navigate here afterwards (object actions only). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L325)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L453)
 
 ### AdminBulkDeleteResponse
 
@@ -680,7 +1014,55 @@ interface AdminBulkDeleteResponse {
 | --- | --- | --- | --- |
 | `deleted` | `number` |  | Number of rows deleted. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L319)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L441)
+
+### AdminBulkRestoreResponse
+
+Response of `POST /api/_admin/:model/_restore`.
+
+```ts
+interface AdminBulkRestoreResponse {
+    restored: number;
+}
+```
+
+`import { AdminBulkRestoreResponse } from '@knit-framework/core/admin/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `restored` | `number` |  | Number of rows taken out of the trash. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L447)
+
+### AdminCardDataResponse
+
+Response of `GET /api/_admin/_cards/<name>`: what the card's `data` loader returned.
+
+```ts
+interface AdminCardDataResponse {
+    data: unknown;
+}
+```
+
+`import { AdminCardDataResponse } from '@knit-framework/core/admin/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `data` | `unknown` |  | The loader's result (JSON). |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L427)
+
+### AdminCardSize
+
+Width of a dashboard card on wide screens: a quarter, half or the whole row.
+
+```ts
+type AdminCardSize = 'sm' | 'md' | 'lg';
+```
+
+`import { AdminCardSize } from '@knit-framework/core/admin/types'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L392)
 
 ### AdminChangeMessage
 
@@ -697,6 +1079,9 @@ interface AdminChangeMessage {
     }>;
     manyToMany?: string[];
     note?: string;
+    trashed?: true;
+    restored?: true;
+    permanent?: true;
 }
 ```
 
@@ -709,8 +1094,11 @@ interface AdminChangeMessage {
 | `inlines?` | `Record<string, { added: number, changed: number, deleted: number }>` |  | Inline child changes: `{ [inlineLabel]: { added, changed, deleted } }`. |
 | `manyToMany?` | `string[]` |  | Many-to-many sets that were replaced. |
 | `note?` | `string` |  | Free-form note, e.g. an action's result message. |
+| `trashed?` | `true` |  | `delete` of a soft-delete model: the row was moved to the trash. |
+| `restored?` | `true` |  | `change`: the row was taken out of the trash. |
+| `permanent?` | `true` |  | `delete`: the row was deleted for good from the trash. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L340)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L468)
 
 ### AdminChoice
 
@@ -730,7 +1118,7 @@ interface AdminChoice {
 | `value` | `string | number` |  | The stored value (a primary key for relations). |
 | `label` | `string` |  | Text shown for it. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L277)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L352)
 
 ### AdminColor
 
@@ -742,7 +1130,86 @@ type AdminColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'er
 
 `import { AdminColor } from '@knit-framework/core/admin/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L19)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L52)
+
+### adminComponentName
+
+The registered name of an `app/admin/` component: `ColorPicker` → `AdminColorPicker`. A name that
+already starts with `Admin` (e.g. from `app/admin/AdminStats.vue`) is kept as it is.
+
+```ts
+function adminComponentName(name: string): string;
+```
+
+`import { adminComponentName } from '@knit-framework/core/admin/types'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L47)
+
+### AdminComponentRef
+
+A reference to an `app/admin/` component, as the UI receives it.
+
+```ts
+interface AdminComponentRef {
+    name: string;
+    props?: Record<string, unknown> | undefined;
+}
+```
+
+`import { AdminComponentRef } from '@knit-framework/core/admin/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` |  | Component name without the `Admin` prefix (see `adminComponentName`). |
+| `props?` | `Record<string, unknown> | undefined` |  | Extra props for the component. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L36)
+
+### AdminComputedColumnMeta
+
+A computed list column (`listDisplay: [{ name, value }]`), as the UI renders it.
+
+```ts
+interface AdminComputedColumnMeta {
+    name: string;
+    label: string;
+    component?: AdminComponentRef | undefined;
+}
+```
+
+`import { AdminComputedColumnMeta } from '@knit-framework/core/admin/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` |  | Key of the column; its values are in the list response's `computed`. |
+| `label` | `string` |  | Column header. |
+| `component?` | `AdminComponentRef | undefined` |  | Renders the value instead of the default text (gets `value`, `row` and `column`). |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L221)
+
+### AdminCustomWidget
+
+A widget rendered by your own Vue component from a layer's `app/admin/` folder, e.g.
+`{ component: 'ColorPicker' }` for `app/admin/ColorPicker.vue` (registered as `<AdminColorPicker>`).
+In forms it gets `v-model`, `field` and `disabled`; in list cells `value` and `field`. `props` are passed to both.
+
+```ts
+interface AdminCustomWidget {
+    component: string;
+    props?: Record<string, unknown>;
+    cell?: string | false;
+}
+```
+
+`import { AdminCustomWidget } from '@knit-framework/core/admin/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `component` | `string` |  | Component name without the `Admin` prefix: the file name in `app/admin/`, e.g. `ColorPicker`. |
+| `props?` | `Record<string, unknown>` |  | Extra props for the component. |
+| `cell?` | `string | false` | `the 'component'` | The component for list cells: another name, or `false` for the default text. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L23)
 
 ### AdminDateHierarchy
 
@@ -773,7 +1240,7 @@ interface AdminDateHierarchy {
 | `selected` | `{ year?: number, month?: number, day?: number }` |  | Currently selected parts, e.g. `{ year: 2026, month: 11 }`. |
 | `buckets` | `{ value: number, count: number }[]` |  | The years, months or days that have rows, with their row counts. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L239)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L312)
 
 ### AdminDateLevel
 
@@ -785,7 +1252,7 @@ type AdminDateLevel = 'year' | 'month' | 'day';
 
 `import { AdminDateLevel } from '@knit-framework/core/admin/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L236)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L309)
 
 ### AdminFieldMeta
 
@@ -806,6 +1273,8 @@ interface AdminFieldMeta {
     relation?: AdminRelationMeta | undefined;
     help?: string | undefined;
     prepopulateFrom?: string | undefined;
+    component?: AdminComponentRef | undefined;
+    cellComponent?: AdminComponentRef | undefined;
 }
 ```
 
@@ -826,8 +1295,10 @@ interface AdminFieldMeta {
 | `relation?` | `AdminRelationMeta | undefined` |  | Set for foreign-key fields. |
 | `help?` | `string | undefined` |  | Help text shown under the form field (config `help`). |
 | `prepopulateFrom?` | `string | undefined` |  | Auto-fill this field from another field while creating (config `prepopulatedFields`). |
+| `component?` | `AdminComponentRef | undefined` |  | A custom widget component (config `widgets: { field: { component } }`); `widget` is then the inferred fallback. |
+| `cellComponent?` | `AdminComponentRef | undefined` |  | The component for list cells, when the custom widget renders them too. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L32)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L65)
 
 ### AdminFieldsetMeta
 
@@ -853,7 +1324,7 @@ interface AdminFieldsetMeta {
 | `collapsible` | `boolean` |  | The section can be collapsed. |
 | `collapsed` | `boolean` |  | Starts collapsed (only with `collapsible`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L125)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L162)
 
 ### AdminFilterMeta
 
@@ -881,7 +1352,7 @@ interface AdminFilterMeta {
 | `relationModel?` | `string` |  | Target model slug for `relation` filters. |
 | `nullable` | `boolean` |  | Offer an "is empty" option. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L68)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L105)
 
 ### AdminFilterType
 
@@ -894,7 +1365,7 @@ type AdminFilterType = 'boolean' | 'choices' | 'relation' | 'values' | 'date';
 
 `import { AdminFilterType } from '@knit-framework/core/admin/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L65)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L102)
 
 ### AdminFormContext
 
@@ -920,7 +1391,55 @@ interface AdminFormContext {
 | `manyToMany` | `Record<string, (string | number)[]>` |  | Selected target ids per many-to-many. |
 | `access?` | `AdminRowAccess` |  | What the user may do with this row under the model's row-level policy; absent without one. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L400)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L541)
+
+### AdminIndexCard
+
+A dashboard card (`registerDashboardCard`) the user may see.
+
+```ts
+interface AdminIndexCard {
+    name: string;
+    component: AdminComponentRef;
+    title?: string | undefined;
+    size: AdminCardSize;
+    hasData: boolean;
+}
+```
+
+`import { AdminIndexCard } from '@knit-framework/core/admin/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` |  | Card identifier: its data is at `GET /api/_admin/_cards/<name>`. |
+| `component` | `AdminComponentRef` |  | The card's component. |
+| `title?` | `string | undefined` |  | Card heading; without one the component renders its own frame. |
+| `size` | `AdminCardSize` |  | Width on wide screens. |
+| `hasData` | `boolean` |  | The card has a `data` loader (fetch it from its endpoint). |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L395)
+
+### AdminIndexGroup
+
+A sidebar group: its models and custom pages.
+
+```ts
+interface AdminIndexGroup {
+    name: string;
+    models: AdminIndexModel[];
+    pages: AdminIndexPage[];
+}
+```
+
+`import { AdminIndexGroup } from '@knit-framework/core/admin/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` |  | Group name, as configured (English). |
+| `models` | `AdminIndexModel[]` |  | Models the user may view. |
+| `pages` | `AdminIndexPage[]` |  | Custom pages the user may open. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L409)
 
 ### AdminIndexModel
 
@@ -952,18 +1471,40 @@ interface AdminIndexModel {
 | `permissions` | `AdminPermissions` |  | Which writes the signed-in user may make. |
 | `access` | `import('./auth').AdminModelAccess` |  | Effective view/add/change/delete for the signed-in user (`permissions` is derived from it). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L285)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L360)
+
+### AdminIndexPage
+
+A custom admin page (`registerAdminPage`) in the sidebar.
+
+```ts
+interface AdminIndexPage {
+    path: string;
+    to: string;
+    label: string;
+    icon: string;
+}
+```
+
+`import { AdminIndexPage } from '@knit-framework/core/admin/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `path` | `string` |  | Path under `/admin`, e.g. `blog-insights` for `/admin/blog-insights`. |
+| `to` | `string` |  | Where the link goes (`/admin/<path>`). |
+| `label` | `string` |  | Link text. |
+| `icon` | `string` |  | Iconify icon name. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L380)
 
 ### AdminIndexResponse
 
-The admin dashboard (`GET /api/_admin`): the models the user may view, by sidebar group.
+The admin dashboard (`GET /api/_admin`): the models and pages the user may see, by sidebar group, and the dashboard cards.
 
 ```ts
 interface AdminIndexResponse {
-    groups: {
-        name: string;
-        models: AdminIndexModel[];
-    }[];
+    groups: AdminIndexGroup[];
+    cards: AdminIndexCard[];
 }
 ```
 
@@ -971,9 +1512,10 @@ interface AdminIndexResponse {
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `groups` | `{ name: string, models: AdminIndexModel[] }[]` |  | Sidebar groups with their models. |
+| `groups` | `AdminIndexGroup[]` |  | Sidebar groups with their models and pages. |
+| `cards` | `AdminIndexCard[]` |  | Dashboard cards, in display order. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L305)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L419)
 
 ### AdminInlineFormRow
 
@@ -997,7 +1539,7 @@ interface AdminInlineFormRow {
 | `values` | `Record<string, unknown>` |  | Form-widget values (see `adminToFormValue`). |
 | `deleted` | `boolean` |  | Existing row marked for deletion on save. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L414)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L555)
 
 ### AdminInlineMeta
 
@@ -1029,7 +1571,7 @@ interface AdminInlineMeta {
 | `extra` | `number` |  | Blank rows offered for new children. |
 | `displayField` | `string` |  | Child field used to label a row. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L139)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L176)
 
 ### AdminInlineRow
 
@@ -1049,7 +1591,7 @@ interface AdminInlineRow {
 | `pk?` | `string | number | undefined` |  | Primary key of an existing child row; absent for new rows. |
 | `values` | `Record<string, unknown>` |  | The child's field values. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L384)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L525)
 
 ### AdminListResponse
 
@@ -1065,6 +1607,7 @@ interface AdminListResponse {
     dateHierarchy: AdminDateHierarchy | null;
     access?: Record<string, AdminRowAccess>;
     siteUrls: Record<string, string>;
+    computed: Record<string, Record<string, unknown>>;
 }
 ```
 
@@ -1080,8 +1623,9 @@ interface AdminListResponse {
 | `dateHierarchy` | `AdminDateHierarchy | null` |  | The date drill-down, or `null` when the model has no `dateHierarchy`. |
 | `access?` | `Record<string, AdminRowAccess>` |  | Per-row permissions, `{ [primaryKey]: { change, delete } }`, when the model has a row-level policy that applies to this user; absent otherwise (the model-level permissions decide). |
 | `siteUrls` | `Record<string, string>` |  | `viewOnSite` URLs by primary key, when configured. |
+| `computed` | `Record<string, Record<string, unknown>>` |  | Computed column values by primary key, then column name: `{ [id]: { comments: 3 } }`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L254)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L327)
 
 ### AdminLogEntry
 
@@ -1099,6 +1643,11 @@ interface AdminLogEntry {
     objectRepr: string;
     actionFlag: AdminActionFlag;
     changeMessage: AdminChangeMessage | null;
+    changes?: Record<string, [
+        unknown,
+        unknown
+    ]>;
+    source?: 'history';
 }
 ```
 
@@ -1116,8 +1665,10 @@ interface AdminLogEntry {
 | `objectRepr` | `string` |  | How the object was shown when the entry was written. |
 | `actionFlag` | `AdminActionFlag` |  | What happened. |
 | `changeMessage` | `AdminChangeMessage | null` |  | Details: changed fields, action name, inline counts. |
+| `changes?` | `Record<string, [unknown, unknown]>` |  | Field-level changes from the model's change history (`defineModelMeta(table, { history })`): `{ field: [before, after] }`. Present on an object's history page for models that record it. |
+| `source?` | `'history'` |  | `history`: the entry comes from the model's change history only (a write made outside the admin). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L354)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L488)
 
 ### AdminLogResponse
 
@@ -1135,7 +1686,7 @@ interface AdminLogResponse {
 | --- | --- | --- | --- |
 | `entries` | `AdminLogEntry[]` |  | Entries, newest first. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L378)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L519)
 
 ### AdminManyToManyMeta
 
@@ -1159,7 +1710,7 @@ interface AdminManyToManyMeta {
 | `target` | `string` |  | Admin slug of the target model (options come from its `_choices`). |
 | `help?` | `string | undefined` |  | Help text under the field. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L159)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L196)
 
 ### AdminModelAccess
 
@@ -1201,6 +1752,8 @@ interface AdminModelMeta {
     perPage: number;
     ordering: string[];
     listDisplay: string[];
+    computedColumns: AdminComputedColumnMeta[];
+    panels: AdminPanelMeta[];
     searchFields: string[];
     permissions: AdminPermissions;
     access: import('./auth').AdminModelAccess;
@@ -1208,6 +1761,9 @@ interface AdminModelMeta {
     fieldsets: AdminFieldsetMeta[];
     listFilter: AdminFilterMeta[];
     dateHierarchy: string | null;
+    softDelete: string | null;
+    canHardDelete: boolean;
+    fullTextSearch: boolean;
     ownerField: string | null;
     listEditable: string[];
     actions: AdminActionMeta[];
@@ -1231,7 +1787,9 @@ interface AdminModelMeta {
 | `displayField` | `string` |  | Field used to label a row. |
 | `perPage` | `number` |  | List page size. |
 | `ordering` | `string[]` |  | Default list order (`-field` is descending). Default: newest primary key first. |
-| `listDisplay` | `string[]` |  | Columns shown in the list. |
+| `listDisplay` | `string[]` |  | Columns shown in the list: field keys and computed column names, in order. |
+| `computedColumns` | `AdminComputedColumnMeta[]` |  | The computed columns among `listDisplay`. |
+| `panels` | `AdminPanelMeta[]` |  | Edit-page panels. |
 | `searchFields` | `string[]` |  | Fields the search box matches. |
 | `permissions` | `AdminPermissions` |  | Which writes the signed-in user may make. |
 | `access` | `import('./auth').AdminModelAccess` |  | Effective view/add/change/delete for the signed-in user (`permissions` is derived from it). |
@@ -1239,6 +1797,9 @@ interface AdminModelMeta {
 | `fieldsets` | `AdminFieldsetMeta[]` |  | Change-form sections; one untitled section with every field when `fieldsets` isn't configured. |
 | `listFilter` | `AdminFilterMeta[]` |  | List filters. |
 | `dateHierarchy` | `string | null` |  | Date field used for the year → month → day drill-down. |
+| `softDelete` | `string | null` |  | The soft-delete field when the model has soft delete (`defineModelMeta(table, { softDelete })`): deleting moves rows to a trash. `null` otherwise. |
+| `canHardDelete` | `boolean` |  | The signed-in user may delete rows of a soft-delete model for good (`<app>.hard_delete_<model>`). |
+| `fullTextSearch` | `boolean` |  | The model has a full-text search vector: the search box matches it, best matches first. |
 | `ownerField` | `string | null` |  | The owner field of the model's row-level policy (`assignOwner`), for the list's "Mine" toggle; `null` without one. |
 | `listEditable` | `string[]` |  | Fields edited in place in the list. |
 | `actions` | `AdminActionMeta[]` |  | Bulk actions. |
@@ -1247,7 +1808,7 @@ interface AdminModelMeta {
 | `manyToMany` | `AdminManyToManyMeta[]` |  | Many-to-many fields on the change form. |
 | `viewOnSite` | `boolean` |  | The model has a `viewOnSite` function. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L184)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L244)
 
 ### AdminObjectActionMeta
 
@@ -1265,7 +1826,41 @@ interface AdminObjectActionMeta extends AdminActionMeta {
 | --- | --- | --- | --- |
 | `inputs` | `AdminActionInput[]` |  | Inputs asked for in a modal before running; empty when none. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L119)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L156)
+
+### AdminPanelMeta
+
+An edit-page panel (`panels: [{ component, position }]`), as the UI renders it.
+
+```ts
+interface AdminPanelMeta {
+    component: AdminComponentRef;
+    position: AdminPanelPosition;
+    title?: string | undefined;
+}
+```
+
+`import { AdminPanelMeta } from '@knit-framework/core/admin/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `component` | `AdminComponentRef` |  | The panel's component (gets `row`, `meta` and `refresh`). |
+| `position` | `AdminPanelPosition` |  | Where it goes. |
+| `title?` | `string | undefined` |  | Card heading; without one the component renders its own frame. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L234)
+
+### AdminPanelPosition
+
+Where an edit-page panel goes: the right-hand column, or under the form.
+
+```ts
+type AdminPanelPosition = 'sidebar' | 'below';
+```
+
+`import { AdminPanelPosition } from '@knit-framework/core/admin/types'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L231)
 
 ### AdminPermissions
 
@@ -1287,7 +1882,7 @@ interface AdminPermissions {
 | `update` | `boolean` |  | Rows can be edited. |
 | `delete` | `boolean` |  | Rows can be deleted. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L171)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L208)
 
 ### AdminRelatedPayload
 
@@ -1310,7 +1905,7 @@ interface AdminRelatedPayload {
 | `inlines?` | `Record<string, { rows: AdminInlineRow[], deleted: (string | number)[] }> | undefined` |  | Per inline name: rows to create or update, and primary keys of rows to delete. |
 | `manyToMany?` | `Record<string, (string | number)[]> | undefined` |  | Per many-to-many name: the full set of selected target ids (replaces the current set). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L426)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L567)
 
 ### AdminRelationMeta
 
@@ -1332,7 +1927,7 @@ interface AdminRelationMeta {
 | `table` | `string` |  | SQL name of the referenced table. |
 | `numeric` | `boolean` |  | The foreign-key column holds numbers (vs. strings). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L22)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L55)
 
 ### AdminRow
 
@@ -1344,7 +1939,7 @@ type AdminRow = Record<string, unknown>;
 
 `import { AdminRow } from '@knit-framework/core/admin/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L251)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L324)
 
 ### AdminRowAccess
 
@@ -1364,7 +1959,7 @@ interface AdminRowAccess {
 | `change` | `boolean` |  | May change it. |
 | `delete` | `boolean` |  | May delete it. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L392)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L533)
 
 ### AdminValidationIssue
 
@@ -1384,7 +1979,7 @@ interface AdminValidationIssue {
 | `path` | `string` |  | Field key (`''` for a row-level error). |
 | `message` | `string` |  | Human-readable message. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L311)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L433)
 
 ### AdminWidget
 

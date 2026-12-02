@@ -263,6 +263,34 @@ export const adminLogEntry = pgTable(
     index('admin_log_entry_action_time_idx').on(t.actionTime),
   ],
 )
+/**
+ * `knit_history`: field-level change history of the models with `defineModelMeta(table, { history })`,
+ * written by `useModel` inside each write's transaction. `changes` is `{ field: [before, after] }`.
+ * @signature const knitHistory: PgTable // knit_history: id, time, table, objectId, action, userId, changes, requestId
+ */
+export const knitHistory = pgTable(
+  'knit_history',
+  {
+    id: serial('id').primaryKey(),
+    time: timestamp('time', { withTimezone: true }).notNull().defaultNow(),
+    /** SQL table name of the model. */
+    table: varchar('table', { length: 100 }).notNull(),
+    objectId: text('object_id').notNull(),
+    action: text('action', { enum: ['create', 'update', 'delete', 'soft_delete', 'restore'] }).notNull(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    /** `{ field: [before, after] }`, JSON values; redacted values are `'[redacted]'`. */
+    changes: jsonb('changes').$type<Record<string, [unknown, unknown]>>().notNull(),
+    requestId: varchar('request_id', { length: 100 }),
+  },
+  t => [
+    index('knit_history_object_idx').on(t.table, t.objectId),
+    index('knit_history_time_idx').on(t.time),
+  ],
+)
+
+// Column helpers for model options (soft delete, full-text search).
+export { searchIndex, searchVector, softDeleteColumn, type SearchVectorOptions, type SearchWeight } from '../lib/models/columns'
+
 // Platform tables (the task queue): defined next to their framework code, merged into the schema here.
 export {
   /**
@@ -288,3 +316,5 @@ export type AuthGroup = typeof authGroup.$inferSelect
 export type AuthPermission = typeof authPermission.$inferSelect
 /** A row of `admin_log_entry` (the admin history). */
 export type AdminLogEntryRow = typeof adminLogEntry.$inferSelect
+/** A row of `knit_history` (the model change history). */
+export type KnitHistoryRow = typeof knitHistory.$inferSelect

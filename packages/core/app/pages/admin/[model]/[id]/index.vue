@@ -312,6 +312,15 @@ defineShortcuts({
   },
 })
 
+// ── Panels (`panels: [{ component, position }]`) ────────────────────────────────────────────
+const sidebarPanels = computed(() => (meta.value?.panels ?? []).filter(p => p.position === 'sidebar'))
+const belowPanels = computed(() => (meta.value?.panels ?? []).filter(p => p.position === 'below'))
+/** Given to panels: reloads the row (and the form, unless it has unsaved changes). */
+async function refreshPanels(): Promise<void> {
+  await Promise.all([refreshRecord(), refreshContext()])
+  if (!dirty.value) resetState(record.value, context.value)
+}
+
 async function onObjectActionDone(): Promise<void> {
   await Promise.all([refreshRecord(), refreshContext()])
   resetState(record.value, context.value)
@@ -329,7 +338,7 @@ async function remove(): Promise<void> {
     // Widen to `string`: the typed-route matcher can't tell `[id]` apart from `_meta`/`_choices`.
     const url: string = recordUrl.value
     await $fetch<{ deleted: boolean }>(url, { method: 'DELETE' })
-    toast.add({ title: t('knit.admin.form.deleted', params.value), color: 'success', icon: 'i-lucide-trash-2' })
+    toast.add({ title: t(meta.value?.softDelete ? 'knit.admin.form.trashed' : 'knit.admin.form.deleted', params.value), color: 'success', icon: 'i-lucide-trash-2' })
     snapshot.value = serialize()
     confirmDelete.value = false
     void refreshAdminIndex()
@@ -494,6 +503,19 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             :inline="inline"
             :disabled="!canEdit"
           />
+
+          <template v-if="!isNew && record && meta">
+            <AdminExtensionCard
+              v-for="(panel, i) in belowPanels"
+              :key="`below-${i}`"
+              :name="panel.component.name"
+              :title="panel.title"
+              :row="record"
+              :meta="meta"
+              :refresh="refreshPanels"
+              v-bind="panel.component.props ?? {}"
+            />
+          </template>
         </div>
 
         <aside class="space-y-4 lg:sticky lg:top-0">
@@ -577,16 +599,29 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               </div>
             </dl>
           </UCard>
+
+          <template v-if="!isNew && record && meta">
+            <AdminExtensionCard
+              v-for="(panel, i) in sidebarPanels"
+              :key="`sidebar-${i}`"
+              :name="panel.component.name"
+              :title="panel.title"
+              :row="record"
+              :meta="meta"
+              :refresh="refreshPanels"
+              v-bind="panel.component.props ?? {}"
+            />
+          </template>
         </aside>
       </UForm>
 
       <UModal
         v-model:open="confirmDelete"
         :title="t('knit.admin.list.deleteOneTitle', params)"
-        :description="t('knit.admin.list.deleteOneDescription', { name: title })"
+        :description="t(meta?.softDelete ? 'knit.admin.list.trashOneDescription' : 'knit.admin.list.deleteOneDescription', { name: title })"
         :ui="{ footer: 'justify-end' }"
       >
-        <template #body>
+        <template v-if="!meta?.softDelete" #body>
           <UAlert
             color="error"
             variant="subtle"

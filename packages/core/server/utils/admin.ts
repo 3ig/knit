@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { and, getTableColumns, getTableName, inArray, type SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { AdminRow, AdminRowAccess, AdminValidationIssue } from '../../shared/admin'
-import { buildScopeWhere, checkPolicyRule, filterViewRule, getModelMeta, PermissionDeniedError, policyApplies, policyContext, useModel as createModelService, type ModelService, type WhereInput } from '../lib/models'
+import { buildScopeWhere, filterViewRule, getModelMeta, notDeletedWhere, PermissionDeniedError, policyApplies, policyContext, useModel as createModelService, type DeletedMode, type ModelDatabase, type ModelService, type WhereInput } from '../lib/models'
 import {
   getAdminModel,
   getAdminModels,
@@ -10,6 +10,7 @@ import {
   type AdminActionUser,
   type AdminDatabase,
   type AdminLogInput,
+  type AdminRequestContext,
   type RegisteredAdminModel,
 } from '../lib/admin'
 import { introspectModel, type IntrospectedModel } from '../lib/admin/introspect'
@@ -170,16 +171,31 @@ export function adminChangedFields(before: Record<string, unknown>, after: Recor
  * @internal The model service acting as the signed-in user: the model's row-level policy applies
  * (reads scoped, writes checked against the locked row).
  */
-export async function adminObjects<T extends PgTable>(event: H3Event, table: T): Promise<ModelService<T>> {
-  return createModelService(table, { db: useDB(), actor: await requestActor(event) })
+export async function adminObjects<T extends PgTable>(event: H3Event, table: T, db?: ModelDatabase): Promise<ModelService<T>> {
+  return createModelService(table, { db: db ?? useDB(), actor: await requestActor(event) })
 }
 
-/** @internal The policy's `scope` as SQL, for the admin's own queries; `undefined` when no policy applies. */
-export async function adminScope(event: H3Event, table: PgTable): Promise<SQL | undefined> {
+/** @internal What dashboard card loaders and computed list columns receive, for the signed-in admin. */
+export async function adminRequestContext(event: H3Event): Promise<AdminRequestContext> {
+  const [user, actor] = await Promise.all([adminActor(event), requestActor(event)])
+  return {
+    db: useAdminDB(),
+    user,
+    actor,
+    objects: table => createModelService(table, { db: useDB(), actor }),
+  }
+}
+
+/**
+ * @internal The rows the admin's own queries may read, as SQL: live rows of a soft-delete model (or
+ * `deleted`: the trash, every row), within the policy's `scope`. `undefined` when nothing narrows them.
+ */
+export async function adminScope(event: H3Event, table: PgTable, options: { deleted?: DeletedMode } = {}): Promise<SQL | undefined> {
+  const trash = notDeletedWhere(table, options.deleted)
   const policy = getModelMeta(table).policy
   const actor = await requestActor(event)
-  if (!policyApplies(policy, actor) || !policy.scope) return undefined
-  return buildScopeWhere(table, await policy.scope(policyContext(actor)) as WhereInput<PgTable> | undefined)
+  if (!policyApplies(policy, actor) || !policy.scope) return trash
+  return and(trash, buildScopeWhere(table, await policy.scope(policyContext(actor)) as WhereInput<PgTable> | undefined))
 }
 
 /**
@@ -202,14 +218,19 @@ export async function adminRowAccess(event: H3Event, table: PgTable, primaryKey:
  * @internal Throws 404 when `row` is outside the policy's scope or view rule, and 403 when `action`
  * (`change` or `delete`) is refused: for admin handlers that read or write without `useModel`.
  */
-export async function assertAdminRowAllowed(event: H3Event, table: PgTable, primaryKey: string, row: AdminRow, action: 'view' | 'change' | 'delete'): Promise<void> {
+export async function assertAdminRowAllowed(event: H3Event, table: PgTable, primaryKey: string, row: AdminRow, action: 'view' | 'change' | 'delete', options: { deleted?: DeletedMode } = {}): Promise<void> {
   const actor = await requestActor(event)
   const policy = getModelMeta(table).policy
-  if (!policyApplies(policy, actor)) return
-  const objects = createModelService(table, { db: useDB(), actor })
   const id = row[primaryKey] as string | number
+  const deleted = options.deleted ?? 'exclude'
+  // A trashed row is gone for the admin's forms and actions (unless the caller reads the trash).
+  if (notDeletedWhere(table, deleted) && !(await createModelService(table, { db: useDB(), deleted }).exists({ [primaryKey]: id } as WhereInput<PgTable>))) {
+    throw createError({ statusCode: 404, statusMessage: `${getModelMeta(table).verboseName} not found` })
+  }
+  if (!policyApplies(policy, actor)) return
+  const objects = createModelService(table, { db: useDB(), actor, deleted })
   if (!(await objects.exists({ [primaryKey]: id } as WhereInput<PgTable>))) throw createError({ statusCode: 404, statusMessage: `${getModelMeta(table).verboseName} not found` })
-  const [full] = await createModelService(table, { db: useDB() }).find({ where: { [primaryKey]: id } as WhereInput<PgTable> })
+  const [full] = await createModelService(table, { db: useDB(), deleted }).find({ where: { [primaryKey]: id } as WhereInput<PgTable> })
   if (!full || !(await objects.can('view', full))) throw createError({ statusCode: 404, statusMessage: `${getModelMeta(table).verboseName} not found` })
   if (action !== 'view' && !(await objects.can(action, full))) throw new PermissionDeniedError(getModelMeta(table).verboseName, action)
 }

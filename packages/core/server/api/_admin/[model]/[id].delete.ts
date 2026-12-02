@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
     objectId: id,
     objectRepr: adminRowRepr(info, deleted, id),
     actionFlag: 'delete',
+    ...(info.meta.softDelete ? { changeMessage: { trashed: true as const } } : {}),
   }])
   return { deleted: true }
 })

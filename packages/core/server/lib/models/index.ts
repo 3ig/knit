@@ -14,7 +14,12 @@ export {
   type ValidationErrorInput,
 } from './errors'
 export { defineModelMeta, getModelMeta, setModelDatabase } from './registry'
-export { buildScopeWhere, buildWhere, useModel, type ModelService, type UseModelOptions } from './service'
+export { buildScopeWhere, buildWhere, useModel, type ModelService, type SearchOptions, type SearchResult, type UseModelOptions } from './service'
+export { notDeletedWhere, softDeleteColumnOf, type DeletedMode } from './soft-delete'
+export { configureHistory, historyChanges, pruneHistory, readHistory, readHistoryWhere, REDACTED } from './history'
+export { searchIndex, searchVector, searchVectorInfo, softDeleteColumn, type SearchVectorInfo, type SearchVectorOptions, type SearchWeight } from './columns'
+export { modelOptionProblems, type ModelOptionProblem } from './checks'
+export { modelRequestContext, setModelRequestContext, type ModelRequestContext } from './context'
 export { ModelSignal, signals } from './signals'
 export { allRules, checkPolicyRule, filterViewRule, isRowOwner, policyApplies, policyContext, type ModelActor, type ModelPolicy, type PolicyContext, type PolicyRule } from './policy'
 export { ambientTransaction, atomic, inAtomicBlock, onCommit, type CommitCallback } from './transaction'
@@ -25,6 +30,8 @@ export type {
   FieldKey,
   FieldValidator,
   FindOptions,
+  HistoryAction,
+  HistoryEntry,
   MaybePromise,
   ModelDatabase,
   ModelMeta,

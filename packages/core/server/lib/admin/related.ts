@@ -4,7 +4,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AdminChangeMessage, AdminRelatedPayload, AdminValidationIssue } from '../../../shared/admin'
-import { atomic, useModel, ValidationError, type ModelActor, type ModelDatabase } from '../models'
+import { atomic, notDeletedWhere, useModel, ValidationError, type ModelActor, type ModelDatabase } from '../models'
 import type { InlineRuntime, IntrospectedModel, ManyToManyRuntime } from './introspect'
 import type { AdminDatabase } from './registry'
 import { adminSchemas, toIssues } from './validation'
@@ -111,7 +111,7 @@ export async function applyRelated(db: AdminDatabase, parentId: string | number,
       // Only rows of this parent: ids from another parent are ignored, not moved.
       const ofParent = async (ids: (string | number)[]): Promise<Map<string, Record<string, unknown>>> => {
         if (!ids.length) return new Map()
-        const rows = await tx.select().from(table).where(and(eq(fkColumn, parentId), inArray(pk, ids))) as Record<string, unknown>[]
+        const rows = await tx.select().from(table).where(and(eq(fkColumn, parentId), inArray(pk, ids), notDeletedWhere(table))) as Record<string, unknown>[]
         return new Map(rows.map(r => [String(r[info.meta.primaryKey]), r]))
       }
 

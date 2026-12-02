@@ -28,6 +28,21 @@
       "speed": "Your reading speed (words per minute)",
       "speedHelp": "Saved in this browser."
     },
-    "live": "Live"
+    "live": "Live",
+    "admin": {
+      "posts": "Posts",
+      "comments": "Comments",
+      "published": "{count} published",
+      "pending": "{count} awaiting moderation",
+      "commentCounts": "{approved} approved, {pending} pending comments",
+      "wordCount": "{words} words · about {minutes} min to read",
+      "commentsUnavailable": "You may not view comments.",
+      "allComments": "All {count} comments",
+      "insightsFailed": "Could not load the insights",
+      "mostCommented": "Most commented posts",
+      "postsPerCategory": "Posts per category",
+      "noPosts": "No posts yet.",
+      "noCategories": "No categories yet."
+    }
   }
 }

@@ -1,6 +1,6 @@
 import { addServerHandler, addServerImports, addTemplate, addTypeTemplate, createResolver, defineNuxtModule, updateTemplates, useLogger } from '@nuxt/kit'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'pathe'
 import { DEV_BRIDGE_RECENT_ROUTES, DEV_BRIDGE_ROUTE, devBridgeFile, type DevBridgeInfo } from '../shared/dev-bridge'
 import { DEFAULT_DATA_DIR, MIGRATIONS_ASSETS } from './constants'
@@ -11,6 +11,7 @@ import {
   renderLabelUnion,
   discoverLayerAdmins,
   discoverLayerSchemas,
+  layerAdminComponentsDir,
   renderAdminBarrel,
   renderAppsModule,
   renderSchemaBarrel,
@@ -98,6 +99,16 @@ export default defineNuxtModule<KnitSchemaModuleOptions>({
       // The barrel itself too: in `nuxt build` it lives under node_modules/.cache, which Nitro
       // otherwise treats as side-effect-free.
       nitroConfig.moduleSideEffects.push(adminBarrel.dst, appsModule.dst, ...admins.map(a => a.adminPath))
+    })
+
+    // Each layer's `app/admin/` folder holds components the admin resolves by name at runtime
+    // (custom widgets, list cells, edit-page panels, dashboard cards): `WordCountCard.vue` →
+    // `<AdminWordCountCard>`, registered globally so `resolveComponent()` finds it.
+    nuxt.hook('components:dirs', (dirs) => {
+      for (const layer of nuxt.options._layers) {
+        const path = layerAdminComponentsDir(layer)
+        if (existsSync(path) && !dirs.some(d => typeof d !== 'string' && d.path === path)) dirs.push({ path, prefix: 'Admin', global: true })
+      }
     })
 
     // 2. Virtual type declarations: a global `Knit` namespace describing the merged schema

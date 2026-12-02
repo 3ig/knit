@@ -15,7 +15,7 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **Lint rules for Knit conventions.** Writes that bypass `useModel`, a resource with no explicit `fields`, a channel without `authorize`, a missing translation key. | Conventions that are only written in a guide get broken; a lint rule teaches at the moment of the mistake. | M |
+| **Lint rules for Knit conventions.** Writes that bypass `useModel`, a resource with no explicit `fields`, a custom API route that reads its input without `defineEndpoint`, a channel without `authorize`, a missing translation key. | Conventions that are only written in a guide get broken; a lint rule teaches at the moment of the mistake. | M |
 
 ## Built for agents
 
@@ -27,8 +27,6 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **Admin extension points.** Custom pages, dashboard cards, field widgets, list columns and theming, without overriding whole components. | Every admin eventually needs one screen the generator can't produce. | L |
-| **Data features.** Soft delete, change history for any model, Postgres full-text search, and a typed client SDK generated from the OpenAPI document. | Common needs that are easy to get subtly wrong. | M each |
 | **A Nuxt DevTools tab.** Models, routes, tasks, the mail outbox and realtime channels, live. | The information `describe` prints, where developers are already looking. | M |
 | **Organizations.** Members, roles and invitations for teams sharing an account, with admin screens, built on row-level permissions. | Most business apps sell to teams, not individuals. | M |
 | **Multi-tenancy.** One deployment, many isolated customers, by row or by schema. | Common for SaaS; hard to retrofit. | L |

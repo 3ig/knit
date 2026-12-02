@@ -57,7 +57,6 @@
       },
       "nav": {
         "dashboard": "Übersicht",
-        "permissions": "Berechtigungen",
         "viewSite": "Website ansehen",
         "goTo": "Gehe zu",
         "create": "Erstellen",
@@ -89,7 +88,9 @@
           "add": "Aus jeder Liste einen Datensatz hinzufügen",
           "focusSearch": "Zur Listensuche springen",
           "save": "Aktuelles Formular speichern"
-        }
+        },
+        "cards": "Dashboard-Karten",
+        "cardFailed": "„{card}“ konnte nicht geladen werden"
       },
       "flags": {
         "add": "Hinzugefügt",
@@ -108,7 +109,10 @@
         "inlineDeleted": "{count} gelöscht",
         "inline": "{label}: {changes}.",
         "updated": "{relations} aktualisiert.",
-        "noChanges": "Keine Felder geändert."
+        "noChanges": "Keine Felder geändert.",
+        "trashed": "In den Papierkorb verschoben.",
+        "restored": "Aus dem Papierkorb wiederhergestellt.",
+        "deletedPermanently": "Endgültig gelöscht."
       },
       "list": {
         "perPage": "{count} pro Seite",
@@ -153,7 +157,24 @@
         "noneAllowed": "Du darfst die ausgewählte Zeile nicht ändern | Du darfst keine der {count} ausgewählten Zeilen ändern",
         "skippedRows": "{count} ausgewählte Zeile, die du nicht ändern darfst, bleibt unverändert. | {count} ausgewählte Zeilen, die du nicht ändern darfst, bleiben unverändert.",
         "mine": "Meine",
-        "mineHint": "Nur eigene Einträge ({models})"
+        "mineHint": "Nur eigene Einträge ({models})",
+        "trash": "Papierkorb",
+        "trashHint": "{models} im Papierkorb anzeigen",
+        "trashed": "{count} in den Papierkorb verschoben",
+        "trashOneDescription": "„{name}“ wird in den Papierkorb verschoben. Du kannst es dort wiederherstellen.",
+        "trashManyDescription": "{count} werden in den Papierkorb verschoben. Du kannst sie dort wiederherstellen.",
+        "restore": "Wiederherstellen",
+        "restored": "{count} wiederhergestellt",
+        "restoreFailed": "Wiederherstellen fehlgeschlagen",
+        "deletePermanently": "Endgültig löschen",
+        "purgeOneTitle": "{model} endgültig löschen?",
+        "purgeManyTitle": "{count} endgültig löschen?",
+        "purgeOneDescription": "„{name}“ wird endgültig gelöscht.",
+        "purgeManyDescription": "{count} werden endgültig gelöscht.",
+        "purged": "{count} endgültig gelöscht",
+        "trashEmpty": "Der Papierkorb ist leer",
+        "trashEmptyDescription": "Gelöschte {models} bleiben hier, bis du sie wiederherstellst oder endgültig löschst.",
+        "backToList": "Zurück zu {models}"
       },
       "dates": {
         "nav": "Datumsnavigation",
@@ -207,7 +228,8 @@
         "invalidDateTime": "Ungültiges Datum oder ungültige Uhrzeit.",
         "invalidJson": "Ungültiges JSON.",
         "rowReadOnly": "Du kannst diesen Eintrag ansehen, aber nicht ändern",
-        "rowReadOnlyDescription": "Nur bestimmte Personen dürfen ihn ändern, etwa der Besitzer: Das legen die Regeln für dieses Modell fest. Frag eine dieser Personen oder einen Administrator."
+        "rowReadOnlyDescription": "Nur bestimmte Personen dürfen ihn ändern, etwa der Besitzer: Das legen die Regeln für dieses Modell fest. Frag eine dieser Personen oder einen Administrator.",
+        "trashed": "{model} in den Papierkorb verschoben"
       },
       "fields": {
         "select": "{field} auswählen …",
@@ -249,10 +271,16 @@
         "pageTitle": "Verlauf · {name}",
         "heading": "Änderungsverlauf",
         "back": "Zurück zu {model}",
-        "intro": "Alle Änderungen an „{name}“ über den Admin, neueste zuerst.",
+        "intro": "Alle Änderungen an „{name}“, neueste zuerst.",
         "gone": "Dieser Eintrag ({model}) existiert nicht mehr.",
         "empty": "Noch kein Verlauf",
-        "emptyDescription": "Änderungen über den Admin erscheinen hier."
+        "emptyDescription": "Änderungen über den Admin erscheinen hier.",
+        "field": "Feld",
+        "before": "Vorher",
+        "after": "Nachher",
+        "outsideAdmin": "Außerhalb des Admins",
+        "hidden": "verborgen",
+        "emptyValue": "leer"
       },
       "impersonation": {
         "banner": "Du handelst als {name}. Alle Aktionen werden als dieser Benutzer ausgeführt.",
@@ -279,6 +307,10 @@
         "invalidCode": "Ungültiger Code.",
         "passkeyFailed": "Anmeldung mit Passkey fehlgeschlagen.",
         "or": "oder"
+      },
+      "extension": {
+        "missing": "Keine Komponente {name}",
+        "missingHint": "Lege {file} in einem Layer an oder korrigiere den Komponentennamen in admin.ts."
       }
     },
     "setup": {
@@ -555,6 +587,9 @@
       "authentication": "Authentifizierung",
       "administration": "Verwaltung"
     },
+    "adminPages": {
+      "auth": "Berechtigungen"
+    },
     "models": {
       "users": {
         "label": "Benutzer",
@@ -673,6 +708,20 @@
           "objectRepr": "Objekt",
           "actionFlag": "Aktion",
           "changeMessage": "Änderungsnachricht"
+        }
+      },
+      "history": {
+        "label": "Verlaufseintrag",
+        "labelPlural": "Verlaufseinträge",
+        "fields": {
+          "id": "ID",
+          "time": "Zeitpunkt",
+          "table": "Tabelle",
+          "objectId": "Objekt-ID",
+          "action": "Aktion",
+          "userId": "Benutzer",
+          "changes": "Änderungen",
+          "requestId": "Request-ID"
         }
       },
       "tasks": {

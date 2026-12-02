@@ -4,9 +4,10 @@
  */
 import { getTableName } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT, PgTable } from 'drizzle-orm/pg-core'
-import type { AdminActionInput, AdminColor, AdminPermissions, AdminWidget } from '../../../shared/admin'
-import { modelIdentity } from '../../../shared/auth'
+import type { AdminActionInput, AdminCardSize, AdminColor, AdminCustomWidget, AdminPanelPosition, AdminPermissions, AdminWidget } from '../../../shared/admin'
+import { modelIdentity, type KnitPermissionInput } from '../../../shared/auth'
 import type { KnitAuth } from '../auth'
+import type { ModelActor, ModelService } from '../models'
 import { getLogger } from '../logger'
 import { adminConfigProblems } from './checks'
 import { knitError } from '../../../shared/errors'
@@ -187,6 +188,57 @@ export interface AdminManyToMany<J extends PgTable = PgTable> {
   help?: string
 }
 
+/**
+ * What card loaders and computed columns receive: the signed-in admin, and database access that
+ * respects their row-level policies (`objects`) or not (`db`).
+ */
+export interface AdminRequestContext {
+  /** The project's database (`useDB()`); row-level policies don't apply to it. */
+  db: AdminDatabase
+  /** The signed-in admin. */
+  user: AdminActionUser
+  /** The admin as a model actor, for `useModel(table).as(actor)`. */
+  actor: ModelActor
+  /** The model service acting as the admin: the table's row-level policy applies. */
+  objects: <T extends PgTable>(table: T) => ModelService<T>
+}
+
+/**
+ * A list column computed on the server for each row of the page, e.g. a count from another table.
+ * It can't be sorted, filtered or edited in place, and the export leaves it out.
+ */
+export interface AdminComputedColumn<T extends PgTable = PgTable> {
+  /** Column key (letters, digits and `_`); must not be a field of the table. */
+  name: string
+  /** Column header. Default: the name, humanized. */
+  label?: string
+  /**
+   * The cell's value for one row (excluded fields are absent). May be async; must return JSON
+   * (numbers, strings, booleans, `null`, arrays, plain objects).
+   */
+  value: (row: T['$inferSelect'], context: AdminRequestContext) => unknown
+  /** An `app/admin/` component that renders the value (gets `value`, `row` and `column`). Default: the value as text. */
+  component?: string
+}
+
+/** A column of the list view: a field key, or a computed column. */
+export type AdminListColumn<T extends PgTable> = AdminField<T> | AdminComputedColumn<T>
+
+/** A panel on the edit page, rendered by an `app/admin/` component with `row`, `meta` and `refresh` props. */
+export interface AdminPanel {
+  /** Component name without the `Admin` prefix: the file name in `app/admin/`. */
+  component: string
+  /**
+   * The right-hand column, or under the form.
+   * @default 'sidebar'
+   */
+  position?: AdminPanelPosition
+  /** Card heading; without one the component renders its own frame. */
+  title?: string
+  /** Extra props for the component. */
+  props?: Record<string, unknown>
+}
+
 /** Typed `inlines` entry: field names are checked against the child table. */
 export function tabularInline<C extends PgTable>(table: C, config: Omit<AdminInline<C>, 'table'>): AdminInline {
   return { ...config, table } as unknown as AdminInline
@@ -207,8 +259,11 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
   labelPlural?: string
   /** Sidebar group. Defaults to the table-name prefix before `_`. */
   group?: string
-  /** Columns shown in the list view. Defaults to all non-excluded fields. */
-  listDisplay?: AdminField<T>[]
+  /**
+   * Columns shown in the list view: field names, and computed columns `{ name, label?, value(row, ctx), component? }`.
+   * Defaults to the first six non-excluded fields.
+   */
+  listDisplay?: AdminListColumn<T>[]
   /** Fields matched with ILIKE by the list view search box. */
   searchFields?: AdminField<T>[]
   /** Default ordering; prefix with `-` for descending. */
@@ -233,8 +288,12 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
    * @example { slug: 'title' }
    */
   prepopulatedFields?: Partial<Record<AdminField<T>, AdminField<T>>>
-  /** Override the form widget inferred from the column type. */
-  widgets?: Partial<Record<AdminField<T>, AdminWidget>>
+  /**
+   * Override the form widget inferred from the column type: a built-in widget, or your own
+   * component from a layer's `app/admin/` folder.
+   * @example { body: 'textarea', color: { component: 'ColorPicker' } }
+   */
+  widgets?: Partial<Record<AdminField<T>, AdminWidget | AdminCustomWidget>>
   /** Disable create/update/delete for this model. All default to `true`. */
   permissions?: Partial<AdminPermissions>
   /**
@@ -267,6 +326,8 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
   rawIdFields?: AdminField<T>[]
   /** Many-to-many relations through join tables, edited with a multi-select. */
   manyToMany?: AdminManyToMany[]
+  /** Your own components on the edit page of an existing row, beside or under the form. */
+  panels?: AdminPanel[]
 }
 
 /** A model in the admin registry: its table plus the config with defaults filled in. */
@@ -375,4 +436,169 @@ export function getAdminModels(): RegisteredAdminModel[] {
 /** The registered admin model with this slug, or `undefined`. */
 export function getAdminModel(slug: string): RegisteredAdminModel | undefined {
   return registry().get(slug)
+}
+
+// --- Custom pages and dashboard cards ---
+
+/** Options for `registerAdminPage`. */
+export interface AdminPageConfig {
+  /** Path under `/admin`: `'blog-insights'` for the page `app/pages/admin/blog-insights.vue`. */
+  path: string
+  /** Sidebar and command palette text. Translated by `knit.adminPages.<path key>` when the locale has it. */
+  label: string
+  /**
+   * Iconify icon name.
+   * @default 'i-lucide-file'
+   */
+  icon?: string
+  /** Sidebar group, e.g. the group of your models (`'Blog'` for the app label `blog`). A new name adds a group. */
+  group: string
+  /** Show the link only to users with this permission (superusers have all). Check it in the page's endpoints too. */
+  permission?: KnitPermissionInput
+  /**
+   * Position among the group's pages (lower first, then registration order).
+   * @default 0
+   */
+  order?: number
+}
+
+/** A page in the admin registry. */
+export interface RegisteredAdminPage extends AdminPageConfig {
+  /** The normalised path (no leading `/` or `admin/`). */
+  path: string
+  /** The resolved icon. */
+  icon: string
+  /** The resolved order. */
+  order: number
+}
+
+/** Options for `registerDashboardCard`. */
+export interface AdminDashboardCard<D = unknown> {
+  /** Identifier (letters, digits, `_` and `-`): its data is served at `GET /api/_admin/_cards/<name>`. */
+  name: string
+  /** Component name without the `Admin` prefix: the file name in `app/admin/`. It gets `data` and `refresh` props. */
+  component: string
+  /** Card heading. Translated by `knit.dashboardCards.<name>` when the locale has it. Without one the component renders its own frame. */
+  title?: string
+  /** Show the card, and serve its data, only to users with this permission. */
+  permission?: KnitPermissionInput
+  /**
+   * Width on wide screens: a quarter (`sm`), half (`md`) or the whole row (`lg`).
+   * @default 'sm'
+   */
+  size?: AdminCardSize
+  /**
+   * Position on the dashboard (lower first, then registration order).
+   * @default 0
+   */
+  order?: number
+  /** Extra props for the component. */
+  props?: Record<string, unknown>
+  /**
+   * Loads the card's data on the server, as the signed-in admin. Return JSON. Use `objects(table)`
+   * so the row-level policies apply.
+   */
+  data?: (context: AdminRequestContext) => D | Promise<D>
+}
+
+/** A dashboard card in the admin registry. */
+export interface RegisteredDashboardCard extends AdminDashboardCard {
+  /** The resolved size. */
+  size: AdminCardSize
+  /** The resolved order. */
+  order: number
+}
+
+const PAGES_KEY = Symbol.for('knit.admin.pages')
+const CARDS_KEY = Symbol.for('knit.admin.cards')
+
+function pageRegistry(): Map<string, RegisteredAdminPage> {
+  const g = globalThis as typeof globalThis & { [PAGES_KEY]?: Map<string, RegisteredAdminPage> }
+  return (g[PAGES_KEY] ??= new Map())
+}
+
+function cardRegistry(): Map<string, RegisteredDashboardCard> {
+  const g = globalThis as typeof globalThis & { [CARDS_KEY]?: Map<string, RegisteredDashboardCard> }
+  return (g[CARDS_KEY] ??= new Map())
+}
+
+const PAGE_PATH = /^[a-z0-9][\w-]*(?:\/[a-z0-9][\w-]*)*$/i
+const RESERVED_PAGES = new Set(['login', 'setup'])
+
+/** Entries sorted by `order`, then registration order. */
+function byOrder<E extends { order: number }>(entries: E[]): E[] {
+  return entries
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => a.entry.order - b.entry.order || a.index - b.index)
+    .map(e => e.entry)
+}
+
+/** `'/admin/blog-insights/'` → `'blog-insights'`. */
+function normalizePagePath(path: string): string {
+  return path.trim().replace(/^\/+/, '').replace(/^admin(?:\/|$)/, '').replace(/\/+$/, '')
+}
+
+/**
+ * Adds a link to one of your own pages to the admin's sidebar and command palette. The page is an
+ * ordinary Nuxt page at `app/pages/admin/<path>.vue` with `definePageMeta({ layout: 'admin' })`:
+ * only admin users can open it. `permission` hides the link from users without it; check the
+ * permission in the page's endpoints too (`requirePermission`). Call it from a layer's `admin.ts`.
+ * Registering the same path again replaces the entry.
+ *
+ * @example
+ * ```ts
+ * registerAdminPage({ path: 'blog-insights', label: 'Insights', icon: 'i-lucide-chart-line', group: 'Blog', permission: 'blog.view_post' })
+ * ```
+ */
+export function registerAdminPage(config: AdminPageConfig): RegisteredAdminPage {
+  const path = normalizePagePath(config.path)
+  if (!PAGE_PATH.test(path) || RESERVED_PAGES.has(path)) {
+    throw knitError('KNIT_E1405', `[knit:admin] Admin page path "${config.path}" is not valid: use letters, digits, "_", "-" and "/" (e.g. "blog-insights"), and not "login" or "setup".`)
+  }
+  const entry: RegisteredAdminPage = { ...config, path, icon: config.icon ?? 'i-lucide-file', order: config.order ?? 0 }
+  pageRegistry().set(path, entry)
+  return entry
+}
+
+/** Every registered admin page, by `order`, then registration order. */
+export function getAdminPages(): RegisteredAdminPage[] {
+  return byOrder([...pageRegistry().values()])
+}
+
+/**
+ * Adds a card to the admin dashboard, above the model cards. The card is your own component from a
+ * layer's `app/admin/` folder; it gets `data` (what `data()` returned, loaded from
+ * `GET /api/_admin/_cards/<name>`) and `refresh` props. `permission` hides the card and refuses
+ * its data to users without it. Call it from a layer's `admin.ts`. Registering the same name again
+ * replaces the card.
+ *
+ * @example
+ * ```ts
+ * registerDashboardCard({
+ *   name: 'blog-stats',
+ *   component: 'BlogStatsCard', // app/admin/BlogStatsCard.vue
+ *   title: 'Blog',
+ *   size: 'md',
+ *   permission: 'blog.view_post',
+ *   data: async ({ objects }) => ({ posts: await objects(post).count() }),
+ * })
+ * ```
+ */
+export function registerDashboardCard<D>(card: AdminDashboardCard<D>): RegisteredDashboardCard {
+  if (!/^[\w-]+$/.test(card.name)) {
+    throw knitError('KNIT_E1405', `[knit:admin] Dashboard card name "${card.name}" must match /^[\\w-]+$/.`)
+  }
+  const entry: RegisteredDashboardCard = { ...(card as AdminDashboardCard), size: card.size ?? 'sm', order: card.order ?? 0 }
+  cardRegistry().set(card.name, entry)
+  return entry
+}
+
+/** Every registered dashboard card, in display order. */
+export function getDashboardCards(): RegisteredDashboardCard[] {
+  return byOrder([...cardRegistry().values()])
+}
+
+/** The dashboard card with this name, or `undefined`. */
+export function getDashboardCard(name: string): RegisteredDashboardCard | undefined {
+  return cardRegistry().get(name)
 }

@@ -113,10 +113,11 @@ export class PermissionDeniedError extends ModelError {
   readonly statusCode = 403
   readonly statusMessage: string
 
-  constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create') {
-    super(`You may not ${action} this ${model}.`)
+  constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create' | 'restore' | 'hardDelete') {
+    const verb = action === 'hardDelete' ? 'permanently delete' : action
+    super(`You may not ${verb} this ${model}.`)
     this.name = 'PermissionDeniedError'
-    this.statusMessage = `You may not ${action} this ${model}`
+    this.statusMessage = `You may not ${verb} this ${model}`
   }
 }
 

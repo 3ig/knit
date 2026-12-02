@@ -71,7 +71,9 @@ export function resourceInfo(resource: ResourceDefinition): ResourceInfo {
     ...(options.help !== undefined ? { help: options.help as NonNullable<AdminModelConfig<PgTable>['help']> } : {}),
     perPage: options.perPage ?? modelMeta.perPage ?? 20,
   }
-  const model = introspectModel(buildAdminEntry(table, config))
+  // The model's search vector answers `?q=` only for resources that offer a search (`searchFields`).
+  const introspected = introspectModel(buildAdminEntry(table, config))
+  const model: IntrospectedModel = options.searchFields?.length ? introspected : { ...introspected, fullText: undefined }
 
   const labels = (options.labels ?? {}) as Partial<Record<string, string>>
   const fields = model.meta.fields.map(f => (labels[f.key] ? { ...f, label: labels[f.key]! } : f))

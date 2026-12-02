@@ -1,8 +1,8 @@
 import { eq, inArray } from 'drizzle-orm'
 import { ADMIN_ROLE, adminModelAccess, hasRole } from './shared/auth'
-import { AdminActionError, getAdminModels, registerAdminModel } from './server/lib/admin'
+import { AdminActionError, getAdminModels, registerAdminModel, registerAdminPage } from './server/lib/admin'
 import { defineModelMeta, getModelMeta, policyApplies } from './server/lib/models'
-import { adminLogEntry, authGroup, knitTask, passkey, session, twoFactor, user } from './server/database/schema'
+import { adminLogEntry, authGroup, knitHistory, knitTask, passkey, session, twoFactor, user } from './server/database/schema'
 
 // Only superusers manage superusers. Staff who may change users (`auth.change_user`) can't edit a
 // superuser, make anyone one, or act on one (reset two-factor, remove passkeys, sign out): the
@@ -23,6 +23,18 @@ defineModelMeta(adminLogEntry, {
       model: getAdminModels()
         .filter(model => adminModelAccess(ctx.access, model.tableName).view && !policyApplies(getModelMeta(model.table).policy, { user: ctx.user, access: ctx.access }))
         .map(model => model.slug),
+    }),
+  },
+})
+
+// The model change history carries field values: staff see entries only for the tables of models they
+// may view and that have no row-level policy for them (those show on each object's history page).
+defineModelMeta(knitHistory, {
+  policy: {
+    scope: ctx => ({
+      table: getAdminModels()
+        .filter(model => adminModelAccess(ctx.access, model.tableName).view && !policyApplies(getModelMeta(model.table).policy, { user: ctx.user, access: ctx.access }))
+        .map(model => model.tableName),
     }),
   },
 })
@@ -189,6 +201,22 @@ registerAdminModel(adminLogEntry, {
   permissions: { create: false, update: false, delete: false },
 })
 
+// Model change history (`defineModelMeta(table, { history })`): read-only, field by field.
+registerAdminModel(knitHistory, {
+  slug: 'history',
+  icon: 'i-lucide-file-clock',
+  group: 'Administration',
+  label: 'History entry',
+  labelPlural: 'History entries',
+  listDisplay: ['time', 'userId', 'action', 'table', 'objectId'],
+  searchFields: ['objectId', 'table', 'requestId'],
+  ordering: ['-time'],
+  displayField: 'objectId',
+  listFilter: ['action', 'table', 'userId', 'time'],
+  dateHierarchy: 'time',
+  permissions: { create: false, update: false, delete: false },
+})
+
 // Groups. Permissions are assigned at /admin/auth/groups.
 registerAdminModel(authGroup, {
   slug: 'groups',
@@ -201,6 +229,9 @@ registerAdminModel(authGroup, {
   readonlyFields: ['createdAt', 'updatedAt'],
   help: { name: 'Assign this group\'s permissions and members at /admin/auth/groups.' },
 })
+
+// Group and user permission pages (app/pages/admin/auth/**), linked under Authentication.
+registerAdminPage({ path: 'auth', label: 'Permissions', icon: 'i-lucide-key-round', group: 'Authentication', permission: 'auth.view_group' })
 
 // Task queue monitor: inspect, retry or clean up jobs.
 registerAdminModel(knitTask, {

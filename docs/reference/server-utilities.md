@@ -19,7 +19,7 @@ function assertAdminPermission(info: IntrospectedModel, action: 'view' | 'add' |
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L53)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L54)
 
 ### useAdminDB
 
@@ -31,7 +31,7 @@ function useAdminDB(): AdminDatabase;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L115)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L116)
 
 ## auth
 
@@ -473,7 +473,7 @@ defineModelMeta(post, {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L44)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L50)
 
 ### DoesNotExistError
 
@@ -501,7 +501,7 @@ function getModelMeta<T extends PgTable>(table: T): ResolvedModelMeta<T>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L54)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L86)
 
 ### MultipleObjectsReturnedError
 
@@ -517,7 +517,27 @@ class MultipleObjectsReturnedError extends ModelError {
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L124)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L125)
+
+### notDeletedWhere
+
+The condition that keeps a read to the rows `mode` asks for: `deleted_at IS NULL` (the default),
+`IS NOT NULL` for the trash, nothing for `include`. `undefined` for a model without soft delete,
+so it can always be ANDed in.
+
+```ts
+function notDeletedWhere(table: PgTable, mode: DeletedMode = 'exclude'): SQL | undefined;
+```
+
+Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
+
+**Example**
+
+```ts
+const rows = await db.select().from(post).where(and(eq(post.published, true), notDeletedWhere(post)))
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/soft-delete.ts#L31)
 
 ### PermissionDeniedError
 
@@ -527,7 +547,7 @@ Thrown when a row-level policy refuses a write (`useModel(table).as(actor)`): a 
 class PermissionDeniedError extends ModelError {
     readonly statusCode;
     readonly statusMessage: string;
-    constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create');
+    constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create' | 'restore' | 'hardDelete');
 }
 ```
 
@@ -564,7 +584,7 @@ export default defineEventHandler(async (event) => {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L50)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L51)
 
 ### signals
 
@@ -625,7 +645,7 @@ await products.update(mug.id, { inStock: false })
 const page = await products.paginate({ where: { inStock: true } }, { page: 2, perPage: 20 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L34)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L35)
 
 ### ValidationError
 
@@ -861,7 +881,7 @@ broadcastModel(comment, {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L81)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L82)
 
 ### defineChannel
 

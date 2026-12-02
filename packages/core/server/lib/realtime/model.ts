@@ -1,6 +1,7 @@
 /**
  * Model broadcasting: publish `created` / `updated` / `deleted` whenever a table is written
- * through `useModel()` (the admin, resources, tasks and commands all do).
+ * through `useModel()` (the admin, resources, tasks and commands all do). For a soft-delete model,
+ * moving a row to the trash publishes `deleted` and restoring it publishes `created`.
  *
  *   broadcastModel(comment, {
  *     channel: row => `comments:post:${row.postId}`,
@@ -118,12 +119,13 @@ export function broadcastModel<T extends PgTable, const C extends string>(table:
     rows.set((existing as Record<string, unknown>)[key], existing as Row<T>)
     before.set(db, rows)
   })
-  const disconnectSave = signals.postSave.connect(table, ({ instance, created, db }) => {
+  const disconnectSave = signals.postSave.connect(table, ({ instance, created, restored, db }) => {
     const rows = before.get(db)
     const id = (instance as Record<string, unknown>)[key]
     const previous = created ? undefined : rows?.get(id)
     rows?.delete(id)
-    return broadcast(instance, created ? 'created' : 'updated', db, previous)
+    // A row taken out of the trash appears again: subscribers see it as new.
+    return broadcast(instance, created || restored ? 'created' : 'updated', db, previous)
   })
   const disconnectDelete = signals.postDelete.connect(table, ({ instance, db }) =>
     broadcast(instance, 'deleted', db))

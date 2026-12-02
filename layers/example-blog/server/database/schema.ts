@@ -1,9 +1,9 @@
-import { eq, or, relations } from 'drizzle-orm'
+import { eq, or, relations, sql } from 'drizzle-orm'
 import { boolean, index, integer, pgTable, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core'
 import { fileColumn } from '@knit-framework/core/fields'
 import { defineModelMeta, isRowOwner, signals, ValidationError } from '@knit-framework/core/models'
 import { broadcastModel } from '@knit-framework/core/realtime'
-import { user } from '@knit-framework/core/schema'
+import { searchIndex, searchVector, softDeleteColumn, user } from '@knit-framework/core/schema'
 
 export const category = pgTable('blog_category', {
   id: serial('id').primaryKey(),
@@ -18,7 +18,8 @@ export const post = pgTable(
   {
     id: serial('id').primaryKey(),
     title: varchar('title', { length: 200 }).notNull(),
-    slug: varchar('slug', { length: 220 }).notNull().unique(),
+    // Unique among live posts (the index below): a post in the trash doesn't block its slug.
+    slug: varchar('slug', { length: 220 }).notNull(),
     body: text('body').notNull().default(''),
     /** Optional cover image; the admin shows an upload widget. */
     cover: fileColumn('cover'),
@@ -31,8 +32,16 @@ export const post = pgTable(
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
+    /** Set while the post is in the trash (`softDelete` below). */
+    deletedAt: softDeleteColumn(),
+    /** Full-text search over the title (counts most) and the body, kept up to date by the database. */
+    search: searchVector('search', { title: 'A', body: 'B' }),
   },
-  t => [index('blog_post_category_id_idx').on(t.categoryId)],
+  t => [
+    index('blog_post_category_id_idx').on(t.categoryId),
+    uniqueIndex('blog_post_slug_live_idx').on(t.slug).where(sql`deleted_at is null`),
+    searchIndex(t.search),
+  ],
 )
 
 export const tag = pgTable('blog_tag', {
@@ -113,6 +122,11 @@ defineModelMeta(category, {
 
 defineModelMeta(post, {
   ordering: ['-createdAt'],
+  // Deleting moves a post to the trash (restore it from the admin); every change is recorded, field by
+  // field, in the change history; `useModel(post).search()` and `?q=` use the search vector.
+  softDelete: 'deletedAt',
+  history: true,
+  search: 'search',
   // Row-level permissions, respected by the admin, the posts API and broadcasts: editors change and
   // delete their own posts; `blog.change_any_post` (registered in admin.ts) lifts that. A new post's
   // author is the user who creates it. No `scope`: everyone may still read every post they could before.

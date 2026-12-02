@@ -18,7 +18,15 @@ const text = computed(() => {
 </script>
 
 <template>
-  <span v-if="value === null || value === undefined || value === ''" class="text-dimmed">—</span>
+  <!-- A custom widget's cell component (`widgets: { field: { component, cell? } }`). -->
+  <AdminExtension
+    v-if="field.cellComponent"
+    :name="field.cellComponent.name"
+    :value="value"
+    :field="field"
+    v-bind="field.cellComponent.props ?? {}"
+  />
+  <span v-else-if="value === null || value === undefined || value === ''" class="text-dimmed">—</span>
   <UBadge
     v-else-if="field.widget === 'boolean'"
     :color="value ? 'success' : 'neutral'"

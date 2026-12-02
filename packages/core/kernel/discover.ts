@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs'
-import { basename, join, resolve } from 'pathe'
+import { existsSync, readdirSync } from 'node:fs'
+import { basename, join, relative, resolve } from 'pathe'
 import { knitError } from '../shared/errors'
 
 /** Minimal structural shape of a Nuxt layer (subset of `NuxtConfigLayer`). */
@@ -8,6 +8,8 @@ export interface LayerLike {
   config: {
     rootDir?: string
     serverDir?: string
+    /** Source dir (`app/` in Nuxt 4), absolute or relative to `rootDir`. */
+    srcDir?: string
     name?: string
     /** Knit layer options; `app` sets the layer's app label(s). */
     knit?: { app?: string | string[], spa?: boolean } | undefined
@@ -202,6 +204,90 @@ export function discoverLayerAdmins(layers: readonly LayerLike[]): DiscoveredAdm
     found.push({ layer: layerName(layer), rootDir, adminPath })
   }
   return found
+}
+
+/** Each layer's folder of admin components, relative to its source dir (`app/`). */
+export const ADMIN_COMPONENTS_DIR = 'admin'
+
+/** One `.vue` file in a layer's `app/admin/` folder. */
+export interface DiscoveredAdminComponent {
+  /** The layer it comes from. */
+  layer: string
+  /** Absolute path of the `.vue` file. */
+  path: string
+  /** The registered component name, e.g. `AdminWordCountCard`. */
+  name: string
+}
+
+/** A layer's `app/admin/` folder. */
+export function layerAdminComponentsDir(layer: LayerLike): string {
+  const rootDir = resolve(layer.config.rootDir ?? layer.cwd)
+  return join(resolve(rootDir, layer.config.srcDir ?? 'app'), ADMIN_COMPONENTS_DIR)
+}
+
+/** `word-count_card` → `['word', 'count', 'card']`, `WordCountCard` → `['Word', 'Count', 'Card']`. */
+function splitWords(value: string): string[] {
+  return value.split(/[^A-Za-z0-9]+/).flatMap(part => part.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+|[A-Z]/g) ?? [])
+}
+
+const pascal = (words: string[]): string => words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('')
+
+/**
+ * The name Nuxt registers an `app/admin/` component under (prefix `Admin`, subfolders prefix the
+ * name, and a file name that repeats the prefix isn't doubled): `WordCountCard.vue` →
+ * `AdminWordCountCard`, `cards/Stats.vue` → `AdminCardsStats`, `AdminStats.vue` → `AdminStats`.
+ */
+export function adminComponentNameFromFile(relativePath: string): string {
+  const segments = relativePath.replace(/\\/g, '/').replace(/\.vue$/, '').split('/').filter(Boolean)
+  const file = splitWords(segments.pop() ?? '')
+  const prefix = ['Admin', ...segments.map(s => pascal(splitWords(s)))]
+  const fileContent = file.join('/').toLowerCase()
+  let keep = prefix.length
+  const matched: string[] = []
+  for (let index = prefix.length - 1; index >= 0; index--) {
+    matched.unshift(...splitWords(prefix[index]!).map(p => p.toLowerCase()))
+    const content = matched.join('/')
+    if (fileContent === content || fileContent.startsWith(`${content}/`)) keep = index
+  }
+  return pascal([...prefix.slice(0, keep), ...file])
+}
+
+function vueFiles(dir: string, base = dir): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return vueFiles(path, base)
+    return entry.isFile() && entry.name.endsWith('.vue') ? [path] : []
+  })
+}
+
+/** Every layer's `app/admin/**\/*.vue`, with the names they are registered under. */
+export function discoverAdminComponents(layers: readonly LayerLike[]): DiscoveredAdminComponent[] {
+  const seen = new Set<string>()
+  const found: DiscoveredAdminComponent[] = []
+  for (const layer of layers) {
+    const dir = layerAdminComponentsDir(layer)
+    if (seen.has(dir)) continue
+    seen.add(dir)
+    for (const path of vueFiles(dir)) {
+      found.push({ layer: layerName(layer), path, name: adminComponentNameFromFile(relative(dir, path)) })
+    }
+  }
+  return found
+}
+
+/**
+ * Names taken by components in each layer's `app/components/admin/` (core's admin UI among them):
+ * an `app/admin/` component with one of these names would clash with it.
+ */
+export function componentsAdminDirNames(layers: readonly LayerLike[]): string[] {
+  const names = new Set<string>()
+  for (const layer of layers) {
+    const rootDir = resolve(layer.config.rootDir ?? layer.cwd)
+    const dir = join(resolve(rootDir, layer.config.srcDir ?? 'app'), 'components', ADMIN_COMPONENTS_DIR)
+    for (const path of vueFiles(dir)) names.add(adminComponentNameFromFile(relative(dir, path)))
+  }
+  return [...names]
 }
 
 /** Side-effect imports of every layer's `admin.ts`, loaded by a Nitro plugin at startup. */

@@ -1,6 +1,8 @@
 import type {
   AdminFieldMeta,
+  AdminIndexCard,
   AdminIndexModel,
+  AdminIndexPage,
   AdminIndexResponse,
   AdminModelMeta,
 } from '#knit/admin-types'
@@ -20,9 +22,14 @@ export function adminI18nKey(value: string): string {
 
 /** An index group with its translated `label` (`name` stays the configured English name). */
 export interface AdminLocalizedGroup {
+  /** Group name as configured (English). */
   name: string
+  /** Translated group label. */
   label: string
+  /** Models, with translated labels. */
   models: AdminIndexModel[]
+  /** Custom pages, with translated labels. */
+  pages: AdminIndexPage[]
 }
 
 /** Interpolation values every model-related message can use. */
@@ -49,7 +56,9 @@ export interface AdminModelParams {
  * - `knit.models.<slug>.actions.<name>.done` / `.objectActions.<name>.done`: the toast after an action
  *   ran, with the values its handler returned in `params` (`count` picks the plural form)
  * - `knit.models.<slug>.inlines.<name>`, `.manyToMany.<name>`
+ * - `knit.models.<slug>.columns.<name>` (computed list columns), `.panels.<title key>` (edit-page panel titles)
  * - `knit.groups.<group key>`
+ * - `knit.adminPages.<path key>` (custom pages; `blog-insights` → `blog_insights`), `knit.dashboardCards.<name key>`
  *
  * Anything without a translation keeps the configured English text.
  */
@@ -169,6 +178,8 @@ export function useAdminI18n() {
         label: optional(`${key}.inlines.${inline.name}`, inline.label),
         fields: inline.fields.map(f => localizeField(inline.model, f)),
       })),
+      computedColumns: (meta.computedColumns ?? []).map(column => ({ ...column, label: optional(`${key}.columns.${column.name}`, column.label) })),
+      panels: (meta.panels ?? []).map(panel => (panel.title ? { ...panel, title: optional(`${key}.panels.${adminI18nKey(panel.title)}`, panel.title) } : panel)),
       manyToMany: meta.manyToMany.map((relation) => {
         const help = optionalOrUndefined(`${key}.help.${relation.name}`, relation.help)
         return {
@@ -190,7 +201,15 @@ export function useAdminI18n() {
         label: modelLabel(m.slug, m.label),
         labelPlural: modelLabelPlural(m.slug, m.labelPlural),
       })),
+      pages: (group.pages ?? []).map(page => ({ ...page, label: optional(`knit.adminPages.${adminI18nKey(page.path)}`, page.label) })),
     }))
+  }
+
+  /** Dashboard cards with translated titles. */
+  function localizeCards(cards: readonly AdminIndexCard[] | null | undefined): AdminIndexCard[] {
+    return (cards ?? []).map(card => (card.title === undefined || card.title === null
+      ? card
+      : { ...card, title: optional(`knit.dashboardCards.${adminI18nKey(card.name)}`, card.title) }))
   }
 
   /** `{model}`, `{modelLower}`, `{models}`, `{modelsLower}` for messages about a model. */
@@ -222,6 +241,7 @@ export function useAdminI18n() {
     groupLabel,
     localizeMeta,
     localizeIndex,
+    localizeCards,
     modelParams,
     countOf,
   }

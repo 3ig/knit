@@ -3,6 +3,12 @@
     "groups": {
       "blog": "Blog"
     },
+    "adminPages": {
+      "blog_insights": "Estadísticas"
+    },
+    "dashboardCards": {
+      "blog_stats": "Blog"
+    },
     "models": {
       "blog_category": {
         "label": "Categoría",
@@ -34,7 +40,8 @@
           "categoryId": "Categoría",
           "authorId": "Autor",
           "createdAt": "Creada el",
-          "updatedAt": "Actualizada el"
+          "updatedAt": "Actualizada el",
+          "deletedAt": "Eliminada el"
         },
         "help": {
           "slug": "Se usa en la URL de la publicación. Se rellena a partir del título al crearla.",
@@ -67,6 +74,12 @@
             "label": "Despublicar selección",
             "confirm": "¿Retirar del sitio las publicaciones seleccionadas?"
           }
+        },
+        "columns": {
+          "comments": "Comentarios"
+        },
+        "panels": {
+          "recent_comments": "Comentarios recientes"
         }
       },
       "blog_tag": {
@@ -135,6 +148,21 @@
       "speed": "Tu velocidad de lectura (palabras por minuto)",
       "speedHelp": "Se guarda en este navegador."
     },
-    "live": "En vivo"
+    "live": "En vivo",
+    "admin": {
+      "posts": "Entradas",
+      "comments": "Comentarios",
+      "published": "{count} publicadas",
+      "pending": "{count} pendientes de moderación",
+      "commentCounts": "{approved} comentarios aprobados, {pending} pendientes",
+      "wordCount": "{words} palabras · unos {minutes} min de lectura",
+      "commentsUnavailable": "No puedes ver los comentarios.",
+      "allComments": "Los {count} comentarios",
+      "insightsFailed": "No se pudieron cargar las estadísticas",
+      "mostCommented": "Entradas más comentadas",
+      "postsPerCategory": "Entradas por categoría",
+      "noPosts": "Aún no hay entradas.",
+      "noCategories": "Aún no hay categorías."
+    }
   }
 }

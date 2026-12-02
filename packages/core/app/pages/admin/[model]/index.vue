@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import type { BreadcrumbItem, ButtonProps, DropdownMenuItem, TableColumn } from '@nuxt/ui'
+import type { VNode } from 'vue'
 import type {
   AdminActionMeta,
   AdminActionResponse,
   AdminBulkDeleteResponse,
+  AdminBulkRestoreResponse,
+  AdminComputedColumnMeta,
   AdminFieldMeta,
   AdminListResponse,
   AdminModelMeta,
   AdminRow,
 } from '#knit/admin-types'
-import { AdminCellValue, AdminEditableCell, NuxtLink, UButton, UDropdownMenu } from '#components'
+import { AdminCellValue, AdminEditableCell, AdminExtension, NuxtLink, UButton, UDropdownMenu } from '#components'
 
 // Resolved by name like the Nuxt UI table examples: the typed import trips `h()`'s overloads.
 const UCheckbox = resolveComponent('UCheckbox')
@@ -23,6 +26,7 @@ const router = useRouter()
 const toast = useToast()
 const { t, n } = useI18n()
 const { actionMessage, localizeMeta, modelParams, countOf } = useAdminI18n()
+const adminConfig = useAdminConfig()
 const slug = computed(() => String(route.params['model']))
 
 const { data: rawMeta, error: metaError } = await useFetch<AdminModelMeta>(() => `/api/_admin/${slug.value}/_meta`)
@@ -49,6 +53,8 @@ const q = ref(search.value)
 const sort = ref<string | undefined>(typeof route.query['sort'] === 'string' ? route.query['sort'] : undefined)
 /** Only rows the user owns (models whose row-level policy names an owner field). */
 const mine = ref(route.query['mine'] === '1')
+/** The trash of a soft-delete model (`?deleted=only`): restore or delete permanently. */
+const trash = ref(route.query['deleted'] === 'only')
 
 /** `listFilter` / `dateHierarchy` params (`f.<field>[__lookup]`), mirrored to the URL as-is. */
 function readFilters(): Record<string, string> {
@@ -72,10 +78,10 @@ watch(search, (value) => {
     page.value = 1
   }, 250)
 })
-watch([perPage, filters, mine], () => {
+watch([perPage, filters, mine, trash], () => {
   page.value = 1
 })
-watch([page, perPage, q, sort, filters, mine], () => {
+watch([page, perPage, q, sort, filters, mine, trash], () => {
   void router.replace({
     query: {
       page: page.value > 1 ? page.value : undefined,
@@ -83,12 +89,13 @@ watch([page, perPage, q, sort, filters, mine], () => {
       q: q.value || undefined,
       sort: sort.value,
       mine: mine.value ? '1' : undefined,
+      deleted: trash.value ? 'only' : undefined,
       ...filters.value,
     },
   })
 })
 
-const listQuery = computed(() => ({ page: page.value, perPage: perPage.value, q: q.value || undefined, sort: sort.value, mine: mine.value ? '1' : undefined, ...filters.value }))
+const listQuery = computed(() => ({ page: page.value, perPage: perPage.value, q: q.value || undefined, sort: sort.value, mine: mine.value ? '1' : undefined, deleted: trash.value ? 'only' : undefined, ...filters.value }))
 const { data: list, status, error: listError, refresh } = await useFetch<AdminListResponse>(() => `/api/_admin/${slug.value}`, {
   query: listQuery,
 })
@@ -111,6 +118,7 @@ function exportUrl(format: 'csv' | 'json'): string {
   const params = new URLSearchParams({ format })
   if (q.value) params.set('q', q.value)
   if (sort.value) params.set('sort', sort.value)
+  if (trash.value) params.set('deleted', 'only')
   for (const [key, value] of Object.entries(filters.value)) params.set(key, value)
   return `/api/_admin/${slug.value}/_export?${params.toString()}`
 }
@@ -170,12 +178,16 @@ function askDelete(rows: AdminRow[]): void {
   }
   pendingDelete.value = { ids: allowed.map(rowId), label: rowLabel(allowed[0]!), skipped: rows.length - allowed.length }
 }
+/** Soft-delete models move deleted rows to the trash (restorable); others delete them for good. */
+const softDelete = computed(() => Boolean(meta.value?.softDelete))
 const deleteDescription = computed(() => {
   const pending = pendingDelete.value
   if (!pending) return undefined
+  const one = softDelete.value ? 'knit.admin.list.trashOneDescription' : 'knit.admin.list.deleteOneDescription'
+  const many = softDelete.value ? 'knit.admin.list.trashManyDescription' : 'knit.admin.list.deleteManyDescription'
   const text = pending.ids.length === 1
-    ? t('knit.admin.list.deleteOneDescription', { name: pending.label })
-    : t('knit.admin.list.deleteManyDescription', { count: counted(pending.ids.length) })
+    ? t(one, { name: pending.label })
+    : t(many, { count: counted(pending.ids.length) })
   return pending.skipped ? `${text} ${t('knit.admin.list.skippedRows', { count: pending.skipped }, pending.skipped)}` : text
 })
 
@@ -189,7 +201,7 @@ async function confirmDelete(): Promise<void> {
       method: 'DELETE',
       body: { ids: pendingDelete.value.ids },
     })
-    toast.add({ title: t('knit.admin.list.deleted', { count: counted(deleted) }), color: 'success', icon: 'i-lucide-trash-2' })
+    toast.add({ title: t(softDelete.value ? 'knit.admin.list.trashed' : 'knit.admin.list.deleted', { count: counted(deleted) }), color: 'success', icon: 'i-lucide-trash-2' })
     pendingDelete.value = null
     if (page.value > 1 && (list.value?.items.length ?? 0) <= deleted) page.value -= 1
     await Promise.all([refresh(), refreshAdminIndex()])
@@ -199,6 +211,65 @@ async function confirmDelete(): Promise<void> {
   }
   finally {
     deleting.value = false
+  }
+}
+
+// ── Trash (soft-delete models): restore, or delete permanently ─────────────────────────────
+const restoring = ref(false)
+async function restoreRows(rows: AdminRow[]): Promise<void> {
+  const allowed = rows.filter(canChangeRow)
+  if (!allowed.length) {
+    toast.add({ title: t('knit.admin.list.noneAllowed', { count: rows.length }, rows.length), color: 'warning', icon: 'i-lucide-lock' })
+    return
+  }
+  restoring.value = true
+  try {
+    const url: string = `/api/_admin/${slug.value}/_restore`
+    const { restored } = await $fetch<AdminBulkRestoreResponse>(url, { method: 'POST', body: { ids: allowed.map(rowId) } })
+    toast.add({ title: t('knit.admin.list.restored', { count: counted(restored) }), color: 'success', icon: 'i-lucide-undo-2' })
+    if (page.value > 1 && (list.value?.items.length ?? 0) <= restored) page.value -= 1
+    await Promise.all([refresh(), refreshAdminIndex()])
+  }
+  catch (error) {
+    toast.add({ title: t('knit.admin.list.restoreFailed'), description: adminParseError(error).message, color: 'error', icon: 'i-lucide-circle-alert' })
+  }
+  finally {
+    restoring.value = false
+  }
+}
+
+const pendingPurge = ref<{ ids: (string | number)[], label: string } | null>(null)
+const purging = ref(false)
+const purgeOpen = computed({
+  get: () => pendingPurge.value !== null,
+  set: (open) => {
+    if (!open) pendingPurge.value = null
+  },
+})
+function askPurge(rows: AdminRow[]): void {
+  const allowed = rows.filter(canDeleteRow)
+  if (!allowed.length) {
+    toast.add({ title: t('knit.admin.list.noneAllowed', { count: rows.length }, rows.length), color: 'warning', icon: 'i-lucide-lock' })
+    return
+  }
+  pendingPurge.value = { ids: allowed.map(rowId), label: rowLabel(allowed[0]!) }
+}
+async function confirmPurge(): Promise<void> {
+  if (!pendingPurge.value) return
+  purging.value = true
+  try {
+    const url: string = `/api/_admin/${slug.value}/_trash`
+    const { deleted } = await $fetch<AdminBulkDeleteResponse>(url, { method: 'DELETE', body: { ids: pendingPurge.value.ids } })
+    toast.add({ title: t('knit.admin.list.purged', { count: counted(deleted) }), color: 'success', icon: 'i-lucide-trash-2' })
+    pendingPurge.value = null
+    if (page.value > 1 && (list.value?.items.length ?? 0) <= deleted) page.value -= 1
+    await Promise.all([refresh(), refreshAdminIndex()])
+  }
+  catch (error) {
+    toast.add({ title: t('knit.admin.list.deleteFailed'), description: adminParseError(error).message, color: 'error', icon: 'i-lucide-circle-alert' })
+  }
+  finally {
+    purging.value = false
   }
 }
 
@@ -265,6 +336,7 @@ async function runAction(action: AdminActionMeta, ids: (string | number)[]): Pro
 
 // ── Columns ─────────────────────────────────────────────────────────────────────────────────
 const fieldsByKey = computed(() => new Map((meta.value?.fields ?? []).map(f => [f.key, f])))
+const computedByName = computed(() => new Map((meta.value?.computedColumns ?? []).map(c => [c.name, c])))
 
 function toggleSort(key: string): void {
   sort.value = sort.value === key ? `-${key}` : sort.value === `-${key}` ? undefined : key
@@ -278,6 +350,12 @@ function sortIcon(key: string): string {
 
 function rowActions(row: AdminRow): DropdownMenuItem[][] {
   const m = meta.value!
+  if (trash.value) {
+    const items: DropdownMenuItem[][] = [[{ label: t('knit.admin.list.history'), icon: 'i-lucide-history', to: `${editPath(row)}/history` }]]
+    if (canChangeRow(row)) items[0]!.unshift({ label: t('knit.admin.list.restore'), icon: 'i-lucide-undo-2', onSelect: () => void restoreRows([row]) })
+    if (m.canHardDelete && canDeleteRow(row)) items.push([{ label: t('knit.admin.list.deletePermanently'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => askPurge([row]) }])
+    return items
+  }
   const siteUrl = list.value?.siteUrls[String(rowId(row))]
   const items: DropdownMenuItem[][] = [[
     { label: canChangeRow(row) ? t('knit.common.edit') : t('knit.common.view'), icon: canChangeRow(row) ? 'i-lucide-pencil' : 'i-lucide-eye', to: editPath(row) },
@@ -294,47 +372,73 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
   const m = meta.value
   if (!m) return []
 
-  const dataColumns: TableColumn<AdminRow>[] = m.listDisplay
-    .map(key => fieldsByKey.value.get(key))
-    .filter((f): f is AdminFieldMeta => Boolean(f))
-    .map((field, index) => ({
-      id: field.key,
-      accessorKey: field.key,
-      header: () =>
-        h(UButton, {
-          color: 'neutral',
-          variant: 'ghost',
-          size: 'sm',
-          label: field.label,
-          trailingIcon: sortIcon(field.key),
-          class: ['-mx-2.5 font-semibold', sort.value?.replace(/^-/, '') === field.key ? 'text-highlighted' : 'text-toned'],
-          'aria-label': t('knit.admin.list.sortBy', { field: field.label }),
-          onClick: () => toggleSort(field.key),
-        }),
-      cell: ({ row }) => {
-        const value = row.original[field.key]
-        if (index > 0 && canChangeRow(row.original) && m.listEditable.includes(field.key)) {
-          return h(AdminEditableCell, {
-            field,
-            value,
-            slug: slug.value,
-            id: rowId(row.original),
-            rowLabel: rowLabel(row.original),
-            onSaved: () => refresh(),
-          })
-        }
-        const cell = h(AdminCellValue, { field, value, relationLabel: list.value?.labels[field.key]?.[String(value)] })
-        if (index !== 0) return cell
-        // The first column links to the change form; a lock marks rows the row-level policy keeps read-only.
-        const link = h(NuxtLink, { to: editPath(row.original), class: 'font-medium text-highlighted hover:text-primary' }, () => cell)
-        if (!list.value?.access || canChangeRow(row.original)) return link
-        return h('span', { class: 'inline-flex items-center gap-1.5' }, [
-          h(UTooltip, { text: t('knit.admin.list.rowReadOnly', params.value) }, () =>
-            h(UIcon, { 'name': 'i-lucide-lock', 'class': 'size-3.5 shrink-0 text-dimmed', 'aria-label': t('knit.admin.list.rowReadOnly', params.value) })),
-          link,
-        ])
-      },
-    }))
+  /** The first column links to the change form. */
+  const firstColumnLink = (row: AdminRow, cell: VNode): VNode =>
+    // Rows in the trash have no change form (restore them first).
+    trash.value ? cell : h(NuxtLink, { to: editPath(row), class: 'font-medium text-highlighted hover:text-primary' }, () => cell)
+
+  /** A computed column (`listDisplay: [{ name, value }]`): its value from `list.computed`, not sortable. */
+  const computedColumn = (column: AdminComputedColumnMeta, index: number): TableColumn<AdminRow> => ({
+    id: column.name,
+    header: () => h('span', { class: 'font-semibold text-toned' }, column.label),
+    cell: ({ row }) => {
+      const value = list.value?.computed?.[String(rowId(row.original))]?.[column.name] ?? null
+      const empty = value === null || value === undefined || value === ''
+      const text = empty ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)
+      const cell = column.component
+        ? h(AdminExtension, { name: column.component.name, value, row: row.original, column, ...column.component.props })
+        : empty ? h('span', { class: 'text-dimmed' }, '—') : h('span', { class: 'block max-w-xs truncate', title: text }, text)
+      return index === 0 ? firstColumnLink(row.original, cell) : cell
+    },
+  })
+
+  const fieldColumn = (field: AdminFieldMeta, index: number): TableColumn<AdminRow> => ({
+    id: field.key,
+    accessorKey: field.key,
+    header: () =>
+      h(UButton, {
+        color: 'neutral',
+        variant: 'ghost',
+        size: 'sm',
+        label: field.label,
+        trailingIcon: sortIcon(field.key),
+        class: ['-mx-2.5 font-semibold', sort.value?.replace(/^-/, '') === field.key ? 'text-highlighted' : 'text-toned'],
+        'aria-label': t('knit.admin.list.sortBy', { field: field.label }),
+        onClick: () => toggleSort(field.key),
+      }),
+    cell: ({ row }) => {
+      const value = row.original[field.key]
+      if (index > 0 && !trash.value && canChangeRow(row.original) && m.listEditable.includes(field.key)) {
+        return h(AdminEditableCell, {
+          field,
+          value,
+          slug: slug.value,
+          id: rowId(row.original),
+          rowLabel: rowLabel(row.original),
+          onSaved: () => refresh(),
+        })
+      }
+      const cell = h(AdminCellValue, { field, value, relationLabel: list.value?.labels[field.key]?.[String(value)] })
+      if (index !== 0 || trash.value) return cell
+      // The first column links to the change form; a lock marks rows the row-level policy keeps read-only.
+      const link = firstColumnLink(row.original, cell)
+      if (!list.value?.access || canChangeRow(row.original)) return link
+      return h('span', { class: 'inline-flex items-center gap-1.5' }, [
+        h(UTooltip, { text: t('knit.admin.list.rowReadOnly', params.value) }, () =>
+          h(UIcon, { 'name': 'i-lucide-lock', 'class': 'size-3.5 shrink-0 text-dimmed', 'aria-label': t('knit.admin.list.rowReadOnly', params.value) })),
+        link,
+      ])
+    },
+  })
+
+  // In the trash, the soft-delete field shows when each row was deleted.
+  const deletedField = trash.value && m.softDelete && !m.listDisplay.includes(m.softDelete) ? [m.softDelete] : []
+  const dataColumns: TableColumn<AdminRow>[] = [...m.listDisplay, ...deletedField].flatMap((key, index): TableColumn<AdminRow>[] => {
+    const field = fieldsByKey.value.get(key)
+    if (field) return [fieldColumn(field, index)]
+    const column = computedByName.value.get(key)
+    return column ? [computedColumn(column, index)] : []
+  })
 
   const selectColumn: TableColumn<AdminRow> = {
     id: 'select',
@@ -368,11 +472,13 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
     meta: { class: { th: 'w-12', td: 'w-12 text-right' } },
   }
 
-  return [...(m.permissions.delete || m.actions.length ? [selectColumn] : []), ...dataColumns, actionsColumn]
+  const selectable = trash.value ? m.permissions.update || m.canHardDelete : m.permissions.delete || m.actions.length
+  return [...(selectable ? [selectColumn] : []), ...dataColumns, actionsColumn]
 })
 
 // ── Empty state & keyboard shortcuts ────────────────────────────────────────────────────────
 const emptyDescription = computed<string | undefined>(() => {
+  if (trash.value && !q.value && !activeFilterCount.value) return t('knit.admin.list.trashEmptyDescription', params.value)
   if (q.value) return t('knit.admin.list.nothingMatches', { query: q.value })
   if (activeFilterCount.value) return t('knit.admin.list.noFilterMatches')
   return meta.value?.permissions.create ? t('knit.admin.list.createFirst', params.value) : undefined
@@ -392,6 +498,7 @@ const emptyActions = computed<ButtonProps[]>(() => {
       },
     }]
   }
+  if (trash.value) return [{ label: t('knit.admin.list.backToList', params.value), icon: 'i-lucide-arrow-left', color: 'neutral', variant: 'outline', onClick: () => { trash.value = false } }]
   if (m?.permissions.create) return [{ label: t('knit.admin.list.addFirst', params.value), icon: 'i-lucide-plus', to: `/admin/${slug.value}/new` }]
   return []
 })
@@ -434,6 +541,14 @@ defineShortcuts({
       <UDashboardToolbar>
         <template #left>
           <USwitch
+            v-if="meta?.softDelete"
+            v-model="trash"
+            :label="t('knit.admin.list.trash')"
+            :title="t('knit.admin.list.trashHint', params)"
+            size="sm"
+            class="shrink-0"
+          />
+          <USwitch
             v-if="meta?.ownerField"
             v-model="mine"
             :label="t('knit.admin.list.mine')"
@@ -442,7 +557,7 @@ defineShortcuts({
             class="shrink-0"
           />
           <UInput
-            v-if="meta?.searchFields.length"
+            v-if="meta?.searchFields.length || meta?.fullTextSearch"
             ref="searchInput"
             v-model="search"
             name="search"
@@ -474,7 +589,26 @@ defineShortcuts({
             leave-active-class="transition duration-100"
             leave-to-class="opacity-0"
           >
-            <div v-if="selectedRows.length" class="flex items-center gap-1.5">
+            <div v-if="selectedRows.length && trash" class="flex items-center gap-1.5">
+              <UButton
+                v-if="meta?.permissions.update"
+                color="primary"
+                variant="soft"
+                icon="i-lucide-undo-2"
+                :label="t('knit.admin.list.restore')"
+                :loading="restoring"
+                @click="restoreRows(selectedRows)"
+              />
+              <UButton
+                v-if="meta?.canHardDelete"
+                color="error"
+                variant="soft"
+                icon="i-lucide-trash-2"
+                :label="t('knit.admin.list.deletePermanently')"
+                @click="askPurge(selectedRows)"
+              />
+            </div>
+            <div v-else-if="selectedRows.length" class="flex items-center gap-1.5">
               <UDropdownMenu v-if="meta?.actions.length" :items="actionItems" :content="{ align: 'end' }">
                 <UButton
                   color="primary"
@@ -530,7 +664,7 @@ defineShortcuts({
           thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
           tbody: '[&>tr]:last:[&>td]:border-b-0',
           th: 'py-2 border-b border-default first:rounded-tl-lg last:rounded-tr-lg',
-          td: 'border-b border-default',
+          td: adminConfig.density === 'compact' ? 'border-b border-default py-2' : 'border-b border-default',
           tr: 'hover:bg-elevated/40 data-[selected=true]:bg-primary/5',
         }"
       >
@@ -546,8 +680,8 @@ defineShortcuts({
           />
           <UEmpty
             v-else
-            :icon="q || activeFilterCount ? 'i-lucide-search-x' : meta?.icon"
-            :title="q || activeFilterCount ? t('knit.admin.list.noMatchesTitle') : t('knit.admin.list.noneYet', params)"
+            :icon="q || activeFilterCount ? 'i-lucide-search-x' : trash ? 'i-lucide-trash' : meta?.icon"
+            :title="q || activeFilterCount ? t('knit.admin.list.noMatchesTitle') : trash ? t('knit.admin.list.trashEmpty') : t('knit.admin.list.noneYet', params)"
             v-bind="emptyDescription !== undefined ? { description: emptyDescription } : {}"
             :actions="emptyActions"
             variant="naked"
@@ -598,7 +732,7 @@ defineShortcuts({
         v-bind="deleteDescription !== undefined ? { description: deleteDescription } : {}"
         :ui="{ footer: 'justify-end' }"
       >
-        <template #body>
+        <template v-if="!softDelete" #body>
           <UAlert
             color="error"
             variant="subtle"
@@ -610,6 +744,27 @@ defineShortcuts({
         <template #footer="{ close }">
           <UButton color="neutral" variant="ghost" :label="t('knit.common.cancel')" @click="close" />
           <UButton color="error" icon="i-lucide-trash-2" :label="t('knit.common.delete')" :loading="deleting" @click="confirmDelete" />
+        </template>
+      </UModal>
+
+      <UModal
+        v-model:open="purgeOpen"
+        :title="pendingPurge && pendingPurge.ids.length > 1 ? t('knit.admin.list.purgeManyTitle', { count: counted(pendingPurge.ids.length) }) : t('knit.admin.list.purgeOneTitle', params)"
+        :description="pendingPurge && pendingPurge.ids.length > 1 ? t('knit.admin.list.purgeManyDescription', { count: counted(pendingPurge.ids.length) }) : t('knit.admin.list.purgeOneDescription', { name: pendingPurge?.label ?? '' })"
+        :ui="{ footer: 'justify-end' }"
+      >
+        <template #body>
+          <UAlert
+            color="error"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            :title="t('knit.admin.list.cantUndo')"
+            :description="t('knit.admin.list.cascadeWarning')"
+          />
+        </template>
+        <template #footer="{ close }">
+          <UButton color="neutral" variant="ghost" :label="t('knit.common.cancel')" @click="close" />
+          <UButton color="error" icon="i-lucide-trash-2" :label="t('knit.admin.list.deletePermanently')" :loading="purging" @click="confirmPurge" />
         </template>
       </UModal>
     </template>

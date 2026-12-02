@@ -97,16 +97,35 @@ export interface AdminWhereOptions {
   skipDatePart?: AdminDateLevel
 }
 
-/** Combined WHERE for search + filters + date hierarchy. */
+/** The `?q=` search text, trimmed and capped. */
+function searchText(query: AdminListQuery): string {
+  const rawQ = query['q']
+  return typeof rawQ === 'string' ? rawQ.trim().slice(0, 200) : ''
+}
+
+/** The model's search vector matched against `q` and its rank, when the model has one. */
+function fullTextParts(info: IntrospectedModel, q: string): { match: SQL, rank: SQL } | undefined {
+  if (!q || !info.fullText) return undefined
+  const { column, language } = info.fullText
+  const tsQuery = sql`websearch_to_tsquery(${language}::regconfig, ${q})`
+  return { match: sql`${column} @@ ${tsQuery}`, rank: sql`ts_rank_cd(${column}, ${tsQuery})` }
+}
+
+/**
+ * Combined WHERE for search + filters + date hierarchy. The search matches the model's full-text
+ * vector when it has one (whole words, stemmed), or any `searchFields` value containing the text.
+ */
 export function buildAdminWhere(info: IntrospectedModel, query: AdminListQuery, options: AdminWhereOptions = {}): SQL | undefined {
   const { meta, columns } = info
   const conditions: SQL[] = []
 
-  const rawQ = query['q']
-  const q = typeof rawQ === 'string' ? rawQ.trim().slice(0, 200) : ''
-  if (q && meta.searchFields.length) {
+  const q = searchText(query)
+  if (q && (meta.searchFields.length || info.fullText)) {
     const pattern = `%${escapeLike(q)}%`
-    const search = or(...meta.searchFields.map(key => ilike(sql`${columns[key]!}::text`, pattern)))
+    const search = or(
+      fullTextParts(info, q)?.match,
+      ...meta.searchFields.map(key => ilike(sql`${columns[key]!}::text`, pattern)),
+    )
     if (search) conditions.push(search)
   }
 
@@ -121,9 +140,23 @@ export function buildAdminWhere(info: IntrospectedModel, query: AdminListQuery, 
   return conditions.length ? and(...conditions) : undefined
 }
 
-/** ORDER BY terms from `?sort=` or the model's default ordering, with the primary key as a tiebreaker. */
-export function buildAdminOrderBy(info: IntrospectedModel, sort: unknown): SQL[] {
-  const ordering = typeof sort === 'string' && sort ? [sort] : info.meta.ordering
+/**
+ * ORDER BY terms from `?sort=` or the model's default ordering, with the primary key as a tiebreaker.
+ * A full-text search without `?sort=` puts the best matches first.
+ */
+export function buildAdminOrderBy(info: IntrospectedModel, sort: unknown, query: AdminListQuery = {}): SQL[] {
+  const explicit = typeof sort === 'string' && sort
+  const rank = explicit ? undefined : fullTextParts(info, searchText(query))?.rank
+  return [...(rank ? [desc(rank)] : []), ...orderTerms(info, explicit ? [explicit] : info.meta.ordering)]
+}
+
+/** The rank of a full-text `?q=` search, best first (for callers that build their own ORDER BY). @internal */
+export function adminSearchRank(info: IntrospectedModel, query: AdminListQuery): SQL | undefined {
+  const rank = fullTextParts(info, searchText(query))?.rank
+  return rank ? desc(rank) : undefined
+}
+
+function orderTerms(info: IntrospectedModel, ordering: readonly string[]): SQL[] {
   const terms = ordering
     .map((term) => {
       const descending = term.startsWith('-')

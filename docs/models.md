@@ -54,12 +54,128 @@ await products.delete(id); await products.bulkDelete([1, 2, 3]); await products.
 | `DoesNotExistError` / `MultipleObjectsReturnedError` | 404 / 409 when thrown from a route |
 | `{ fields: [...] }` | Write option: only these keys may be written (others are dropped), like the admin's readonly handling |
 | `useModel(table, { db: tx })` | Run inside your own transaction |
-| Signals | `preSave` (`instance` = values about to be written, mutable), `postSave` (the stored row), `preDelete`, `postDelete`. Each gets `{ table, instance, created, db }`; `connect()` returns a disconnect function |
+| Signals | `preSave` (`instance` = values about to be written, mutable), `postSave` (the stored row; `existing` = the row before an update, `restored` after `restore()`), `preDelete`, `postDelete` (`soft: true` for a move to the trash). Each gets `{ table, instance, db, actor }` (`actor`: the service's `.as()` user, else the signed-in user of the current request, else `null`); `connect()` returns a disconnect function |
 | `onCommit(db, fn)`, `atomic(db, fn)` | Transaction helpers. `atomic(db, fn)` runs `fn` in a transaction that model writes join. From a receiver, `onCommit(db, …)` defers work until the outermost model write commits (dropped on rollback); see [Realtime](realtime.md#broadcasting-model-writes) |
 
 On update, field validators run for the fields being changed and `clean()` sees the whole merged row. Outside Nitro
 (seeds, custom commands, `manage shell`), import from `@knit-framework/core/models`. `manage` binds its database, so
 `useModel(table)` works there too; inside a command or seed you can also pass `{ db }` explicitly.
+
+## Soft delete
+
+With `softDelete`, deleting a row moves it to a trash instead of removing it: Knit sets a timestamp, and every read
+leaves the row out until it is restored.
+
+```ts
+// layers/blog/server/database/schema.ts
+import { softDeleteColumn } from '@knit-framework/core/schema'
+
+export const post = pgTable('blog_post', {
+  id: serial('id').primaryKey(),
+  title: varchar('title', { length: 200 }).notNull(),
+  slug: varchar('slug', { length: 220 }).notNull(),
+  deletedAt: softDeleteColumn(),          // timestamp with time zone, nullable: `deleted_at`
+}, t => [
+  // Unique among live rows only, so a post in the trash doesn't block its slug.
+  uniqueIndex('blog_post_slug_live_idx').on(t.slug).where(sql`deleted_at is null`),
+])
+
+defineModelMeta(post, { softDelete: 'deletedAt' })
+```
+
+```ts
+const posts = useModel(tables.post)
+await posts.delete(id)                 // sets deletedAt; delete signals get `soft: true`
+await posts.bulkDelete([1, 2])         // the same, per row
+await posts.find()                     // live rows only (get, count, exists, paginate, search too)
+await posts.withDeleted().get(id)      // every row, the trash included
+await posts.onlyDeleted().find()       // the trash
+await posts.restore(id)                // clears deletedAt; postSave gets `restored: true`
+await posts.hardDelete(id)             // removes the row for good, in the trash or not
+```
+
+| Behaviour | Notes |
+| --- | --- |
+| Reads | Every `useModel` read, the admin (lists, counts, exports, choices, forms, actions) and resources leave rows in the trash out. In your own `useDB()` queries, AND in `notDeletedWhere(table)` (auto-imported; `notDeletedWhere(table, 'only')` for the trash) |
+| `update()` / `delete()` | Only reach live rows: a row in the trash is "not found" (404) until restored |
+| `restore(id)` | Acting as someone, the policy's `change` rule must allow it. A unique value taken in the meantime is a `ValidationError` on that field |
+| `hardDelete(id)` | Acting as someone, needs `<app>.hard_delete_<model>` (created at startup for every soft-delete model in the admin; superusers have it) and the policy's `delete` rule. Plain `useModel(table)` (tasks, commands) may always |
+| Admin | **Trash** switch on the list (`?deleted=only`): **Restore** (needs `change`) and **Delete permanently** (needs `delete` and `hard_delete_<model>`, with a confirmation). See [Admin](admin.md#trash) |
+| Resources | Rows in the trash are never listed or retrievable (404); `DELETE` moves the row to the trash |
+| Realtime | `broadcastModel` publishes `deleted` when a row moves to the trash and `created` when it is restored |
+| Unique constraints | A plain unique constraint still counts rows in the trash; `manage check` warns about it. Use a partial unique index as above |
+
+`withDeleted()`, `onlyDeleted()`, `restore()` and `hardDelete()` on a model without `softDelete` throw
+[`KNIT_E1306`](errors/KNIT_E1306.md); a `softDelete` that doesn't name a nullable timestamp column throws
+[`KNIT_E1305`](errors/KNIT_E1305.md).
+
+## Change history
+
+With `history`, every create, update, delete, soft delete and restore made through `useModel` is recorded in the core
+table `knit_history`, field by field, inside the write's transaction: a write that rolls back leaves no entry.
+
+```ts
+defineModelMeta(post, { history: true })
+defineModelMeta(customer, { history: { exclude: ['notes'] } })   // never record these fields
+```
+
+```ts
+const entries = await useModel(tables.post).history(id)
+// [{ id, time, table: 'blog_post', objectId: '42', action: 'update', userId, requestId,
+//    changes: { title: ['Old title', 'New title'] } }, …]   newest first
+```
+
+| Detail | Notes |
+| --- | --- |
+| `action` | `create`, `update`, `delete`, `soft_delete` or `restore`. An update that changes nothing records nothing |
+| `changes` | `{ field: [before, after] }` as JSON (dates as ISO strings). A create has `null` befores; a delete records every field's last value |
+| Who | The service's actor (`useModel(table).as(actor)`), else the signed-in user of the request (once the request has resolved its session: admin, resources, `requestActor()`), else `null` (tasks, commands, seeds). `requestId` is the request's `x-request-id` |
+| Redaction | `exclude`d fields are left out. Fields whose names look secret (`password`, `token`, `secret`, `apiKey`, `hash`, …) are recorded as changed with the value `'[redacted]'`. File fields keep only their storage key. Generated columns and `$onUpdate` columns (`updatedAt`) are not recorded |
+| Reading | `history(id)` acting as someone needs a row they may see (the trash included). The admin's **History** page shows these changes merged with its own entries, and **History entries** (under Administration) lists them read-only |
+| Keeping | Forever by default. `NUXT_KNIT_HISTORY_KEEP_DAYS=365` makes the daily core task `knit.prune-history` delete older entries ([settings](configuration.md)) |
+
+Raw `useDB()` writes (and admin actions that write with the `db` they're given) don't fire signals, so they aren't
+recorded. Write through `useModel` to keep the history complete.
+
+## Search
+
+Full-text search uses a generated `tsvector` column that the database keeps up to date, a GIN index, and ranked
+queries:
+
+```ts
+// layers/blog/server/database/schema.ts
+import { searchIndex, searchVector } from '@knit-framework/core/schema'
+
+export const post = pgTable('blog_post', {
+  id: serial('id').primaryKey(),
+  title: varchar('title', { length: 200 }).notNull(),
+  body: text('body').notNull().default(''),
+  // SQL column names with a weight: A counts most, D least. `language` defaults to 'english'.
+  search: searchVector('search', { title: 'A', body: 'B' }, { language: 'english' }),
+}, t => [searchIndex(t.search)])
+
+defineModelMeta(post, { search: 'search' })
+```
+
+```ts
+const posts = useModel(tables.post)
+await posts.search('nuxt layers')                       // best matches first, each with a `rank`
+await posts.search('"model service" -draft', { where: { published: true }, limit: 10, headline: 'body' })
+// headline: an excerpt of `body` with the matching words in <b>…</b>
+await posts.find({ search: 'layers', where: { published: true } })   // ranked unless you pass orderBy
+await posts.paginate({ search: 'layers' }, { page: 2 })
+```
+
+The query is read like a web search box (`websearch_to_tsquery`): plain words must all match (stemmed, so `layer`
+finds "layers"), `"quoted phrases"` match in order, `-word` excludes, `or` gives alternatives. Results are ordered by
+`ts_rank_cd`. Searches respect the policy and the trash like every read.
+
+In the admin, the list's search box matches the vector (and any `searchFields` value containing the text, so
+partial words still find something); without a column sort, the best matches come first. A [resource](resources.md)
+with `searchFields` does the same for `?q=`. The search column is hidden from the admin and from resources.
+
+The text-search configuration decides stemming and stop words (`english`, `german`, `spanish`, `simple`, …). PGlite and
+Postgres ship the same ones. `search()` on a model without `search` throws [`KNIT_E1307`](errors/KNIT_E1307.md).
 
 ## Databases
 

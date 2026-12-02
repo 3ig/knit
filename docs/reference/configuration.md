@@ -18,6 +18,7 @@ Every setting, its environment variable, default and meaning. In server code, re
 | `NUXT_KNIT_MIGRATIONS_DIR` | `knit.migrationsDir` | — | Read migrations from this folder instead of the copy bundled into the build; relative paths resolve against the app folder. Example: `server/database/migrations`. |
 | `NUXT_KNIT_AUTO_MIGRATE` | `knit.autoMigrate` | `dev` | Apply pending migrations at startup: `dev` (only under `nuxt dev`), `always` or `never`. Example: `always`. |
 | `NUXT_KNIT_ALLOW_SETUP` | `knit.allowSetup` | `dev` | Allow the first-admin setup page at /admin/setup while no admin exists: `dev`, `always` or `never`. Example: `never`. |
+| `NUXT_KNIT_HISTORY_KEEP_DAYS` | `knit.history.keepDays` | `0` | Days to keep model change history (`knit_history`, for models with `history` in their meta); a daily task deletes older entries. 0 keeps it forever. Example: `365`. |
 
 ## Site
 

@@ -13,7 +13,8 @@ const list = (items: string[]): string => new Intl.ListFormat(locale.value, { ty
 
 const text = computed(() => {
   const { actionFlag, changeMessage: m } = props.entry
-  if (actionFlag === 'delete') return t('knit.admin.log.deleted')
+  if (actionFlag === 'delete') return m?.trashed ? t('knit.admin.log.trashed') : m?.permanent ? t('knit.admin.log.deletedPermanently') : t('knit.admin.log.deleted')
+  if (m?.restored) return t('knit.admin.log.restored')
   if (actionFlag === 'action') return [m?.action ? t('knit.admin.log.ranAction', { action: m.action }) : t('knit.admin.log.ranAnAction'), m?.note].filter(Boolean).join(' ')
   if (actionFlag === 'add') return t('knit.admin.log.added')
   const parts: string[] = []

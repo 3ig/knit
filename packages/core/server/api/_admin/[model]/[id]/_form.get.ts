@@ -1,4 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm'
+import { notDeletedWhere } from '../../../../lib/models'
 import type { AdminFormContext, AdminRow } from '../../../../../shared/admin'
 
 /** Change-form extras: "View on site" URL, available object actions, inline rows and M2M selections. */
@@ -18,7 +19,7 @@ export default defineEventHandler(async (event): Promise<AdminFormContext> => {
     inlineRows[inline.meta.name] = (await db
       .select(inline.info.columns)
       .from(inline.table)
-      .where(eq(inline.fkColumn, id))
+      .where(and(eq(inline.fkColumn, id), notDeletedWhere(inline.table)))
       .orderBy(asc(inline.info.primaryColumn))) as AdminRow[]
   }
 

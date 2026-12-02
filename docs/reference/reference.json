@@ -92,7 +92,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L94"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L100"
     },
     {
       "name": "columnsOf",
@@ -144,13 +144,13 @@
       "examples": [
         "```ts\ndefineModelMeta(post, {\n  ordering: ['-createdAt'],\n  perPage: 20,\n  validators: { slug: [v => (v && !/^[a-z0-9-]+$/.test(v) ? 'Lowercase letters, digits and hyphens.' : undefined)] },\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L44"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L50"
     },
     {
       "name": "DeleteArgs",
       "kind": "interface",
       "importFrom": "`import { DeleteArgs } from '@knit-framework/core/models'`",
-      "signature": "interface DeleteArgs<T extends PgTable> {\n    table: T;\n    instance: Row<T>;\n    db: ModelDatabase;\n}",
+      "signature": "interface DeleteArgs<T extends PgTable> {\n    table: T;\n    instance: Row<T>;\n    soft: boolean;\n    db: ModelDatabase;\n    actor: ModelActor | null;\n}",
       "summary": "What a `preDelete` or `postDelete` receiver gets.",
       "params": [],
       "members": [
@@ -164,17 +164,40 @@
           "name": "instance",
           "type": "Row<T>",
           "optional": false,
-          "summary": "The row being deleted, as it was stored."
+          "summary": "The row being deleted, as it was stored. For a soft delete, `postDelete` gets the row with its\nsoft-delete field set."
+        },
+        {
+          "name": "soft",
+          "type": "boolean",
+          "optional": false,
+          "summary": "`true` when the row is moved to the trash (soft delete) instead of being removed."
         },
         {
           "name": "db",
           "type": "ModelDatabase",
           "optional": false,
           "summary": "The transaction the delete runs in. Use it for any query the receiver makes."
+        },
+        {
+          "name": "actor",
+          "type": "ModelActor | null",
+          "optional": false,
+          "summary": "Who is deleting (see `PreSaveArgs.actor`)."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L164"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L200"
+    },
+    {
+      "name": "DeletedMode",
+      "kind": "type",
+      "importFrom": "`import { DeletedMode } from '@knit-framework/core/models'`",
+      "signature": "type DeletedMode = 'exclude' | 'include' | 'only';",
+      "summary": "Which rows of a soft-delete model a read sees: live ones (`exclude`), all (`include`) or the trash (`only`).",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/soft-delete.ts#L13"
     },
     {
       "name": "DoesNotExistError",
@@ -231,13 +254,13 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L86"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L92"
     },
     {
       "name": "FindOptions",
       "kind": "interface",
       "importFrom": "`import { FindOptions } from '@knit-framework/core/models'`",
-      "signature": "interface FindOptions<T extends PgTable> {\n    where?: WhereInput<T>;\n    orderBy?: OrderInput<T> | readonly OrderInput<T>[];\n    limit?: number;\n    offset?: number;\n}",
+      "signature": "interface FindOptions<T extends PgTable> {\n    where?: WhereInput<T>;\n    orderBy?: OrderInput<T> | readonly OrderInput<T>[];\n    limit?: number;\n    offset?: number;\n    search?: string;\n}",
       "summary": "Query options for `find`, `filter`, `first` and `paginate`.",
       "params": [],
       "members": [
@@ -264,6 +287,12 @@
           "type": "number",
           "optional": true,
           "summary": "Rows to skip before the first one returned."
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "optional": true,
+          "summary": "Full-text search (the model's `search` vector): only rows matching this text, as a web search\nbox reads it (`\"exact phrase\"`, `-word`, `or`). Without `orderBy`, best matches come first.\nNeeds `defineModelMeta(table, { search })`."
         }
       ],
       "examples": [],
@@ -284,7 +313,110 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L54"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L86"
+    },
+    {
+      "name": "HistoryAction",
+      "kind": "type",
+      "importFrom": "`import { HistoryAction } from '@knit-framework/core/models'`",
+      "signature": "type HistoryAction = 'create' | 'update' | 'delete' | 'soft_delete' | 'restore';",
+      "summary": "What a change-history entry records: `create`, `update`, `delete`, `soft_delete` or `restore`.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L229"
+    },
+    {
+      "name": "historyChanges",
+      "kind": "function",
+      "importFrom": "`import { historyChanges } from '@knit-framework/core/models'`",
+      "signature": "function historyChanges(table: PgTable, before: AnyRow | undefined, after: AnyRow | undefined, exclude: ReadonlySet<string> = new Set()): Record<string, [\n    unknown,\n    unknown\n]>;",
+      "summary": "`{ field: [before, after] }` for the recorded columns that differ between `before` and `after`\n(`undefined` on either side: a create or a delete, every field with a value).",
+      "params": [
+        {
+          "name": "table",
+          "type": "PgTable<TableConfig>",
+          "summary": ""
+        },
+        {
+          "name": "before",
+          "type": "AnyRow | undefined",
+          "summary": ""
+        },
+        {
+          "name": "after",
+          "type": "AnyRow | undefined",
+          "summary": ""
+        },
+        {
+          "name": "exclude",
+          "type": "ReadonlySet<string>",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/history.ts#L94"
+    },
+    {
+      "name": "HistoryEntry",
+      "kind": "interface",
+      "importFrom": "`import { HistoryEntry } from '@knit-framework/core/models'`",
+      "signature": "interface HistoryEntry {\n    id: number;\n    time: Date;\n    table: string;\n    objectId: string;\n    action: HistoryAction;\n    userId: string | null;\n    changes: Record<string, [\n        unknown,\n        unknown\n    ]>;\n    requestId: string | null;\n}",
+      "summary": "One change-history entry, as `useModel(table).history(id)` returns it.",
+      "params": [],
+      "members": [
+        {
+          "name": "id",
+          "type": "number",
+          "optional": false,
+          "summary": "Entry id."
+        },
+        {
+          "name": "time",
+          "type": "Date",
+          "optional": false,
+          "summary": "When the write committed its transaction's work."
+        },
+        {
+          "name": "table",
+          "type": "string",
+          "optional": false,
+          "summary": "The SQL table name."
+        },
+        {
+          "name": "objectId",
+          "type": "string",
+          "optional": false,
+          "summary": "The row's primary key, as text."
+        },
+        {
+          "name": "action",
+          "type": "HistoryAction",
+          "optional": false,
+          "summary": "What happened."
+        },
+        {
+          "name": "userId",
+          "type": "string | null",
+          "optional": false,
+          "summary": "Who did it, or `null` (a task, a command, a deleted user)."
+        },
+        {
+          "name": "changes",
+          "type": "Record<string, [unknown, unknown]>",
+          "optional": false,
+          "summary": "The changed fields as `{ field: [before, after] }` (JSON values: dates as ISO strings). A create\nhas `null` befores, a delete `null` afters. Redacted values are `'[redacted]'`."
+        },
+        {
+          "name": "requestId",
+          "type": "string | null",
+          "optional": false,
+          "summary": "The request that made the change (`x-request-id`), when there was one."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L232"
     },
     {
       "name": "inAtomicBlock",
@@ -331,7 +463,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L80"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L86"
     },
     {
       "name": "ModelActor",
@@ -383,7 +515,7 @@
       "name": "ModelMeta",
       "kind": "interface",
       "importFrom": "`import { ModelMeta } from '@knit-framework/core/models'`",
-      "signature": "interface ModelMeta<T extends PgTable> {\n    verboseName?: string;\n    verboseNamePlural?: string;\n    ordering?: readonly (FieldKey<T> | `-${FieldKey<T>}`)[];\n    perPage?: number;\n    validators?: {\n        [K in FieldKey<T>]?: readonly FieldValidator<T, K>[];\n    };\n    clean?: (row: Partial<Row<T>>, context: CleanContext<T>) => MaybePromise<Partial<NewRow<T>> | undefined | void>;\n    policy?: ModelPolicy<T>;\n}",
+      "signature": "interface ModelMeta<T extends PgTable> {\n    verboseName?: string;\n    verboseNamePlural?: string;\n    ordering?: readonly (FieldKey<T> | `-${FieldKey<T>}`)[];\n    perPage?: number;\n    validators?: {\n        [K in FieldKey<T>]?: readonly FieldValidator<T, K>[];\n    };\n    clean?: (row: Partial<Row<T>>, context: CleanContext<T>) => MaybePromise<Partial<NewRow<T>> | undefined | void>;\n    policy?: ModelPolicy<T>;\n    softDelete?: FieldKey<T>;\n    history?: boolean | {\n        exclude?: readonly FieldKey<T>[];\n    };\n    search?: FieldKey<T>;\n}",
       "summary": "Model options for one table, passed to `defineModelMeta`: names, default ordering and page\nsize, field validators and a model-wide `clean()` hook.",
       "params": [],
       "members": [
@@ -428,10 +560,28 @@
           "type": "ModelPolicy<T>",
           "optional": true,
           "summary": "Row-level permissions: which rows a user may see, change, delete or create. Respected by the\nadmin, resources and realtime broadcasts, and by `useModel(table).as(actor)`. See docs/permissions.md."
+        },
+        {
+          "name": "softDelete",
+          "type": "FieldKey<T>",
+          "optional": true,
+          "summary": "Soft delete: the field (a nullable timestamp, see `softDeleteColumn()`) that `delete()` sets\ninstead of removing the row. Reads skip rows where it is set (`withDeleted()` / `onlyDeleted()`\ninclude them), `restore(id)` clears it, and `hardDelete(id)` removes the row for good. See\ndocs/models.md#soft-delete."
+        },
+        {
+          "name": "history",
+          "type": "boolean | { exclude?: readonly FieldKey<T>[] }",
+          "optional": true,
+          "summary": "Change history: every create, update, delete and restore made through `useModel` is recorded in\n`knit_history`, field by field, inside the write's transaction. `exclude` lists fields never\nrecorded. Secret-looking fields are recorded as changed without their values; file fields keep\nonly their storage key. Read it with `useModel(table).history(id)`."
+        },
+        {
+          "name": "search",
+          "type": "FieldKey<T>",
+          "optional": true,
+          "summary": "Full-text search: the field holding the search vector (see `searchVector()`). Enables\n`useModel(table).search(q)`, `find({ search })`, and ranked `?q=` searches in the admin and resources."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L107"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L113"
     },
     {
       "name": "modelNameOf",
@@ -449,6 +599,59 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/table.ts#L57"
+    },
+    {
+      "name": "ModelOptionProblem",
+      "kind": "interface",
+      "importFrom": "`import { ModelOptionProblem } from '@knit-framework/core/models'`",
+      "signature": "interface ModelOptionProblem {\n    level: 'error' | 'warn';\n    message: string;\n    hint?: string;\n    code?: 'KNIT_E1305';\n}",
+      "summary": "One finding about a model's options.",
+      "params": [],
+      "members": [
+        {
+          "name": "level",
+          "type": "'error' | 'warn'",
+          "optional": false,
+          "summary": "`error` fails `manage check`; `warn` is reported only."
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": false,
+          "summary": "What is wrong, in one line."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "optional": true,
+          "summary": "How to fix it."
+        },
+        {
+          "name": "code",
+          "type": "'KNIT_E1305'",
+          "optional": true,
+          "summary": "The error code whose page explains it."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/checks.ts#L11"
+    },
+    {
+      "name": "modelOptionProblems",
+      "kind": "function",
+      "importFrom": "`import { modelOptionProblems } from '@knit-framework/core/models'`",
+      "signature": "function modelOptionProblems(table: PgTable): ModelOptionProblem[];",
+      "summary": "The problems with `table`'s model options (empty when there are none).",
+      "params": [
+        {
+          "name": "table",
+          "type": "PgTable<TableConfig>",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/checks.ts#L23"
     },
     {
       "name": "ModelPolicy",
@@ -499,10 +702,34 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L47"
     },
     {
+      "name": "ModelRequestContext",
+      "kind": "interface",
+      "importFrom": "`import { ModelRequestContext } from '@knit-framework/core/models'`",
+      "signature": "interface ModelRequestContext {\n    actor: ModelActor | null;\n    requestId: string | null;\n}",
+      "summary": "What the provider returns about the current request.",
+      "params": [],
+      "members": [
+        {
+          "name": "actor",
+          "type": "ModelActor | null",
+          "optional": false,
+          "summary": "The signed-in user, when the request has already resolved its session."
+        },
+        {
+          "name": "requestId",
+          "type": "string | null",
+          "optional": false,
+          "summary": "The request's id (`x-request-id`)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/context.ts#L9"
+    },
+    {
       "name": "ModelService",
       "kind": "interface",
       "importFrom": "`import { ModelService } from '@knit-framework/core/models'`",
-      "signature": "interface ModelService<T extends PgTable> {\n    readonly table: T;\n    readonly meta: ResolvedModelMeta<T>;\n    readonly pk: string;\n    readonly db: ModelDatabase;\n    get(target: PrimaryKeyValue | WhereInput<T>): Promise<Row<T>>;\n    first(query?: FindOptions<T>): Promise<Row<T> | undefined>;\n    find(query?: FindOptions<T>): Promise<Row<T>[]>;\n    filter(query?: FindOptions<T>): Promise<Row<T>[]>;\n    count(where?: WhereInput<T>): Promise<number>;\n    exists(where?: WhereInput<T>): Promise<boolean>;\n    paginate(query: FindOptions<T> | undefined, options?: PaginateOptions): Promise<Page<Row<T>>>;\n    create(data: NewRow<T>, options?: WriteOptions): Promise<Row<T>>;\n    createFromInput(input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    update(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions): Promise<Row<T>>;\n    updateFromInput(id: PrimaryKeyValue, input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    delete(id: PrimaryKeyValue): Promise<Row<T>>;\n    bulkDelete(target: readonly PrimaryKeyValue[] | WhereInput<T>): Promise<number>;\n    as(actor: ModelActor): ModelService<T>;\n    can(action: 'view' | 'change' | 'delete', row: Row<T>): Promise<boolean>;\n}",
+      "signature": "interface ModelService<T extends PgTable> {\n    readonly table: T;\n    readonly meta: ResolvedModelMeta<T>;\n    readonly pk: string;\n    readonly db: ModelDatabase;\n    get(target: PrimaryKeyValue | WhereInput<T>): Promise<Row<T>>;\n    first(query?: FindOptions<T>): Promise<Row<T> | undefined>;\n    find(query?: FindOptions<T>): Promise<Row<T>[]>;\n    filter(query?: FindOptions<T>): Promise<Row<T>[]>;\n    count(where?: WhereInput<T>): Promise<number>;\n    exists(where?: WhereInput<T>): Promise<boolean>;\n    paginate(query: FindOptions<T> | undefined, options?: PaginateOptions): Promise<Page<Row<T>>>;\n    create(data: NewRow<T>, options?: WriteOptions): Promise<Row<T>>;\n    createFromInput(input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    update(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions): Promise<Row<T>>;\n    updateFromInput(id: PrimaryKeyValue, input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    delete(id: PrimaryKeyValue): Promise<Row<T>>;\n    bulkDelete(target: readonly PrimaryKeyValue[] | WhereInput<T>): Promise<number>;\n    withDeleted(): ModelService<T>;\n    onlyDeleted(): ModelService<T>;\n    restore(id: PrimaryKeyValue): Promise<Row<T>>;\n    hardDelete(id: PrimaryKeyValue): Promise<Row<T>>;\n    history(id: PrimaryKeyValue): Promise<HistoryEntry[]>;\n    search(q: string, options?: SearchOptions<T>): Promise<SearchResult<T>[]>;\n    as(actor: ModelActor): ModelService<T>;\n    can(action: 'view' | 'change' | 'delete', row: Row<T>): Promise<boolean>;\n}",
       "summary": "Reads and writes one table, returned by `useModel`. Every write is validated (the table's\ndrizzle-zod schema, then the model's field validators and `clean()`), fires the model signals\nand runs in a transaction.",
       "params": [],
       "members": [
@@ -600,13 +827,49 @@
           "name": "delete",
           "type": "(id: PrimaryKeyValue) => Promise<Row<T>>",
           "optional": false,
-          "summary": "Deletes one row and returns it. Throws `DoesNotExistError`."
+          "summary": "Deletes one row and returns it. Throws `DoesNotExistError`. With `softDelete`, moves the row to\nthe trash instead (sets the field; delete signals get `soft: true`) and returns it as stored."
         },
         {
           "name": "bulkDelete",
           "type": "(target: readonly PrimaryKeyValue[] | WhereInput<T>) => Promise<number>",
           "optional": false,
-          "summary": "Deletes rows by primary keys or filter, firing delete signals per row. Returns the count."
+          "summary": "Deletes rows by primary keys or filter, firing delete signals per row. Returns the count. With\n`softDelete`, moves them to the trash."
+        },
+        {
+          "name": "withDeleted",
+          "type": "() => ModelService<T>",
+          "optional": false,
+          "summary": "The same service, reading every row of a soft-delete model, the trash included.\nThrows `KNIT_E1306` for a model without `softDelete`."
+        },
+        {
+          "name": "onlyDeleted",
+          "type": "() => ModelService<T>",
+          "optional": false,
+          "summary": "The same service, reading only the trash of a soft-delete model. Throws `KNIT_E1306` without `softDelete`."
+        },
+        {
+          "name": "restore",
+          "type": "(id: PrimaryKeyValue) => Promise<Row<T>>",
+          "optional": false,
+          "summary": "Takes a soft-deleted row out of the trash and returns it. Acting as someone, the policy's\n`change` rule must allow it. Fires `postSave` with `restored: true`. Throws `DoesNotExistError`\nwhen the row is not in the trash, and `KNIT_E1306` without `softDelete`."
+        },
+        {
+          "name": "hardDelete",
+          "type": "(id: PrimaryKeyValue) => Promise<Row<T>>",
+          "optional": false,
+          "summary": "Removes a row for good, in the trash or not (delete signals get `soft: false`). Acting as\nsomeone, they need the `<app>.hard_delete_<model>` permission (superusers have it) and the\npolicy's `delete` rule. Throws `KNIT_E1306` without `softDelete`."
+        },
+        {
+          "name": "history",
+          "type": "(id: PrimaryKeyValue) => Promise<HistoryEntry[]>",
+          "optional": false,
+          "summary": "The change history of one row, newest first (`defineModelMeta(table, { history })`). Acting as\nsomeone, the row must be one they may see (the trash included)."
+        },
+        {
+          "name": "search",
+          "type": "(q: string, options?: SearchOptions<T>) => Promise<SearchResult<T>[]>",
+          "optional": false,
+          "summary": "Full-text search over the model's `search` vector, best matches first (`ts_rank_cd`). `q` is\nread like a web search box: words, `\"a phrase\"`, `-without`, `or`. Respects the policy and the\ntrash like every read. Throws `KNIT_E1307` for a model without `search`."
         },
         {
           "name": "as",
@@ -622,7 +885,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L53"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L84"
     },
     {
       "name": "ModelSignal",
@@ -644,7 +907,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L124"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L125"
     },
     {
       "name": "NewRow",
@@ -656,6 +919,30 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L15"
+    },
+    {
+      "name": "notDeletedWhere",
+      "kind": "function",
+      "importFrom": "`import { notDeletedWhere } from '@knit-framework/core/models'`",
+      "signature": "function notDeletedWhere(table: PgTable, mode: DeletedMode = 'exclude'): SQL | undefined;",
+      "summary": "The condition that keeps a read to the rows `mode` asks for: `deleted_at IS NULL` (the default),\n`IS NOT NULL` for the trash, nothing for `include`. `undefined` for a model without soft delete,\nso it can always be ANDed in.",
+      "params": [
+        {
+          "name": "table",
+          "type": "PgTable<TableConfig>",
+          "summary": ""
+        },
+        {
+          "name": "mode",
+          "type": "DeletedMode",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "const rows = await db.select().from(post).where(and(eq(post.published, true), notDeletedWhere(post)))"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/soft-delete.ts#L31"
     },
     {
       "name": "onCommit",
@@ -730,7 +1017,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L57"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L63"
     },
     {
       "name": "PaginateOptions",
@@ -755,13 +1042,13 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L46"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L52"
     },
     {
       "name": "PermissionDeniedError",
       "kind": "class",
       "importFrom": "`import { PermissionDeniedError } from '@knit-framework/core/models'`",
-      "signature": "class PermissionDeniedError extends ModelError {\n    readonly statusCode;\n    readonly statusMessage: string;\n    constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create');\n}",
+      "signature": "class PermissionDeniedError extends ModelError {\n    readonly statusCode;\n    readonly statusMessage: string;\n    constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create' | 'restore' | 'hardDelete');\n}",
       "summary": "Thrown when a row-level policy refuses a write (`useModel(table).as(actor)`): a 403.",
       "params": [],
       "members": [],
@@ -869,7 +1156,7 @@
       "name": "PostSaveArgs",
       "kind": "interface",
       "importFrom": "`import { PostSaveArgs } from '@knit-framework/core/models'`",
-      "signature": "interface PostSaveArgs<T extends PgTable> {\n    table: T;\n    instance: Row<T>;\n    created: boolean;\n    db: ModelDatabase;\n}",
+      "signature": "interface PostSaveArgs<T extends PgTable> {\n    table: T;\n    instance: Row<T>;\n    created: boolean;\n    existing?: Row<T>;\n    restored?: boolean;\n    db: ModelDatabase;\n    actor: ModelActor | null;\n}",
       "summary": "What a `postSave` receiver gets.",
       "params": [],
       "members": [
@@ -892,20 +1179,38 @@
           "summary": "`true` on create, `false` on update."
         },
         {
+          "name": "existing",
+          "type": "Row<T>",
+          "optional": true,
+          "summary": "The row as it was before the update (`undefined` on create)."
+        },
+        {
+          "name": "restored",
+          "type": "boolean",
+          "optional": true,
+          "summary": "`true` when the write was `restore(id)` of a soft-deleted row."
+        },
+        {
           "name": "db",
           "type": "ModelDatabase",
           "optional": false,
           "summary": "The transaction the write runs in, still open. Use it for any query the receiver makes."
+        },
+        {
+          "name": "actor",
+          "type": "ModelActor | null",
+          "optional": false,
+          "summary": "Who is writing (see `PreSaveArgs.actor`)."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L152"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L182"
     },
     {
       "name": "PreSaveArgs",
       "kind": "interface",
       "importFrom": "`import { PreSaveArgs } from '@knit-framework/core/models'`",
-      "signature": "interface PreSaveArgs<T extends PgTable> {\n    table: T;\n    instance: Partial<Row<T>>;\n    created: boolean;\n    existing?: Row<T>;\n    db: ModelDatabase;\n}",
+      "signature": "interface PreSaveArgs<T extends PgTable> {\n    table: T;\n    instance: Partial<Row<T>>;\n    created: boolean;\n    existing?: Row<T>;\n    db: ModelDatabase;\n    actor: ModelActor | null;\n}",
       "summary": "What a `preSave` receiver gets.",
       "params": [],
       "members": [
@@ -938,10 +1243,16 @@
           "type": "ModelDatabase",
           "optional": false,
           "summary": "The transaction the write runs in. Use it for any query the receiver makes."
+        },
+        {
+          "name": "actor",
+          "type": "ModelActor | null",
+          "optional": false,
+          "summary": "Who is writing: the service's actor (`useModel(table).as(actor)`), else the signed-in user of\nthe current request, else `null` (a task, a command, a seed)."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L138"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L163"
     },
     {
       "name": "PrimaryKey",
@@ -996,6 +1307,39 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L19"
     },
     {
+      "name": "pruneHistory",
+      "kind": "function",
+      "importFrom": "`import { pruneHistory } from '@knit-framework/core/models'`",
+      "signature": "async function pruneHistory(db: ModelDatabase, keepDays: number = config().keepDays): Promise<number>;",
+      "summary": "Deletes history entries older than `keepDays` days (`knit.history.keepDays` by default). Returns\nhow many were deleted; 0 days keeps everything.",
+      "params": [
+        {
+          "name": "db",
+          "type": "ModelDatabase",
+          "summary": ""
+        },
+        {
+          "name": "keepDays",
+          "type": "number",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/history.ts#L183"
+    },
+    {
+      "name": "REDACTED",
+      "kind": "const",
+      "importFrom": "`import { REDACTED } from '@knit-framework/core/models'`",
+      "signature": "const REDACTED: \"[redacted]\"",
+      "summary": "What a redacted value is recorded as.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/history.ts#L19"
+    },
+    {
       "name": "ResolvedModelMeta",
       "kind": "interface",
       "importFrom": "`import { ResolvedModelMeta } from '@knit-framework/core/models'`",
@@ -1017,7 +1361,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L132"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L157"
     },
     {
       "name": "Row",
@@ -1029,6 +1373,167 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L13"
+    },
+    {
+      "name": "searchIndex",
+      "kind": "function",
+      "importFrom": "`import { searchIndex } from '@knit-framework/core/models'`",
+      "signature": "function searchIndex(column: PgColumn);",
+      "summary": "A GIN index on a `searchVector()` column, for the table's extra config, so searches don't read\nevery row. Named `<table>_<column>_idx`.",
+      "params": [
+        {
+          "name": "column",
+          "type": "PgColumn<ColumnBaseConfig<ColumnDataType, string>, {}, {}>",
+          "summary": "The search-vector column (`t.search`)."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "export const post = pgTable('blog_post', { …, search: searchVector('search', { title: 'A' }) }, t => [searchIndex(t.search)])"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L103"
+    },
+    {
+      "name": "SearchOptions",
+      "kind": "interface",
+      "importFrom": "`import { SearchOptions } from '@knit-framework/core/models'`",
+      "signature": "interface SearchOptions<T extends PgTable> {\n    where?: WhereInput<T>;\n    limit?: number;\n    headline?: FieldKey<T> | {\n        field: FieldKey<T>;\n        options?: string;\n    };\n}",
+      "summary": "Options for `search()`.",
+      "params": [],
+      "members": [
+        {
+          "name": "where",
+          "type": "WhereInput<T>",
+          "optional": true,
+          "summary": "More conditions, ANDed with the search."
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "optional": true,
+          "summary": "Most rows to return, best matches first.",
+          "default": "50"
+        },
+        {
+          "name": "headline",
+          "type": "FieldKey<T> | { field: FieldKey<T>, options?: string }",
+          "optional": true,
+          "summary": "Add a `headline` to each row: an excerpt of this field with the matching words in `<b>…</b>`.\nPass `{ field, options }` for `ts_headline` options, e.g. `'MaxWords=20, MinWords=10'`."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L61"
+    },
+    {
+      "name": "SearchResult",
+      "kind": "type",
+      "importFrom": "`import { SearchResult } from '@knit-framework/core/models'`",
+      "signature": "type SearchResult<T extends PgTable> = Row<T> & {\n    rank: number;\n    headline?: string;\n};",
+      "summary": "A row returned by `search()`: the row, its `rank` (higher is better) and, when asked for, a `headline`.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L77"
+    },
+    {
+      "name": "searchVector",
+      "kind": "function",
+      "importFrom": "`import { searchVector } from '@knit-framework/core/models'`",
+      "signature": "function searchVector(name: string, weights: Readonly<Record<string, SearchWeight>>, options: SearchVectorOptions = {});",
+      "summary": "A generated `tsvector` column for full-text search, kept up to date by the database from the\nlisted columns: `setweight(to_tsvector(language, coalesce(column, '')), weight)` for each, joined.\nPair it with `searchIndex()` and `defineModelMeta(table, { search })`.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "summary": "The database column name."
+        },
+        {
+          "name": "weights",
+          "type": "Readonly<Record<string, SearchWeight>>",
+          "summary": "SQL column names to index, each with its weight (`A` counts most)."
+        },
+        {
+          "name": "options",
+          "type": "SearchVectorOptions",
+          "summary": "`language`: the text-search configuration (default `english`)."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "import { searchIndex, searchVector } from '@knit-framework/core/schema'\n\nexport const post = pgTable('blog_post', {\n  id: serial('id').primaryKey(),\n  title: varchar('title', { length: 200 }).notNull(),\n  body: text('body').notNull().default(''),\n  search: searchVector('search', { title: 'A', body: 'B' }),\n}, t => [searchIndex(t.search)])\ndefineModelMeta(post, { search: 'search' })"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L78"
+    },
+    {
+      "name": "searchVectorInfo",
+      "kind": "function",
+      "importFrom": "`import { searchVectorInfo } from '@knit-framework/core/models'`",
+      "signature": "function searchVectorInfo(column: PgColumn | undefined): SearchVectorInfo | undefined;",
+      "summary": "The search-vector settings of a column built by `searchVector()`, or `undefined`.",
+      "params": [
+        {
+          "name": "column",
+          "type": "PgColumn<ColumnBaseConfig<ColumnDataType, string>, {}, {}> | undefined",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L108"
+    },
+    {
+      "name": "SearchVectorInfo",
+      "kind": "interface",
+      "importFrom": "`import { SearchVectorInfo } from '@knit-framework/core/models'`",
+      "signature": "interface SearchVectorInfo {\n    language: string;\n    weights: Readonly<Record<string, SearchWeight>>;\n}",
+      "summary": "What `searchVector()` records on its column.",
+      "params": [],
+      "members": [
+        {
+          "name": "language",
+          "type": "string",
+          "optional": false,
+          "summary": "The text-search configuration searches use."
+        },
+        {
+          "name": "weights",
+          "type": "Readonly<Record<string, SearchWeight>>",
+          "optional": false,
+          "summary": "The indexed SQL columns and their weights."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L27"
+    },
+    {
+      "name": "SearchVectorOptions",
+      "kind": "interface",
+      "importFrom": "`import { SearchVectorOptions } from '@knit-framework/core/models'`",
+      "signature": "interface SearchVectorOptions {\n    language?: string;\n}",
+      "summary": "Options for `searchVector()`.",
+      "params": [],
+      "members": [
+        {
+          "name": "language",
+          "type": "string",
+          "optional": true,
+          "summary": "The text-search configuration (`english`, `german`, `simple`, …): it decides stemming and stop\nwords. Searches use the same one.",
+          "default": "'english'"
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L17"
+    },
+    {
+      "name": "SearchWeight",
+      "kind": "type",
+      "importFrom": "`import { SearchWeight } from '@knit-framework/core/models'`",
+      "signature": "type SearchWeight = 'A' | 'B' | 'C' | 'D';",
+      "summary": "A search-vector field's weight: `A` counts most, `D` least.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L14"
     },
     {
       "name": "setModelDatabase",
@@ -1045,7 +1550,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L64"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L96"
     },
     {
       "name": "SignalArgsMap",
@@ -1081,7 +1586,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L174"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L217"
     },
     {
       "name": "SignalHandler",
@@ -1092,7 +1597,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L189"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L258"
     },
     {
       "name": "SignalName",
@@ -1103,7 +1608,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L186"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L255"
     },
     {
       "name": "signals",
@@ -1117,6 +1622,42 @@
         "```ts\nsignals.postSave.connect(tables.post, async ({ instance, created, db }) => {\n  if (created) await useModel(tables.auditEntry, { db }).create({ message: `New post ${instance.title}` })\n})\n```"
       ],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/signals.ts#L59"
+    },
+    {
+      "name": "softDeleteColumn",
+      "kind": "function",
+      "importFrom": "`import { softDeleteColumn } from '@knit-framework/core/models'`",
+      "signature": "function softDeleteColumn(name = 'deleted_at');",
+      "summary": "A nullable `timestamp with time zone` column for `defineModelMeta(table, { softDelete })`: set\nwhen the row is moved to the trash, `null` while it is live.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "summary": "The database column name."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "import { softDeleteColumn } from '@knit-framework/core/schema'\n\nexport const post = pgTable('blog_post', {\n  id: serial('id').primaryKey(),\n  title: varchar('title', { length: 200 }).notNull(),\n  deletedAt: softDeleteColumn(),\n})\ndefineModelMeta(post, { softDelete: 'deletedAt' })"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L56"
+    },
+    {
+      "name": "softDeleteColumnOf",
+      "kind": "function",
+      "importFrom": "`import { softDeleteColumnOf } from '@knit-framework/core/models'`",
+      "signature": "function softDeleteColumnOf(table: PgTable): {\n    key: string;\n    column: PgColumn;\n} | undefined;",
+      "summary": "The soft-delete column of `table`, or `undefined` when the model has no `softDelete` option.",
+      "params": [
+        {
+          "name": "table",
+          "type": "PgTable<TableConfig>",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/soft-delete.ts#L16"
     },
     {
       "name": "sortByDependencies",
@@ -1174,13 +1715,13 @@
       "examples": [
         "```ts\nconst posts = useModel(tables.post)\nconst post = await posts.create({ title: 'Hello', slug: 'hello' })\nawait posts.update(post.id, { published: true })\nconst page = await posts.paginate({ where: { published: true } }, { page: 1, perPage: 20 })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L223"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L298"
     },
     {
       "name": "UseModelOptions",
       "kind": "interface",
       "importFrom": "`import { UseModelOptions } from '@knit-framework/core/models'`",
-      "signature": "interface UseModelOptions {\n    db?: ModelDatabase;\n    actor?: ModelActor;\n}",
+      "signature": "interface UseModelOptions {\n    db?: ModelDatabase;\n    actor?: ModelActor;\n    deleted?: DeletedMode;\n}",
       "summary": "Options for `useModel`.",
       "params": [],
       "members": [
@@ -1195,10 +1736,16 @@
           "type": "ModelActor",
           "optional": true,
           "summary": "Act as this user: the model's row-level `policy` applies (reads are scoped, writes checked).\nSame as `useModel(table).as(actor)`. Omitted: no policy, every row."
+        },
+        {
+          "name": "deleted",
+          "type": "DeletedMode",
+          "optional": true,
+          "summary": "For a model with `softDelete`: which rows reads see, live ones (`exclude`, the default), every\nrow (`include`, as `withDeleted()`) or the trash (`only`, as `onlyDeleted()`)."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L38"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L45"
     },
     {
       "name": "ValidationError",
@@ -1251,7 +1798,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L71"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L77"
     },
     {
       "name": "closeDatabase",
@@ -1727,7 +2274,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L290"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L318"
     },
     {
       "name": "authGroup",
@@ -1749,7 +2296,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L286"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L314"
     },
     {
       "name": "authGroupPermissions",
@@ -1782,7 +2329,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L288"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L316"
     },
     {
       "name": "authUserGroups",
@@ -1805,6 +2352,28 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L225"
+    },
+    {
+      "name": "knitHistory",
+      "kind": "const",
+      "importFrom": "`import { knitHistory } from '@knit-framework/core/schema'`",
+      "signature": "const knitHistory: PgTable // knit_history: id, time, table, objectId, action, userId, changes, requestId",
+      "summary": "`knit_history`: field-level change history of the models with `defineModelMeta(table, { history })`,\nwritten by `useModel` inside each write's transaction. `changes` is `{ field: [before, after] }`.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L271"
+    },
+    {
+      "name": "KnitHistoryRow",
+      "kind": "type",
+      "importFrom": "`import { KnitHistoryRow } from '@knit-framework/core/schema'`",
+      "signature": "type KnitHistoryRow = typeof knitHistory.$inferSelect;",
+      "summary": "A row of `knit_history` (the model change history).",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L320"
     },
     {
       "name": "knitTask",
@@ -1840,6 +2409,84 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L123"
     },
     {
+      "name": "searchIndex",
+      "kind": "function",
+      "importFrom": "`import { searchIndex } from '@knit-framework/core/schema'`",
+      "signature": "function searchIndex(column: PgColumn);",
+      "summary": "A GIN index on a `searchVector()` column, for the table's extra config, so searches don't read\nevery row. Named `<table>_<column>_idx`.",
+      "params": [
+        {
+          "name": "column",
+          "type": "PgColumn<ColumnBaseConfig<ColumnDataType, string>, {}, {}>",
+          "summary": "The search-vector column (`t.search`)."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "export const post = pgTable('blog_post', { …, search: searchVector('search', { title: 'A' }) }, t => [searchIndex(t.search)])"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L103"
+    },
+    {
+      "name": "searchVector",
+      "kind": "function",
+      "importFrom": "`import { searchVector } from '@knit-framework/core/schema'`",
+      "signature": "function searchVector(name: string, weights: Readonly<Record<string, SearchWeight>>, options: SearchVectorOptions = {});",
+      "summary": "A generated `tsvector` column for full-text search, kept up to date by the database from the\nlisted columns: `setweight(to_tsvector(language, coalesce(column, '')), weight)` for each, joined.\nPair it with `searchIndex()` and `defineModelMeta(table, { search })`.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "summary": "The database column name."
+        },
+        {
+          "name": "weights",
+          "type": "Readonly<Record<string, SearchWeight>>",
+          "summary": "SQL column names to index, each with its weight (`A` counts most)."
+        },
+        {
+          "name": "options",
+          "type": "SearchVectorOptions",
+          "summary": "`language`: the text-search configuration (default `english`)."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "import { searchIndex, searchVector } from '@knit-framework/core/schema'\n\nexport const post = pgTable('blog_post', {\n  id: serial('id').primaryKey(),\n  title: varchar('title', { length: 200 }).notNull(),\n  body: text('body').notNull().default(''),\n  search: searchVector('search', { title: 'A', body: 'B' }),\n}, t => [searchIndex(t.search)])\ndefineModelMeta(post, { search: 'search' })"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L78"
+    },
+    {
+      "name": "SearchVectorOptions",
+      "kind": "interface",
+      "importFrom": "`import { SearchVectorOptions } from '@knit-framework/core/schema'`",
+      "signature": "interface SearchVectorOptions {\n    language?: string;\n}",
+      "summary": "Options for `searchVector()`.",
+      "params": [],
+      "members": [
+        {
+          "name": "language",
+          "type": "string",
+          "optional": true,
+          "summary": "The text-search configuration (`english`, `german`, `simple`, …): it decides stemming and stop\nwords. Searches use the same one.",
+          "default": "'english'"
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L17"
+    },
+    {
+      "name": "SearchWeight",
+      "kind": "type",
+      "importFrom": "`import { SearchWeight } from '@knit-framework/core/schema'`",
+      "signature": "type SearchWeight = 'A' | 'B' | 'C' | 'D';",
+      "summary": "A search-vector field's weight: `A` counts most, `D` least.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L14"
+    },
+    {
       "name": "session",
       "kind": "const",
       "importFrom": "`import { session } from '@knit-framework/core/schema'`",
@@ -1859,7 +2506,26 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L284"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L312"
+    },
+    {
+      "name": "softDeleteColumn",
+      "kind": "function",
+      "importFrom": "`import { softDeleteColumn } from '@knit-framework/core/schema'`",
+      "signature": "function softDeleteColumn(name = 'deleted_at');",
+      "summary": "A nullable `timestamp with time zone` column for `defineModelMeta(table, { softDelete })`: set\nwhen the row is moved to the trash, `null` while it is live.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "summary": "The database column name."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "import { softDeleteColumn } from '@knit-framework/core/schema'\n\nexport const post = pgTable('blog_post', {\n  id: serial('id').primaryKey(),\n  title: varchar('title', { length: 200 }).notNull(),\n  deletedAt: softDeleteColumn(),\n})\ndefineModelMeta(post, { softDelete: 'deletedAt' })"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L56"
     },
     {
       "name": "twoFactor",
@@ -1892,7 +2558,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L282"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L310"
     },
     {
       "name": "verification",
@@ -1951,7 +2617,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L69"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L70"
     },
     {
       "name": "AdminActionContext",
@@ -1981,7 +2647,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L59"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L60"
     },
     {
       "name": "AdminActionError",
@@ -1992,7 +2658,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L38"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L39"
     },
     {
       "name": "AdminActionResult",
@@ -2022,7 +2688,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L43"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L44"
     },
     {
       "name": "AdminActionUser",
@@ -2058,7 +2724,89 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L23"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L24"
+    },
+    {
+      "name": "AdminComponentReference",
+      "kind": "interface",
+      "importFrom": "`import { AdminComponentReference } from '@knit-framework/core/admin'`",
+      "signature": "interface AdminComponentReference {\n    where: string;\n    component: string;\n}",
+      "summary": "Where an `app/admin/` component is used, for `pnpm manage check`.",
+      "params": [],
+      "members": [
+        {
+          "name": "where",
+          "type": "string",
+          "optional": false,
+          "summary": "The registration that uses it, e.g. `Admin \"blog_post\" widgets.body`."
+        },
+        {
+          "name": "component",
+          "type": "string",
+          "optional": false,
+          "summary": "The component name as written (without the `Admin` prefix)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L102"
+    },
+    {
+      "name": "adminComponentReferences",
+      "kind": "function",
+      "importFrom": "`import { adminComponentReferences } from '@knit-framework/core/admin'`",
+      "signature": "function adminComponentReferences(models: readonly RegisteredAdminModel[], cards: readonly RegisteredDashboardCard[]): AdminComponentReference[];",
+      "summary": "Every `app/admin/` component that admin registrations name: widgets, computed columns, panels and dashboard cards.",
+      "params": [
+        {
+          "name": "models",
+          "type": "readonly RegisteredAdminModel<PgTable<TableConfig>>[]",
+          "summary": ""
+        },
+        {
+          "name": "cards",
+          "type": "readonly RegisteredDashboardCard[]",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L110"
+    },
+    {
+      "name": "AdminComputedColumn",
+      "kind": "interface",
+      "importFrom": "`import { AdminComputedColumn } from '@knit-framework/core/admin'`",
+      "signature": "interface AdminComputedColumn<T extends PgTable = PgTable> {\n    name: string;\n    label?: string;\n    value: (row: T['$inferSelect'], context: AdminRequestContext) => unknown;\n    component?: string;\n}",
+      "summary": "A list column computed on the server for each row of the page, e.g. a count from another table.\nIt can't be sorted, filtered or edited in place, and the export leaves it out.",
+      "params": [],
+      "members": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "summary": "Column key (letters, digits and `_`); must not be a field of the table."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": true,
+          "summary": "Column header. Default: the name, humanized."
+        },
+        {
+          "name": "value",
+          "type": "(row: T['$inferSelect'], context: AdminRequestContext) => unknown",
+          "optional": false,
+          "summary": "The cell's value for one row (excluded fields are absent). May be async; must return JSON\n(numbers, strings, booleans, `null`, arrays, plain objects)."
+        },
+        {
+          "name": "component",
+          "type": "string",
+          "optional": true,
+          "summary": "An `app/admin/` component that renders the value (gets `value`, `row` and `column`). Default: the value as text."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L210"
     },
     {
       "name": "adminConfigProblems",
@@ -2080,7 +2828,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L18"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L31"
     },
     {
       "name": "AdminCustomPermission",
@@ -2091,7 +2839,69 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L21"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L22"
+    },
+    {
+      "name": "AdminDashboardCard",
+      "kind": "interface",
+      "importFrom": "`import { AdminDashboardCard } from '@knit-framework/core/admin'`",
+      "signature": "interface AdminDashboardCard<D = unknown> {\n    name: string;\n    component: string;\n    title?: string;\n    permission?: KnitPermissionInput;\n    size?: AdminCardSize;\n    order?: number;\n    props?: Record<string, unknown>;\n    data?: (context: AdminRequestContext) => D | Promise<D>;\n}",
+      "summary": "Options for `registerDashboardCard`.",
+      "params": [],
+      "members": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "summary": "Identifier (letters, digits, `_` and `-`): its data is served at `GET /api/_admin/_cards/<name>`."
+        },
+        {
+          "name": "component",
+          "type": "string",
+          "optional": false,
+          "summary": "Component name without the `Admin` prefix: the file name in `app/admin/`. It gets `data` and `refresh` props."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true,
+          "summary": "Card heading. Translated by `knit.dashboardCards.<name>` when the locale has it. Without one the component renders its own frame."
+        },
+        {
+          "name": "permission",
+          "type": "KnitPermissionInput",
+          "optional": true,
+          "summary": "Show the card, and serve its data, only to users with this permission."
+        },
+        {
+          "name": "size",
+          "type": "AdminCardSize",
+          "optional": true,
+          "summary": "Width on wide screens: a quarter (`sm`), half (`md`) or the whole row (`lg`).",
+          "default": "'sm'"
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "optional": true,
+          "summary": "Position on the dashboard (lower first, then registration order).",
+          "default": "0"
+        },
+        {
+          "name": "props",
+          "type": "Record<string, unknown>",
+          "optional": true,
+          "summary": "Extra props for the component."
+        },
+        {
+          "name": "data",
+          "type": "(context: AdminRequestContext) => D | Promise<D>",
+          "optional": true,
+          "summary": "Loads the card's data on the server, as the signed-in admin. Return JSON. Use `objects(table)`\nso the row-level policies apply."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L476"
     },
     {
       "name": "AdminDatabase",
@@ -2102,7 +2912,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L35"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L36"
     },
     {
       "name": "AdminField",
@@ -2113,7 +2923,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L15"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L16"
     },
     {
       "name": "AdminFieldset",
@@ -2155,7 +2965,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L137"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L138"
     },
     {
       "name": "AdminInline",
@@ -2204,7 +3014,18 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L154"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L155"
+    },
+    {
+      "name": "AdminListColumn",
+      "kind": "type",
+      "importFrom": "`import { AdminListColumn } from '@knit-framework/core/admin'`",
+      "signature": "type AdminListColumn<T extends PgTable> = AdminField<T> | AdminComputedColumn<T>;",
+      "summary": "A column of the list view: a field key, or a computed column.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L225"
     },
     {
       "name": "AdminLogInput",
@@ -2252,7 +3073,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/log.ts#L11"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/log.ts#L12"
     },
     {
       "name": "AdminManyToMany",
@@ -2306,13 +3127,13 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L173"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L174"
     },
     {
       "name": "AdminModelConfig",
       "kind": "interface",
       "importFrom": "`import { AdminModelConfig } from '@knit-framework/core/admin'`",
-      "signature": "interface AdminModelConfig<T extends PgTable = PgTable> {\n    slug?: string;\n    label?: string;\n    labelPlural?: string;\n    group?: string;\n    listDisplay?: AdminField<T>[];\n    searchFields?: AdminField<T>[];\n    ordering?: AdminOrdering<T>[];\n    readonlyFields?: AdminField<T>[];\n    exclude?: AdminField<T>[];\n    displayField?: AdminField<T>;\n    perPage?: number;\n    icon?: string;\n    help?: Partial<Record<AdminField<T>, string>>;\n    prepopulatedFields?: Partial<Record<AdminField<T>, AdminField<T>>>;\n    widgets?: Partial<Record<AdminField<T>, AdminWidget>>;\n    permissions?: Partial<AdminPermissions>;\n    customPermissions?: AdminCustomPermission[];\n    listFilter?: AdminField<T>[];\n    dateHierarchy?: AdminField<T>;\n    actions?: AdminAction[];\n    objectActions?: AdminObjectAction<T>[];\n    fields?: AdminField<T>[];\n    fieldsets?: AdminFieldset<T>[];\n    inlines?: AdminInline[];\n    listEditable?: AdminField<T>[];\n    viewOnSite?: (row: T['$inferSelect']) => string | null | undefined;\n    autocompleteFields?: AdminField<T>[];\n    rawIdFields?: AdminField<T>[];\n    manyToMany?: AdminManyToMany[];\n}",
+      "signature": "interface AdminModelConfig<T extends PgTable = PgTable> {\n    slug?: string;\n    label?: string;\n    labelPlural?: string;\n    group?: string;\n    listDisplay?: AdminListColumn<T>[];\n    searchFields?: AdminField<T>[];\n    ordering?: AdminOrdering<T>[];\n    readonlyFields?: AdminField<T>[];\n    exclude?: AdminField<T>[];\n    displayField?: AdminField<T>;\n    perPage?: number;\n    icon?: string;\n    help?: Partial<Record<AdminField<T>, string>>;\n    prepopulatedFields?: Partial<Record<AdminField<T>, AdminField<T>>>;\n    widgets?: Partial<Record<AdminField<T>, AdminWidget | AdminCustomWidget>>;\n    permissions?: Partial<AdminPermissions>;\n    customPermissions?: AdminCustomPermission[];\n    listFilter?: AdminField<T>[];\n    dateHierarchy?: AdminField<T>;\n    actions?: AdminAction[];\n    objectActions?: AdminObjectAction<T>[];\n    fields?: AdminField<T>[];\n    fieldsets?: AdminFieldset<T>[];\n    inlines?: AdminInline[];\n    listEditable?: AdminField<T>[];\n    viewOnSite?: (row: T['$inferSelect']) => string | null | undefined;\n    autocompleteFields?: AdminField<T>[];\n    rawIdFields?: AdminField<T>[];\n    manyToMany?: AdminManyToMany[];\n    panels?: AdminPanel[];\n}",
       "summary": "Options for `registerAdminModel`. Field names are type-checked against the table.",
       "params": [],
       "members": [
@@ -2342,9 +3163,9 @@
         },
         {
           "name": "listDisplay",
-          "type": "AdminField<T>[]",
+          "type": "AdminListColumn<T>[]",
           "optional": true,
-          "summary": "Columns shown in the list view. Defaults to all non-excluded fields."
+          "summary": "Columns shown in the list view: field names, and computed columns `{ name, label?, value(row, ctx), component? }`.\nDefaults to the first six non-excluded fields."
         },
         {
           "name": "searchFields",
@@ -2403,9 +3224,9 @@
         },
         {
           "name": "widgets",
-          "type": "Partial<Record<AdminField<T>, AdminWidget>>",
+          "type": "Partial<Record<AdminField<T>, AdminWidget | AdminCustomWidget>>",
           "optional": true,
-          "summary": "Override the form widget inferred from the column type."
+          "summary": "Override the form widget inferred from the column type: a built-in widget, or your own\ncomponent from a layer's `app/admin/` folder."
         },
         {
           "name": "permissions",
@@ -2490,10 +3311,16 @@
           "type": "AdminManyToMany[]",
           "optional": true,
           "summary": "Many-to-many relations through join tables, edited with a multi-select."
+        },
+        {
+          "name": "panels",
+          "type": "AdminPanel[]",
+          "optional": true,
+          "summary": "Your own components on the edit page of an existing row, beside or under the form."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L201"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L253"
     },
     {
       "name": "AdminObjectAction",
@@ -2553,7 +3380,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L114"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L115"
     },
     {
       "name": "AdminObjectActionContext",
@@ -2613,7 +3440,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L88"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L89"
     },
     {
       "name": "AdminObjectActionResult",
@@ -2631,7 +3458,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L108"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L109"
     },
     {
       "name": "AdminOrdering",
@@ -2642,7 +3469,152 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L18"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L19"
+    },
+    {
+      "name": "AdminPageConfig",
+      "kind": "interface",
+      "importFrom": "`import { AdminPageConfig } from '@knit-framework/core/admin'`",
+      "signature": "interface AdminPageConfig {\n    path: string;\n    label: string;\n    icon?: string;\n    group: string;\n    permission?: KnitPermissionInput;\n    order?: number;\n}",
+      "summary": "Options for `registerAdminPage`.",
+      "params": [],
+      "members": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "summary": "Path under `/admin`: `'blog-insights'` for the page `app/pages/admin/blog-insights.vue`."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "summary": "Sidebar and command palette text. Translated by `knit.adminPages.<path key>` when the locale has it."
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "optional": true,
+          "summary": "Iconify icon name.",
+          "default": "'i-lucide-file'"
+        },
+        {
+          "name": "group",
+          "type": "string",
+          "optional": false,
+          "summary": "Sidebar group, e.g. the group of your models (`'Blog'` for the app label `blog`). A new name adds a group."
+        },
+        {
+          "name": "permission",
+          "type": "KnitPermissionInput",
+          "optional": true,
+          "summary": "Show the link only to users with this permission (superusers have all). Check it in the page's endpoints too."
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "optional": true,
+          "summary": "Position among the group's pages (lower first, then registration order).",
+          "default": "0"
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L444"
+    },
+    {
+      "name": "adminPageProblems",
+      "kind": "function",
+      "importFrom": "`import { adminPageProblems } from '@knit-framework/core/admin'`",
+      "signature": "function adminPageProblems(pages: readonly RegisteredAdminPage[], models: readonly RegisteredAdminModel[]): string[];",
+      "summary": "Custom pages whose path would hide a model's pages (`/admin/<slug>`).",
+      "params": [
+        {
+          "name": "pages",
+          "type": "readonly RegisteredAdminPage[]",
+          "summary": ""
+        },
+        {
+          "name": "models",
+          "type": "readonly RegisteredAdminModel<PgTable<TableConfig>>[]",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L143"
+    },
+    {
+      "name": "AdminPanel",
+      "kind": "interface",
+      "importFrom": "`import { AdminPanel } from '@knit-framework/core/admin'`",
+      "signature": "interface AdminPanel {\n    component: string;\n    position?: AdminPanelPosition;\n    title?: string;\n    props?: Record<string, unknown>;\n}",
+      "summary": "A panel on the edit page, rendered by an `app/admin/` component with `row`, `meta` and `refresh` props.",
+      "params": [],
+      "members": [
+        {
+          "name": "component",
+          "type": "string",
+          "optional": false,
+          "summary": "Component name without the `Admin` prefix: the file name in `app/admin/`."
+        },
+        {
+          "name": "position",
+          "type": "AdminPanelPosition",
+          "optional": true,
+          "summary": "The right-hand column, or under the form.",
+          "default": "'sidebar'"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true,
+          "summary": "Card heading; without one the component renders its own frame."
+        },
+        {
+          "name": "props",
+          "type": "Record<string, unknown>",
+          "optional": true,
+          "summary": "Extra props for the component."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L228"
+    },
+    {
+      "name": "AdminRequestContext",
+      "kind": "interface",
+      "importFrom": "`import { AdminRequestContext } from '@knit-framework/core/admin'`",
+      "signature": "interface AdminRequestContext {\n    db: AdminDatabase;\n    user: AdminActionUser;\n    actor: ModelActor;\n    objects: <T extends PgTable>(table: T) => ModelService<T>;\n}",
+      "summary": "What card loaders and computed columns receive: the signed-in admin, and database access that\nrespects their row-level policies (`objects`) or not (`db`).",
+      "params": [],
+      "members": [
+        {
+          "name": "db",
+          "type": "AdminDatabase",
+          "optional": false,
+          "summary": "The project's database (`useDB()`); row-level policies don't apply to it."
+        },
+        {
+          "name": "user",
+          "type": "AdminActionUser",
+          "optional": false,
+          "summary": "The signed-in admin."
+        },
+        {
+          "name": "actor",
+          "type": "ModelActor",
+          "optional": false,
+          "summary": "The admin as a model actor, for `useModel(table).as(actor)`."
+        },
+        {
+          "name": "objects",
+          "type": "<T extends PgTable>(table: T) => ModelService<T>",
+          "optional": false,
+          "summary": "The model service acting as the admin: the table's row-level policy applies."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L195"
     },
     {
       "name": "getAdminModel",
@@ -2659,7 +3631,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L376"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L437"
     },
     {
       "name": "getAdminModels",
@@ -2670,7 +3642,46 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L371"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L432"
+    },
+    {
+      "name": "getAdminPages",
+      "kind": "function",
+      "importFrom": "`import { getAdminPages } from '@knit-framework/core/admin'`",
+      "signature": "function getAdminPages(): RegisteredAdminPage[];",
+      "summary": "Every registered admin page, by `order`, then registration order.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L564"
+    },
+    {
+      "name": "getDashboardCard",
+      "kind": "function",
+      "importFrom": "`import { getDashboardCard } from '@knit-framework/core/admin'`",
+      "signature": "function getDashboardCard(name: string): RegisteredDashboardCard | undefined;",
+      "summary": "The dashboard card with this name, or `undefined`.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L602"
+    },
+    {
+      "name": "getDashboardCards",
+      "kind": "function",
+      "importFrom": "`import { getDashboardCards } from '@knit-framework/core/admin'`",
+      "signature": "function getDashboardCards(): RegisteredDashboardCard[];",
+      "summary": "Every registered dashboard card, in display order.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L597"
     },
     {
       "name": "logAdminEntries",
@@ -2692,7 +3703,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/log.ts#L64"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/log.ts#L65"
     },
     {
       "name": "manyToMany",
@@ -2714,7 +3725,29 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L196"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L248"
+    },
+    {
+      "name": "missingAdminComponents",
+      "kind": "function",
+      "importFrom": "`import { missingAdminComponents } from '@knit-framework/core/admin'`",
+      "signature": "function missingAdminComponents(references: readonly AdminComponentReference[], available: Iterable<string>): string[];",
+      "summary": "References to components that no layer provides: `available` are the registered names\n(`AdminColorPicker`) of every layer's `app/admin/*.vue`.",
+      "params": [
+        {
+          "name": "references",
+          "type": "readonly AdminComponentReference[]",
+          "summary": ""
+        },
+        {
+          "name": "available",
+          "type": "Iterable<string>",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/checks.ts#L135"
     },
     {
       "name": "registerAdminModel",
@@ -2738,7 +3771,45 @@
       "examples": [
         "```ts\nregisterAdminModel(post, {\n  listDisplay: ['title', 'published', 'createdAt'],\n  searchFields: ['title', 'body'],\n  ordering: ['-createdAt'],\n  prepopulatedFields: { slug: 'title' },\n  customPermissions: ['publish_post'],\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L343"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L404"
+    },
+    {
+      "name": "registerAdminPage",
+      "kind": "function",
+      "importFrom": "`import { registerAdminPage } from '@knit-framework/core/admin'`",
+      "signature": "function registerAdminPage(config: AdminPageConfig): RegisteredAdminPage;",
+      "summary": "Adds a link to one of your own pages to the admin's sidebar and command palette. The page is an\nordinary Nuxt page at `app/pages/admin/<path>.vue` with `definePageMeta({ layout: 'admin' })`:\nonly admin users can open it. `permission` hides the link from users without it; check the\npermission in the page's endpoints too (`requirePermission`). Call it from a layer's `admin.ts`.\nRegistering the same path again replaces the entry.",
+      "params": [
+        {
+          "name": "config",
+          "type": "AdminPageConfig",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\nregisterAdminPage({ path: 'blog-insights', label: 'Insights', icon: 'i-lucide-chart-line', group: 'Blog', permission: 'blog.view_post' })\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L553"
+    },
+    {
+      "name": "registerDashboardCard",
+      "kind": "function",
+      "importFrom": "`import { registerDashboardCard } from '@knit-framework/core/admin'`",
+      "signature": "function registerDashboardCard<D>(card: AdminDashboardCard<D>): RegisteredDashboardCard;",
+      "summary": "Adds a card to the admin dashboard, above the model cards. The card is your own component from a\nlayer's `app/admin/` folder; it gets `data` (what `data()` returned, loaded from\n`GET /api/_admin/_cards/<name>`) and `refresh` props. `permission` hides the card and refuses\nits data to users without it. Call it from a layer's `admin.ts`. Registering the same name again\nreplaces the card.",
+      "params": [
+        {
+          "name": "card",
+          "type": "AdminDashboardCard<D>",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\nregisterDashboardCard({\n  name: 'blog-stats',\n  component: 'BlogStatsCard', // app/admin/BlogStatsCard.vue\n  title: 'Blog',\n  size: 'md',\n  permission: 'blog.view_post',\n  data: async ({ objects }) => ({ posts: await objects(post).count() }),\n})\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L587"
     },
     {
       "name": "RegisteredAdminModel",
@@ -2774,7 +3845,65 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L273"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L334"
+    },
+    {
+      "name": "RegisteredAdminPage",
+      "kind": "interface",
+      "importFrom": "`import { RegisteredAdminPage } from '@knit-framework/core/admin'`",
+      "signature": "interface RegisteredAdminPage extends AdminPageConfig {\n    path: string;\n    icon: string;\n    order: number;\n}",
+      "summary": "A page in the admin registry.",
+      "params": [],
+      "members": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "summary": "The normalised path (no leading `/` or `admin/`)."
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "optional": false,
+          "summary": "The resolved icon.",
+          "default": "'i-lucide-file'"
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "optional": false,
+          "summary": "The resolved order.",
+          "default": "0"
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L466"
+    },
+    {
+      "name": "RegisteredDashboardCard",
+      "kind": "interface",
+      "importFrom": "`import { RegisteredDashboardCard } from '@knit-framework/core/admin'`",
+      "signature": "interface RegisteredDashboardCard extends AdminDashboardCard {\n    size: AdminCardSize;\n    order: number;\n}",
+      "summary": "A dashboard card in the admin registry.",
+      "params": [],
+      "members": [
+        {
+          "name": "size",
+          "type": "AdminCardSize",
+          "optional": false,
+          "summary": "The resolved size.",
+          "default": "'sm'"
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "optional": false,
+          "summary": "The resolved order.",
+          "default": "0"
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L505"
     },
     {
       "name": "tabularInline",
@@ -2796,7 +3925,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L191"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L243"
     },
     {
       "name": "AdminActionFlag",
@@ -2807,7 +3936,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L337"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L465"
     },
     {
       "name": "AdminActionInput",
@@ -2861,7 +3990,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L101"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L138"
     },
     {
       "name": "AdminActionInputType",
@@ -2872,7 +4001,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L98"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L135"
     },
     {
       "name": "AdminActionMeta",
@@ -2914,7 +4043,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L84"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L121"
     },
     {
       "name": "AdminActionResponse",
@@ -2950,7 +4079,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L325"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L453"
     },
     {
       "name": "AdminBulkDeleteResponse",
@@ -2968,13 +4097,60 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L319"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L441"
+    },
+    {
+      "name": "AdminBulkRestoreResponse",
+      "kind": "interface",
+      "importFrom": "`import { AdminBulkRestoreResponse } from '@knit-framework/core/admin/types'`",
+      "signature": "interface AdminBulkRestoreResponse {\n    restored: number;\n}",
+      "summary": "Response of `POST /api/_admin/:model/_restore`.",
+      "params": [],
+      "members": [
+        {
+          "name": "restored",
+          "type": "number",
+          "optional": false,
+          "summary": "Number of rows taken out of the trash."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L447"
+    },
+    {
+      "name": "AdminCardDataResponse",
+      "kind": "interface",
+      "importFrom": "`import { AdminCardDataResponse } from '@knit-framework/core/admin/types'`",
+      "signature": "interface AdminCardDataResponse {\n    data: unknown;\n}",
+      "summary": "Response of `GET /api/_admin/_cards/<name>`: what the card's `data` loader returned.",
+      "params": [],
+      "members": [
+        {
+          "name": "data",
+          "type": "unknown",
+          "optional": false,
+          "summary": "The loader's result (JSON)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L427"
+    },
+    {
+      "name": "AdminCardSize",
+      "kind": "type",
+      "importFrom": "`import { AdminCardSize } from '@knit-framework/core/admin/types'`",
+      "signature": "type AdminCardSize = 'sm' | 'md' | 'lg';",
+      "summary": "Width of a dashboard card on wide screens: a quarter, half or the whole row.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L392"
     },
     {
       "name": "AdminChangeMessage",
       "kind": "interface",
       "importFrom": "`import { AdminChangeMessage } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminChangeMessage {\n    fields?: string[];\n    action?: string;\n    inlines?: Record<string, {\n        added: number;\n        changed: number;\n        deleted: number;\n    }>;\n    manyToMany?: string[];\n    note?: string;\n}",
+      "signature": "interface AdminChangeMessage {\n    fields?: string[];\n    action?: string;\n    inlines?: Record<string, {\n        added: number;\n        changed: number;\n        deleted: number;\n    }>;\n    manyToMany?: string[];\n    note?: string;\n    trashed?: true;\n    restored?: true;\n    permanent?: true;\n}",
       "summary": "JSON stored in `admin_log_entry.change_message`.",
       "params": [],
       "members": [
@@ -3007,10 +4183,28 @@
           "type": "string",
           "optional": true,
           "summary": "Free-form note, e.g. an action's result message."
+        },
+        {
+          "name": "trashed",
+          "type": "true",
+          "optional": true,
+          "summary": "`delete` of a soft-delete model: the row was moved to the trash."
+        },
+        {
+          "name": "restored",
+          "type": "true",
+          "optional": true,
+          "summary": "`change`: the row was taken out of the trash."
+        },
+        {
+          "name": "permanent",
+          "type": "true",
+          "optional": true,
+          "summary": "`delete`: the row was deleted for good from the trash."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L340"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L468"
     },
     {
       "name": "AdminChoice",
@@ -3034,7 +4228,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L277"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L352"
     },
     {
       "name": "AdminColor",
@@ -3045,7 +4239,109 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L19"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L52"
+    },
+    {
+      "name": "adminComponentName",
+      "kind": "function",
+      "importFrom": "`import { adminComponentName } from '@knit-framework/core/admin/types'`",
+      "signature": "function adminComponentName(name: string): string;",
+      "summary": "The registered name of an `app/admin/` component: `ColorPicker` → `AdminColorPicker`. A name that\nalready starts with `Admin` (e.g. from `app/admin/AdminStats.vue`) is kept as it is.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L47"
+    },
+    {
+      "name": "AdminComponentRef",
+      "kind": "interface",
+      "importFrom": "`import { AdminComponentRef } from '@knit-framework/core/admin/types'`",
+      "signature": "interface AdminComponentRef {\n    name: string;\n    props?: Record<string, unknown> | undefined;\n}",
+      "summary": "A reference to an `app/admin/` component, as the UI receives it.",
+      "params": [],
+      "members": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "summary": "Component name without the `Admin` prefix (see `adminComponentName`)."
+        },
+        {
+          "name": "props",
+          "type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "summary": "Extra props for the component."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L36"
+    },
+    {
+      "name": "AdminComputedColumnMeta",
+      "kind": "interface",
+      "importFrom": "`import { AdminComputedColumnMeta } from '@knit-framework/core/admin/types'`",
+      "signature": "interface AdminComputedColumnMeta {\n    name: string;\n    label: string;\n    component?: AdminComponentRef | undefined;\n}",
+      "summary": "A computed list column (`listDisplay: [{ name, value }]`), as the UI renders it.",
+      "params": [],
+      "members": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "summary": "Key of the column; its values are in the list response's `computed`."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "summary": "Column header."
+        },
+        {
+          "name": "component",
+          "type": "AdminComponentRef | undefined",
+          "optional": true,
+          "summary": "Renders the value instead of the default text (gets `value`, `row` and `column`)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L221"
+    },
+    {
+      "name": "AdminCustomWidget",
+      "kind": "interface",
+      "importFrom": "`import { AdminCustomWidget } from '@knit-framework/core/admin/types'`",
+      "signature": "interface AdminCustomWidget {\n    component: string;\n    props?: Record<string, unknown>;\n    cell?: string | false;\n}",
+      "summary": "A widget rendered by your own Vue component from a layer's `app/admin/` folder, e.g.\n`{ component: 'ColorPicker' }` for `app/admin/ColorPicker.vue` (registered as `<AdminColorPicker>`).\nIn forms it gets `v-model`, `field` and `disabled`; in list cells `value` and `field`. `props` are passed to both.",
+      "params": [],
+      "members": [
+        {
+          "name": "component",
+          "type": "string",
+          "optional": false,
+          "summary": "Component name without the `Admin` prefix: the file name in `app/admin/`, e.g. `ColorPicker`."
+        },
+        {
+          "name": "props",
+          "type": "Record<string, unknown>",
+          "optional": true,
+          "summary": "Extra props for the component."
+        },
+        {
+          "name": "cell",
+          "type": "string | false",
+          "optional": true,
+          "summary": "The component for list cells: another name, or `false` for the default text.",
+          "default": "the `component`"
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L23"
     },
     {
       "name": "AdminDateHierarchy",
@@ -3081,7 +4377,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L239"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L312"
     },
     {
       "name": "AdminDateLevel",
@@ -3092,13 +4388,13 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L236"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L309"
     },
     {
       "name": "AdminFieldMeta",
       "kind": "interface",
       "importFrom": "`import { AdminFieldMeta } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminFieldMeta {\n    key: string;\n    column: string;\n    label: string;\n    widget: AdminWidget;\n    required: boolean;\n    nullable: boolean;\n    readonly: boolean;\n    primary: boolean;\n    maxLength?: number | undefined;\n    enumValues?: string[] | undefined;\n    relation?: AdminRelationMeta | undefined;\n    help?: string | undefined;\n    prepopulateFrom?: string | undefined;\n}",
+      "signature": "interface AdminFieldMeta {\n    key: string;\n    column: string;\n    label: string;\n    widget: AdminWidget;\n    required: boolean;\n    nullable: boolean;\n    readonly: boolean;\n    primary: boolean;\n    maxLength?: number | undefined;\n    enumValues?: string[] | undefined;\n    relation?: AdminRelationMeta | undefined;\n    help?: string | undefined;\n    prepopulateFrom?: string | undefined;\n    component?: AdminComponentRef | undefined;\n    cellComponent?: AdminComponentRef | undefined;\n}",
       "summary": "One field of an admin model, as the UI renders it.",
       "params": [],
       "members": [
@@ -3179,10 +4475,22 @@
           "type": "string | undefined",
           "optional": true,
           "summary": "Auto-fill this field from another field while creating (config `prepopulatedFields`)."
+        },
+        {
+          "name": "component",
+          "type": "AdminComponentRef | undefined",
+          "optional": true,
+          "summary": "A custom widget component (config `widgets: { field: { component } }`); `widget` is then the inferred fallback."
+        },
+        {
+          "name": "cellComponent",
+          "type": "AdminComponentRef | undefined",
+          "optional": true,
+          "summary": "The component for list cells, when the custom widget renders them too."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L32"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L65"
     },
     {
       "name": "AdminFieldsetMeta",
@@ -3224,7 +4532,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L125"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L162"
     },
     {
       "name": "AdminFilterMeta",
@@ -3272,7 +4580,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L68"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L105"
     },
     {
       "name": "AdminFilterType",
@@ -3283,7 +4591,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L65"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L102"
     },
     {
       "name": "AdminFormContext",
@@ -3325,7 +4633,79 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L400"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L541"
+    },
+    {
+      "name": "AdminIndexCard",
+      "kind": "interface",
+      "importFrom": "`import { AdminIndexCard } from '@knit-framework/core/admin/types'`",
+      "signature": "interface AdminIndexCard {\n    name: string;\n    component: AdminComponentRef;\n    title?: string | undefined;\n    size: AdminCardSize;\n    hasData: boolean;\n}",
+      "summary": "A dashboard card (`registerDashboardCard`) the user may see.",
+      "params": [],
+      "members": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "summary": "Card identifier: its data is at `GET /api/_admin/_cards/<name>`."
+        },
+        {
+          "name": "component",
+          "type": "AdminComponentRef",
+          "optional": false,
+          "summary": "The card's component."
+        },
+        {
+          "name": "title",
+          "type": "string | undefined",
+          "optional": true,
+          "summary": "Card heading; without one the component renders its own frame."
+        },
+        {
+          "name": "size",
+          "type": "AdminCardSize",
+          "optional": false,
+          "summary": "Width on wide screens."
+        },
+        {
+          "name": "hasData",
+          "type": "boolean",
+          "optional": false,
+          "summary": "The card has a `data` loader (fetch it from its endpoint)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L395"
+    },
+    {
+      "name": "AdminIndexGroup",
+      "kind": "interface",
+      "importFrom": "`import { AdminIndexGroup } from '@knit-framework/core/admin/types'`",
+      "signature": "interface AdminIndexGroup {\n    name: string;\n    models: AdminIndexModel[];\n    pages: AdminIndexPage[];\n}",
+      "summary": "A sidebar group: its models and custom pages.",
+      "params": [],
+      "members": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "summary": "Group name, as configured (English)."
+        },
+        {
+          "name": "models",
+          "type": "AdminIndexModel[]",
+          "optional": false,
+          "summary": "Models the user may view."
+        },
+        {
+          "name": "pages",
+          "type": "AdminIndexPage[]",
+          "optional": false,
+          "summary": "Custom pages the user may open."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L409"
     },
     {
       "name": "AdminIndexModel",
@@ -3385,25 +4765,67 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L285"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L360"
+    },
+    {
+      "name": "AdminIndexPage",
+      "kind": "interface",
+      "importFrom": "`import { AdminIndexPage } from '@knit-framework/core/admin/types'`",
+      "signature": "interface AdminIndexPage {\n    path: string;\n    to: string;\n    label: string;\n    icon: string;\n}",
+      "summary": "A custom admin page (`registerAdminPage`) in the sidebar.",
+      "params": [],
+      "members": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "summary": "Path under `/admin`, e.g. `blog-insights` for `/admin/blog-insights`."
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "optional": false,
+          "summary": "Where the link goes (`/admin/<path>`)."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "summary": "Link text."
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "optional": false,
+          "summary": "Iconify icon name."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L380"
     },
     {
       "name": "AdminIndexResponse",
       "kind": "interface",
       "importFrom": "`import { AdminIndexResponse } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminIndexResponse {\n    groups: {\n        name: string;\n        models: AdminIndexModel[];\n    }[];\n}",
-      "summary": "The admin dashboard (`GET /api/_admin`): the models the user may view, by sidebar group.",
+      "signature": "interface AdminIndexResponse {\n    groups: AdminIndexGroup[];\n    cards: AdminIndexCard[];\n}",
+      "summary": "The admin dashboard (`GET /api/_admin`): the models and pages the user may see, by sidebar group, and the dashboard cards.",
       "params": [],
       "members": [
         {
           "name": "groups",
-          "type": "{ name: string, models: AdminIndexModel[] }[]",
+          "type": "AdminIndexGroup[]",
           "optional": false,
-          "summary": "Sidebar groups with their models."
+          "summary": "Sidebar groups with their models and pages."
+        },
+        {
+          "name": "cards",
+          "type": "AdminIndexCard[]",
+          "optional": false,
+          "summary": "Dashboard cards, in display order."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L305"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L419"
     },
     {
       "name": "AdminInlineFormRow",
@@ -3439,7 +4861,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L414"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L555"
     },
     {
       "name": "AdminInlineMeta",
@@ -3499,7 +4921,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L139"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L176"
     },
     {
       "name": "AdminInlineRow",
@@ -3523,13 +4945,13 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L384"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L525"
     },
     {
       "name": "AdminListResponse",
       "kind": "interface",
       "importFrom": "`import { AdminListResponse } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminListResponse {\n    items: AdminRow[];\n    total: number;\n    page: number;\n    perPage: number;\n    labels: Record<string, Record<string, string>>;\n    dateHierarchy: AdminDateHierarchy | null;\n    access?: Record<string, AdminRowAccess>;\n    siteUrls: Record<string, string>;\n}",
+      "signature": "interface AdminListResponse {\n    items: AdminRow[];\n    total: number;\n    page: number;\n    perPage: number;\n    labels: Record<string, Record<string, string>>;\n    dateHierarchy: AdminDateHierarchy | null;\n    access?: Record<string, AdminRowAccess>;\n    siteUrls: Record<string, string>;\n    computed: Record<string, Record<string, unknown>>;\n}",
       "summary": "One page of a model's list (`GET /api/_admin/:model`).",
       "params": [],
       "members": [
@@ -3580,16 +5002,22 @@
           "type": "Record<string, string>",
           "optional": false,
           "summary": "`viewOnSite` URLs by primary key, when configured."
+        },
+        {
+          "name": "computed",
+          "type": "Record<string, Record<string, unknown>>",
+          "optional": false,
+          "summary": "Computed column values by primary key, then column name: `{ [id]: { comments: 3 } }`."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L254"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L327"
     },
     {
       "name": "AdminLogEntry",
       "kind": "interface",
       "importFrom": "`import { AdminLogEntry } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminLogEntry {\n    id: number;\n    actionTime: string;\n    userId: string | null;\n    userLabel: string | null;\n    model: string;\n    modelLabel: string;\n    objectId: string;\n    objectRepr: string;\n    actionFlag: AdminActionFlag;\n    changeMessage: AdminChangeMessage | null;\n}",
+      "signature": "interface AdminLogEntry {\n    id: number;\n    actionTime: string;\n    userId: string | null;\n    userLabel: string | null;\n    model: string;\n    modelLabel: string;\n    objectId: string;\n    objectRepr: string;\n    actionFlag: AdminActionFlag;\n    changeMessage: AdminChangeMessage | null;\n    changes?: Record<string, [\n        unknown,\n        unknown\n    ]>;\n    source?: 'history';\n}",
       "summary": "One admin history entry, as the history endpoints return it.",
       "params": [],
       "members": [
@@ -3652,10 +5080,22 @@
           "type": "AdminChangeMessage | null",
           "optional": false,
           "summary": "Details: changed fields, action name, inline counts."
+        },
+        {
+          "name": "changes",
+          "type": "Record<string, [unknown, unknown]>",
+          "optional": true,
+          "summary": "Field-level changes from the model's change history (`defineModelMeta(table, { history })`):\n`{ field: [before, after] }`. Present on an object's history page for models that record it."
+        },
+        {
+          "name": "source",
+          "type": "'history'",
+          "optional": true,
+          "summary": "`history`: the entry comes from the model's change history only (a write made outside the admin)."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L354"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L488"
     },
     {
       "name": "AdminLogResponse",
@@ -3673,7 +5113,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L378"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L519"
     },
     {
       "name": "AdminManyToManyMeta",
@@ -3709,7 +5149,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L159"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L196"
     },
     {
       "name": "AdminModelAccess",
@@ -3751,7 +5191,7 @@
       "name": "AdminModelMeta",
       "kind": "interface",
       "importFrom": "`import { AdminModelMeta } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminModelMeta {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    group: string;\n    primaryKey: string;\n    displayField: string;\n    perPage: number;\n    ordering: string[];\n    listDisplay: string[];\n    searchFields: string[];\n    permissions: AdminPermissions;\n    access: import('./auth').AdminModelAccess;\n    fields: AdminFieldMeta[];\n    fieldsets: AdminFieldsetMeta[];\n    listFilter: AdminFilterMeta[];\n    dateHierarchy: string | null;\n    ownerField: string | null;\n    listEditable: string[];\n    actions: AdminActionMeta[];\n    objectActions: AdminObjectActionMeta[];\n    inlines: AdminInlineMeta[];\n    manyToMany: AdminManyToManyMeta[];\n    viewOnSite: boolean;\n}",
+      "signature": "interface AdminModelMeta {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    group: string;\n    primaryKey: string;\n    displayField: string;\n    perPage: number;\n    ordering: string[];\n    listDisplay: string[];\n    computedColumns: AdminComputedColumnMeta[];\n    panels: AdminPanelMeta[];\n    searchFields: string[];\n    permissions: AdminPermissions;\n    access: import('./auth').AdminModelAccess;\n    fields: AdminFieldMeta[];\n    fieldsets: AdminFieldsetMeta[];\n    listFilter: AdminFilterMeta[];\n    dateHierarchy: string | null;\n    softDelete: string | null;\n    canHardDelete: boolean;\n    fullTextSearch: boolean;\n    ownerField: string | null;\n    listEditable: string[];\n    actions: AdminActionMeta[];\n    objectActions: AdminObjectActionMeta[];\n    inlines: AdminInlineMeta[];\n    manyToMany: AdminManyToManyMeta[];\n    viewOnSite: boolean;\n}",
       "summary": "Everything the admin UI needs to render one model (`GET /api/_admin/:model/_meta`).",
       "params": [],
       "members": [
@@ -3813,7 +5253,19 @@
           "name": "listDisplay",
           "type": "string[]",
           "optional": false,
-          "summary": "Columns shown in the list."
+          "summary": "Columns shown in the list: field keys and computed column names, in order."
+        },
+        {
+          "name": "computedColumns",
+          "type": "AdminComputedColumnMeta[]",
+          "optional": false,
+          "summary": "The computed columns among `listDisplay`."
+        },
+        {
+          "name": "panels",
+          "type": "AdminPanelMeta[]",
+          "optional": false,
+          "summary": "Edit-page panels."
         },
         {
           "name": "searchFields",
@@ -3856,6 +5308,24 @@
           "type": "string | null",
           "optional": false,
           "summary": "Date field used for the year → month → day drill-down."
+        },
+        {
+          "name": "softDelete",
+          "type": "string | null",
+          "optional": false,
+          "summary": "The soft-delete field when the model has soft delete (`defineModelMeta(table, { softDelete })`):\ndeleting moves rows to a trash. `null` otherwise."
+        },
+        {
+          "name": "canHardDelete",
+          "type": "boolean",
+          "optional": false,
+          "summary": "The signed-in user may delete rows of a soft-delete model for good (`<app>.hard_delete_<model>`)."
+        },
+        {
+          "name": "fullTextSearch",
+          "type": "boolean",
+          "optional": false,
+          "summary": "The model has a full-text search vector: the search box matches it, best matches first."
         },
         {
           "name": "ownerField",
@@ -3901,7 +5371,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L184"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L244"
     },
     {
       "name": "AdminObjectActionMeta",
@@ -3919,7 +5389,48 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L119"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L156"
+    },
+    {
+      "name": "AdminPanelMeta",
+      "kind": "interface",
+      "importFrom": "`import { AdminPanelMeta } from '@knit-framework/core/admin/types'`",
+      "signature": "interface AdminPanelMeta {\n    component: AdminComponentRef;\n    position: AdminPanelPosition;\n    title?: string | undefined;\n}",
+      "summary": "An edit-page panel (`panels: [{ component, position }]`), as the UI renders it.",
+      "params": [],
+      "members": [
+        {
+          "name": "component",
+          "type": "AdminComponentRef",
+          "optional": false,
+          "summary": "The panel's component (gets `row`, `meta` and `refresh`)."
+        },
+        {
+          "name": "position",
+          "type": "AdminPanelPosition",
+          "optional": false,
+          "summary": "Where it goes."
+        },
+        {
+          "name": "title",
+          "type": "string | undefined",
+          "optional": true,
+          "summary": "Card heading; without one the component renders its own frame."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L234"
+    },
+    {
+      "name": "AdminPanelPosition",
+      "kind": "type",
+      "importFrom": "`import { AdminPanelPosition } from '@knit-framework/core/admin/types'`",
+      "signature": "type AdminPanelPosition = 'sidebar' | 'below';",
+      "summary": "Where an edit-page panel goes: the right-hand column, or under the form.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L231"
     },
     {
       "name": "AdminPermissions",
@@ -3949,7 +5460,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L171"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L208"
     },
     {
       "name": "AdminRelatedPayload",
@@ -3973,7 +5484,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L426"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L567"
     },
     {
       "name": "AdminRelationMeta",
@@ -4003,7 +5514,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L22"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L55"
     },
     {
       "name": "AdminRow",
@@ -4014,7 +5525,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L251"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L324"
     },
     {
       "name": "AdminRowAccess",
@@ -4038,7 +5549,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L392"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L533"
     },
     {
       "name": "AdminValidationIssue",
@@ -4062,7 +5573,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L311"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L433"
     },
     {
       "name": "AdminWidget",
@@ -4188,7 +5699,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L205"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L213"
     },
     {
       "name": "defaultRule",
@@ -4199,7 +5710,7 @@
       "params": [
         {
           "name": "action",
-          "type": "\"delete\" | \"list\" | \"retrieve\" | \"create\" | \"update\"",
+          "type": "\"delete\" | \"create\" | \"update\" | \"list\" | \"retrieve\"",
           "summary": ""
         }
       ],
@@ -4251,7 +5762,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L228"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L236"
     },
     {
       "name": "describePermissions",
@@ -4454,7 +5965,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L132"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L140"
     },
     {
       "name": "OpenApiDocument",
@@ -4574,7 +6085,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L97"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L105"
     },
     {
       "name": "registerResource",
@@ -4615,7 +6126,7 @@
       "kind": "function",
       "importFrom": "`import { resolveScope } from '@knit-framework/core/resources'`",
       "signature": "async function resolveScope(ctx: ResourceContext): Promise<SQL | undefined>;",
-      "summary": "The row filter from `scope(ctx)`, as SQL.",
+      "summary": "The rows a resource reads, as SQL: its own `scope(ctx)`, the model policy's scope and, for a\nsoft-delete model, only rows that are not in the trash (resources never show the trash).",
       "params": [
         {
           "name": "ctx",
@@ -4625,7 +6136,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L44"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L47"
     },
     {
       "name": "ResourceAction",
@@ -4663,7 +6174,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L283"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L291"
     },
     {
       "name": "ResourceContext",
@@ -4811,7 +6322,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L69"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L73"
     },
     {
       "name": "ResourceLevel",
@@ -4983,8 +6494,8 @@
       "name": "resourceOrderBy",
       "kind": "function",
       "importFrom": "`import { resourceOrderBy } from '@knit-framework/core/resources'`",
-      "signature": "function resourceOrderBy(info: ResourceInfo, sort: string | undefined): SQL[];",
-      "summary": "`?sort=-createdAt,title` limited to `orderingFields`, else the default ordering; the primary key breaks ties.",
+      "signature": "function resourceOrderBy(info: ResourceInfo, sort: string | undefined, query: ResourceQuery = {}): SQL[];",
+      "summary": "`?sort=-createdAt,title` limited to `orderingFields`, else the default ordering; the primary key\nbreaks ties. A full-text `?q=` search without `?sort=` puts the best matches first.",
       "params": [
         {
           "name": "info",
@@ -4995,11 +6506,16 @@
           "name": "sort",
           "type": "string | undefined",
           "summary": ""
+        },
+        {
+          "name": "query",
+          "type": "ResourceQuery",
+          "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L78"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L85"
     },
     {
       "name": "ResourcePermissionError",
@@ -5076,7 +6592,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L248"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L256"
     },
     {
       "name": "ResourceUser",
@@ -5109,7 +6625,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L187"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L195"
     },
     {
       "name": "ruleFor",
@@ -5125,7 +6641,7 @@
         },
         {
           "name": "action",
-          "type": "\"delete\" | \"list\" | \"retrieve\" | \"create\" | \"update\"",
+          "type": "\"delete\" | \"create\" | \"update\" | \"list\" | \"retrieve\"",
           "summary": ""
         }
       ],
@@ -5181,7 +6697,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L112"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L120"
     },
     {
       "name": "updateResource",
@@ -5208,7 +6724,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L216"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L224"
     },
     {
       "name": "DEFAULT_RESOURCE_PREFIX",
@@ -6535,7 +8051,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L110"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L119"
     },
     {
       "name": "AdminModelAccess",
@@ -6613,6 +8129,23 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L87"
+    },
+    {
+      "name": "hardDeletePermission",
+      "kind": "function",
+      "importFrom": "`import { hardDeletePermission } from '@knit-framework/core/auth/types'`",
+      "signature": "function hardDeletePermission(tableName: string): string;",
+      "summary": "`'blog_post'` → `blog.hard_delete_post`: the permission `useModel(table).hardDelete()` needs for a\nsoft-delete model (created at startup for every registered soft-delete model).",
+      "params": [
+        {
+          "name": "tableName",
+          "type": "string",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L113"
     },
     {
       "name": "hasRole",
@@ -6787,7 +8320,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L117"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L126"
     },
     {
       "name": "setAppLabels",
@@ -6933,7 +8466,7 @@
         "```ts\nawait addUserToGroup(db, user.id, editors.id)\nawait userHasPerm(db, user, 'blog.publish_post') // true\n```",
         "```ts\nawait addUserToGroup(db, user.id, editors.id)\nawait userHasPerm(db, user, 'blog.publish_post') // true\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L287"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L293"
     },
     {
       "name": "ADMIN_ROLE",
@@ -6966,7 +8499,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L110"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L119"
     },
     {
       "name": "AdminModelAccess",
@@ -7071,7 +8604,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L136"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L142"
     },
     {
       "name": "loadUserPermissions",
@@ -7093,7 +8626,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L152"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L158"
     },
     {
       "name": "MODEL_ACTIONS",
@@ -7182,7 +8715,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L72"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L73"
     },
     {
       "name": "PermissionDefinition",
@@ -7218,7 +8751,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L60"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L61"
     },
     {
       "name": "permissionDefinitions",
@@ -7235,7 +8768,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L96"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L97"
     },
     {
       "name": "permissionIds",
@@ -7257,7 +8790,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L211"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L217"
     },
     {
       "name": "PermissionInfo",
@@ -7305,7 +8838,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L117"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L126"
     },
     {
       "name": "PermissionSubject",
@@ -7335,7 +8868,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L50"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L51"
     },
     {
       "name": "removeUserFromGroup",
@@ -7362,7 +8895,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L292"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L298"
     },
     {
       "name": "resolveAccess",
@@ -7384,7 +8917,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L173"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L179"
     },
     {
       "name": "setGroupPermissions",
@@ -7414,7 +8947,7 @@
         "```ts\nconst [editors] = await db.insert(authGroup).values({ name: 'Editors' }).returning()\nawait setGroupPermissions(db, editors.id, await permissionIds(db, ['blog.change_post', 'blog.publish_post']))\n```",
         "```ts\nconst [editors] = await db.insert(authGroup).values({ name: 'Editors' }).returning()\nawait setGroupPermissions(db, editors.id, await permissionIds(db, ['blog.change_post', 'blog.publish_post']))\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L237"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L243"
     },
     {
       "name": "setUserGroups",
@@ -7441,7 +8974,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L265"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L271"
     },
     {
       "name": "setUserPermissions",
@@ -7468,7 +9001,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L251"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L257"
     },
     {
       "name": "STAFF_ROLE",
@@ -7501,7 +9034,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L117"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L123"
     },
     {
       "name": "userHasPerm",
@@ -7528,7 +9061,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L187"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L193"
     },
     {
       "name": "userHasPerms",
@@ -7555,7 +9088,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L199"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L205"
     },
     {
       "name": "withRole",
@@ -8539,7 +10072,7 @@
       "examples": [
         "broadcastModel(comment, {\n  channel: row => `comments:post:${row.postId}`,\n  events: ['created', 'deleted'],\n  serialize: row => ({ id: row.id, authorId: row.authorId, approved: row.approved }),\n})"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L81"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L82"
     },
     {
       "name": "BroadcastModelOptions",
@@ -8570,7 +10103,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L45"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L46"
     },
     {
       "name": "ChannelContext",
@@ -12894,7 +14427,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L164"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L169"
     },
     {
       "name": "errorDocsUrl",
@@ -12905,13 +14438,13 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L167"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L172"
     },
     {
       "name": "errorReference",
@@ -12922,7 +14455,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
@@ -12965,7 +14498,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L172"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L177"
     },
     {
       "name": "knitError",
@@ -12976,7 +14509,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": "A code from `ERROR_CODES`."
         },
         {
@@ -13017,7 +14550,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L161"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L166"
     },
     {
       "name": "KnitErrorOptions",
@@ -13052,7 +14585,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L610"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L616"
     },
     {
       "name": "ConfigProblem",
@@ -13094,7 +14627,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L366"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L372"
     },
     {
       "name": "enabledSignInMethods",
@@ -13111,7 +14644,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L583"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L589"
     },
     {
       "name": "ENV_PREFIXES",
@@ -13122,7 +14655,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L186"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L187"
     },
     {
       "name": "envName",
@@ -13156,13 +14689,13 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L638"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L644"
     },
     {
       "name": "KnitConfig",
       "kind": "interface",
       "importFrom": "`import { KnitConfig } from '@knit-framework/core/config'`",
-      "signature": "interface KnitConfig {\n    databaseUrl: string;\n    databaseDirectUrl: string;\n    knit: {\n        database: {\n            poolMax: number;\n            idleTimeout: number;\n            statementTimeout: number;\n            ssl: '' | 'require' | 'no-verify';\n        };\n        dataDir: string;\n        rootDir: string;\n        devToken: string;\n        migrationsDir: string;\n        autoMigrate: Toggle;\n        allowSetup: Toggle;\n        log: {\n            level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';\n            format: '' | 'pretty' | 'json';\n            requests: boolean;\n            redact: string[];\n        };\n        siteUrl: string;\n        auth: {\n            providers: Record<SocialProviderId, {\n                clientId: string;\n                clientSecret: string;\n            }>;\n            oidc: {\n                discoveryUrl: string;\n                clientId: string;\n                clientSecret: string;\n                label: string;\n            };\n            twoFactor: TwoFactorMode;\n            passkeys: boolean;\n        };\n        telemetry: {\n            enabled: boolean;\n            serviceName: string;\n        };\n        security: {\n            csrf: boolean;\n            trustedOrigins: string[];\n            csrfExempt: string[];\n            csp: boolean;\n            cspReportOnly: boolean;\n            cspExtra: string;\n            frameOptions: '' | 'DENY' | 'SAMEORIGIN';\n            referrerPolicy: string;\n            crossOriginOpenerPolicy: string;\n            hstsSeconds: number;\n            hstsIncludeSubdomains: boolean;\n            hstsPreload: boolean;\n            trustProxy: boolean;\n            maxBodySize: number;\n            maxBodySizeExempt: string[];\n        };\n        tasks: {\n            backend: 'immediate' | 'database';\n            serverWorker: Toggle;\n            pollInterval: number;\n            maxAttempts: number;\n            retryDelay: number;\n            staleAfter: number;\n        };\n        cache: {\n            driver: 'memory' | 'fs' | 'redis';\n            base: string;\n            url: string;\n            ttl: number;\n            maxEntries: number;\n        };\n        realtime: {\n            backend: 'memory' | 'postgres';\n            heartbeat: number;\n            history: number;\n            maxPayload: number;\n            maxChannels: number;\n        };\n        storage: {\n            driver: 'fs' | 's3';\n            dir: string;\n            maxSize: number;\n            allowedTypes: string[];\n            s3: {\n                endpoint: string;\n                region: string;\n                bucket: string;\n                accessKeyId: string;\n                secretAccessKey: string;\n            };\n        };\n    };\n    betterAuth: {\n        secret: string;\n        url: string;\n        appName: string;\n        requireEmailVerification: boolean;\n        rateLimit: boolean;\n        trustProxy: boolean;\n    };\n    mail: {\n        mailer: '' | 'console' | 'smtp' | 'memory';\n        url: string;\n        from: string;\n    };\n}",
+      "signature": "interface KnitConfig {\n    databaseUrl: string;\n    databaseDirectUrl: string;\n    knit: {\n        database: {\n            poolMax: number;\n            idleTimeout: number;\n            statementTimeout: number;\n            ssl: '' | 'require' | 'no-verify';\n        };\n        dataDir: string;\n        rootDir: string;\n        devToken: string;\n        migrationsDir: string;\n        autoMigrate: Toggle;\n        allowSetup: Toggle;\n        history: {\n            keepDays: number;\n        };\n        log: {\n            level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';\n            format: '' | 'pretty' | 'json';\n            requests: boolean;\n            redact: string[];\n        };\n        siteUrl: string;\n        auth: {\n            providers: Record<SocialProviderId, {\n                clientId: string;\n                clientSecret: string;\n            }>;\n            oidc: {\n                discoveryUrl: string;\n                clientId: string;\n                clientSecret: string;\n                label: string;\n            };\n            twoFactor: TwoFactorMode;\n            passkeys: boolean;\n        };\n        telemetry: {\n            enabled: boolean;\n            serviceName: string;\n        };\n        security: {\n            csrf: boolean;\n            trustedOrigins: string[];\n            csrfExempt: string[];\n            csp: boolean;\n            cspReportOnly: boolean;\n            cspExtra: string;\n            frameOptions: '' | 'DENY' | 'SAMEORIGIN';\n            referrerPolicy: string;\n            crossOriginOpenerPolicy: string;\n            hstsSeconds: number;\n            hstsIncludeSubdomains: boolean;\n            hstsPreload: boolean;\n            trustProxy: boolean;\n            maxBodySize: number;\n            maxBodySizeExempt: string[];\n        };\n        tasks: {\n            backend: 'immediate' | 'database';\n            serverWorker: Toggle;\n            pollInterval: number;\n            maxAttempts: number;\n            retryDelay: number;\n            staleAfter: number;\n        };\n        cache: {\n            driver: 'memory' | 'fs' | 'redis';\n            base: string;\n            url: string;\n            ttl: number;\n            maxEntries: number;\n        };\n        realtime: {\n            backend: 'memory' | 'postgres';\n            heartbeat: number;\n            history: number;\n            maxPayload: number;\n            maxChannels: number;\n        };\n        storage: {\n            driver: 'fs' | 's3';\n            dir: string;\n            maxSize: number;\n            allowedTypes: string[];\n            s3: {\n                endpoint: string;\n                region: string;\n                bucket: string;\n                accessKeyId: string;\n                secretAccessKey: string;\n            };\n        };\n    };\n    betterAuth: {\n        secret: string;\n        url: string;\n        appName: string;\n        requireEmailVerification: boolean;\n        rateLimit: boolean;\n        trustProxy: boolean;\n    };\n    mail: {\n        mailer: '' | 'console' | 'smtp' | 'memory';\n        url: string;\n        from: string;\n    };\n}",
       "summary": "Every setting, checked and normalised: booleans are booleans, lists are arrays, enums are their choice.",
       "params": [],
       "members": [
@@ -13180,7 +14713,7 @@
         },
         {
           "name": "knit",
-          "type": "{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string migrationsDir: string autoMigrate: Toggle allowSetup: Toggle log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean maxBodySize: number maxBodySizeExempt: string[] } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number, maxEntries: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }",
+          "type": "{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string migrationsDir: string autoMigrate: Toggle allowSetup: Toggle /** Model change history. */ history: { keepDays: number } log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean maxBodySize: number maxBodySizeExempt: string[] } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number, maxEntries: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }",
           "optional": false,
           "summary": "Knit's own settings (`NUXT_KNIT_*`): database, logging, security, tasks, cache, realtime, storage."
         },
@@ -13198,7 +14731,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L307"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L311"
     },
     {
       "name": "ParseConfigOptions",
@@ -13222,7 +14755,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L380"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L386"
     },
     {
       "name": "ParsedConfig",
@@ -13246,7 +14779,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L388"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L394"
     },
     {
       "name": "parseKnitConfig",
@@ -13268,7 +14801,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L527"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L533"
     },
     {
       "name": "runtimeConfigDefaults",
@@ -13279,7 +14812,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L193"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L194"
     },
     {
       "name": "SETTING_GROUPS",
@@ -13334,7 +14867,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L183"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L184"
     },
     {
       "name": "settingsMarkdown",
@@ -13345,7 +14878,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L662"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L668"
     },
     {
       "name": "SettingSpec",
@@ -13428,7 +14961,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L620"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L626"
     },
     {
       "name": "withSettingsTables",
@@ -13445,7 +14978,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L679"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L685"
     },
     {
       "name": "assertAdminPermission",
@@ -13461,7 +14994,7 @@
         },
         {
           "name": "action",
-          "type": "\"add\" | \"change\" | \"delete\" | \"view\" | \"create\" | \"update\"",
+          "type": "\"add\" | \"change\" | \"delete\" | \"create\" | \"update\" | \"view\"",
           "summary": ""
         },
         {
@@ -13472,7 +15005,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L53"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L54"
     },
     {
       "name": "useAdminDB",
@@ -13483,7 +15016,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L115"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L116"
     },
     {
       "name": "getAuthAccess",
@@ -13919,7 +15452,7 @@
       "examples": [
         "```ts\ndefineModelMeta(post, {\n  ordering: ['-createdAt'],\n  perPage: 20,\n  validators: { slug: [v => (v && !/^[a-z0-9-]+$/.test(v) ? 'Lowercase letters, digits and hyphens.' : undefined)] },\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L44"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L50"
     },
     {
       "name": "DoesNotExistError",
@@ -13947,7 +15480,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L54"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L86"
     },
     {
       "name": "MultipleObjectsReturnedError",
@@ -13958,13 +15491,37 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L124"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L125"
+    },
+    {
+      "name": "notDeletedWhere",
+      "kind": "function",
+      "importFrom": "Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.",
+      "signature": "function notDeletedWhere(table: PgTable, mode: DeletedMode = 'exclude'): SQL | undefined;",
+      "summary": "The condition that keeps a read to the rows `mode` asks for: `deleted_at IS NULL` (the default),\n`IS NOT NULL` for the trash, nothing for `include`. `undefined` for a model without soft delete,\nso it can always be ANDed in.",
+      "params": [
+        {
+          "name": "table",
+          "type": "PgTable<TableConfig>",
+          "summary": ""
+        },
+        {
+          "name": "mode",
+          "type": "DeletedMode",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "const rows = await db.select().from(post).where(and(eq(post.published, true), notDeletedWhere(post)))"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/soft-delete.ts#L31"
     },
     {
       "name": "PermissionDeniedError",
       "kind": "class",
       "importFrom": "Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.",
-      "signature": "class PermissionDeniedError extends ModelError {\n    readonly statusCode;\n    readonly statusMessage: string;\n    constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create');\n}",
+      "signature": "class PermissionDeniedError extends ModelError {\n    readonly statusCode;\n    readonly statusMessage: string;\n    constructor(readonly model: string, readonly action: 'change' | 'delete' | 'create' | 'restore' | 'hardDelete');\n}",
       "summary": "Thrown when a row-level policy refuses a write (`useModel(table).as(actor)`): a 403.",
       "params": [],
       "members": [],
@@ -13989,7 +15546,7 @@
         "```ts\nexport default defineEventHandler(async (event) => {\n  const posts = useModel(tables.post).as(await requestActor(event))\n  return posts.find()   // only the posts the policy lets this user see\n})\n```",
         "```ts\nexport default defineEventHandler(async (event) => {\n  const posts = useModel(tables.post).as(await requestActor(event))\n  return posts.find()   // only the posts the policy lets this user see\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L50"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L51"
     },
     {
       "name": "signals",
@@ -14027,7 +15584,7 @@
         "```ts\nconst products = useModel(tables.product)\n\nawait products.create({ name: 'Mug', slug: 'mug', price: '9.50' })  // throws ValidationError\nconst mug = await products.get({ slug: 'mug' })                      // throws DoesNotExistError (404)\nawait products.update(mug.id, { inStock: false })\nconst page = await products.paginate({ where: { inStock: true } }, { page: 2, perPage: 20 })\n```",
         "```ts\nconst products = useModel(tables.product)\n\nawait products.create({ name: 'Mug', slug: 'mug', price: '9.50' })  // throws ValidationError\nconst mug = await products.get({ slug: 'mug' })                      // throws DoesNotExistError (404)\nawait products.update(mug.id, { inStock: false })\nconst page = await products.paginate({ where: { inStock: true } }, { page: 2, perPage: 20 })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L34"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/models.ts#L35"
     },
     {
       "name": "ValidationError",
@@ -14281,7 +15838,7 @@
       "examples": [
         "broadcastModel(comment, {\n  channel: row => `comments:post:${row.postId}`,\n  events: ['created', 'deleted'],\n  serialize: row => ({ id: row.id, authorId: row.authorId, approved: row.approved }),\n})"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L81"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L82"
     },
     {
       "name": "defineChannel",
@@ -14394,7 +15951,7 @@
         },
         {
           "name": "action",
-          "type": "\"delete\" | \"list\" | \"retrieve\" | \"create\" | \"update\"",
+          "type": "\"delete\" | \"create\" | \"update\" | \"list\" | \"retrieve\"",
           "summary": ""
         }
       ],
@@ -14695,7 +16252,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L45"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L122"
     },
     {
       "name": "adminSlugify",
@@ -14712,7 +16269,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L35"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L112"
     },
     {
       "name": "refreshAdminIndex",
@@ -14723,29 +16280,49 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L30"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L107"
     },
     {
       "name": "useAdminConfig",
       "kind": "function",
       "importFrom": "Auto-imported in Vue components and pages.",
       "signature": "function useAdminConfig();",
-      "summary": "Admin branding from `app.config.ts` (`knit.admin`), with defaults.",
+      "summary": "Admin branding and theme from `app.config.ts` (`knit.admin`), with defaults.",
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L4"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L21"
     },
     {
       "name": "useAdminIndex",
       "kind": "function",
       "importFrom": "Auto-imported in Vue components and pages.",
       "signature": "async function useAdminIndex();",
-      "summary": "Registered models grouped by app, shared by the sidebar, dashboard and command palette.\n`groups` and `models` carry translated labels; a model's `group` is the translated group\nlabel and `groupName` the configured one.",
+      "summary": "Registered models and custom pages grouped by app, and the dashboard cards, shared by the\nsidebar, dashboard and command palette. `groups`, `models`, `pages` and `cards` carry translated\nlabels; a model's or page's `group` is the translated group label and `groupName` the configured one.",
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L18"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L46"
+    },
+    {
+      "name": "useAdminPage",
+      "kind": "function",
+      "importFrom": "Auto-imported in Vue components and pages.",
+      "signature": "function useAdminPage(options: {\n    title?: MaybeRefOrGetter<string | undefined>;\n} = {});",
+      "summary": "For a custom admin page (`registerAdminPage`): sets the browser title and returns the page's\nentry and breadcrumbs (Admin › group › page) from the admin index. `title` overrides the\nregistered label, e.g. with a record's name.",
+      "params": [
+        {
+          "name": "options",
+          "type": "{ title?: MaybeRefOrGetter<string | undefined>; }",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```vue\n<script setup lang=\"ts\">\ndefinePageMeta({ layout: 'admin' })\nconst { title, breadcrumbs } = useAdminPage()\n</script>\n<template>\n  <UDashboardPanel id=\"blog-insights\">\n    <template #header><AdminNavbar :breadcrumbs=\"breadcrumbs\" /></template>\n    <template #body>…</template>\n  </UDashboardPanel>\n</template>\n```",
+        "```vue\n<script setup lang=\"ts\">\ndefinePageMeta({ layout: 'admin' })\nconst { title, breadcrumbs } = useAdminPage()\n</script>\n<template>\n  <UDashboardPanel id=\"blog-insights\">\n    <template #header><AdminNavbar :breadcrumbs=\"breadcrumbs\" /></template>\n    <template #body>…</template>\n  </UDashboardPanel>\n</template>\n```"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L79"
     },
     {
       "name": "adminI18nKey",
@@ -14762,18 +16339,18 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L12"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L14"
     },
     {
       "name": "useAdminI18n",
       "kind": "function",
       "importFrom": "Auto-imported in Vue components and pages.",
       "signature": "function useAdminI18n();",
-      "summary": "Admin translations. Model metadata comes from the server in English (configured or derived\nlabels); these helpers swap in optional translations from the active locale's messages:\n\n- `knit.models.<slug>.label` / `.labelPlural`\n- `knit.models.<slug>.fields.<field>` / `.help.<field>`\n- `knit.models.<slug>.fieldsets.<title key>.title` / `.description`\n- `knit.models.<slug>.actions.<name>.label` / `.confirm` (bulk actions)\n- `knit.models.<slug>.objectActions.<name>.label` / `.confirm` / `.inputs.<key>.label|help|placeholder`\n- `knit.models.<slug>.actions.<name>.done` / `.objectActions.<name>.done`: the toast after an action\n  ran, with the values its handler returned in `params` (`count` picks the plural form)\n- `knit.models.<slug>.inlines.<name>`, `.manyToMany.<name>`\n- `knit.groups.<group key>`\n\nAnything without a translation keeps the configured English text.",
+      "summary": "Admin translations. Model metadata comes from the server in English (configured or derived\nlabels); these helpers swap in optional translations from the active locale's messages:\n\n- `knit.models.<slug>.label` / `.labelPlural`\n- `knit.models.<slug>.fields.<field>` / `.help.<field>`\n- `knit.models.<slug>.fieldsets.<title key>.title` / `.description`\n- `knit.models.<slug>.actions.<name>.label` / `.confirm` (bulk actions)\n- `knit.models.<slug>.objectActions.<name>.label` / `.confirm` / `.inputs.<key>.label|help|placeholder`\n- `knit.models.<slug>.actions.<name>.done` / `.objectActions.<name>.done`: the toast after an action\n  ran, with the values its handler returned in `params` (`count` picks the plural form)\n- `knit.models.<slug>.inlines.<name>`, `.manyToMany.<name>`\n- `knit.models.<slug>.columns.<name>` (computed list columns), `.panels.<title key>` (edit-page panel titles)\n- `knit.groups.<group key>`\n- `knit.adminPages.<path key>` (custom pages; `blog-insights` → `blog_insights`), `knit.dashboardCards.<name key>`\n\nAnything without a translation keeps the configured English text.",
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L56"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L65"
     },
     {
       "name": "useAuth",
@@ -15016,7 +16593,7 @@
   "components": [
     {
       "name": "KnitFieldInput",
-      "summary": "Generic form input for one field's metadata. Renders every\nwidget the admin infers (text, textarea, number, boolean, datetime, date, select, relation,\nrawId, json, file). Relation options come from `choicesUrl`, any endpoint answering\n`?q=`, `?ids=` and `?limit=` with `{ value, label }[]` (a resource's `_choices/<field>` or the\nadmin's `_choices`).\n\n<KnitFieldInput v-model=\"state.postId\" :field=\"field\" :choices-url=\"field.choicesUrl\" />",
+      "summary": "Generic form input for one field's metadata. Renders every\nwidget the admin infers (text, textarea, number, boolean, datetime, date, select, relation,\nrawId, json, file), and a field's custom widget component (`field.component`). Relation options come from `choicesUrl`, any endpoint answering\n`?q=`, `?ids=` and `?limit=` with `{ value, label }[]` (a resource's `_choices/<field>` or the\nadmin's `_choices`).\n\n<KnitFieldInput v-model=\"state.postId\" :field=\"field\" :choices-url=\"field.choicesUrl\" />",
       "props": [
         {
           "name": "field",
@@ -15852,6 +17429,14 @@
       "default": "dev",
       "description": "Allow the first-admin setup page at /admin/setup while no admin exists: `dev`, `always` or `never`.",
       "example": "never",
+      "group": "Database"
+    },
+    {
+      "env": "NUXT_KNIT_HISTORY_KEEP_DAYS",
+      "path": "knit.history.keepDays",
+      "default": 0,
+      "description": "Days to keep model change history (`knit_history`, for models with `history` in their meta); a daily task deletes older entries. 0 keeps it forever.",
+      "example": "365",
       "group": "Database"
     },
     {

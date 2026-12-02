@@ -48,7 +48,7 @@ may export several). Knit discovers these files at build time, the same way it f
 | `fields` | all | Exposed fields, in order. The primary key is always included. |
 | `exclude` | none | Never exposed. |
 | `readonlyFields` | none | Exposed, never written from a request body (hooks may still set them). Generated columns and default-valued primary keys are always read-only. |
-| `searchFields` | none | ILIKE search for `?q=`. |
+| `searchFields` | none | ILIKE search for `?q=`. When the model has a [search vector](models.md#search), `?q=` also matches it, best matches first unless `?sort=` is given. The vector may cover fields the resource doesn't list, so a match can hint at their content. |
 | `filterFields` | none | `?<field>=value` exact match; `__gte`/`__lte` (dates), `__year`/`__month`/`__day`. Other params are ignored. |
 | `orderingFields` | every visible scalar field | Allowed in `?sort=`; anything else is a 400. |
 | `ordering` | model `ordering`, else `-<pk>` | Default sort. The primary key is always the tiebreaker. |
@@ -67,6 +67,8 @@ may export several). Knit discovers these files at build time, the same way it f
 ## Permissions
 
 A model's [row-level policy](permissions.md) applies to every resource on the table, ANDed with the resource's own `scope` and rules below: a resource can narrow further, never widen.
+
+For a model with [soft delete](models.md#soft-delete), rows in the trash are hidden from every resource: not listed, not in `_choices`, and a 404 by id. `DELETE` moves the row to the trash; restoring and deleting for good are done in the admin or with `useModel`.
 
 Each action takes a rule:
 

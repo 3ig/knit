@@ -9,16 +9,23 @@
  * `postSave` either all succeed or nothing is written. Receivers can defer work until the commit
  * with `onCommit(db, fn)` (see `transaction.ts`).
  */
-import { and, asc, desc, eq, inArray, is, isNull, sql, SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, getTableName, inArray, is, isNull, sql, SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { constraintToValidationError, DoesNotExistError, MultipleObjectsReturnedError, PermissionDeniedError, ValidationError } from './errors'
 import { checkPolicyRule, policyApplies, policyContext, type ModelActor, type ModelPolicy } from './policy'
+import { searchVectorInfo } from './columns'
+import { modelRequestContext } from './context'
+import { ensureHistoryReceivers, readHistory } from './history'
+import { notDeletedWhere, softDeleteColumnOf, type DeletedMode } from './soft-delete'
+import { accessHasPerm, hardDeletePermission } from '../../../shared/auth'
 import { getModelMeta, resolveModelDatabase } from './registry'
 import { signals } from './signals'
 import { atomic } from './transaction'
 import { columnsOf, primaryKeyOf } from './table'
 import type {
+  FieldKey,
   FindOptions,
+  HistoryEntry,
   ModelDatabase,
   ModelMeta,
   NewRow,
@@ -43,7 +50,31 @@ export interface UseModelOptions {
    * Same as `useModel(table).as(actor)`. Omitted: no policy, every row.
    */
   actor?: ModelActor
+  /**
+   * For a model with `softDelete`: which rows reads see, live ones (`exclude`, the default), every
+   * row (`include`, as `withDeleted()`) or the trash (`only`, as `onlyDeleted()`).
+   */
+  deleted?: DeletedMode
 }
+
+/** Options for `search()`. */
+export interface SearchOptions<T extends PgTable> {
+  /** More conditions, ANDed with the search. */
+  where?: WhereInput<T>
+  /**
+   * Most rows to return, best matches first.
+   * @default 50
+   */
+  limit?: number
+  /**
+   * Add a `headline` to each row: an excerpt of this field with the matching words in `<b>…</b>`.
+   * Pass `{ field, options }` for `ts_headline` options, e.g. `'MaxWords=20, MinWords=10'`.
+   */
+  headline?: FieldKey<T> | { field: FieldKey<T>, options?: string }
+}
+
+/** A row returned by `search()`: the row, its `rank` (higher is better) and, when asked for, a `headline`. */
+export type SearchResult<T extends PgTable> = Row<T> & { rank: number, headline?: string }
 
 /**
  * Reads and writes one table, returned by `useModel`. Every write is validated (the table's
@@ -125,10 +156,54 @@ export interface ModelService<T extends PgTable> {
   update(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions): Promise<Row<T>>
   /** Like `update`, for untrusted payloads. An empty payload is a `ValidationError`. */
   updateFromInput(id: PrimaryKeyValue, input: unknown, options?: WriteOptions): Promise<Row<T>>
-  /** Deletes one row and returns it. Throws `DoesNotExistError`. */
+  /**
+   * Deletes one row and returns it. Throws `DoesNotExistError`. With `softDelete`, moves the row to
+   * the trash instead (sets the field; delete signals get `soft: true`) and returns it as stored.
+   */
   delete(id: PrimaryKeyValue): Promise<Row<T>>
-  /** Deletes rows by primary keys or filter, firing delete signals per row. Returns the count. */
+  /**
+   * Deletes rows by primary keys or filter, firing delete signals per row. Returns the count. With
+   * `softDelete`, moves them to the trash.
+   */
   bulkDelete(target: readonly PrimaryKeyValue[] | WhereInput<T>): Promise<number>
+  /**
+   * The same service, reading every row of a soft-delete model, the trash included.
+   * Throws `KNIT_E1306` for a model without `softDelete`.
+   */
+  withDeleted(): ModelService<T>
+  /** The same service, reading only the trash of a soft-delete model. Throws `KNIT_E1306` without `softDelete`. */
+  onlyDeleted(): ModelService<T>
+  /**
+   * Takes a soft-deleted row out of the trash and returns it. Acting as someone, the policy's
+   * `change` rule must allow it. Fires `postSave` with `restored: true`. Throws `DoesNotExistError`
+   * when the row is not in the trash, and `KNIT_E1306` without `softDelete`.
+   * @example
+   * ```ts
+   * await useModel(tables.post).restore(id)
+   * ```
+   */
+  restore(id: PrimaryKeyValue): Promise<Row<T>>
+  /**
+   * Removes a row for good, in the trash or not (delete signals get `soft: false`). Acting as
+   * someone, they need the `<app>.hard_delete_<model>` permission (superusers have it) and the
+   * policy's `delete` rule. Throws `KNIT_E1306` without `softDelete`.
+   */
+  hardDelete(id: PrimaryKeyValue): Promise<Row<T>>
+  /**
+   * The change history of one row, newest first (`defineModelMeta(table, { history })`). Acting as
+   * someone, the row must be one they may see (the trash included).
+   */
+  history(id: PrimaryKeyValue): Promise<HistoryEntry[]>
+  /**
+   * Full-text search over the model's `search` vector, best matches first (`ts_rank_cd`). `q` is
+   * read like a web search box: words, `"a phrase"`, `-without`, `or`. Respects the policy and the
+   * trash like every read. Throws `KNIT_E1307` for a model without `search`.
+   * @example
+   * ```ts
+   * const hits = await useModel(tables.post).search('nuxt layers', { where: { published: true }, headline: 'body' })
+   * ```
+   */
+  search(q: string, options?: SearchOptions<T>): Promise<SearchResult<T>[]>
   /**
    * The same service acting as `actor`: the model's row-level `policy` applies. Reads only see the
    * policy's `scope` (and rows passing `view`); `update`, `delete` and `create` check the rule against
@@ -222,6 +297,7 @@ function buildOrderBy<T extends PgTable>(
  */
 export function useModel<T extends PgTable>(table: T, options: UseModelOptions = {}): ModelService<T> {
   const db = options.db ?? resolveModelDatabase()
+  ensureHistoryReceivers(table)
   const meta = getModelMeta(table)
   const rawMeta = meta as unknown as ModelMeta<PgTable>
   const { key: pkKey, column: pkColumn } = primaryKeyOf(table)
@@ -229,12 +305,39 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
   const t: PgTable = table
   const name = meta.verboseName
   const actor = options.actor
+  const deletedMode: DeletedMode = options.deleted ?? 'exclude'
+  const softDelete = softDeleteColumnOf(table)
   // The row-level policy, when acting as someone it applies to (not a superuser).
   const policy: ModelPolicy<PgTable> | undefined = policyApplies(rawMeta.policy, actor) ? rawMeta.policy : undefined
-  const scoped = async (where: SQL | undefined): Promise<SQL | undefined> => {
-    if (!policy?.scope) return where
+  /** `where`, narrowed to the rows this service reads: the trash setting, then the policy's scope. */
+  const scoped = async (where: SQL | undefined, mode: DeletedMode = deletedMode): Promise<SQL | undefined> => {
+    const trash = notDeletedWhere(table, mode)
+    const base = trash && where ? and(trash, where) : (trash ?? where)
+    if (!policy?.scope) return base
     const scope = buildScopeWhere(table, await policy.scope(policyContext(actor!)) as WhereInput<T> | undefined)
-    return scope && where ? and(scope, where) : (scope ?? where)
+    return scope && base ? and(scope, base) : (scope ?? base)
+  }
+  /** Who signal receivers (and the change history) see as writing. */
+  const writer = (): ModelActor | null => actor ?? modelRequestContext()?.actor ?? null
+  const requireSoftDelete = (what: string): { key: string, column: PgColumn } => {
+    if (!softDelete) throw knitError('KNIT_E1306', `[knit:models] ${what}: ${name} has no soft delete. Add \`softDelete: '<field>'\` to defineModelMeta(${getTableName(table)}, …) and a softDeleteColumn() field.`)
+    return softDelete
+  }
+  /** The search vector column and its language. */
+  const searchColumn = (): { column: PgColumn, language: string } => {
+    const key = rawMeta.search as string | undefined
+    const column = key ? columns[key] : undefined
+    const info = searchVectorInfo(column)
+    if (!column || !info) throw knitError('KNIT_E1307', `[knit:models] search(): ${name} has no search vector. Add a searchVector() field and \`search: '<field>'\` to defineModelMeta(${getTableName(table)}, …).`)
+    return { column, language: info.language }
+  }
+  const tsQuery = (language: string, q: string): SQL => sql`websearch_to_tsquery(${language}::regconfig, ${q})`
+  const searchParts = (q: string | undefined): { where: SQL, rank: SQL } | undefined => {
+    const text = q?.trim()
+    if (!text) return undefined
+    const { column, language } = searchColumn()
+    const query = tsQuery(language, text.slice(0, 500))
+    return { where: sql`${column} @@ ${query}`, rank: sql`ts_rank_cd(${column}, ${query})` }
   }
   const allowed = async (action: 'view' | 'change' | 'delete', row: AnyRow, values?: AnyRow): Promise<boolean> =>
     policy ? checkPolicyRule(policy[action], policyContext(actor!, { row: row as Row<PgTable>, ...(values ? { values: values as Partial<NewRow<PgTable>> } : {}) })) : true
@@ -246,7 +349,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
   const assertStillVisible = async (tx: ModelDatabase, row: AnyRow, action: 'create' | 'change'): Promise<void> => {
     if (!policy) return
     if (policy.scope) {
-      const [hit] = await tx.select({ pk: pkColumn as PgColumn }).from(t).where(await scoped(eq(pkColumn, row[pkKey] as PrimaryKeyValue))).limit(1)
+      const [hit] = await tx.select({ pk: pkColumn as PgColumn }).from(t).where(await scoped(eq(pkColumn, row[pkKey] as PrimaryKeyValue), 'exclude')).limit(1)
       if (!hit) throw new PermissionDeniedError(name, action)
     }
     if (!(await allowed('view', row))) throw new PermissionDeniedError(name, action)
@@ -277,8 +380,12 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
   }
 
   const find = async (query: FindOptions<T> = {}): Promise<Row<T>[]> => {
-    let builder = db.select().from(t).where(await scoped(buildWhere(table, query.where))).$dynamic()
-    const order = buildOrderBy(table, query.orderBy, meta)
+    const search = searchParts(query.search)
+    let builder = db.select().from(t).where(await scoped(and(buildWhere(table, query.where), search?.where))).$dynamic()
+    const order = [
+      ...(search && query.orderBy === undefined ? [desc(search.rank)] : []),
+      ...buildOrderBy(table, query.orderBy, meta),
+    ]
     if (order.length) builder = builder.orderBy(...order)
     if (query.limit !== undefined) builder = builder.limit(query.limit)
     if (query.offset) builder = builder.offset(query.offset)
@@ -289,14 +396,16 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     return rows.filter((_, i) => visible[i]) as Row<T>[]
   }
 
-  const count = async (where?: WhereInput<T>): Promise<number> => Number(await db.$count(t, await scoped(buildWhere(table, where))))
+  const count = async (where?: WhereInput<T>, search?: string): Promise<number> =>
+    Number(await db.$count(t, await scoped(and(buildWhere(table, where), searchParts(search)?.where))))
 
   /**
    * Loads the row being changed and locks it until the transaction ends. Acting as someone, a row
    * outside the policy's scope is not found, and `action`'s rule must allow it.
    */
-  const lockRow = async (tx: ModelDatabase, id: PrimaryKeyValue, action?: 'change' | 'delete', values?: AnyRow): Promise<AnyRow> => {
-    const [row] = await tx.select().from(t).where(await scoped(eq(pkColumn, id))).for('update') as AnyRow[]
+  const lockRow = async (tx: ModelDatabase, id: PrimaryKeyValue, action?: 'change' | 'delete', values?: AnyRow, mode?: DeletedMode): Promise<AnyRow> => {
+    // Writes always target live rows unless told otherwise (restore: the trash; hard delete: any).
+    const [row] = await tx.select().from(t).where(await scoped(eq(pkColumn, id), mode ?? 'exclude')).for('update') as AnyRow[]
     if (!row || (action && !(await allowed('view', row)))) throw new DoesNotExistError(name)
     // A `change` rule sees the stored row and the incoming `values`, so it can refuse a change (a role, a status).
     if (action && !(await allowed(action, row, values))) throw new PermissionDeniedError(name, action)
@@ -317,10 +426,11 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
         throw new PermissionDeniedError(name, 'create')
       }
       await assertOwnerChange(data, data, 'create')
-      await signals.preSave.send(t, { table: t, instance: data, created: true, db: tx })
+      const by = writer()
+      await signals.preSave.send(t, { table: t, instance: data, created: true, db: tx, actor: by })
       const [row] = await tx.insert(t).values(data).returning() as AnyRow[]
       await assertStillVisible(tx, row!, 'create')
-      await signals.postSave.send(t, { table: t, instance: row!, created: true, db: tx })
+      await signals.postSave.send(t, { table: t, instance: row!, created: true, db: tx, actor: by })
       return row as Row<T>
     })
   }
@@ -337,7 +447,8 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
       if (issues.length) throw new ValidationError(issues)
       const cleaned = await rawMeta.clean?.(merged, { created: false, existing, db: tx })
       if (cleaned) Object.assign(merged, cleaned)
-      await signals.preSave.send(t, { table: t, instance: merged, created: false, existing, db: tx })
+      const by = writer()
+      await signals.preSave.send(t, { table: t, instance: merged, created: false, existing, db: tx, actor: by })
 
       const set: AnyRow = {}
       for (const key of Object.keys(merged)) {
@@ -352,9 +463,28 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
         row = updated!
         await assertStillVisible(tx, row, 'change')
       }
-      await signals.postSave.send(t, { table: t, instance: row, created: false, db: tx })
+      await signals.postSave.send(t, { table: t, instance: row, created: false, existing, db: tx, actor: by })
       return row as Row<T>
     })
+  }
+
+  /** Removes `existing` (already locked) for good, with the delete signals. */
+  const removeRow = async (tx: ModelDatabase, existing: AnyRow): Promise<void> => {
+    const by = writer()
+    await signals.preDelete.send(t, { table: t, instance: existing, soft: false, db: tx, actor: by })
+    await tx.delete(t).where(eq(pkColumn, existing[pkKey] as PrimaryKeyValue))
+    await signals.postDelete.send(t, { table: t, instance: existing, soft: false, db: tx, actor: by })
+  }
+
+  /** Moves locked rows to the trash with the delete signals (`soft: true`); returns them as stored. */
+  const trashRows = async (tx: ModelDatabase, rows: AnyRow[], soft: { key: string, column: PgColumn }): Promise<AnyRow[]> => {
+    const by = writer()
+    for (const row of rows) await signals.preDelete.send(t, { table: t, instance: row, soft: true, db: tx, actor: by })
+    const updated = await tx.update(t).set({ [soft.key]: new Date() }).where(inArray(pkColumn, rows.map(r => r[pkKey]))).returning() as AnyRow[]
+    const byId = new Map(updated.map(row => [row[pkKey], row]))
+    const stored = rows.map(row => byId.get(row[pkKey]) ?? row)
+    for (const row of stored) await signals.postDelete.send(t, { table: t, instance: row, soft: true, db: tx, actor: by })
+    return stored
   }
 
   const service: ModelService<T> = {
@@ -391,7 +521,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
       const perPage = Math.min(Math.max(Math.trunc(options.perPage ?? meta.perPage ?? 25), 1), 1000)
       const page = Math.max(Math.trunc(options.page ?? 1), 1)
       const [total, items] = await Promise.all([
-        count(query.where),
+        count(query.where, query.search),
         find({ ...query, limit: perPage, offset: (page - 1) * perPage }),
       ])
       return { items, total, page, perPage, pages: Math.max(1, Math.ceil(total / perPage)) }
@@ -405,9 +535,8 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     delete(id) {
       return run(async (tx) => {
         const existing = await lockRow(tx, id, 'delete')
-        await signals.preDelete.send(t, { table: t, instance: existing, db: tx })
-        await tx.delete(t).where(eq(pkColumn, id))
-        await signals.postDelete.send(t, { table: t, instance: existing, db: tx })
+        if (softDelete) return (await trashRows(tx, [existing], softDelete))[0] as Row<T>
+        await removeRow(tx, existing)
         return existing as Row<T>
       })
     },
@@ -418,21 +547,87 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
         : buildWhere(table, target as WhereInput<T>)
       return run(async (tx) => {
         // Locked like a single delete, so a rule checks the rows as they are deleted.
-        const rows = await tx.select().from(t).where(await scoped(where)).for('update') as AnyRow[]
+        const rows = await tx.select().from(t).where(await scoped(where, 'exclude')).for('update') as AnyRow[]
         if (!rows.length) return 0
         // All or nothing: one row the actor may not see or delete refuses the whole batch.
         for (const row of rows) {
           if (!(await allowed('view', row))) throw new DoesNotExistError(name)
           if (!(await allowed('delete', row))) throw new PermissionDeniedError(name, 'delete')
         }
-        for (const row of rows) await signals.preDelete.send(t, { table: t, instance: row, db: tx })
+        if (softDelete) return (await trashRows(tx, rows, softDelete)).length
+        const by = writer()
+        for (const row of rows) await signals.preDelete.send(t, { table: t, instance: row, soft: false, db: tx, actor: by })
         await tx.delete(t).where(inArray(pkColumn, rows.map(r => r[pkKey])))
-        for (const row of rows) await signals.postDelete.send(t, { table: t, instance: row, db: tx })
+        for (const row of rows) await signals.postDelete.send(t, { table: t, instance: row, soft: false, db: tx, actor: by })
         return rows.length
       })
     },
 
-    as: next => useModel(table, { db, actor: next }),
+    withDeleted() {
+      requireSoftDelete('withDeleted()')
+      return useModel(table, { db, ...(actor ? { actor } : {}), deleted: 'include' })
+    },
+
+    onlyDeleted() {
+      requireSoftDelete('onlyDeleted()')
+      return useModel(table, { db, ...(actor ? { actor } : {}), deleted: 'only' })
+    },
+
+    async restore(id) {
+      const soft = requireSoftDelete('restore()')
+      return run(async (tx) => {
+        const existing = await lockRow(tx, id, 'change', { [soft.key]: null }, 'only')
+        const [row] = await tx.update(t).set({ [soft.key]: null }).where(eq(pkColumn, id)).returning() as AnyRow[]
+        await assertStillVisible(tx, row!, 'change')
+        await signals.postSave.send(t, { table: t, instance: row!, created: false, existing, restored: true, db: tx, actor: writer() })
+        return row as Row<T>
+      })
+    },
+
+    async hardDelete(id) {
+      requireSoftDelete('hardDelete()')
+      return run(async (tx) => {
+        if (actor && !actor.access.isSuperuser && !accessHasPerm(actor.access, hardDeletePermission(getTableName(table)))) {
+          // Only rows the actor may see are refused with a 403; others are not found.
+          await lockRow(tx, id, undefined, undefined, 'include')
+          throw new PermissionDeniedError(name, 'hardDelete')
+        }
+        const existing = await lockRow(tx, id, 'delete', undefined, 'include')
+        await removeRow(tx, existing)
+        return existing as Row<T>
+      })
+    },
+
+    async history(id) {
+      if (policy) await useModel(table, { db, ...(actor ? { actor } : {}), deleted: 'include' }).get(id)
+      return readHistory(db, t, id)
+    },
+
+    async search(q, options = {}) {
+      const parts = searchParts(q)
+      if (!parts) return []
+      const { language } = searchColumn()
+      const headline = typeof options.headline === 'string' ? { field: options.headline, options: undefined } : options.headline
+      const headlineColumn = headline ? columns[headline.field] : undefined
+      if (headline && !headlineColumn) throw knitError('KNIT_E1303', `[knit:models] Unknown field "${headline.field}" in search headline for ${name}. Fields: ${Object.keys(columns).join(', ')}.`)
+      const query = tsQuery(language, q.trim().slice(0, 500))
+      const selection: Record<string, unknown> = {
+        ...getTableColumns(t),
+        rank: sql<number>`${parts.rank}`.mapWith(Number),
+        ...(headlineColumn
+          ? { headline: sql<string>`ts_headline(${language}::regconfig, coalesce(${headlineColumn}::text, ''), ${query}${headline?.options ? sql`, ${headline.options}` : sql``})` }
+          : {}),
+      }
+      const rows = await db.select(selection as never).from(t)
+        .where(await scoped(and(buildWhere(table, options.where), parts.where)))
+        .orderBy(desc(parts.rank), asc(pkColumn))
+        .limit(Math.min(Math.max(Math.trunc(options.limit ?? 50), 1), 1000)) as AnyRow[]
+      if (!policy?.view) return rows as SearchResult<T>[]
+      const visible = await Promise.all(rows.map(row => allowed('view', row)))
+      return rows.filter((_, i) => visible[i]) as SearchResult<T>[]
+    },
+
+    as: next => useModel(table, { db, actor: next, ...(options.deleted ? { deleted: options.deleted } : {}) }),
     can: (action, row) => allowed(action, row as AnyRow),
   }
   return service

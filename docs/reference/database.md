@@ -438,7 +438,7 @@ type AdminLogEntryRow = typeof adminLogEntry.$inferSelect;
 
 `import { AdminLogEntryRow } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L290)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L318)
 
 ### authGroup
 
@@ -462,7 +462,7 @@ type AuthGroup = typeof authGroup.$inferSelect;
 
 `import { AuthGroup } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L286)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L314)
 
 ### authGroupPermissions
 
@@ -499,7 +499,7 @@ type AuthPermission = typeof authPermission.$inferSelect;
 
 `import { AuthPermission } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L288)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L316)
 
 ### authUserGroups
 
@@ -524,6 +524,31 @@ const authUserPermissions: PgTable // auth_user_permissions: id, userId, permiss
 `import { authUserPermissions } from '@knit-framework/core/schema'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L225)
+
+### knitHistory
+
+`knit_history`: field-level change history of the models with `defineModelMeta(table, { history })`,
+written by `useModel` inside each write's transaction. `changes` is `{ field: [before, after] }`.
+
+```ts
+const knitHistory: PgTable // knit_history: id, time, table, objectId, action, userId, changes, requestId
+```
+
+`import { knitHistory } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L271)
+
+### KnitHistoryRow
+
+A row of `knit_history` (the model change history).
+
+```ts
+type KnitHistoryRow = typeof knitHistory.$inferSelect;
+```
+
+`import { KnitHistoryRow } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L320)
 
 ### knitTask
 
@@ -562,6 +587,93 @@ const passkey: PgTable // auth_passkey: id, name, publicKey, userId, credentialI
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L123)
 
+### searchIndex
+
+A GIN index on a `searchVector()` column, for the table's extra config, so searches don't read
+every row. Named `<table>_<column>_idx`.
+
+```ts
+function searchIndex(column: PgColumn);
+```
+
+`import { searchIndex } from '@knit-framework/core/schema'`
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `column` | `PgColumn<ColumnBaseConfig<ColumnDataType, string>, {}, {}>` | The search-vector column (`t.search`). |
+
+**Example**
+
+```ts
+export const post = pgTable('blog_post', { …, search: searchVector('search', { title: 'A' }) }, t => [searchIndex(t.search)])
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L103)
+
+### searchVector
+
+A generated `tsvector` column for full-text search, kept up to date by the database from the
+listed columns: `setweight(to_tsvector(language, coalesce(column, '')), weight)` for each, joined.
+Pair it with `searchIndex()` and `defineModelMeta(table, { search })`.
+
+```ts
+function searchVector(name: string, weights: Readonly<Record<string, SearchWeight>>, options: SearchVectorOptions = {});
+```
+
+`import { searchVector } from '@knit-framework/core/schema'`
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The database column name. |
+| `weights` | `Readonly<Record<string, SearchWeight>>` | SQL column names to index, each with its weight (`A` counts most). |
+| `options` | `SearchVectorOptions` | `language`: the text-search configuration (default `english`). |
+
+**Example**
+
+```ts
+import { searchIndex, searchVector } from '@knit-framework/core/schema'
+
+export const post = pgTable('blog_post', {
+  id: serial('id').primaryKey(),
+  title: varchar('title', { length: 200 }).notNull(),
+  body: text('body').notNull().default(''),
+  search: searchVector('search', { title: 'A', body: 'B' }),
+}, t => [searchIndex(t.search)])
+defineModelMeta(post, { search: 'search' })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L78)
+
+### SearchVectorOptions
+
+Options for `searchVector()`.
+
+```ts
+interface SearchVectorOptions {
+    language?: string;
+}
+```
+
+`import { SearchVectorOptions } from '@knit-framework/core/schema'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `language?` | `string` | `'english'` | The text-search configuration (`english`, `german`, `simple`, …): it decides stemming and stop words. Searches use the same one. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L17)
+
+### SearchWeight
+
+A search-vector field's weight: `A` counts most, `D` least.
+
+```ts
+type SearchWeight = 'A' | 'B' | 'C' | 'D';
+```
+
+`import { SearchWeight } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L14)
+
 ### session
 
 `auth_session`: Better Auth sign-in sessions, one row per signed-in browser or device.
@@ -584,7 +696,37 @@ type Session = typeof session.$inferSelect;
 
 `import { Session } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L284)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L312)
+
+### softDeleteColumn
+
+A nullable `timestamp with time zone` column for `defineModelMeta(table, { softDelete })`: set
+when the row is moved to the trash, `null` while it is live.
+
+```ts
+function softDeleteColumn(name = 'deleted_at');
+```
+
+`import { softDeleteColumn } from '@knit-framework/core/schema'`
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The database column name. |
+
+**Example**
+
+```ts
+import { softDeleteColumn } from '@knit-framework/core/schema'
+
+export const post = pgTable('blog_post', {
+  id: serial('id').primaryKey(),
+  title: varchar('title', { length: 200 }).notNull(),
+  deletedAt: softDeleteColumn(),
+})
+defineModelMeta(post, { softDelete: 'deletedAt' })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L56)
 
 ### twoFactor
 
@@ -620,7 +762,7 @@ type User = typeof user.$inferSelect;
 
 `import { User } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L282)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L310)
 
 ### verification
 

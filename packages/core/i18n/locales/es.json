@@ -57,7 +57,6 @@
       },
       "nav": {
         "dashboard": "Panel",
-        "permissions": "Permisos",
         "viewSite": "Ver sitio",
         "goTo": "Ir a",
         "create": "Crear",
@@ -89,7 +88,9 @@
           "add": "Añadir un registro desde cualquier lista",
           "focusSearch": "Ir a la búsqueda de la lista",
           "save": "Guardar el formulario actual"
-        }
+        },
+        "cards": "Tarjetas del panel",
+        "cardFailed": "No se pudo cargar «{card}»"
       },
       "flags": {
         "add": "Añadido",
@@ -108,7 +109,10 @@
         "inlineDeleted": "{count} eliminado | {count} eliminados",
         "inline": "{label}: {changes}.",
         "updated": "Actualizado: {relations}.",
-        "noChanges": "No se modificó ningún campo."
+        "noChanges": "No se modificó ningún campo.",
+        "trashed": "Movido a la papelera.",
+        "restored": "Restaurado desde la papelera.",
+        "deletedPermanently": "Eliminado definitivamente."
       },
       "list": {
         "perPage": "{count} por página",
@@ -153,7 +157,24 @@
         "noneAllowed": "No puedes cambiar la fila seleccionada | No puedes cambiar ninguna de las {count} filas seleccionadas",
         "skippedRows": "{count} fila seleccionada que no puedes cambiar queda como está. | {count} filas seleccionadas que no puedes cambiar quedan como están.",
         "mine": "Míos",
-        "mineHint": "Solo tus elementos ({models})"
+        "mineHint": "Solo tus elementos ({models})",
+        "trash": "Papelera",
+        "trashHint": "Mostrar {modelsLower} en la papelera",
+        "trashed": "Movidos a la papelera: {count}",
+        "trashOneDescription": "«{name}» se moverá a la papelera. Puedes restaurarlo desde allí.",
+        "trashManyDescription": "{count} se moverán a la papelera. Puedes restaurarlos desde allí.",
+        "restore": "Restaurar",
+        "restored": "Restaurados: {count}",
+        "restoreFailed": "No se pudo restaurar",
+        "deletePermanently": "Eliminar definitivamente",
+        "purgeOneTitle": "¿Eliminar {modelLower} definitivamente?",
+        "purgeManyTitle": "¿Eliminar {count} definitivamente?",
+        "purgeOneDescription": "«{name}» se eliminará definitivamente.",
+        "purgeManyDescription": "{count} se eliminarán definitivamente.",
+        "purged": "Eliminados definitivamente: {count}",
+        "trashEmpty": "La papelera está vacía",
+        "trashEmptyDescription": "Los elementos eliminados ({modelsLower}) quedan aquí hasta que los restaures o los elimines definitivamente.",
+        "backToList": "Volver a {modelsLower}"
       },
       "dates": {
         "nav": "Navegación por fechas",
@@ -207,7 +228,8 @@
         "invalidDateTime": "Fecha u hora no válida.",
         "invalidJson": "JSON no válido.",
         "rowReadOnly": "Puedes ver este elemento ({modelLower}), pero no cambiarlo",
-        "rowReadOnlyDescription": "Solo algunas personas pueden cambiarlo, como su propietario: lo deciden las reglas de {modelsLower}. Pídeselo a una de ellas o a un administrador."
+        "rowReadOnlyDescription": "Solo algunas personas pueden cambiarlo, como su propietario: lo deciden las reglas de {modelsLower}. Pídeselo a una de ellas o a un administrador.",
+        "trashed": "{model} movido a la papelera"
       },
       "fields": {
         "select": "Seleccionar {field}…",
@@ -249,10 +271,16 @@
         "pageTitle": "Historial · {name}",
         "heading": "Historial de cambios",
         "back": "Volver a {modelLower}",
-        "intro": "Todos los cambios realizados en «{name}» desde el admin, del más reciente al más antiguo.",
+        "intro": "Todos los cambios realizados en «{name}», del más reciente al más antiguo.",
         "gone": "Este elemento ({modelLower}) ya no existe.",
         "empty": "Aún no hay historial",
-        "emptyDescription": "Aquí aparecerán los cambios realizados desde el admin."
+        "emptyDescription": "Aquí aparecerán los cambios realizados desde el admin.",
+        "field": "Campo",
+        "before": "Antes",
+        "after": "Después",
+        "outsideAdmin": "Fuera del admin",
+        "hidden": "oculto",
+        "emptyValue": "vacío"
       },
       "impersonation": {
         "banner": "Estás suplantando a {name}. Todas tus acciones se realizan como este usuario.",
@@ -279,6 +307,10 @@
         "invalidCode": "Código no válido.",
         "passkeyFailed": "No se pudo iniciar sesión con la passkey.",
         "or": "o"
+      },
+      "extension": {
+        "missing": "No existe el componente {name}",
+        "missingHint": "Crea {file} en una capa o corrige el nombre del componente en admin.ts."
       }
     },
     "setup": {
@@ -555,6 +587,9 @@
       "authentication": "Autenticación",
       "administration": "Administración"
     },
+    "adminPages": {
+      "auth": "Permisos"
+    },
     "models": {
       "users": {
         "label": "Usuario",
@@ -673,6 +708,20 @@
           "objectRepr": "Objeto",
           "actionFlag": "Acción",
           "changeMessage": "Mensaje de cambio"
+        }
+      },
+      "history": {
+        "label": "Entrada de historial",
+        "labelPlural": "Entradas de historial",
+        "fields": {
+          "id": "ID",
+          "time": "Fecha",
+          "table": "Tabla",
+          "objectId": "ID del objeto",
+          "action": "Acción",
+          "userId": "Usuario",
+          "changes": "Cambios",
+          "requestId": "ID de la solicitud"
         }
       },
       "tasks": {

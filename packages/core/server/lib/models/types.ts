@@ -1,7 +1,7 @@
 /** Shared types for the model layer. */
 import type { InferInsertModel, InferSelectModel, SQL, TablesRelationalConfig } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT, PgTable } from 'drizzle-orm/pg-core'
-import type { ModelPolicy } from './policy'
+import type { ModelActor, ModelPolicy } from './policy'
 
 /**
  * Anything with the pg-core query API: `useDB()`, a CLI database, or a transaction (`tx`).
@@ -40,6 +40,12 @@ export interface FindOptions<T extends PgTable> {
   limit?: number
   /** Rows to skip before the first one returned. */
   offset?: number
+  /**
+   * Full-text search (the model's `search` vector): only rows matching this text, as a web search
+   * box reads it (`"exact phrase"`, `-word`, `or`). Without `orderBy`, best matches come first.
+   * Needs `defineModelMeta(table, { search })`.
+   */
+  search?: string
 }
 
 /** Page selection for `paginate`. */
@@ -126,6 +132,25 @@ export interface ModelMeta<T extends PgTable> {
    * admin, resources and realtime broadcasts, and by `useModel(table).as(actor)`. See docs/permissions.md.
    */
   policy?: ModelPolicy<T>
+  /**
+   * Soft delete: the field (a nullable timestamp, see `softDeleteColumn()`) that `delete()` sets
+   * instead of removing the row. Reads skip rows where it is set (`withDeleted()` / `onlyDeleted()`
+   * include them), `restore(id)` clears it, and `hardDelete(id)` removes the row for good. See
+   * docs/models.md#soft-delete.
+   */
+  softDelete?: FieldKey<T>
+  /**
+   * Change history: every create, update, delete and restore made through `useModel` is recorded in
+   * `knit_history`, field by field, inside the write's transaction. `exclude` lists fields never
+   * recorded. Secret-looking fields are recorded as changed without their values; file fields keep
+   * only their storage key. Read it with `useModel(table).history(id)`.
+   */
+  history?: boolean | { exclude?: readonly FieldKey<T>[] }
+  /**
+   * Full-text search: the field holding the search vector (see `searchVector()`). Enables
+   * `useModel(table).search(q)`, `find({ search })`, and ranked `?q=` searches in the admin and resources.
+   */
+  search?: FieldKey<T>
 }
 
 /** A table's `ModelMeta` with the names filled in from their defaults; see `getModelMeta`. */
@@ -146,6 +171,11 @@ export interface PreSaveArgs<T extends PgTable> {
   existing?: Row<T>
   /** The transaction the write runs in. Use it for any query the receiver makes. */
   db: ModelDatabase
+  /**
+   * Who is writing: the service's actor (`useModel(table).as(actor)`), else the signed-in user of
+   * the current request, else `null` (a task, a command, a seed).
+   */
+  actor: ModelActor | null
 }
 
 /** What a `postSave` receiver gets. */
@@ -156,18 +186,31 @@ export interface PostSaveArgs<T extends PgTable> {
   instance: Row<T>
   /** `true` on create, `false` on update. */
   created: boolean
+  /** The row as it was before the update (`undefined` on create). */
+  existing?: Row<T>
+  /** `true` when the write was `restore(id)` of a soft-deleted row. */
+  restored?: boolean
   /** The transaction the write runs in, still open. Use it for any query the receiver makes. */
   db: ModelDatabase
+  /** Who is writing (see `PreSaveArgs.actor`). */
+  actor: ModelActor | null
 }
 
 /** What a `preDelete` or `postDelete` receiver gets. */
 export interface DeleteArgs<T extends PgTable> {
   /** The table the row belongs to. */
   table: T
-  /** The row being deleted, as it was stored. */
+  /**
+   * The row being deleted, as it was stored. For a soft delete, `postDelete` gets the row with its
+   * soft-delete field set.
+   */
   instance: Row<T>
+  /** `true` when the row is moved to the trash (soft delete) instead of being removed. */
+  soft: boolean
   /** The transaction the delete runs in. Use it for any query the receiver makes. */
   db: ModelDatabase
+  /** Who is deleting (see `PreSaveArgs.actor`). */
+  actor: ModelActor | null
 }
 
 /** The argument type of each signal's receivers, by signal name. */
@@ -180,6 +223,32 @@ export interface SignalArgsMap<T extends PgTable> {
   preDelete: DeleteArgs<T>
   /** Arguments of `postDelete` receivers. */
   postDelete: DeleteArgs<T>
+}
+
+/** What a change-history entry records: `create`, `update`, `delete`, `soft_delete` or `restore`. */
+export type HistoryAction = 'create' | 'update' | 'delete' | 'soft_delete' | 'restore'
+
+/** One change-history entry, as `useModel(table).history(id)` returns it. */
+export interface HistoryEntry {
+  /** Entry id. */
+  id: number
+  /** When the write committed its transaction's work. */
+  time: Date
+  /** The SQL table name. */
+  table: string
+  /** The row's primary key, as text. */
+  objectId: string
+  /** What happened. */
+  action: HistoryAction
+  /** Who did it, or `null` (a task, a command, a deleted user). */
+  userId: string | null
+  /**
+   * The changed fields as `{ field: [before, after] }` (JSON values: dates as ISO strings). A create
+   * has `null` befores, a delete `null` afters. Redacted values are `'[redacted]'`.
+   */
+  changes: Record<string, [unknown, unknown]>
+  /** The request that made the change (`x-request-id`), when there was one. */
+  requestId: string | null
 }
 
 /** A model signal name: `preSave`, `postSave`, `preDelete` or `postDelete`. */

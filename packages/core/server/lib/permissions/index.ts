@@ -24,6 +24,7 @@ import {
 } from '../../database/schema'
 import type { AdminCustomPermission, RegisteredAdminModel } from '../admin/registry'
 import { knitError } from '../../../shared/errors'
+import { getModelMeta } from '../models'
 
 export {
   ADMIN_ROLE,
@@ -105,6 +106,11 @@ export function permissionDefinitions(models: readonly RegisteredAdminModel[]): 
     for (const custom of entry.config.customPermissions ?? []) {
       const definition = customDefinition(app, model, label, custom)
       definitions.set(`${app}.${definition.codename}`, definition)
+    }
+    // Soft-delete models: removing a row for good is a permission of its own.
+    if (getModelMeta(entry.table).softDelete) {
+      const codename = `hard_delete_${model}`
+      definitions.set(`${app}.${codename}`, { app, model, codename, name: `Can permanently delete ${label.toLowerCase()}` })
     }
   }
   return [...definitions.values()]

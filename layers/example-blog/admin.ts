@@ -1,5 +1,5 @@
 import { inArray, sql } from 'drizzle-orm'
-import { manyToMany, registerAdminModel, tabularInline } from '@knit-framework/core/admin'
+import { manyToMany, registerAdminModel, registerAdminPage, registerDashboardCard, tabularInline } from '@knit-framework/core/admin'
 import { useModel, type ModelDatabase } from '@knit-framework/core/models'
 import { category, comment, post, postTag, tag } from './server/database/schema'
 
@@ -28,7 +28,28 @@ registerAdminModel(post, {
   icon: 'i-lucide-file-text',
   // Editors change their own posts (the policy in schema.ts); this lets an editor-in-chief change any.
   customPermissions: ['change_any_post'],
-  listDisplay: ['title', 'published', 'categoryId', 'publishedAt', 'updatedAt'],
+  listDisplay: [
+    'title',
+    'published',
+    'categoryId',
+    // A computed column: counted on the server for each row, rendered by app/admin/CommentsCell.vue.
+    {
+      name: 'comments',
+      label: 'Comments',
+      component: 'CommentsCell',
+      async value(row, { objects }) {
+        // `objects` acts as the signed-in admin, so the comments' row-level scope applies.
+        const comments = objects(comment)
+        return { approved: await comments.count({ postId: row.id, approved: true }), pending: await comments.count({ postId: row.id, approved: false }) }
+      },
+    },
+    'publishedAt',
+    'updatedAt',
+  ],
+  // A custom widget: app/admin/BodyInput.vue (a textarea with a word count); list cells keep the default text.
+  widgets: { body: { component: 'BodyInput', cell: false } },
+  // An edit-page panel: the post's latest comments (app/admin/PostComments.vue).
+  panels: [{ component: 'PostComments', position: 'sidebar', title: 'Recent comments' }],
   listEditable: ['published'],
   listFilter: ['published', 'categoryId', 'authorId', 'publishedAt'],
   dateHierarchy: 'publishedAt',
@@ -126,3 +147,25 @@ registerAdminModel(comment, {
     },
   ],
 })
+
+// A dashboard card (app/admin/BlogStatsCard.vue), shown to users who may view posts.
+registerDashboardCard({
+  name: 'blog-stats',
+  component: 'BlogStatsCard',
+  title: 'Blog',
+  size: 'md',
+  permission: 'blog.view_post',
+  async data({ objects }) {
+    const posts = objects(post)
+    const comments = objects(comment)
+    return {
+      posts: await posts.count(),
+      published: await posts.count({ published: true }),
+      comments: await comments.count(),
+      pending: await comments.count({ approved: false }),
+    }
+  },
+})
+
+// A custom admin page: app/pages/admin/blog-insights.vue, linked in the Blog group.
+registerAdminPage({ path: 'blog-insights', label: 'Insights', icon: 'i-lucide-chart-line', group: 'Blog', permission: 'blog.view_post' })

@@ -11,6 +11,7 @@ export {
   DoesNotExistError,
   getModelMeta,
   MultipleObjectsReturnedError,
+  notDeletedWhere,
   PermissionDeniedError,
   signals,
   ValidationError,

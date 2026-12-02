@@ -6,7 +6,9 @@ definePageMeta({ layout: 'admin' })
 const { t, n, locale } = useI18n()
 useHead({ title: () => t('knit.admin.dashboard.title') })
 
-const { groups, models } = await useAdminIndex()
+const { groups, models, cards } = await useAdminIndex()
+/** Dashboard card widths: a quarter, half or the whole row on wide screens. */
+const CARD_SIZES = { sm: '', md: 'sm:col-span-2', lg: 'sm:col-span-2 xl:col-span-4' } as const
 const { user } = useAuth()
 const config = useAdminConfig()
 const { modelLabel, modelParams, countOf } = useAdminI18n()
@@ -48,7 +50,13 @@ const tips = computed(() => [
           <UButton :to="config.siteUrl" target="_blank" icon="i-lucide-external-link" color="neutral" variant="outline" :label="t('knit.admin.nav.viewSite')" />
         </header>
 
-        <section v-for="group in groups" :key="group.name" class="space-y-3">
+        <section v-if="cards.length" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" :aria-label="t('knit.admin.dashboard.cards')">
+          <div v-for="card in cards" :key="card.name" :class="CARD_SIZES[card.size] ?? ''">
+            <AdminDashboardCard :card="card" />
+          </div>
+        </section>
+
+        <section v-for="group in groups.filter(g => g.models.length)" :key="group.name" class="space-y-3">
           <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">{{ group.label }}</h2>
           <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <UCard

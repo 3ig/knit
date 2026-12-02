@@ -2,7 +2,7 @@
 /**
  * Generic form input for one field's metadata. Renders every
  * widget the admin infers (text, textarea, number, boolean, datetime, date, select, relation,
- * rawId, json, file). Relation options come from `choicesUrl`, any endpoint answering
+ * rawId, json, file), and a field's custom widget component (`field.component`). Relation options come from `choicesUrl`, any endpoint answering
  * `?q=`, `?ids=` and `?limit=` with `{ value, label }[]` (a resource's `_choices/<field>` or the
  * admin's `_choices`).
  *
@@ -166,7 +166,17 @@ function pickRaw(choice: AdminChoice): void {
 </script>
 
 <template>
-  <USwitch v-if="field.widget === 'boolean'" v-model="bool" :disabled="disabled" />
+  <!-- A custom widget from a layer's app/admin/ folder (`widgets: { field: { component } }`). -->
+  <AdminExtension
+    v-if="field.component"
+    v-model="model"
+    :name="field.component.name"
+    :field="field"
+    :disabled="disabled"
+    v-bind="field.component.props ?? {}"
+  />
+
+  <USwitch v-else-if="field.widget === 'boolean'" v-model="bool" :disabled="disabled" />
 
   <KnitFileInput v-else-if="field.widget === 'file'" v-model="file" :disabled="disabled" class="w-full" />
 

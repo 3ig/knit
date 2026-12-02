@@ -15,6 +15,39 @@ export type AdminWidget =
   | 'json'
   | 'file'
 
+/**
+ * A widget rendered by your own Vue component from a layer's `app/admin/` folder, e.g.
+ * `{ component: 'ColorPicker' }` for `app/admin/ColorPicker.vue` (registered as `<AdminColorPicker>`).
+ * In forms it gets `v-model`, `field` and `disabled`; in list cells `value` and `field`. `props` are passed to both.
+ */
+export interface AdminCustomWidget {
+  /** Component name without the `Admin` prefix: the file name in `app/admin/`, e.g. `ColorPicker`. */
+  component: string
+  /** Extra props for the component. */
+  props?: Record<string, unknown>
+  /**
+   * The component for list cells: another name, or `false` for the default text.
+   * @default the `component`
+   */
+  cell?: string | false
+}
+
+/** A reference to an `app/admin/` component, as the UI receives it. */
+export interface AdminComponentRef {
+  /** Component name without the `Admin` prefix (see `adminComponentName`). */
+  name: string
+  /** Extra props for the component. */
+  props?: Record<string, unknown> | undefined
+}
+
+/**
+ * The registered name of an `app/admin/` component: `ColorPicker` → `AdminColorPicker`. A name that
+ * already starts with `Admin` (e.g. from `app/admin/AdminStats.vue`) is kept as it is.
+ */
+export function adminComponentName(name: string): string {
+  return /^Admin[A-Z0-9]/.test(name) ? name : `Admin${name.charAt(0).toUpperCase()}${name.slice(1)}`
+}
+
 /** Semantic Nuxt UI colors usable for admin buttons. */
 export type AdminColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
@@ -56,6 +89,10 @@ export interface AdminFieldMeta {
   help?: string | undefined
   /** Auto-fill this field from another field while creating (config `prepopulatedFields`). */
   prepopulateFrom?: string | undefined
+  /** A custom widget component (config `widgets: { field: { component } }`); `widget` is then the inferred fallback. */
+  component?: AdminComponentRef | undefined
+  /** The component for list cells, when the custom widget renders them too. */
+  cellComponent?: AdminComponentRef | undefined
 }
 
 /**
@@ -180,6 +217,29 @@ export interface AdminPermissions {
 /** The current user's effective permissions on a model. */
 export type { AdminModelAccess } from './auth'
 
+/** A computed list column (`listDisplay: [{ name, value }]`), as the UI renders it. */
+export interface AdminComputedColumnMeta {
+  /** Key of the column; its values are in the list response's `computed`. */
+  name: string
+  /** Column header. */
+  label: string
+  /** Renders the value instead of the default text (gets `value`, `row` and `column`). */
+  component?: AdminComponentRef | undefined
+}
+
+/** Where an edit-page panel goes: the right-hand column, or under the form. */
+export type AdminPanelPosition = 'sidebar' | 'below'
+
+/** An edit-page panel (`panels: [{ component, position }]`), as the UI renders it. */
+export interface AdminPanelMeta {
+  /** The panel's component (gets `row`, `meta` and `refresh`). */
+  component: AdminComponentRef
+  /** Where it goes. */
+  position: AdminPanelPosition
+  /** Card heading; without one the component renders its own frame. */
+  title?: string | undefined
+}
+
 /** Everything the admin UI needs to render one model (`GET /api/_admin/:model/_meta`). */
 export interface AdminModelMeta {
   /** URL segment (`/admin/<slug>`). */
@@ -200,8 +260,12 @@ export interface AdminModelMeta {
   perPage: number
   /** Default list order (`-field` is descending). Default: newest primary key first. */
   ordering: string[]
-  /** Columns shown in the list. */
+  /** Columns shown in the list: field keys and computed column names, in order. */
   listDisplay: string[]
+  /** The computed columns among `listDisplay`. */
+  computedColumns: AdminComputedColumnMeta[]
+  /** Edit-page panels. */
+  panels: AdminPanelMeta[]
   /** Fields the search box matches. */
   searchFields: string[]
   /** Which writes the signed-in user may make. */
@@ -216,6 +280,15 @@ export interface AdminModelMeta {
   listFilter: AdminFilterMeta[]
   /** Date field used for the year → month → day drill-down. */
   dateHierarchy: string | null
+  /**
+   * The soft-delete field when the model has soft delete (`defineModelMeta(table, { softDelete })`):
+   * deleting moves rows to a trash. `null` otherwise.
+   */
+  softDelete: string | null
+  /** The signed-in user may delete rows of a soft-delete model for good (`<app>.hard_delete_<model>`). */
+  canHardDelete: boolean
+  /** The model has a full-text search vector: the search box matches it, best matches first. */
+  fullTextSearch: boolean
   /** The owner field of the model's row-level policy (`assignOwner`), for the list's "Mine" toggle; `null` without one. */
   ownerField: string | null
   /** Fields edited in place in the list. */
@@ -271,6 +344,8 @@ export interface AdminListResponse {
   access?: Record<string, AdminRowAccess>
   /** `viewOnSite` URLs by primary key, when configured. */
   siteUrls: Record<string, string>
+  /** Computed column values by primary key, then column name: `{ [id]: { comments: 3 } }`. */
+  computed: Record<string, Record<string, unknown>>
 }
 
 /** One option of a select (`GET /api/_admin/:model/_choices`, filter options). */
@@ -301,10 +376,57 @@ export interface AdminIndexModel {
   access: import('./auth').AdminModelAccess
 }
 
-/** The admin dashboard (`GET /api/_admin`): the models the user may view, by sidebar group. */
+/** A custom admin page (`registerAdminPage`) in the sidebar. */
+export interface AdminIndexPage {
+  /** Path under `/admin`, e.g. `blog-insights` for `/admin/blog-insights`. */
+  path: string
+  /** Where the link goes (`/admin/<path>`). */
+  to: string
+  /** Link text. */
+  label: string
+  /** Iconify icon name. */
+  icon: string
+}
+
+/** Width of a dashboard card on wide screens: a quarter, half or the whole row. */
+export type AdminCardSize = 'sm' | 'md' | 'lg'
+
+/** A dashboard card (`registerDashboardCard`) the user may see. */
+export interface AdminIndexCard {
+  /** Card identifier: its data is at `GET /api/_admin/_cards/<name>`. */
+  name: string
+  /** The card's component. */
+  component: AdminComponentRef
+  /** Card heading; without one the component renders its own frame. */
+  title?: string | undefined
+  /** Width on wide screens. */
+  size: AdminCardSize
+  /** The card has a `data` loader (fetch it from its endpoint). */
+  hasData: boolean
+}
+
+/** A sidebar group: its models and custom pages. */
+export interface AdminIndexGroup {
+  /** Group name, as configured (English). */
+  name: string
+  /** Models the user may view. */
+  models: AdminIndexModel[]
+  /** Custom pages the user may open. */
+  pages: AdminIndexPage[]
+}
+
+/** The admin dashboard (`GET /api/_admin`): the models and pages the user may see, by sidebar group, and the dashboard cards. */
 export interface AdminIndexResponse {
-  /** Sidebar groups with their models. */
-  groups: { name: string, models: AdminIndexModel[] }[]
+  /** Sidebar groups with their models and pages. */
+  groups: AdminIndexGroup[]
+  /** Dashboard cards, in display order. */
+  cards: AdminIndexCard[]
+}
+
+/** Response of `GET /api/_admin/_cards/<name>`: what the card's `data` loader returned. */
+export interface AdminCardDataResponse {
+  /** The loader's result (JSON). */
+  data: unknown
 }
 
 /** One field-level problem in a 422 response's `data.issues`. */
@@ -319,6 +441,12 @@ export interface AdminValidationIssue {
 export interface AdminBulkDeleteResponse {
   /** Number of rows deleted. */
   deleted: number
+}
+
+/** Response of `POST /api/_admin/:model/_restore`. */
+export interface AdminBulkRestoreResponse {
+  /** Number of rows taken out of the trash. */
+  restored: number
 }
 
 /** Response of a bulk or object action. */
@@ -348,6 +476,12 @@ export interface AdminChangeMessage {
   manyToMany?: string[]
   /** Free-form note, e.g. an action's result message. */
   note?: string
+  /** `delete` of a soft-delete model: the row was moved to the trash. */
+  trashed?: true
+  /** `change`: the row was taken out of the trash. */
+  restored?: true
+  /** `delete`: the row was deleted for good from the trash. */
+  permanent?: true
 }
 
 /** One admin history entry, as the history endpoints return it. */
@@ -372,6 +506,13 @@ export interface AdminLogEntry {
   actionFlag: AdminActionFlag
   /** Details: changed fields, action name, inline counts. */
   changeMessage: AdminChangeMessage | null
+  /**
+   * Field-level changes from the model's change history (`defineModelMeta(table, { history })`):
+   * `{ field: [before, after] }`. Present on an object's history page for models that record it.
+   */
+  changes?: Record<string, [unknown, unknown]>
+  /** `history`: the entry comes from the model's change history only (a write made outside the admin). */
+  source?: 'history'
 }
 
 /** Response of the history endpoint (`GET /api/_admin/_log`). */

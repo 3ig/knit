@@ -13,9 +13,9 @@ import {
   type ResourcePage,
   type ResourceSchema,
 } from '../../../shared/resources'
-import { buildAdminWhere } from '../admin/filters'
+import { adminSearchRank, buildAdminWhere } from '../admin/filters'
 import { relationTargetKey } from '../admin/introspect'
-import { buildScopeWhere, filterViewRule, getModelMeta, policyApplies, policyContext, useModel, type ModelActor, type ModelService, type Row, type WhereInput } from '../models'
+import { buildScopeWhere, filterViewRule, getModelMeta, notDeletedWhere, policyApplies, policyContext, useModel, type ModelActor, type ModelService, type Row, type WhereInput } from '../models'
 import { resourceInfo, type ResourceInfo } from './introspect'
 import { authorize, describePermissions, ResourcePermissionError, ResourceRequestError, ruleFor, ruleIsDynamic } from './permissions'
 import { findResourceForTable } from './registry'
@@ -40,8 +40,12 @@ function positiveInt(raw: string | undefined, name: string): number | undefined 
   return n
 }
 
-/** The row filter from `scope(ctx)`, as SQL. */
+/**
+ * The rows a resource reads, as SQL: its own `scope(ctx)`, the model policy's scope and, for a
+ * soft-delete model, only rows that are not in the trash (resources never show the trash).
+ */
 export async function resolveScope(ctx: ResourceContext): Promise<SQL | undefined> {
+  const trash = notDeletedWhere(ctx.resource.table)
   const scope = ctx.resource.options.scope
   // A scope (the resource's or the model policy's) treats an `undefined` value as "no rows", not "no filter".
   const own = scope ? buildScopeWhere(ctx.resource.table, await scope(ctx)) : undefined
@@ -52,7 +56,7 @@ export async function resolveScope(ctx: ResourceContext): Promise<SQL | undefine
   const model = policyApplies(policy, actor) && policy.scope
     ? buildScopeWhere(ctx.resource.table as PgTable, await policy.scope(policyContext(actor)) as WhereInput<PgTable> | undefined)
     : undefined
-  return own && model ? and(own, model) : (own ?? model)
+  return and(trash, own, model)
 }
 
 /** The request's user as a model actor, for the model's row-level policy. */
@@ -74,8 +78,11 @@ export function resourceFilterWhere(info: ResourceInfo, query: ResourceQuery): S
   return buildAdminWhere(info.model, mapped)
 }
 
-/** `?sort=-createdAt,title` limited to `orderingFields`, else the default ordering; the primary key breaks ties. */
-export function resourceOrderBy(info: ResourceInfo, sort: string | undefined): SQL[] {
+/**
+ * `?sort=-createdAt,title` limited to `orderingFields`, else the default ordering; the primary key
+ * breaks ties. A full-text `?q=` search without `?sort=` puts the best matches first.
+ */
+export function resourceOrderBy(info: ResourceInfo, sort: string | undefined, query: ResourceQuery = {}): SQL[] {
   const allowed = new Set(info.orderingFields)
   const requested = (sort ?? '').split(',').map(s => s.trim()).filter(Boolean)
   for (const term of requested) {
@@ -84,13 +91,14 @@ export function resourceOrderBy(info: ResourceInfo, sort: string | undefined): S
     }
   }
   const terms = requested.length ? requested : info.ordering
+  const rank = requested.length ? undefined : adminSearchRank(info.model, { q: first(query['q']) })
   const columns = info.model.columns
   const order = terms.map((term) => {
     const descending = term.startsWith('-')
     const column = columns[descending ? term.slice(1) : term]!
     return descending ? desc(column) : asc(column)
   })
-  return [...order, asc(info.primaryColumn)]
+  return [...(rank ? [rank] : []), ...order, asc(info.primaryColumn)]
 }
 
 /** Parses a path id into the primary key's type; malformed ids are 404s. */
@@ -139,7 +147,7 @@ export async function listResource(ctx: ResourceContext, query: ResourceQuery): 
   const [total, rows] = await Promise.all([
     ctx.db.$count(table, where),
     ctx.db.select().from(table).where(where)
-      .orderBy(...resourceOrderBy(info, first(query['sort'])))
+      .orderBy(...resourceOrderBy(info, first(query['sort']), query))
       .limit(perPage)
       .offset((page - 1) * perPage),
   ])

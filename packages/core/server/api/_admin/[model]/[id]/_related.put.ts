@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
+import { notDeletedWhere } from '../../../../lib/models'
 import type { AdminRow } from '../../../../../shared/admin'
 import { applyRelated, planRelated, relatedPayloadSchema } from '../../../../lib/admin/related'
 
@@ -15,7 +16,7 @@ export default defineEventHandler(async (event): Promise<{ saved: true }> => {
   if (!body.success) throw createError({ statusCode: 400, statusMessage: 'Invalid related payload' })
 
   const db = useAdminDB()
-  const [parent] = (await db.select(info.columns).from(model.table).where(eq(info.primaryColumn, id)).limit(1)) as AdminRow[]
+  const [parent] = (await db.select(info.columns).from(model.table).where(and(eq(info.primaryColumn, id), notDeletedWhere(model.table))).limit(1)) as AdminRow[]
   if (!parent) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
   // Inline rows and selections belong to the parent: changing them needs the policy's `change` on it.
   await assertAdminRowAllowed(event, model.table, info.meta.primaryKey, parent, 'change')

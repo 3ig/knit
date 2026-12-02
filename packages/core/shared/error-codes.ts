@@ -93,12 +93,17 @@ export const ERROR_CODES = {
   KNIT_E1302: { area: 'Models', title: 'useModel() has no database' },
   KNIT_E1303: { area: 'Models', title: 'Unknown field in a filter or ordering' },
   KNIT_E1304: { area: 'Models', title: 'A query uses a relation that isn\'t defined' },
+  KNIT_E1305: { area: 'Models', title: 'A model option names a missing or unsuitable column' },
+  KNIT_E1306: { area: 'Models', title: 'Soft delete isn\'t turned on for this model' },
+  KNIT_E1307: { area: 'Models', title: 'Full-text search isn\'t set up for this model' },
 
   // --- Admin ---
   KNIT_E1401: { area: 'Admin', title: 'An admin option names a column the table doesn\'t have' },
   KNIT_E1402: { area: 'Admin', title: 'A many-to-many target is not registered in the admin' },
   KNIT_E1403: { area: 'Admin', title: 'An admin action name is not valid' },
   KNIT_E1404: { area: 'Admin', title: 'An admin slug is already registered' },
+  KNIT_E1405: { area: 'Admin', title: 'An admin page path or dashboard card name is not valid' },
+  KNIT_E1406: { area: 'Admin', title: 'An admin component is missing' },
 
   // --- Resources ---
   KNIT_E1501: { area: 'Resources', title: 'The resource URL prefix is not allowed' },

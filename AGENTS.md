@@ -29,7 +29,7 @@ Don't read files to find out what exists. Ask Knit:
 | A new app | `pnpm manage startapp <name>` → `layers/<name>/` with a model, admin, API, page, seed, command and test (adds it to `apps/web/nuxt.config.ts` `extends`) |
 | One more file in an app | `pnpm manage generate <resource\|task\|channel\|command\|test\|page> <app> <name> [--table <export>]`: start from the generated file instead of writing it from scratch |
 | Models | `layers/<app>/server/database/schema.ts` (tables named `<app>_<model>`, `relations()` next to them) |
-| Admin | `layers/<app>/admin.ts` → `registerAdminModel(table, { listDisplay, searchFields, … })` |
+| Admin | `layers/<app>/admin.ts` → `registerAdminModel(table, { listDisplay, searchFields, … })`; `registerAdminPage`, `registerDashboardCard`; your admin components in `layers/<app>/app/admin/*.vue` (widgets, computed columns, panels, cards) |
 | A public REST API + forms | `layers/<app>/server/resources/<name>.ts` → `export default defineResource(table, { permissions, … })`; `<KnitModelForm resource="…">` in pages |
 | Pages / components | `layers/<app>/app/pages/**`, `app/components/**` (Nuxt conventions) |
 | Server endpoints | `layers/<app>/server/api/**` → `export default defineEndpoint({ permission, body, response, handler })` from `@knit-framework/core/endpoints` (validated, permission-checked, in the OpenAPI document). `useDB()`, `tables`, `useModel()` are auto-imported |

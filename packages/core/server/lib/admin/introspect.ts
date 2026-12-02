@@ -5,17 +5,21 @@ import { getTableColumns, getTableName } from 'drizzle-orm'
 import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core'
 import { isFileColumn } from '../../../shared/files'
 import type {
+  AdminComponentRef,
+  AdminComputedColumnMeta,
+  AdminCustomWidget,
   AdminFieldMeta,
   AdminFieldsetMeta,
   AdminFilterMeta,
   AdminInlineMeta,
   AdminManyToManyMeta,
   AdminModelMeta,
+  AdminPanelMeta,
   AdminWidget,
 } from '../../../shared/admin'
-import { buildAdminEntry, getAdminModels, type RegisteredAdminModel } from './registry'
+import { buildAdminEntry, getAdminModels, type AdminComputedColumn, type RegisteredAdminModel } from './registry'
 import { knitError } from '../../../shared/errors'
-import { getModelMeta } from '../models'
+import { getModelMeta, searchVectorInfo } from '../models'
 
 export interface InlineRuntime {
   meta: AdminInlineMeta
@@ -36,11 +40,17 @@ export interface ManyToManyRuntime {
 
 export interface IntrospectedModel {
   meta: AdminModelMeta
+  /** The Drizzle table. */
+  table: PgTable
+  /** The model's full-text search vector (`defineModelMeta(table, { search })`), used by `?q=`. */
+  fullText: { column: PgColumn, language: string } | undefined
   /** JS key -> Drizzle column, excluding `exclude`d fields. */
   columns: Record<string, PgColumn>
   primaryColumn: PgColumn
   /** Field keys that may be written (not readonly, not excluded). */
   writableKeys: string[]
+  /** The computed list columns (`listDisplay` objects), with their `value` functions. */
+  computedColumns: AdminComputedColumn[]
   /** Resolved lazily: inline and many-to-many tables may be registered after this model. */
   related: () => { inlines: InlineRuntime[], manyToMany: ManyToManyRuntime[] }
 }
@@ -70,6 +80,11 @@ function inferWidget(key: string, column: PgColumn, isRelation: boolean): AdminW
   if (JSON_TYPES.has(type)) return 'json'
   if (type === 'PgText' && LONG_TEXT_KEY.test(key)) return 'textarea'
   return 'text'
+}
+
+/** An `app/admin/` component reference for the UI; `props` only when given. */
+function componentRef(name: string, props?: Record<string, unknown>): AdminComponentRef {
+  return props ? { name, props } : { name }
 }
 
 function columnLength(column: PgColumn): number | undefined {
@@ -219,9 +234,18 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     })
   }
 
+  const modelMeta = getModelMeta(table)
   const exclude = new Set<string>(config.exclude ?? [])
   const readonly = new Set<string>(config.readonlyFields ?? [])
-  const widgets = (config.widgets ?? {}) as Partial<Record<string, AdminWidget>>
+  // The search vector is maintained by the database and means nothing to read; the trash stamp is
+  // set by deleting and restoring, never typed.
+  const searchKey = modelMeta.search as string | undefined
+  const searchColumn = searchKey ? allColumns[searchKey] : undefined
+  const searchInfo = searchVectorInfo(searchColumn)
+  for (const [key, column] of Object.entries(allColumns)) if (searchVectorInfo(column)) exclude.add(key)
+  const softDeleteKey = modelMeta.softDelete as string | undefined
+  if (softDeleteKey) readonly.add(softDeleteKey)
+  const widgets = (config.widgets ?? {}) as Partial<Record<string, AdminWidget | AdminCustomWidget>>
   const help = (config.help ?? {}) as Partial<Record<string, string>>
   const prepopulated = (config.prepopulatedFields ?? {}) as Partial<Record<string, string>>
 
@@ -241,11 +265,17 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     const relation = relations.get(column.name)
     const generated = Boolean((column as PgColumn & { generated?: unknown }).generated)
     const isReadonly = readonly.has(key) || generated || (column.primary && column.hasDefault)
+    // A custom widget is rendered by its component; `widget` stays the inferred one (filters, value conversion).
+    const configured = widgets[key]
+    const custom = typeof configured === 'object' && configured !== null && typeof configured.component === 'string' ? configured : undefined
+    const builtin = typeof configured === 'string' ? configured : undefined
     fields.push({
       key,
       column: column.name,
       label: humanize(key.replace(/Id$/, '') || key),
-      widget: widgets[key] ?? (relation && rawId.has(key) ? 'rawId' : inferWidget(key, column, Boolean(relation))),
+      widget: builtin ?? (relation && rawId.has(key) ? 'rawId' : inferWidget(key, column, Boolean(relation))),
+      component: custom ? componentRef(custom.component, custom.props) : undefined,
+      cellComponent: custom && custom.cell !== false ? componentRef(custom.cell ?? custom.component, custom.props) : undefined,
       required: column.notNull && !column.hasDefault && !isReadonly,
       nullable: !column.notNull,
       readonly: isReadonly,
@@ -263,8 +293,23 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     ? config.displayField
     : (['name', 'title', 'label', 'email', 'slug'].find(k => fieldKeys.includes(k)) ?? primaryKey)
 
+  // Computed columns: valid ones only (`adminConfigProblems` reports the rest), not shadowing a field.
+  const computedColumns = (config.listDisplay ?? [])
+    .filter((c): c is AdminComputedColumn => typeof c === 'object' && c !== null && typeof c.value === 'function'
+      && /^[A-Za-z_]\w*$/.test(c.name) && !(c.name in allColumns))
+    .filter((c, i, all) => all.findIndex(o => o.name === c.name) === i)
+  const computedNames = new Set(computedColumns.map(c => c.name))
   const listDisplay = (config.listDisplay ?? fieldKeys.filter(k => k !== primaryKey).slice(0, 6))
-    .filter(k => fieldKeys.includes(k))
+    .map(c => (typeof c === 'string' ? c : c.name))
+    .filter((k, i, all) => (fieldKeys.includes(k) || computedNames.has(k)) && all.indexOf(k) === i)
+  const computedMeta: AdminComputedColumnMeta[] = computedColumns.map(c => ({
+    name: c.name,
+    label: c.label ?? humanize(c.name),
+    component: c.component ? componentRef(c.component) : undefined,
+  }))
+  const panels: AdminPanelMeta[] = (config.panels ?? [])
+    .filter(p => typeof p.component === 'string' && p.component.trim() !== '')
+    .map(p => ({ component: componentRef(p.component, p.props), position: p.position === 'below' ? 'below' : 'sidebar', title: p.title }))
 
   const fieldByKey = new Map(fields.map(f => [f.key, f]))
 
@@ -304,6 +349,8 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     perPage: config.perPage,
     ordering: config.ordering ?? [`-${primaryKey}`],
     listDisplay,
+    computedColumns: computedMeta,
+    panels,
     searchFields: (config.searchFields ?? []).filter(k => fieldKeys.includes(k)),
     permissions: {
       create: config.permissions?.create ?? true,
@@ -321,8 +368,11 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     fieldsets,
     listFilter,
     dateHierarchy,
+    softDelete: softDeleteKey ?? null,
+    canHardDelete: false,
+    fullTextSearch: Boolean(searchInfo),
     ownerField: (() => {
-      const owner = getModelMeta(table).policy?.assignOwner
+      const owner = modelMeta.policy?.assignOwner
       return owner && fieldByKey.has(owner) ? owner : null
     })(),
     listEditable,
@@ -349,9 +399,12 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
   let related: ReturnType<IntrospectedModel['related']> | undefined
   const introspected: IntrospectedModel = {
     meta,
+    table,
+    fullText: searchColumn && searchInfo ? { column: searchColumn, language: searchInfo.language } : undefined,
     columns,
     primaryColumn: primaryColumn,
     writableKeys: fields.filter(f => !f.readonly).map(f => f.key),
+    computedColumns,
     related: () => (related ??= resolveRelated(model)),
   }
   // Inline/M2M metadata needs other models; resolve it on first use (all admin.ts files are loaded by then).

@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 
 /** Shared by the RSS (`/blog/feed.xml`) and Atom (`/blog/atom.xml`) routes. */
 export const blogFeed = {
@@ -8,7 +8,7 @@ export const blogFeed = {
   language: 'en',
   async items() {
     const posts = await useDB().query.post.findMany({
-      where: eq(tables.post.published, true),
+      where: and(eq(tables.post.published, true), notDeletedWhere(tables.post)),
       orderBy: desc(tables.post.publishedAt),
       limit: 20,
       with: { author: { columns: { name: true } }, category: { columns: { name: true } } },

@@ -68,6 +68,9 @@ In your own code, `KnitError` and `getErrorCode()` are exported from `@knit-fram
 | [KNIT_E1302](KNIT_E1302.md) | useModel() has no database |
 | [KNIT_E1303](KNIT_E1303.md) | Unknown field in a filter or ordering |
 | [KNIT_E1304](KNIT_E1304.md) | A query uses a relation that isn't defined |
+| [KNIT_E1305](KNIT_E1305.md) | A model option names a missing or unsuitable column |
+| [KNIT_E1306](KNIT_E1306.md) | Soft delete isn't turned on for this model |
+| [KNIT_E1307](KNIT_E1307.md) | Full-text search isn't set up for this model |
 
 ## Admin
 
@@ -77,6 +80,8 @@ In your own code, `KnitError` and `getErrorCode()` are exported from `@knit-fram
 | [KNIT_E1402](KNIT_E1402.md) | A many-to-many target is not registered in the admin |
 | [KNIT_E1403](KNIT_E1403.md) | An admin action name is not valid |
 | [KNIT_E1404](KNIT_E1404.md) | An admin slug is already registered |
+| [KNIT_E1405](KNIT_E1405.md) | An admin page path or dashboard card name is not valid |
+| [KNIT_E1406](KNIT_E1406.md) | An admin component is missing |
 
 ## Resources
 

@@ -8,7 +8,7 @@ Vue components available in every page without an import. For concepts and examp
 
 Generic form input for one field's metadata. Renders every
 widget the admin infers (text, textarea, number, boolean, datetime, date, select, relation,
-rawId, json, file). Relation options come from `choicesUrl`, any endpoint answering
+rawId, json, file), and a field's custom widget component (`field.component`). Relation options come from `choicesUrl`, any endpoint answering
 `?q=`, `?ids=` and `?limit=` with `{ value, label }[]` (a resource's `_choices/<field>` or the
 admin's `_choices`).
 

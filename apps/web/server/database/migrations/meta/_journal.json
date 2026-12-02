@@ -50,6 +50,13 @@
       "when": 1796155889111,
       "tag": "0006_knit_tasks_lease",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796220952914,
+      "tag": "0007_knit_0_8_data",
+      "breakpoints": true
     }
   ]
 }

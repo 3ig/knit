@@ -89,6 +89,15 @@ export const UPGRADE_STEPS: UpgradeStep[] = [
       'A task interrupted by a crash now counts as a failed attempt, and fails for good once it has used `maxAttempts`. Tasks whose worker can die mid-run on purpose (deploys) should be safe to run again, as before; give long tasks a `timeout` if they can hang.',
     ],
   },
+  {
+    version: '0.8.0',
+    codemods: [],
+    manual: [
+      'Knit has a new `knit_history` table (change history): the upgrade generated its migration; apply it with `pnpm manage migrate` (or `NUXT_KNIT_AUTO_MIGRATE=always`).',
+      'Code that sends model signals itself (`signals.postSave.send(...)` etc.) must now pass `actor` (`null` outside a request), and `soft` for the delete signals.',
+      'If you turn on `softDelete` for a model, raw `useDB()` reads of it need `notDeletedWhere(table)`, and plain unique constraints should become partial unique indexes (`pnpm manage check` warns).',
+    ],
+  },
 ]
 
 /** `1.2.3` → [1, 2, 3]; anything after the patch number (`-beta.1`) is ignored. */

@@ -77,7 +77,7 @@ function adminErrorMessage(statusCode: number | undefined, notFound: string): st
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L45)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L122)
 
 ### adminSlugify
 
@@ -89,7 +89,7 @@ function adminSlugify(value: string): string;
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L35)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L112)
 
 ### refreshAdminIndex
 
@@ -101,11 +101,11 @@ function refreshAdminIndex(): Promise<void>;
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L30)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L107)
 
 ### useAdminConfig
 
-Admin branding from `app.config.ts` (`knit.admin`), with defaults.
+Admin branding and theme from `app.config.ts` (`knit.admin`), with defaults.
 
 ```ts
 function useAdminConfig();
@@ -113,13 +113,13 @@ function useAdminConfig();
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L4)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L21)
 
 ### useAdminIndex
 
-Registered models grouped by app, shared by the sidebar, dashboard and command palette.
-`groups` and `models` carry translated labels; a model's `group` is the translated group
-label and `groupName` the configured one.
+Registered models and custom pages grouped by app, and the dashboard cards, shared by the
+sidebar, dashboard and command palette. `groups`, `models`, `pages` and `cards` carry translated
+labels; a model's or page's `group` is the translated group label and `groupName` the configured one.
 
 ```ts
 async function useAdminIndex();
@@ -127,7 +127,53 @@ async function useAdminIndex();
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L18)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L46)
+
+### useAdminPage
+
+For a custom admin page (`registerAdminPage`): sets the browser title and returns the page's
+entry and breadcrumbs (Admin › group › page) from the admin index. `title` overrides the
+registered label, e.g. with a record's name.
+
+```ts
+function useAdminPage(options: {
+    title?: MaybeRefOrGetter<string | undefined>;
+} = {});
+```
+
+Auto-imported in Vue components and pages.
+
+**Example**
+
+```vue
+<script setup lang="ts">
+definePageMeta({ layout: 'admin' })
+const { title, breadcrumbs } = useAdminPage()
+</script>
+<template>
+  <UDashboardPanel id="blog-insights">
+    <template #header><AdminNavbar :breadcrumbs="breadcrumbs" /></template>
+    <template #body>…</template>
+  </UDashboardPanel>
+</template>
+```
+
+**Example**
+
+```vue
+<script setup lang="ts">
+definePageMeta({ layout: 'admin' })
+const { title, breadcrumbs } = useAdminPage()
+</script>
+<template>
+  <UDashboardPanel id="blog-insights">
+    <template #header><AdminNavbar :breadcrumbs="breadcrumbs" /></template>
+    <template #body>…</template>
+  </UDashboardPanel>
+</template>
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L79)
 
 ## useAdminI18n
 
@@ -142,7 +188,7 @@ function adminI18nKey(value: string): string;
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L12)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L14)
 
 ### useAdminI18n
 
@@ -157,7 +203,9 @@ labels); these helpers swap in optional translations from the active locale's me
 - `knit.models.<slug>.actions.<name>.done` / `.objectActions.<name>.done`: the toast after an action
   ran, with the values its handler returned in `params` (`count` picks the plural form)
 - `knit.models.<slug>.inlines.<name>`, `.manyToMany.<name>`
+- `knit.models.<slug>.columns.<name>` (computed list columns), `.panels.<title key>` (edit-page panel titles)
 - `knit.groups.<group key>`
+- `knit.adminPages.<path key>` (custom pages; `blog-insights` → `blog_insights`), `knit.dashboardCards.<name key>`
 
 Anything without a translation keeps the configured English text.
 
@@ -167,7 +215,7 @@ function useAdminI18n();
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L56)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L65)
 
 ## useAuth
 

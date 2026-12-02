@@ -93,7 +93,7 @@ async function createResource(ctx: ResourceContext, body: unknown): Promise<Seri
 
 `import { createResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L205)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L213)
 
 ### defaultRule
 
@@ -160,7 +160,7 @@ async function deleteResource(ctx: ResourceContext, rawId: string): Promise<void
 
 `import { deleteResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L228)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L236)
 
 ### describePermissions
 
@@ -339,7 +339,7 @@ async function listResource(ctx: ResourceContext, query: ResourceQuery): Promise
 
 `import { listResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L132)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L140)
 
 ### OpenApiDocument
 
@@ -420,7 +420,7 @@ function parseResourceId(info: ResourceInfo, raw: string): string | number;
 
 `import { parseResourceId } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L97)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L105)
 
 ### registerResource
 
@@ -449,7 +449,8 @@ function registerResourceModules(modules: Record<string, Record<string, unknown>
 
 ### resolveScope
 
-The row filter from `scope(ctx)`, as SQL.
+The rows a resource reads, as SQL: its own `scope(ctx)`, the model policy's scope and, for a
+soft-delete model, only rows that are not in the trash (resources never show the trash).
 
 ```ts
 async function resolveScope(ctx: ResourceContext): Promise<SQL | undefined>;
@@ -457,7 +458,7 @@ async function resolveScope(ctx: ResourceContext): Promise<SQL | undefined>;
 
 `import { resolveScope } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L44)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L47)
 
 ### ResourceAction
 
@@ -482,7 +483,7 @@ async function resourceChoices(ctx: ResourceContext, field: string, query: Resou
 
 `import { resourceChoices } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L283)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L291)
 
 ### ResourceContext
 
@@ -575,7 +576,7 @@ function resourceFilterWhere(info: ResourceInfo, query: ResourceQuery): SQL | un
 
 `import { resourceFilterWhere } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L69)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L73)
 
 ### ResourceLevel
 
@@ -652,15 +653,16 @@ interface ResourceOptions<T extends PgTable, P = undefined, Slug extends string 
 
 ### resourceOrderBy
 
-`?sort=-createdAt,title` limited to `orderingFields`, else the default ordering; the primary key breaks ties.
+`?sort=-createdAt,title` limited to `orderingFields`, else the default ordering; the primary key
+breaks ties. A full-text `?q=` search without `?sort=` puts the best matches first.
 
 ```ts
-function resourceOrderBy(info: ResourceInfo, sort: string | undefined): SQL[];
+function resourceOrderBy(info: ResourceInfo, sort: string | undefined, query: ResourceQuery = {}): SQL[];
 ```
 
 `import { resourceOrderBy } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L78)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L85)
 
 ### ResourcePermissionError
 
@@ -743,7 +745,7 @@ async function resourceSchema(ctx: ResourceContext, prefix: string): Promise<Res
 
 `import { resourceSchema } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L248)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L256)
 
 ### ResourceUser
 
@@ -767,7 +769,7 @@ async function retrieveResource(ctx: ResourceContext, rawId: string): Promise<Se
 
 `import { retrieveResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L187)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L195)
 
 ### ruleFor
 
@@ -815,7 +817,7 @@ async function serializeRows(ctx: ResourceContext, rows: Row<PgTable>[]): Promis
 
 `import { serializeRows } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L112)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L120)
 
 ### updateResource
 
@@ -827,7 +829,7 @@ async function updateResource(ctx: ResourceContext, rawId: string, body: unknown
 
 `import { updateResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L216)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L224)
 
 ## `@knit-framework/core/resources/types`
 

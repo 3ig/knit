@@ -14,18 +14,22 @@ function csvCell(value: unknown): string {
 
 /**
  * The current changelist (same `q`, `f.*` and `sort` params as the list) as CSV or JSON.
- * `GET /api/_admin/:model/_export?format=csv|json`
+ * `GET /api/_admin/:model/_export?format=csv|json`. The stored fields only: computed list columns
+ * (`listDisplay: [{ name, value }]`) are left out, since computing them for up to 50,000 rows would
+ * run their `value` functions that many times.
  */
 export default defineEventHandler(async (event) => {
   const { model, info } = resolveAdminModel(event)
   const query = getQuery(event)
   const format = query['format'] === 'json' ? 'json' : 'csv'
+  // `?deleted=only`: the trash of a soft-delete model, as the list shows it.
+  const deleted = query['deleted'] === 'only' && info.meta.softDelete ? 'only' : 'exclude'
 
   const rows = await adminViewableRows(event, model.table, (await useAdminDB()
     .select(info.columns)
     .from(model.table)
-    .where(and(buildAdminWhere(info, query), await adminScope(event, model.table)))
-    .orderBy(...buildAdminOrderBy(info, query['sort']))
+    .where(and(buildAdminWhere(info, query), await adminScope(event, model.table, { deleted })))
+    .orderBy(...buildAdminOrderBy(info, query['sort'], query))
     .limit(EXPORT_LIMIT)) as AdminRow[], { rowKey: info.meta.primaryKey, column: info.meta.primaryKey })
 
   const stamp = new Date().toISOString().slice(0, 10)

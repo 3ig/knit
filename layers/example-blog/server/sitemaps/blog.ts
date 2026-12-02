@@ -1,9 +1,9 @@
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 
 /** Blog section of `/sitemap.xml`: the index plus every published post. */
 export default defineSitemap(async () => {
   const posts = await useDB().query.post.findMany({
-    where: eq(tables.post.published, true),
+    where: and(eq(tables.post.published, true), notDeletedWhere(tables.post)),
     orderBy: desc(tables.post.publishedAt),
     columns: { slug: true, updatedAt: true },
   })

@@ -3,6 +3,12 @@
     "groups": {
       "blog": "Blog"
     },
+    "adminPages": {
+      "blog_insights": "Auswertung"
+    },
+    "dashboardCards": {
+      "blog_stats": "Blog"
+    },
     "models": {
       "blog_category": {
         "label": "Kategorie",
@@ -34,7 +40,8 @@
           "categoryId": "Kategorie",
           "authorId": "Autor",
           "createdAt": "Erstellt am",
-          "updatedAt": "Aktualisiert am"
+          "updatedAt": "Aktualisiert am",
+          "deletedAt": "Gelöscht am"
         },
         "help": {
           "slug": "Wird in der URL des Beitrags verwendet. Beim Anlegen aus dem Titel übernommen.",
@@ -67,6 +74,12 @@
             "label": "Veröffentlichung aufheben",
             "confirm": "Die ausgewählten Beiträge von der Website nehmen?"
           }
+        },
+        "columns": {
+          "comments": "Kommentare"
+        },
+        "panels": {
+          "recent_comments": "Neueste Kommentare"
         }
       },
       "blog_tag": {
@@ -135,6 +148,21 @@
       "speed": "Ihre Lesegeschwindigkeit (Wörter pro Minute)",
       "speedHelp": "Wird in diesem Browser gespeichert."
     },
-    "live": "Live"
+    "live": "Live",
+    "admin": {
+      "posts": "Beiträge",
+      "comments": "Kommentare",
+      "published": "{count} veröffentlicht",
+      "pending": "{count} warten auf Freigabe",
+      "commentCounts": "{approved} freigegebene, {pending} wartende Kommentare",
+      "wordCount": "{words} Wörter · etwa {minutes} Min. Lesezeit",
+      "commentsUnavailable": "Du darfst keine Kommentare sehen.",
+      "allComments": "Alle {count} Kommentare",
+      "insightsFailed": "Die Auswertung konnte nicht geladen werden",
+      "mostCommented": "Meistkommentierte Beiträge",
+      "postsPerCategory": "Beiträge pro Kategorie",
+      "noPosts": "Noch keine Beiträge.",
+      "noCategories": "Noch keine Kategorien."
+    }
   }
 }

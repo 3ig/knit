@@ -40,7 +40,7 @@ broadcastModel(comment, {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L81)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L82)
 
 ### BroadcastModelOptions
 
@@ -65,7 +65,7 @@ interface BroadcastModelOptions<T extends PgTable, C extends string = string> {
 | `events?` | `readonly ModelEvent[]` | `['created', 'updated', 'deleted']` | Which events to publish. |
 | `serialize?` | `(row: Row<T>, info: { event: ModelEvent, db: ModelDatabase }) => MaybePromise<unknown>` |  | The event payload. Default: the whole row. Runs inside the write's transaction: query with the `db` it receives. Keep it small (ids and display fields); payloads are capped at `maxPayload` (64 KiB by default). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L45)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/model.ts#L46)
 
 ### ChannelContext
 

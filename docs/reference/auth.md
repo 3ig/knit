@@ -138,7 +138,7 @@ function adminModelAccess(access: AuthAccess | null | undefined, tableName: stri
 
 `import { adminModelAccess } from '@knit-framework/core/auth/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L110)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L119)
 
 ### AdminModelAccess
 
@@ -197,6 +197,19 @@ function getAppLabels(): readonly string[];
 `import { getAppLabels } from '@knit-framework/core/auth/types'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L87)
+
+### hardDeletePermission
+
+`'blog_post'` → `blog.hard_delete_post`: the permission `useModel(table).hardDelete()` needs for a
+soft-delete model (created at startup for every registered soft-delete model).
+
+```ts
+function hardDeletePermission(tableName: string): string;
+```
+
+`import { hardDeletePermission } from '@knit-framework/core/auth/types'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L113)
 
 ### hasRole
 
@@ -340,7 +353,7 @@ interface PermissionInfo {
 | `perm` | `string` |  | `<app>.<codename>` |
 | `name` | `string` |  | Human description, e.g. "Can change post". |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L117)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L126)
 
 ### setAppLabels
 
@@ -442,7 +455,7 @@ await addUserToGroup(db, user.id, editors.id)
 await userHasPerm(db, user, 'blog.publish_post') // true
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L287)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L293)
 
 ### ADMIN_ROLE
 
@@ -466,7 +479,7 @@ function adminModelAccess(access: AuthAccess | null | undefined, tableName: stri
 
 `import { adminModelAccess } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L110)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L119)
 
 ### AdminModelAccess
 
@@ -536,7 +549,7 @@ async function listPermissions<T extends Record<string, unknown>>(db: Db<T>): Pr
 
 `import { listPermissions } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L136)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L142)
 
 ### loadUserPermissions
 
@@ -548,7 +561,7 @@ async function loadUserPermissions<T extends Record<string, unknown>>(db: Db<T>,
 
 `import { loadUserPermissions } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L152)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L158)
 
 ### MODEL_ACTIONS
 
@@ -628,7 +641,7 @@ function parsePerm(perm: string): {
 
 `import { parsePerm } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L72)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L73)
 
 ### PermissionDefinition
 
@@ -652,7 +665,7 @@ interface PermissionDefinition {
 | `codename` | `string` |  | e.g. `change_post`, `publish_post`. |
 | `name` | `string` |  | Human description, e.g. "Can change post". |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L60)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L61)
 
 ### permissionDefinitions
 
@@ -664,7 +677,7 @@ function permissionDefinitions(models: readonly RegisteredAdminModel[]): Permiss
 
 `import { permissionDefinitions } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L96)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L97)
 
 ### permissionIds
 
@@ -676,7 +689,7 @@ async function permissionIds<T extends Record<string, unknown>>(db: Db<T>, perms
 
 `import { permissionIds } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L211)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L217)
 
 ### PermissionInfo
 
@@ -704,7 +717,7 @@ interface PermissionInfo {
 | `perm` | `string` |  | `<app>.<codename>` |
 | `name` | `string` |  | Human description, e.g. "Can change post". |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L117)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L126)
 
 ### PermissionSubject
 
@@ -726,7 +739,7 @@ interface PermissionSubject {
 | `role?` | `string | null | undefined` |  | Better Auth role string (comma-separated roles); `admin` makes a superuser, `staff` a staff user. |
 | `banned?` | `boolean | null | undefined` |  | Banned users have no access at all. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L50)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L51)
 
 ### removeUserFromGroup
 
@@ -738,7 +751,7 @@ async function removeUserFromGroup<T extends Record<string, unknown>>(db: Db<T>,
 
 `import { removeUserFromGroup } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L292)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L298)
 
 ### resolveAccess
 
@@ -751,7 +764,7 @@ async function resolveAccess<T extends Record<string, unknown>>(db: Db<T>, subje
 
 `import { resolveAccess } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L173)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L179)
 
 ### setGroupPermissions
 
@@ -783,7 +796,7 @@ const [editors] = await db.insert(authGroup).values({ name: 'Editors' }).returni
 await setGroupPermissions(db, editors.id, await permissionIds(db, ['blog.change_post', 'blog.publish_post']))
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L237)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L243)
 
 ### setUserGroups
 
@@ -795,7 +808,7 @@ async function setUserGroups<T extends Record<string, unknown>>(db: Db<T>, userI
 
 `import { setUserGroups } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L265)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L271)
 
 ### setUserPermissions
 
@@ -807,7 +820,7 @@ async function setUserPermissions<T extends Record<string, unknown>>(db: Db<T>, 
 
 `import { setUserPermissions } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L251)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L257)
 
 ### STAFF_ROLE
 
@@ -835,7 +848,7 @@ async function syncPermissions<T extends Record<string, unknown>>(db: Db<T>, mod
 
 `import { syncPermissions } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L117)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L123)
 
 ### userHasPerm
 
@@ -847,7 +860,7 @@ async function userHasPerm<T extends Record<string, unknown>>(db: Db<T>, subject
 
 `import { userHasPerm } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L187)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L193)
 
 ### userHasPerms
 
@@ -859,7 +872,7 @@ async function userHasPerms<T extends Record<string, unknown>>(db: Db<T>, subjec
 
 `import { userHasPerms } from '@knit-framework/core/permissions'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L199)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L205)
 
 ### withRole
 

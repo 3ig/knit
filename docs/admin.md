@@ -1,6 +1,6 @@
 # Admin
 
-The auto-generated admin at `/admin`: options, history, user tools, REST API and branding.
+The auto-generated admin at `/admin`: options, extension points, history, user tools, REST API and branding.
 
 The admin lives at `/admin`. It reads each registered table with `getTableConfig` and builds the UI from it.
 
@@ -25,14 +25,14 @@ Field names are type-checked against the table, so an unknown field fails to com
 | `label`, `labelPlural` | From the table name | Human names. |
 | `group` | The app label (the table-name prefix) | Sidebar section. |
 | `icon` | — | Iconify name, e.g. `i-lucide-file-text`. |
-| `listDisplay` | — | Columns in the list view. |
+| `listDisplay` | The first six fields | Columns in the list view: field names, and [computed columns](#computed-list-columns) `{ name, label?, value(row, ctx), component? }`. |
 | `searchFields` | — | Fields matched case-insensitively by the search box. |
 | `ordering` | — | Default sort, e.g. `['-createdAt']`. |
 | `readonlyFields` | — | Shown but never writable. Enforced on the server. |
 | `exclude` | — | Hidden from the list, forms and API. |
 | `displayField` | — | How a row is labelled, e.g. in foreign-key selects. |
 | `perPage` | `25` | Page size. |
-| `widgets` | Inferred from the column | Override the inferred widget per field. |
+| `widgets` | Inferred from the column | Override the inferred widget per field: a built-in name (`'textarea'`, `'json'`…) or [your own component](#custom-field-widgets) `{ component, props?, cell? }`. |
 | `help` | — | Help text under each form field. |
 | `prepopulatedFields` | — | Slug autofill, e.g. `{ slug: 'title' }`. |
 | `permissions` | All `true` | `{ create, update, delete }`. Turns an action off for everyone, superusers included. |
@@ -49,6 +49,7 @@ Field names are type-checked against the table, so an unknown field fails to com
 | `viewOnSite` | — | `(row) => url \| null`: adds **View on site** to the change form and the row menu. |
 | `rawIdFields` | — | Foreign keys edited as a plain id input with a lookup popover and the current row's label. |
 | `autocompleteFields` | Every foreign key | Foreign keys with a searchable select. This is already the default for every foreign key. |
+| `panels` | — | `[{ component, position?: 'sidebar' \| 'below', title?, props? }]`: [your own components](#edit-page-panels) on the change form of an existing row. |
 
 ```ts
 // layers/example-blog/admin.ts (excerpt)
@@ -76,13 +77,135 @@ registerAdminModel(category, {
 })
 ```
 
+## Extending the admin
+
+Beyond options, the admin renders your own Vue components and pages. Put components in a layer's `app/admin/` folder: each file is registered globally with the `Admin` prefix, so `layers/blog/app/admin/WordCountCard.vue` becomes `<AdminWordCountCard>`, and subfolders prefix the name (`app/admin/cards/Top.vue` → `AdminCardsTop`). In `admin.ts` you name them without the prefix: `component: 'WordCountCard'`. A name that no layer provides shows a placeholder in development, and `pnpm manage check` reports it ([KNIT_E1406](errors/KNIT_E1406.md)). Don't reuse the names of Knit's own admin components (`CellValue`, `Navbar`, `Logo`…); `check` warns about that too. A new `app/admin/` folder needs a `pnpm dev` restart; new files in it are picked up live.
+
+The example blog (`layers/example-blog/admin.ts`) uses every recipe below.
+
+### Custom pages
+
+An admin page is an ordinary Nuxt page under `app/pages/admin/` with the admin layout. Every admin user can open it (`app/middleware/admin.global.ts` guards `/admin/**`); `registerAdminPage()` adds it to the sidebar and the command palette:
+
+```ts
+// layers/blog/admin.ts
+registerAdminPage({ path: 'blog-insights', label: 'Insights', icon: 'i-lucide-chart-line', group: 'Blog', permission: 'blog.view_post' })
+```
+
+```vue
+<!-- layers/blog/app/pages/admin/blog-insights.vue -->
+<script setup lang="ts">
+definePageMeta({ layout: 'admin' })
+const { breadcrumbs } = useAdminPage() // browser title and Admin › Blog › Insights
+const { data } = await useFetch('/api/blog/insights')
+</script>
+
+<template>
+  <UDashboardPanel id="blog-insights">
+    <template #header><AdminNavbar :breadcrumbs="breadcrumbs" /></template>
+    <template #body>…</template>
+  </UDashboardPanel>
+</template>
+```
+
+`group` is a sidebar group: the group of your models (the app label, humanized: `Blog`), or a new name. `permission` only hides the link, so check it in the page's endpoints too: `await requirePermission(event, 'blog.view_post')`. `GET /api/_admin` returns the pages each user may see under `groups[].pages`. The label is translated by `knit.adminPages.<path key>` (`blog-insights` → `blog_insights`) when the locale has it. Core's **Permissions** link under Authentication is such a page (`path: 'auth'`).
+
+### Dashboard cards
+
+Cards sit on the dashboard above the model cards:
+
+```ts
+registerDashboardCard({
+  name: 'blog-stats',
+  component: 'BlogStatsCard', // app/admin/BlogStatsCard.vue
+  title: 'Blog',              // without one, the component draws its own frame
+  size: 'md',                 // 'sm' (a quarter of the row, the default), 'md' (half), 'lg' (all of it)
+  order: 0,                   // lower first
+  permission: 'blog.view_post',
+  async data({ objects }) {
+    return { posts: await objects(post).count(), pending: await objects(comment).count({ approved: false }) }
+  },
+})
+```
+
+```vue
+<!-- app/admin/BlogStatsCard.vue -->
+<script setup lang="ts">
+defineProps<{ data: { posts: number, pending: number } | null, refresh: () => Promise<void> }>()
+</script>
+```
+
+`data` runs on the server for `GET /api/_admin/_cards/<name>`, as the signed-in admin. It gets `{ db, user, actor, objects }`: `objects(table)` is `useModel(table)` acting as that admin, so row-level policies apply (`db` skips them). Return JSON. Users without `permission` don't get the card and get **403** from its endpoint. The title is translated by `knit.dashboardCards.<name key>`.
+
+### Custom field widgets
+
+Render a field with your own input:
+
+```ts
+registerAdminModel(product, {
+  widgets: { color: { component: 'ColorPicker', props: { swatches: 8 } } },
+})
+```
+
+```vue
+<!-- app/admin/ColorPicker.vue -->
+<script setup lang="ts">
+import type { AdminFieldMeta } from '@knit-framework/core/admin/types'
+defineProps<{ field: AdminFieldMeta, disabled?: boolean, swatches?: number }>()
+const model = defineModel<unknown>()
+</script>
+
+<template>
+  <UColorPicker v-model="model" :disabled="disabled" />
+</template>
+```
+
+In the form the component gets `v-model`, `field` and `disabled`; in list cells and the change form's details, `value` and `field`. `props` go to both. Set `cell: 'ColorSwatch'` to use another component in cells, or `cell: false` for the default text. The field keeps its inferred widget for filters, value conversion and validation, so the component receives and emits the same values the built-in widget would (strings for text and dates, numbers, booleans). The example blog edits post bodies with `BodyInput` (a textarea with a word count).
+
+### Computed list columns
+
+A `listDisplay` entry can be computed per row on the server:
+
+```ts
+registerAdminModel(post, {
+  listDisplay: ['title', {
+    name: 'comments',
+    label: 'Comments',
+    component: 'CommentsCell', // optional; without it the value is shown as text
+    async value(row, { objects }) {
+      return objects(comment).count({ postId: row.id })
+    },
+  }, 'published'],
+})
+```
+
+`value(row, ctx)` runs for each row of the page after it is loaded (`row` has the admin's fields; excluded ones are absent), with the same context as card loaders. Return JSON. The list response carries the values in `computed: { [id]: { [name]: value } }`; a component gets `value`, `row` and `column`. A value function that throws logs an error and shows an empty cell. Computed columns can't be sorted, filtered, searched or edited in place: `pnpm manage check` refuses their names in `ordering`, `listFilter`, `searchFields` and `listEditable`. The CSV/JSON export contains stored fields only, so it doesn't run the value functions for up to 50,000 rows. Each value function runs once per row, so keep it to one or two queries. The header is translated by `knit.models.<slug>.columns.<name>`.
+
+### Edit-page panels
+
+Show something next to (or under) the form of an existing row:
+
+```ts
+registerAdminModel(post, {
+  panels: [{ component: 'PostComments', position: 'sidebar', title: 'Recent comments' }],
+})
+```
+
+The component gets `row` (the stored row), `meta` (the model's metadata) and `refresh()` (reloads the row, and the form unless it has unsaved changes). `position: 'below'` puts it under the form and inlines. Panels render inside the form, so give buttons in them `type="button"`. Load other data through the admin API (e.g. `/api/_admin/blog_comment?f.postId=…`) so the user's permissions apply. The title is translated by `knit.models.<slug>.panels.<title key>`.
+
 ## Row-level permissions
 
 A model's [row-level policy](permissions.md) narrows what the admin shows and allows: lists, counts and exports only include rows in its `scope`, and the edit and delete buttons, inline editing, actions and inlines follow its `change` and `delete` rules for each row. Staff with `blog.change_post` but not `blog.change_any_post` see every post and can edit only their own, with the example blog's policy.
 
+## Trash
+
+For a model with [soft delete](models.md#soft-delete), **Delete** moves rows to the trash (the confirmation says they can be restored). The list's **Trash** switch (`?deleted=only`) shows them, with the time each was deleted: **Restore** takes rows back (needs `change`, and the policy's `change` rule), and **Delete permanently** removes them for good after a confirmation (needs `delete` plus `<app>.hard_delete_<model>`, a permission Knit creates for every soft-delete model; superusers have it). Rows in the trash have no change form; their **History** stays available.
+
 ## History
 
 Every admin write (create, change, delete, bulk delete, inline and many-to-many saves, actions) is recorded in `admin_log_entry`: who, when, which object, and a JSON change message with the changed fields. The dashboard shows **Recent actions**, each change form links to its object's **History** page, and **Log entries** (under Administration) is a read-only, filterable list of all of it.
+
+For models with [change history](models.md#change-history), the **History** page also shows each change field by field (before and after), including changes made outside the admin (the API, tasks, your own routes), marked "Outside the admin". **History entries** (under Administration) lists `knit_history` read-only; staff see entries only for models they may view and that have no row-level policy for them, as with log entries.
 
 ## Users
 
@@ -94,14 +217,17 @@ Every registered model gets these endpoints. They require admin access (a superu
 
 | Method & path | Purpose |
 | --- | --- |
-| `GET /api/_admin` | Models grouped by app, with row counts |
-| `GET /api/_admin/:model/_meta` | Field metadata (drives the UI) |
-| `GET /api/_admin/:model?page&perPage&q&sort` | Paginated, searchable, sortable list |
+| `GET /api/_admin` | Models and custom pages grouped by app (with row counts), and the dashboard cards, as the user may see them |
+| `GET /api/_admin/:model/_meta` | Field metadata (drives the UI), including `softDelete`, `canHardDelete` and `fullTextSearch` |
+| `GET /api/_admin/:model?page&perPage&q&sort` | Paginated, searchable, sortable list, with computed column values |
 | `POST /api/_admin/:model` | Create (validated with drizzle-zod) |
 | `GET /api/_admin/:model/:id` | Read one row |
 | `PATCH /api/_admin/:model/:id` | Update the fields you send |
 | `DELETE /api/_admin/:model/:id` | Delete one row |
-| `DELETE /api/_admin/:model` with body `{ ids }` | Bulk delete |
+| `DELETE /api/_admin/:model` with body `{ ids }` | Bulk delete (soft-delete models: move to the trash) |
+| `GET /api/_admin/:model?deleted=only` | The trash of a soft-delete model (also for `_export`) |
+| `POST /api/_admin/:model/_restore` with body `{ ids }` | Restore rows from the trash (needs `change`) |
+| `DELETE /api/_admin/:model/_trash` with body `{ ids }` | Delete rows in the trash for good (needs `delete` and `hard_delete_<model>`) |
 | `GET /api/_admin/:model/_choices?q&ids` | `{ value, label }` options for foreign-key selects |
 | `GET /api/_admin/:model/_values?field` | Distinct values for a text `listFilter` |
 | `GET /api/_admin/:model/_export?format=csv\|json&q&sort&f.*` | The current filtered list as a CSV or JSON download |
@@ -110,8 +236,9 @@ Every registered model gets these endpoints. They require admin access (a superu
 | `POST /api/_admin/:model/_validate_related` | Validate inline rows before the parent is saved |
 | `PUT /api/_admin/:model/:id/_related` | Save inline rows and many-to-many selections |
 | `POST /api/_admin/:model/:id/_object_actions/:action` with body `{ input }` | Run an object action |
-| `GET /api/_admin/:model/:id/history` | The object's history |
+| `GET /api/_admin/:model/:id/history` | The object's history (with field-level `changes` for models with `history`) |
 | `GET /api/_admin/_log?limit&model` | Recent actions across all models |
+| `GET /api/_admin/_cards/:name` | A dashboard card's data (`{ data }`); 403 without the card's permission |
 
 Validation errors return **422** with `data.issues: [{ path, message }]`. Unique and foreign-key violations are reported against the offending field.
 
@@ -121,10 +248,21 @@ Override these in your app's `app/app.config.ts`:
 
 ```ts
 export default defineAppConfig({
-  knit: { admin: { title: 'Acme Admin', icon: 'i-lucide-rocket', siteUrl: '/' } },
-  ui: { colors: { primary: 'emerald', neutral: 'slate' } },
+  knit: {
+    admin: {
+      title: 'Acme Admin',
+      icon: 'i-lucide-rocket',
+      siteUrl: '/',
+      logo: { light: '/logo.svg', dark: '/logo-dark.svg' }, // or one URL; replaces the icon
+      colors: { primary: 'emerald', neutral: 'slate' },    // inside the admin only
+      density: 'compact',                                   // smaller controls, tighter table rows
+    },
+  },
+  ui: { colors: { primary: 'yarn', neutral: 'stone' } },   // the site (and the admin, unless knit.admin.colors is set)
 })
 ```
+
+`knit.admin.colors` takes any Tailwind color or one defined with `@theme` (like Knit's `yarn`). The admin layout applies it while an admin page is shown, including in modals and menus, and the site keeps `ui.colors`. `density: 'compact'` makes buttons, inputs, selects and badges `sm` (through Nuxt UI's `UTheme`) and tightens list rows.
 
 ## See also
 

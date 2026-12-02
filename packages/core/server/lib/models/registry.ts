@@ -4,7 +4,8 @@
  * shares one registry.
  */
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { modelNameOf } from './table'
+import { columnsOf, modelNameOf } from './table'
+import { searchVectorInfo } from './columns'
 import type { ModelDatabase, ModelMeta, ResolvedModelMeta, SignalHandler, SignalName } from './types'
 import { knitError } from '../../../shared/errors'
 import { ambientTransaction } from './transaction'
@@ -13,6 +14,8 @@ interface ModelRegistry {
   metas: WeakMap<PgTable, ModelMeta<PgTable>>
   receivers: Record<SignalName, WeakMap<PgTable, Set<SignalHandler<PgTable, SignalName>>>>
   defaultDb?: ModelDatabase | (() => ModelDatabase) | undefined
+  /** Called with the table after each `defineModelMeta` (change history connects its receivers). */
+  metaListeners: Set<(table: PgTable) => void>
 }
 
 const KEY = Symbol.for('knit.models.registry')
@@ -23,7 +26,10 @@ export function modelRegistry(): ModelRegistry {
   store[KEY] ??= {
     metas: new WeakMap(),
     receivers: { preSave: new WeakMap(), postSave: new WeakMap(), preDelete: new WeakMap(), postDelete: new WeakMap() },
+    metaListeners: new Set(),
   }
+  // A registry created by an older copy of this module has no listeners yet.
+  store[KEY].metaListeners ??= new Set()
   return store[KEY]
 }
 
@@ -46,8 +52,34 @@ export function defineModelMeta<T extends PgTable>(table: T, meta: ModelMeta<T>)
   // each other's options: a later call replaces only the options it sets (`policy: undefined` removes one).
   const metas = modelRegistry().metas
   const merged = { ...metas.get(table), ...meta } as ModelMeta<PgTable>
+  checkModelOptions(table, merged)
   metas.set(table, merged)
+  for (const listener of modelRegistry().metaListeners) listener(table)
   return merged as unknown as ModelMeta<T>
+}
+
+/**
+ * The `softDelete` and `search` options must name a column of the right kind: a nullable timestamp,
+ * and a `searchVector()` column. Throws `KNIT_E1305` otherwise.
+ */
+function checkModelOptions(table: PgTable, meta: ModelMeta<PgTable>): void {
+  const columns = columnsOf(table)
+  const name = meta.verboseName ?? modelNameOf(table)
+  const fields = Object.keys(columns).join(', ')
+  if (meta.softDelete !== undefined) {
+    const column = columns[meta.softDelete]
+    if (!column) throw knitError('KNIT_E1305', `[knit:models] softDelete of ${name} names "${meta.softDelete}", which is not a column. Fields: ${fields}.`)
+    if (!['PgTimestamp', 'PgTimestampString'].includes(column.columnType) || column.notNull) {
+      throw knitError('KNIT_E1305', `[knit:models] softDelete of ${name}: "${meta.softDelete}" must be a nullable timestamp column, e.g. \`deletedAt: softDeleteColumn()\`.`)
+    }
+  }
+  if (meta.search !== undefined) {
+    const column = columns[meta.search]
+    if (!column) throw knitError('KNIT_E1305', `[knit:models] search of ${name} names "${meta.search}", which is not a column. Fields: ${fields}.`)
+    if (!searchVectorInfo(column)) {
+      throw knitError('KNIT_E1305', `[knit:models] search of ${name}: "${meta.search}" must be a column made with searchVector(), e.g. \`search: searchVector('search', { title: 'A', body: 'B' })\`.`)
+    }
+  }
 }
 
 /** The table's meta with defaults filled in. */

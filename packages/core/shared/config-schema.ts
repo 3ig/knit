@@ -90,6 +90,7 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.migrationsDir', group: 'Database', kind: string, default: '', description: 'Read migrations from this folder instead of the copy bundled into the build; relative paths resolve against the app folder.', example: 'server/database/migrations' }),
   spec({ path: 'knit.autoMigrate', group: 'Database', kind: toggle, default: 'dev', description: 'Apply pending migrations at startup: `dev` (only under `nuxt dev`), `always` or `never`.', example: 'always' }),
   spec({ path: 'knit.allowSetup', group: 'Database', kind: toggle, default: 'dev', description: 'Allow the first-admin setup page at /admin/setup while no admin exists: `dev`, `always` or `never`.', example: 'never' }),
+  spec({ path: 'knit.history.keepDays', group: 'Database', kind: { type: 'integer', min: 0 }, default: 0, description: 'Days to keep model change history (`knit_history`, for models with `history` in their meta); a daily task deletes older entries. 0 keeps it forever.', example: '365' }),
   spec({ path: 'knit.rootDir', group: 'Database', kind: string, default: '', internal: true, description: 'The app folder at build time (set by Knit under `nuxt dev`).' }),
   spec({ path: 'knit.devToken', group: 'Database', kind: string, default: '', internal: true, secret: true, description: 'Token for the dev bridge (set by Knit under `nuxt dev`).' }),
 
@@ -207,6 +208,9 @@ export function runtimeConfigDefaults() {
       },
       autoMigrate: knit('autoMigrate') as string,
       allowSetup: knit('allowSetup') as string,
+      history: {
+        keepDays: knit('history.keepDays') as number,
+      },
       log: {
         level: knit('log.level') as string,
         format: knit('log.format') as string,
@@ -318,6 +322,8 @@ export interface KnitConfig {
     migrationsDir: string
     autoMigrate: Toggle
     allowSetup: Toggle
+    /** Model change history. */
+    history: { keepDays: number }
     log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] }
     siteUrl: string
     /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor and passkeys. */

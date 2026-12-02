@@ -38,8 +38,9 @@ export default defineEventHandler(async (event): Promise<AdminLogResponse> => {
     const ids = [...new Set(ofModel.map(entry => String(entry.objectId)))]
     const where = { [primaryKey]: ids } as WhereInput<typeof model.table>
     const pk = (row: unknown): string => String((row as Record<string, unknown>)[primaryKey])
-    const existing = new Set((await createModelService(model.table, { db: useDB() }).find({ where })).map(pk))
-    const objects = createModelService(model.table, { db: useDB(), actor })
+    // Rows in the trash still exist: their entries follow the policy too.
+    const existing = new Set((await createModelService(model.table, { db: useDB(), deleted: 'include' }).find({ where })).map(pk))
+    const objects = createModelService(model.table, { db: useDB(), actor, deleted: 'include' })
     const visible = new Set<string>()
     for (const row of await objects.find({ where })) if (await objects.can('view', row)) visible.add(pk(row))
     for (const entry of ofModel) if (existing.has(String(entry.objectId)) && !visible.has(String(entry.objectId))) hidden.add(entry.id)

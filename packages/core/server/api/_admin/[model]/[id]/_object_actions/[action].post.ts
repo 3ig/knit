@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
+import { notDeletedWhere } from '../../../../../lib/models'
 import { z } from 'zod'
 import type { AdminActionInput, AdminActionResponse, AdminRow } from '../../../../../../shared/admin'
 import { AdminActionError } from '../../../../../lib/admin'
@@ -33,7 +34,8 @@ export default defineEventHandler(async (event): Promise<AdminActionResponse> =>
   if (!action) throw createError({ statusCode: 404, statusMessage: `Unknown action "${name}"` })
 
   const db = useAdminDB()
-  const [row] = (await db.select().from(model.table).where(eq(info.primaryColumn, id)).limit(1)) as AdminRow[]
+  // Not in the trash; the policy's scope and rules are checked next.
+  const [row] = (await db.select().from(model.table).where(and(eq(info.primaryColumn, id), notDeletedWhere(model.table))).limit(1)) as AdminRow[]
   if (!row) throw createError({ statusCode: 404, statusMessage: `${info.meta.label} not found` })
   await assertAdminRowAllowed(event, model.table, info.meta.primaryKey, row, 'change')
   if (action.visible && !action.visible(row)) {

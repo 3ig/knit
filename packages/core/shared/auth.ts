@@ -106,6 +106,15 @@ export function modelPermission(tableName: string, action: ModelAction): string 
   return `${app}.${action}_${model}`
 }
 
+/**
+ * `'blog_post'` → `blog.hard_delete_post`: the permission `useModel(table).hardDelete()` needs for a
+ * soft-delete model (created at startup for every registered soft-delete model).
+ */
+export function hardDeletePermission(tableName: string): string {
+  const { app, model } = modelIdentity(tableName)
+  return `${app}.hard_delete_${model}`
+}
+
 /** The user's access to one admin model; `change` implies `view`. */
 export function adminModelAccess(access: AuthAccess | null | undefined, tableName: string): AdminModelAccess {
   const has = (action: ModelAction): boolean => accessHasPerm(access, modelPermission(tableName, action))

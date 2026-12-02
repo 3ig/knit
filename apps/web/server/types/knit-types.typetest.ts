@@ -26,7 +26,7 @@ export type PermissionCases = [
 ]
 
 export type TaskCases = [
-  Expect<Equal<keyof Knit.Tasks, 'blog.word-count' | 'blog.stats'>>,
+  Expect<Equal<keyof Knit.Tasks, 'blog.word-count' | 'blog.stats' | 'knit.prune-history'>>,
   Expect<Equal<Knit.Tasks['blog.word-count']['payload'], { postId: number }>>,
   Expect<Equal<Knit.Tasks['blog.word-count']['result'], { postId: number, title: string, words: number }>>,
   Expect<Equal<Knit.Tasks['blog.stats']['result'], { published: number, drafts: number }>>,

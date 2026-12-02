@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { loadNuxtConfig } from '@nuxt/kit'
 import type { ConfigProblem, KnitConfig } from '@knit-framework/core/config'
 import { discoverLayerModules } from '@knit-framework/core/kernel/platform'
+import { configureHistory } from '@knit-framework/core/models'
 import {
   configureTasks,
   listTasks,
@@ -67,6 +68,8 @@ export async function openTaskEnvironment(options: { backend?: TaskBackend } = {
     retryDelay: loaded.config.knit.tasks.retryDelay,
     log: (...args) => console.log(...args),
   })
+  // The core history-pruning task reads how long to keep change history.
+  configureHistory({ keepDays: loaded.config.knit.history.keepDays })
   return {
     ...loaded,
     db: queueDb,

@@ -20,7 +20,7 @@ This file is for agents changing the framework (`packages/core`, `packages/cli`)
 | --- | --- |
 | **Kernel** | |
 | `packages/core/nuxt.config.ts` | Core layer config: modules, `runtimeConfig` (`knit.*`, `betterAuth`, `mail`), aliases |
-| `packages/core/kernel/schema-module.ts` | Discovers layer schemas and `admin.ts`, generates `#knit/schema` / `#knit/admin`, declares the global `Framework.*` types |
+| `packages/core/kernel/schema-module.ts` | Discovers layer schemas and `admin.ts`, adds each layer's `app/admin/` as a global components dir (prefix `Admin`, resolved by name through `<AdminExtension>`), generates `#knit/schema` / `#knit/admin`, declares the global `Framework.*` types |
 | `packages/core/kernel/platform.ts` + `platform-module.ts` | Discovers `server/tasks/*.ts`, `server/sitemaps/*.ts` and `server/channels/*.ts`, generates `#knit/tasks` / `#knit/sitemaps` / `#knit/channels`, registers the `knit:scheduler` Nitro task |
 | `packages/core/kernel/discover.ts`, `kernel/settings.ts` | Pure discovery + barrel rendering (schema, admin, `#knit/apps` app labels), and the `knit` settings from package.json (both shared with the CLI) |
 | `packages/core/kernel/schema-check.ts` | `checkLayerSchemas`: clashing exports/tables and app prefixes, run by the schema barrel and the CLI; registers the app labels |
@@ -43,7 +43,7 @@ This file is for agents changing the framework (`packages/core`, `packages/cli`)
 | `packages/core/server/lib/logger/`, `server/utils/logger.ts`, `server/plugins/0.logger.ts` | LogLayer setup (pretty/JSON, redaction), `useLogger` / `useRequestLogger`, per-request context and request lines (the plugin is named `0.` so it loads before `00.*`) |
 | `packages/core/server/lib/mail/` | `sendMail`, `defineMailTemplate`, mailers `console` / `smtp` / `memory` / `custom`; auth email templates |
 | **Admin** | |
-| `packages/core/server/lib/admin/` | `registry.ts` (options, `tabularInline`, `manyToMany`, actions), `introspect.ts` (table → metadata), `filters.ts`, `related.ts` (inline/M2M saves), `log.ts` (history), `validation.ts` |
+| `packages/core/server/lib/admin/` | `registry.ts` (options, `tabularInline`, `manyToMany`, actions, `registerAdminPage`, `registerDashboardCard`), `checks.ts` (option checks, missing `app/admin/` components), `introspect.ts` (table → metadata), `filters.ts`, `related.ts` (inline/M2M saves), `log.ts` (history), `validation.ts` |
 | `packages/core/server/api/_admin/` | Admin REST endpoints. Writes go through `useModel` and log via `adminLog()`; `index`/`_meta` return per-user `access` |
 | `packages/core/server/middleware/admin-guard.ts` | `/api/_admin/*`: admin access plus the model permission for the HTTP method |
 | `packages/core/shared/admin.ts` | Metadata types shared by server and UI (`#knit/admin-types`) |

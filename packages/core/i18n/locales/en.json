@@ -57,7 +57,6 @@
       },
       "nav": {
         "dashboard": "Dashboard",
-        "permissions": "Permissions",
         "viewSite": "View site",
         "goTo": "Go to",
         "create": "Create",
@@ -89,7 +88,9 @@
           "add": "Add a record from any list",
           "focusSearch": "Focus the list search",
           "save": "Save the current form"
-        }
+        },
+        "cards": "Dashboard cards",
+        "cardFailed": "Could not load “{card}”"
       },
       "flags": {
         "add": "Added",
@@ -108,7 +109,10 @@
         "inlineDeleted": "{count} deleted",
         "inline": "{label}: {changes}.",
         "updated": "Updated {relations}.",
-        "noChanges": "No fields changed."
+        "noChanges": "No fields changed.",
+        "trashed": "Moved to the trash.",
+        "restored": "Restored from the trash.",
+        "deletedPermanently": "Deleted permanently."
       },
       "list": {
         "perPage": "{count} / page",
@@ -153,7 +157,24 @@
         "noneAllowed": "You may not change the selected row | You may not change any of the {count} selected rows",
         "skippedRows": "{count} selected row you may not change is left as it is. | {count} selected rows you may not change are left as they are.",
         "mine": "Mine",
-        "mineHint": "Only {models} you own"
+        "mineHint": "Only {models} you own",
+        "trash": "Trash",
+        "trashHint": "Show the {modelsLower} in the trash",
+        "trashed": "Moved {count} to the trash",
+        "trashOneDescription": "“{name}” will be moved to the trash. You can restore it from there.",
+        "trashManyDescription": "{count} will be moved to the trash. You can restore them from there.",
+        "restore": "Restore",
+        "restored": "Restored {count}",
+        "restoreFailed": "Restore failed",
+        "deletePermanently": "Delete permanently",
+        "purgeOneTitle": "Delete {modelLower} permanently?",
+        "purgeManyTitle": "Delete {count} permanently?",
+        "purgeOneDescription": "“{name}” will be deleted for good.",
+        "purgeManyDescription": "{count} will be deleted for good.",
+        "purged": "Permanently deleted {count}",
+        "trashEmpty": "The trash is empty",
+        "trashEmptyDescription": "Deleted {modelsLower} stay here until they are restored or deleted permanently.",
+        "backToList": "Back to {modelsLower}"
       },
       "dates": {
         "nav": "Date drill-down",
@@ -207,7 +228,8 @@
         "invalidDateTime": "Invalid date/time.",
         "invalidJson": "Invalid JSON.",
         "rowReadOnly": "You can view this {modelLower}, but not change it",
-        "rowReadOnlyDescription": "Only some people may change it, such as its owner: the rules for {modelsLower} decide who. Ask one of them, or an administrator."
+        "rowReadOnlyDescription": "Only some people may change it, such as its owner: the rules for {modelsLower} decide who. Ask one of them, or an administrator.",
+        "trashed": "{model} moved to the trash"
       },
       "fields": {
         "select": "Select {field}…",
@@ -249,10 +271,16 @@
         "pageTitle": "History · {name}",
         "heading": "Change history",
         "back": "Back to {modelLower}",
-        "intro": "Every change made to “{name}” through the admin, newest first.",
+        "intro": "Every change made to “{name}”, newest first.",
         "gone": "This {modelLower} no longer exists.",
         "empty": "No history yet",
-        "emptyDescription": "Changes made through the admin will appear here."
+        "emptyDescription": "Changes made through the admin will appear here.",
+        "field": "Field",
+        "before": "Before",
+        "after": "After",
+        "outsideAdmin": "Outside the admin",
+        "hidden": "hidden",
+        "emptyValue": "empty"
       },
       "impersonation": {
         "banner": "You are impersonating {name}. Actions you take are performed as this user.",
@@ -279,6 +307,10 @@
         "invalidCode": "Invalid code.",
         "passkeyFailed": "Could not sign in with a passkey.",
         "or": "or"
+      },
+      "extension": {
+        "missing": "No component {name}",
+        "missingHint": "Create {file} in a layer, or fix the component name in admin.ts."
       }
     },
     "setup": {
@@ -555,6 +587,9 @@
       "authentication": "Authentication",
       "administration": "Administration"
     },
+    "adminPages": {
+      "auth": "Permissions"
+    },
     "models": {
       "users": {
         "label": "User",
@@ -673,6 +708,20 @@
           "objectRepr": "Object",
           "actionFlag": "Action",
           "changeMessage": "Change message"
+        }
+      },
+      "history": {
+        "label": "History entry",
+        "labelPlural": "History entries",
+        "fields": {
+          "id": "ID",
+          "time": "Time",
+          "table": "Table",
+          "objectId": "Object ID",
+          "action": "Action",
+          "userId": "User",
+          "changes": "Changes",
+          "requestId": "Request ID"
         }
       },
       "tasks": {

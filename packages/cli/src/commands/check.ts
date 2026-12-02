@@ -1,14 +1,15 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { adminConfigProblems, getAdminModels } from '@knit-framework/core/admin'
+import { adminComponentReferences, adminConfigProblems, adminPageProblems, getAdminModels, getAdminPages, getDashboardCards, missingAdminComponents } from '@knit-framework/core/admin'
+import { componentsAdminDirNames, discoverAdminComponents } from '@knit-framework/core/kernel'
 import { configureLogger } from '@knit-framework/core/logger'
 import { DatabaseLockedError } from '@knit-framework/core/db'
 import { loadNuxtConfig } from '@nuxt/kit'
 import { defineCommand } from 'citty'
 import { join, relative, resolve } from 'pathe'
 import { describeProjectDatabase, loadMergedSchema, schemaProblems } from '../database'
-import { columnsOf, getModelMeta, tablesOf } from '@knit-framework/core/models'
+import { columnsOf, getModelMeta, modelOptionProblems, tablesOf } from '@knit-framework/core/models'
 import { readMigrationState } from '../dev-bridge'
 import { reportConfigProblems, runDeployChecks } from '../deploy-checks'
 import { projectSettings } from '../platform'
@@ -118,8 +119,28 @@ export async function runProjectChecks(report: Report, options: { deploy: boolea
       report('error', `Admin "${model.slug}": ${problem}`, undefined, 'KNIT_E1401')
     }
   }
+  // Custom pages that a model's URL would collide with.
+  for (const problem of adminPageProblems(getAdminPages(), getAdminModels())) {
+    adminErrors++
+    report('error', problem, undefined, 'KNIT_E1405')
+  }
+  // Components named by widgets, computed columns, panels and dashboard cards: some layer's app/admin/*.vue must provide each.
+  const layerLikes = project.layers.map(l => ({ cwd: l.rootDir, config: { rootDir: l.rootDir }, meta: { name: l.name } }))
+  const components = discoverAdminComponents(layerLikes)
+  const taken = new Set(componentsAdminDirNames(layerLikes))
+  for (const component of components.filter(c => taken.has(c.name))) {
+    report('warn', `${relative(project.root, component.path)} is registered as <${component.name}>, which an admin component already uses`, 'Rename the file: one of the two components would be shadowed.', 'KNIT_E1406')
+  }
+  for (const problem of missingAdminComponents(adminComponentReferences(getAdminModels(), getDashboardCards()), components.map(c => c.name))) {
+    adminErrors++
+    report('error', problem, 'Create the component in the layer\'s app/admin/ folder, or fix the name (without the Admin prefix).', 'KNIT_E1406')
+  }
   // Row-level policies (docs/permissions.md): `assignOwner` must name a column of the table.
   for (const table of Object.values(tablesOf(await loadMergedSchema(project)))) {
+    for (const problem of modelOptionProblems(table)) {
+      if (problem.level === 'error') adminErrors++
+      report(problem.level, problem.message, problem.hint, problem.code)
+    }
     const owner = getModelMeta(table).policy?.assignOwner
     if (owner && !(owner in columnsOf(table))) {
       adminErrors++
@@ -129,7 +150,7 @@ export async function runProjectChecks(report: Report, options: { deploy: boolea
   if (!adminErrors) {
     report(
       project.admins.length ? 'ok' : 'warn',
-      `Admin registrations: ${project.admins.map(a => a.layer).join(', ') || 'none'} (${getAdminModels().length} models)`,
+      `Admin registrations: ${project.admins.map(a => a.layer).join(', ') || 'none'} (${getAdminModels().length} models, ${getAdminPages().length} pages, ${getDashboardCards().length} dashboard cards, ${components.length} components)`,
       project.admins.length ? undefined : 'Add an admin.ts with registerAdminModel() to a layer.',
     )
   }

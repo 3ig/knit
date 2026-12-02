@@ -63,11 +63,13 @@ policy: {
 | **Admin** | list, dashboard counts and recent actions, date drill-down, export, value filters, relation choices | edit page, history | `assignOwner`, `create` (also for new inline rows) | edit, inline editing, inlines (each child against its own model's policy) and many-to-many, actions, object actions | delete, bulk delete (all or nothing), removed inline rows |
 | **Resources** | list, `_choices` (both ANDed with the resource's own `scope`) | retrieve | `assignOwner`, `create` | update | delete |
 | **Realtime** | `broadcastModel` sends a row's events only to subscribers who may see the row | | | | |
-| **`useModel(table).as(actor)`** | `find`, `count`, `exists`, `paginate` | `get`, `first` | `create` | `update` | `delete`, `bulkDelete` |
+| **`useModel(table).as(actor)`** | `find`, `count`, `exists`, `paginate`, `search` | `get`, `first`, `history` | `create` | `update`, `restore` | `delete`, `bulkDelete`, `hardDelete` |
 
 In the admin, the list and the edit page show which rows a user may change or delete: the edit and delete buttons, inline editing and the form follow the policy, not just the model permission. Inline rows are saved through their own model, so they need that model's permissions (add, change, delete) and its policy applies to each row; a many-to-many selection may only name rows the user may see.
 
-Knit's own models carry policies too. **Users:** only superusers change or delete a superuser or give anyone the `admin` role, so staff who may change users can't make themselves superuser. **Log entries:** staff see entries for models they may view and that have no row-level policy for them; the entries of those show in each object's own history, which checks the row.
+Knit's own models carry policies too. **Users:** only superusers change or delete a superuser or give anyone the `admin` role, so staff who may change users can't make themselves superuser. **Log entries** and **History entries** (`knit_history`): staff see entries for models they may view and that have no row-level policy for them; the entries of those show in each object's own history, which checks the row.
+
+**Soft delete.** For a model with [soft delete](models.md#soft-delete), `restore(id)` checks the `change` rule and `hardDelete(id)` the `delete` rule, and deleting for good also needs the permission `<app>.hard_delete_<model>` (`blog.hard_delete_post`). Knit creates it at startup for every soft-delete model registered in the admin, like the model permissions; grant it to a group at /admin/auth/groups. Superusers have it, and plain `useModel(table)` (tasks, commands) doesn't check it.
 
 A resource's own `scope` and permission rules still apply on top of the policy: a resource can narrow further, never widen.
 

@@ -31,6 +31,7 @@ export default defineEventHandler(async (event): Promise<AdminBulkDeleteResponse
     objectId: row[info.meta.primaryKey] as string | number,
     objectRepr: adminRowRepr(info, row, row[info.meta.primaryKey]),
     actionFlag: 'delete' as const,
+    ...(info.meta.softDelete ? { changeMessage: { trashed: true as const } } : {}),
   })))
   return { deleted: count }
 })

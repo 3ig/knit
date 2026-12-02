@@ -30,6 +30,17 @@ const title = computed(() => {
 })
 useHead({ title: () => t('knit.admin.history.pageTitle', { name: title.value }) })
 
+// Field-level changes (models with `history` in their meta): labels from the model, values as text.
+const REDACTED = '[redacted]'
+const fieldName = (key: string): string => meta.value?.fields.find(f => f.key === key)?.label
+  ?? key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase())
+function shownValue(value: unknown): { text: string, muted: boolean } {
+  if (value === null || value === undefined || value === '') return { text: t('knit.admin.history.emptyValue'), muted: true }
+  if (value === REDACTED) return { text: t('knit.admin.history.hidden'), muted: true }
+  const text = typeof value === 'object' ? JSON.stringify(value) : String(value)
+  return { text: text.length > 160 ? `${text.slice(0, 159)}…` : text, muted: false }
+}
+
 const breadcrumbs = computed<BreadcrumbItem[]>(() => [
   { label: t('knit.admin.breadcrumb'), to: '/admin' },
   { label: meta.value?.labelPlural ?? '', to: `/admin/${slug.value}` },
@@ -67,14 +78,31 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => [
 
         <UCard :ui="{ body: 'p-0 sm:p-0' }">
           <ol v-if="history?.entries.length" class="divide-y divide-default">
-            <li v-for="entry in history.entries" :key="entry.id" class="flex flex-wrap items-start gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
+            <li v-for="entry in history.entries" :key="`${entry.source ?? 'admin'}-${entry.id}`" class="flex flex-wrap items-start gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
               <AdminActionFlagBadge :flag="entry.actionFlag" class="mt-0.5" />
               <div class="min-w-0 flex-1">
                 <p class="text-sm text-highlighted"><AdminLogMessage :entry="entry" /></p>
                 <p class="text-xs text-muted">
                   {{ entry.userLabel ?? t('knit.common.unknownUser') }} ·
                   <NuxtTime :datetime="entry.actionTime" :locale="locale" date-style="medium" time-style="short" />
+                  <template v-if="entry.source === 'history'"> · {{ t('knit.admin.history.outsideAdmin') }}</template>
                 </p>
+                <table v-if="entry.changes && Object.keys(entry.changes).length" class="mt-2 w-full table-fixed text-xs">
+                  <thead class="text-left text-muted">
+                    <tr>
+                      <th class="w-1/4 py-1 pr-2 font-medium">{{ t('knit.admin.history.field') }}</th>
+                      <th class="py-1 pr-2 font-medium">{{ t('knit.admin.history.before') }}</th>
+                      <th class="py-1 font-medium">{{ t('knit.admin.history.after') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-default">
+                    <tr v-for="(pair, key) in entry.changes" :key="key" class="align-top">
+                      <td class="py-1 pr-2 text-toned">{{ fieldName(String(key)) }}</td>
+                      <td class="py-1 pr-2 break-words" :class="shownValue(pair[0]).muted ? 'text-dimmed italic' : 'text-default line-through decoration-error/50'">{{ shownValue(pair[0]).text }}</td>
+                      <td class="py-1 break-words" :class="shownValue(pair[1]).muted ? 'text-dimmed italic' : 'text-highlighted'">{{ shownValue(pair[1]).text }}</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </li>
           </ol>
