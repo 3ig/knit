@@ -27,11 +27,7 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **API tokens.** Keys for scripts, mobile apps and other servers to call resources and endpoints, with their own permissions and an admin screen to revoke them. | Today the APIs only accept a browser session. | M |
-| **Rate limiting for APIs.** Limits for resources, endpoints and uploads, with a store shared between instances. | Only sign-in is limited today, and only per process. | M |
 | **Account deletion and data export.** A user can delete their account or download their data; history and logs are anonymised. | Privacy laws require it, and it touches every table that points at a user. | M |
-| **Queued email.** Emails sent from a background task, with retries. | An SMTP hiccup shouldn't fail the request that triggered the email. | S |
-| **Cursor pagination.** Lists that don't count every row, for large tables and infinite scroll. | `count(*)` on every list request gets slow at millions of rows. | M |
 | **Multi-tenancy.** One deployment, many isolated customers, by schema or by database, beyond what organizations and row-level policies give today. | Common for SaaS; hard to retrofit. | L |
 
 ## Ecosystem and stability

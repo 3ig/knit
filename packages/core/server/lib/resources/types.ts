@@ -6,6 +6,7 @@ import type { KnitPermissionInput, KnitPermissionRule, KnitResourceTypeInfo } fr
 import type { ResourceAction, ResourceLevel } from '../../../shared/resources'
 import type { AuthSession } from '../auth'
 import type { ActorOrganization, FieldKey, ModelDatabase, NewRow, Row, WhereInput } from '../models'
+import type { RateLimitOption } from '../rate-limit'
 
 export type { ResourceAction, ResourceLevel } from '../../../shared/resources'
 
@@ -136,6 +137,14 @@ export interface ResourceOptions<
    */
   maxPerPage?: number
   /**
+   * How lists are paged. `'page'`: numbered pages with a total (`?page=`), and cursor pages for a
+   * request that sends `?cursor=`. `'cursor'`: cursor pages only, so the table is never counted;
+   * `?page=` is a 400. Use it for large tables.
+   * @default 'page'
+   * @experimental
+   */
+  pagination?: 'page' | 'cursor'
+  /**
    * Field used to label rows in `_choices`.
    * @default name/title/label/email/slug, else the primary key
    */
@@ -151,6 +160,16 @@ export interface ResourceOptions<
    * @default reads (`list`, `retrieve`) `'public'`; writes (`create`, `update`, `delete`) denied
    */
   permissions?: ResourcePermissions<T>
+  /**
+   * How often one caller (a token, a signed-in user, else an address) may call this resource:
+   * one rule for everything, or one each for reads and writes. `false` is no limit. Over the
+   * limit is a 429 with `Retry-After`.
+   * @default the `knit.rateLimit.reads` / `knit.rateLimit.writes` settings, shared with every other route
+   * @experimental
+   * @example
+   * rateLimit: { read: { max: 300 }, write: { max: 10, window: 3600 } }
+   */
+  rateLimit?: RateLimitOption | { read?: RateLimitOption, write?: RateLimitOption }
   /**
    * Row-level scoping: rows outside the returned filter (`{ field: value }`, `sql` or a callback)
    * don't exist for this request and answer 404 (list, retrieve, update and delete; `ctx.action`

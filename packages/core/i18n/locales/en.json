@@ -90,7 +90,8 @@
           "save": "Save the current form"
         },
         "cards": "Dashboard cards",
-        "cardFailed": "Could not load “{card}”"
+        "cardFailed": "Could not load “{card}”",
+        "approximate": "An estimate: the table is too large to count on every visit."
       },
       "flags": {
         "add": "Added",
@@ -174,7 +175,10 @@
         "purged": "Permanently deleted {count}",
         "trashEmpty": "The trash is empty",
         "trashEmptyDescription": "Deleted {modelsLower} stay here until they are restored or deleted permanently.",
-        "backToList": "Back to {modelsLower}"
+        "backToList": "Back to {modelsLower}",
+        "showingUncounted": "Showing {start}–{end}",
+        "previous": "Previous",
+        "next": "Next"
       },
       "dates": {
         "nav": "Date drill-down",
@@ -658,6 +662,36 @@
         "invalid": "This invitation is not valid any more, or it was sent to another email address.",
         "signedInAs": "Signed in as {email}",
         "switchAccount": "Use another account"
+      },
+      "tokens": {
+        "title": "API tokens",
+        "description": "Keys for scripts, apps and other servers to call this site's API as you. Send one as \"Authorization: Bearer …\".",
+        "none": "You have no API tokens.",
+        "name": "Name",
+        "namePlaceholder": "CI, mobile app, …",
+        "expiresIn": "Expires in (days)",
+        "never": "Never",
+        "maxLifetime": "At most {count} day | At most {count} days",
+        "create": "Create token",
+        "narrow": "Limit what this token may do",
+        "narrowDescription": "Without this, the token may do everything you may.",
+        "choosePermissions": "Choose permissions",
+        "createdTitle": "Token \"{name}\" created",
+        "createdDescription": "Copy it now. It is not stored and will not be shown again.",
+        "copy": "Copy",
+        "dismiss": "Done",
+        "revoke": "Revoke",
+        "revokeConfirm": "Revoke this token? Whatever uses it stops working.",
+        "revoked": "Token revoked",
+        "failed": "Could not load or change the tokens.",
+        "expired": "Expired",
+        "expires": "Expires",
+        "noExpiry": "No expiry",
+        "lastUsed": "Last used",
+        "neverUsed": "Never used",
+        "fullAccess": "Everything you may do",
+        "narrowedTo": "{count} permission | {count} permissions",
+        "staffOnly": "Only staff may create API tokens on this site."
       }
     },
     "groups": {
@@ -881,6 +915,31 @@
         },
         "help": {
           "status": "Set it to `canceled` to withdraw the invitation; the invited user accepts or rejects it themselves."
+        }
+      },
+      "api-tokens": {
+        "label": "API token",
+        "labelPlural": "API tokens",
+        "fields": {
+          "id": "ID",
+          "userId": "User",
+          "name": "Name",
+          "start": "Starts with",
+          "permissions": "Permissions",
+          "expiresAt": "Expires at",
+          "lastUsedAt": "Last used at",
+          "revokedAt": "Revoked at",
+          "createdAt": "Created at"
+        },
+        "help": {
+          "permissions": "The permissions the token is narrowed to. Empty: everything its user may do."
+        },
+        "actions": {
+          "revoke": {
+            "label": "Revoke selected",
+            "confirm": "Revoke the selected tokens? Whatever uses them stops working.",
+            "done": "{count} token revoked | {count} tokens revoked"
+          }
         }
       }
     },

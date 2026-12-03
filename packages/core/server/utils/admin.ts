@@ -28,11 +28,14 @@ export interface ResolvedAdminModel {
 
 /**
  * @internal False for a model the admin doesn't serve right now: organizations, members and
- * invitations while organizations are off (`NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED`). Such a model is
+ * invitations while organizations are off (`NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED`), API tokens while
+ * they are off (`NUXT_KNIT_AUTH_API_TOKENS_ENABLED`). Such a model is
  * a 404 everywhere in the admin, like one that isn't registered.
  */
 export function adminModelEnabled(model: Pick<RegisteredAdminModel, 'tableName'>): boolean {
-  return !ORGANIZATION_TABLES.has(model.tableName) || useKnitConfig().knit.auth.organizations.enabled
+  const auth = useKnitConfig().knit.auth
+  if (model.tableName === 'knit_api_token') return auth.apiTokens.enabled
+  return !ORGANIZATION_TABLES.has(model.tableName) || auth.organizations.enabled
 }
 
 /** @internal Resolves `/api/_admin/[model]` to a registered model the admin serves, or throws 404. */

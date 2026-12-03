@@ -117,6 +117,8 @@ export interface CsrfOptions {
   trustedOrigins: readonly string[]
   /** Path prefixes that skip the check. */
   exempt: readonly string[]
+  /** API tokens are on (`knit.auth.apiTokens.enabled`): a request carrying one skips the check. */
+  apiTokens?: boolean
 }
 
 /** @internal What `checkCsrf()` returns: allowed, or blocked with a reason for the log. */
@@ -128,6 +130,7 @@ export type CsrfVerdict = { ok: true } | { ok: false, reason: string }
  * - safe methods, paths outside `/api/` that are not a `defineEndpoint()` route, BetterAuth's
  *   `/api/auth/` (it has its own origin check) and exempt prefixes pass;
  * - requests without cookies carry no ambient credentials, so they pass;
+ * - with API tokens on, a request carrying one passes: it is authenticated by the token alone;
  * - `Sec-Fetch-Site: same-origin | none` passes; `cross-site`/`same-site` must come from a trusted origin;
  * - without Fetch Metadata, an `Origin` header must match the request origin or a trusted origin;
  * - with neither header (curl, server-to-server) the request passes.
@@ -137,6 +140,9 @@ export function checkCsrf(req: CsrfRequest, options: CsrfOptions): CsrfVerdict {
   if (!(req.path.startsWith('/api/') || req.endpoint === true) || req.path.startsWith('/api/auth/')) return { ok: true }
   if (options.exempt.some(prefix => req.path.startsWith(prefix))) return { ok: true }
   if (!req.header('cookie')) return { ok: true }
+  // Authenticated by an API token, never by its cookies: a browser can't add that header to a
+  // cross-site request without a preflight this server doesn't answer.
+  if (options.apiTokens && /^Bearer\s+knit_\S+\s*$/i.test(req.header('authorization') ?? '')) return { ok: true }
 
   const origin = req.header('origin')
   const normalized = origin && origin !== 'null' ? toOrigin(origin) : null

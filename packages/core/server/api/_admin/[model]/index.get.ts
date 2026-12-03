@@ -40,15 +40,18 @@ export default defineEventHandler(async (event): Promise<AdminListResponse> => {
   const deleted = query.deleted === 'only' && meta.softDelete ? 'only' : 'exclude'
   const scope = and(await adminScope(event, model.table, { deleted }), ownerColumn ? eq(ownerColumn, actor?.user?.id ?? '') : undefined)
   const where = and(buildAdminWhere(info, query), scope)
-  const [totalRow] = await db.select({ value: count() }).from(model.table).where(where)
+  // `count: false`: nothing is counted; one extra row says whether a next page exists.
+  const [totalRow] = meta.count ? await db.select({ value: count() }).from(model.table).where(where) : []
   // The policy's `view` rule, row by row (counts follow the scope alone).
-  const items = await adminViewableRows(event, model.table, (await db
+  const fetched = (await db
     .select(columns)
     .from(model.table)
     .where(where)
     .orderBy(...buildAdminOrderBy(info, query.sort, query))
-    .limit(perPage)
-    .offset((query.page - 1) * perPage)) as AdminRow[], { rowKey: meta.primaryKey, column: meta.primaryKey })
+    .limit(meta.count ? perPage : perPage + 1)
+    .offset((query.page - 1) * perPage)) as AdminRow[]
+  const hasMore = fetched.length > perPage
+  const items = await adminViewableRows(event, model.table, fetched.slice(0, perPage), { rowKey: meta.primaryKey, column: meta.primaryKey })
 
   // Display labels for relation columns shown in the list (avoids N+1 in the UI), only for target
   // rows the user may see; other cells show the raw id.
@@ -80,7 +83,8 @@ export default defineEventHandler(async (event): Promise<AdminListResponse> => {
 
   return {
     items,
-    total: totalRow?.value ?? 0,
+    total: meta.count ? totalRow?.value ?? 0 : null,
+    ...(meta.count ? {} : { hasMore }),
     page: query.page,
     perPage,
     labels,

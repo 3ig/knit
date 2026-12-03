@@ -32,6 +32,7 @@ export interface ResourceInfo {
   ordering: string[]
   perPage: number
   maxPerPage: number
+  pagination: 'page' | 'cursor'
 }
 
 const cache = new WeakMap<ResourceDefinition, ResourceInfo>()
@@ -104,6 +105,7 @@ export function resourceInfo(resource: ResourceDefinition): ResourceInfo {
     ordering: ordering.length ? ordering : [`-${pk}`],
     perPage: model.meta.perPage,
     maxPerPage: Math.max(1, options.maxPerPage ?? 100),
+    pagination: options.pagination ?? 'page',
   }
   cache.set(resource, info)
   return info

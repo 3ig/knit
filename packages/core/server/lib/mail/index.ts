@@ -6,10 +6,16 @@
  * - `smtp`: sends through nodemailer, configured with a connection URL (`smtp://user:pass@host:587`)
  * - `memory`: appends to an in-process `outbox` array, for tests and scripts
  */
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import type { Transporter } from 'nodemailer'
 import { knitError } from '../../../shared/errors'
 import { recordRecent } from '../dev/recent'
+import { getLogger } from '../logger'
+import { knitTask } from '../tasks/schema'
+import { defineTask } from '../tasks/registry'
+import { enqueue, getTaskRuntime } from '../tasks/runner'
 import { withSpan } from '../telemetry'
+import { eq } from 'drizzle-orm'
 
 /** An email address, optionally with a display name: `ada@example.com` or `Ada <ada@example.com>`. */
 export type MailAddress = string
@@ -83,6 +89,11 @@ export interface MailSettings {
   defaultFrom: MailAddress
   /** Named mailers. `default` is used unless `sendMail(…, { using })` says otherwise. */
   mailers: Record<string, MailerConfig> & { default: MailerConfig }
+  /**
+   * Encrypts messages queued with `queueMail()` while they wait in `knit_task`, so a reset link
+   * can't be read from the task table. Knit sets it from the auth secret.
+   */
+  queueSecret?: string | undefined
 }
 
 /** The second argument of `sendMail()`. */
@@ -302,6 +313,110 @@ async function send(message: MailMessage, options: SendMailOptions): Promise<Sen
   return mail
 }
 
+/** What the `knit.send-mail` task carries: the message and the mailer to send it with. */
+interface QueuedMail {
+  message?: MailMessage
+  /** The message, encrypted with `queueSecret` (used instead of `message` when a secret is set). */
+  sealed?: string
+  using?: string | undefined
+}
+
+const sealKey = (secret: string): Buffer => createHash('sha256').update(`knit.mail.queue:${secret}`).digest()
+
+function sealMessage(message: MailMessage, secret: string): string {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', sealKey(secret), iv)
+  const body = Buffer.concat([cipher.update(JSON.stringify(message), 'utf8'), cipher.final()])
+  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64')
+}
+
+function openMessage(sealed: string, secret: string): MailMessage {
+  const raw = Buffer.from(sealed, 'base64')
+  const decipher = createDecipheriv('aes-256-gcm', sealKey(secret), raw.subarray(0, 12))
+  decipher.setAuthTag(raw.subarray(12, 28))
+  return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8')) as MailMessage
+}
+
+/** Attempts for a queued email. With the default 30 s base delay the last retry is about 7 minutes in. */
+const QUEUED_MAIL_ATTEMPTS = 5
+
+/**
+ * @internal
+ * Core task behind `queueMail()`: sends one message, and retries with a growing delay when the
+ * mailer fails. Once the message is sent, or has failed for the last time, the task empties its
+ * own payload, so a reset link doesn't stay in `knit_task`.
+ */
+export const sendMailTask = defineTask({
+  name: 'knit.send-mail',
+  description: 'Send one email queued with queueMail(), retrying when the mailer fails.',
+  maxAttempts: QUEUED_MAIL_ATTEMPTS,
+  retryDelay: 30,
+  async run(payload: QueuedMail, ctx) {
+    const secret = state().settings.queueSecret
+    const message = payload.sealed
+      ? (secret ? openMessage(payload.sealed, secret) : undefined)
+      : payload.message
+    if (payload.sealed && !message) throw knitError('KNIT_E1803', '[knit:mail] This email was queued encrypted, and this process cannot read it: NUXT_BETTER_AUTH_SECRET is missing or differs from the one it was queued with.')
+    if (!message) return { sent: false }
+    const forget = async (): Promise<void> => {
+      if (ctx.id === null) return
+      await ctx.db.update(knitTask).set({ payload: {} }).where(eq(knitTask.id, ctx.id)).catch(() => undefined)
+    }
+    try {
+      const mail = await sendMail(message, { using: payload.using })
+      await forget()
+      return { sent: true, messageId: mail.messageId }
+    }
+    catch (error) {
+      if (ctx.attempt >= QUEUED_MAIL_ATTEMPTS) await forget()
+      throw error
+    }
+  },
+})
+
+/**
+ * Sends one email without letting the mailer fail the caller. Use it for mail a request triggers;
+ * `sendMail()` when you need to know the message went out.
+ *
+ * - `database` task backend: the message becomes a `knit.send-mail` task and this returns at once.
+ *   A worker sends it, trying up to five times with a growing delay.
+ * - `immediate` backend (the default): it is sent now, in this process. A failure is logged and
+ *   not retried.
+ *
+ * Throws `KNIT_E1802` at once when there is no recipient.
+ * @experimental
+ * @example
+ * await queueMail({ to: user.email, subject: 'Your export is ready', text: `Download it here: ${url}` })
+ */
+export async function queueMail(message: MailMessage, options: SendMailOptions = {}): Promise<void> {
+  if (!list(message.to).length && !list(message.cc).length && !list(message.bcc).length) {
+    throw knitError('KNIT_E1802', '[knit:mail] A message needs at least one recipient.')
+  }
+  const secret = state().settings.queueSecret
+  const payload: QueuedMail = { ...(secret ? { sealed: sealMessage(message, secret) } : { message }), using: options.using }
+  let backend: string
+  try {
+    backend = getTaskRuntime().backend
+  }
+  catch {
+    // No task runtime (a standalone script): send in the background all the same.
+    backend = 'none'
+  }
+  if (backend === 'database') {
+    await enqueue(sendMailTask, payload)
+    return
+  }
+  // Awaited, so a serverless host can't freeze the process before the message leaves; a failure
+  // is logged (by the task runner on the immediate backend) and never reaches the caller.
+  if (backend === 'immediate') {
+    await enqueue(sendMailTask, payload).catch(() => undefined)
+    return
+  }
+  await sendMail(message, options).catch((error: unknown) => {
+    getLogger('mail').error(`Queued email "${message.subject}" was not sent: ${error instanceof Error ? error.message : String(error)}`)
+  })
+}
+
 /** A template's output for one set of props. */
 export interface RenderedMail {
   /** Subject line. */
@@ -332,6 +447,15 @@ export interface MailTemplate<P> {
     props: P,
     overrides?: Omit<MailMessage, 'to' | 'subject' | 'text' | 'html'> & SendMailOptions,
   ) => Promise<SentMail>
+  /**
+   * Renders and sends with `queueMail()`: a failing mailer doesn't fail the caller.
+   * @experimental
+   */
+  queue: (
+    to: MailAddress | MailAddress[],
+    props: P,
+    overrides?: Omit<MailMessage, 'to' | 'subject' | 'text' | 'html'> & SendMailOptions,
+  ) => Promise<void>
 }
 
 /**
@@ -354,6 +478,10 @@ export function defineMailTemplate<P>(definition: MailTemplateDefinition<P>): Ma
     send(to, props, overrides = {}) {
       const { using, ...rest } = overrides
       return sendMail({ ...rest, ...render(props), to }, { using })
+    },
+    queue(to, props, overrides = {}) {
+      const { using, ...rest } = overrides
+      return queueMail({ ...rest, ...render(props), to }, { using })
     },
   }
 }

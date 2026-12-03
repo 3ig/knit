@@ -66,6 +66,9 @@ Every setting, its environment variable, default and meaning. In server code, re
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE` | `knit.auth.organizations.creatorRole` | `owner` | The role the creator of an organization gets. Only `owner` is accepted; the setting remains so that existing env files keep working. Example: `owner`. |
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_INVITATION_EXPIRES_IN` | `knit.auth.organizations.invitationExpiresIn` | `172800` | How long an invitation link works, in seconds. Example: `604800`. |
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_MEMBERSHIP_LIMIT` | `knit.auth.organizations.membershipLimit` | `100` | The most members one organization may have. Example: `500`. |
+| `NUXT_KNIT_AUTH_API_TOKENS_ENABLED` | `knit.auth.apiTokens.enabled` | `false` | API tokens: users create tokens that scripts, apps and other servers send as `Authorization: Bearer …` to call resources and endpoints as them (docs/api-tokens.md). Off: a token is not accepted anywhere. Example: `true`. |
+| `NUXT_KNIT_AUTH_API_TOKENS_CREATE` | `knit.auth.apiTokens.create` | `authenticated` | Who may create tokens for themselves on the account page: every signed-in user (`authenticated`) or only `staff`. Superusers and `pnpm manage createtoken` can always create one. Example: `staff`. |
+| `NUXT_KNIT_AUTH_API_TOKENS_MAX_LIFETIME` | `knit.auth.apiTokens.maxLifetime` | `0` | The longest a token may live, in days; a token created without an expiry gets this one. 0: tokens may live until revoked. Example: `90`. |
 
 ## Email
 
@@ -94,6 +97,11 @@ Every setting, its environment variable, default and meaning. In server code, re
 | `NUXT_KNIT_SECURITY_TRUST_PROXY` | `knit.security.trustProxy` | `false` | Trust `X-Forwarded-Proto` and `X-Forwarded-Host` from a reverse proxy. Example: `true`. |
 | `NUXT_KNIT_SECURITY_MAX_BODY_SIZE` | `knit.security.maxBodySize` | `1048576` | Largest request body, in bytes, for every route except uploads (`NUXT_KNIT_STORAGE_MAX_SIZE` sets theirs); bigger bodies get 413, chunked ones included. 0 turns the limit off. Example: `5242880`. |
 | `NUXT_KNIT_SECURITY_MAX_BODY_SIZE_EXEMPT` | `knit.security.maxBodySizeExempt` | — | Path prefixes the body size limit skips (your own upload or import endpoints, which must then limit what they read), comma-separated. Example: `/api/imports/`. |
+| `NUXT_KNIT_RATE_LIMIT_ENABLED` | `knit.rateLimit.enabled` | `true` | Rate limit resources, endpoints and uploads. Off: only the sign-in limits (`NUXT_BETTER_AUTH_RATE_LIMIT`) remain. Example: `false`. |
+| `NUXT_KNIT_RATE_LIMIT_STORE` | `knit.rateLimit.store` | `database` | Where counts are kept: `database` (the `knit_rate_limit` table, shared by every instance) or `memory` (one process). Example: `memory`. |
+| `NUXT_KNIT_RATE_LIMIT_WRITES` | `knit.rateLimit.writes` | `120` | Writes to resources and endpoints one caller may make per minute, unless the route sets its own `rateLimit`; 0 is no limit. Example: `600`. |
+| `NUXT_KNIT_RATE_LIMIT_UPLOADS` | `knit.rateLimit.uploads` | `30` | Upload requests one caller may make per minute; 0 is no limit. Example: `100`. |
+| `NUXT_KNIT_RATE_LIMIT_READS` | `knit.rateLimit.reads` | `0` | Reads from resources and endpoints one caller may make per minute, unless the route sets its own `rateLimit`; 0 (the default) is no limit. Example: `600`. |
 
 ## Logging
 

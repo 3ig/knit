@@ -14,6 +14,7 @@ const COMMANDS: Record<string, () => Promise<{ default: unknown }>> = {
   removemigration: () => import('./commands/removemigration'),
   createsuperuser: () => import('./commands/createsuperuser'),
   changepassword: () => import('./commands/changepassword'),
+  createtoken: () => import('./commands/createtoken'),
   sendtestemail: () => import('./commands/sendtestemail'),
   shell: () => import('./commands/shell'),
   dbshell: () => import('./commands/dbshell'),

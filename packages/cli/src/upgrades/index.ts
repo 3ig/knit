@@ -124,6 +124,17 @@ export const UPGRADE_STEPS: UpgradeStep[] = [
       'The admin now sorts a model by the `ordering` of its `defineModelMeta` when `registerAdminModel` sets none (it was newest first). To keep the old order, add `ordering: [\'-id\']` (your primary key) to `registerAdminModel`.',
     ],
   },
+  {
+    version: '0.11.0',
+    codemods: [],
+    manual: [
+      'Knit has two new tables, `knit_api_token` (API tokens) and `knit_rate_limit` (rate limits): the upgrade generated their migration; apply it with `pnpm manage migrate`. Until then rate limits let every request through and log an error.',
+      'Writes to resources and `defineEndpoint()` routes are now limited to 120 a minute per caller (token, signed-in user, else IP address), uploads to 30. Raise `NUXT_KNIT_RATE_LIMIT_WRITES` / `NUXT_KNIT_RATE_LIMIT_UPLOADS`, give a busy route its own `rateLimit`, or set `NUXT_KNIT_RATE_LIMIT_ENABLED=false` (docs/security.md#rate-limiting).',
+      'Behind a reverse proxy, set `NUXT_BETTER_AUTH_TRUST_PROXY=true`: without it every anonymous visitor comes from the proxy\'s address and shares one rate limit.',
+      'An end-to-end suite that makes more than 120 writes a minute as one user needs `NUXT_KNIT_RATE_LIMIT_ENABLED=false` before `setup()`.',
+      'Password reset, verification and invitation emails are queued: a mail server that is down no longer fails the request. The failure is logged, or retried by the worker with `NUXT_KNIT_TASKS_BACKEND=database`.',
+    ],
+  },
 ]
 
 /** `1.2.3` → [1, 2, 3]; anything after the patch number (`-beta.1`) is ignored. */

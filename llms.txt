@@ -22,8 +22,9 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 - [Auth & permissions](docs/auth.md): Users, staff, superusers, groups, permissions, `/accounts/*` pages, sign-in options, the session cache
 - [Row-level permissions](docs/permissions.md): which permission goes where (model permissions, admin switches, resource rules, policies), `defineModelMeta(table, { policy })`, `useModel(table).as(actor)`, what the admin, resources and realtime apply
 - [Organizations](docs/organizations.md): `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED`, invitations, roles, `inActiveOrganization` / `hasOrganizationRole` / `assignOrganization`, `useOrganization()`, `switchOrganization()` in tests
+- [API tokens](docs/api-tokens.md): `NUXT_KNIT_AUTH_API_TOKENS_ENABLED`, `Authorization: Bearer knit_…`, tokens act as a user with optional narrower permissions, `pnpm manage createtoken`, `createTestClient(url, { token })`
 - [Internationalization](docs/i18n.md): Translations, locales per layer, translating models, the language switcher
-- [Email](docs/email.md): `sendMail()`, mailers, templates, auth emails
+- [Email](docs/email.md): `sendMail()`, `queueMail()` (does not fail the request, retries on the database task backend), mailers, templates, auth emails
 - [Background tasks](docs/tasks.md): `defineTask`, `enqueue`, the worker, cron schedules
 - [Realtime](docs/realtime.md): Channels over SSE and WebSocket, `publish`, `broadcastModel`, `useRealtime`, scaling with Postgres
 - [Files & uploads](docs/files.md): `fileColumn`, uploads, disk/S3 storage
@@ -31,7 +32,7 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 - [Sitemaps & feeds](docs/sitemaps-and-feeds.md): `/sitemap.xml`, RSS and Atom
 - [Observability](docs/observability.md): OpenTelemetry traces (NUXT_KNIT_TELEMETRY_ENABLED), what each span contains, `withSpan`
 - [Logging](docs/logging.md): LogLayer: pretty dev output, JSON in production, request logs, redaction
-- [Security](docs/security.md): CSRF, security headers, CSP
+- [Security](docs/security.md): CSRF, security headers, CSP, rate limiting (`rateLimit` on resources and endpoints, `assertRateLimit`, `NUXT_KNIT_RATE_LIMIT_*`, 429 with `Retry-After`)
 - [Testing](docs/testing.md): Test databases (PGlite, or Postgres with `KNIT_TEST_DATABASE_URL`), factories, the HTTP client, `pnpm test`
 - [Knit in Nuxt DevTools](docs/devtools.md): the dev-only Knit tab (models, routes, tasks, mail, realtime, errors, migrations), its actions and who may read it
 - [`manage` CLI](docs/cli.md): Every command, `startapp` and `generate`, JSON output for scripts and agents, seeds, custom commands

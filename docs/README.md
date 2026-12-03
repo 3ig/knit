@@ -15,9 +15,10 @@ New to Knit? Start with **[Getting started](getting-started.md)**: it installs K
 | [Admin](admin.md) | `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API |
 | [Auth & permissions](auth.md) | Users, staff, superusers, groups, permissions, `/accounts/*` pages |
 | [Row-level permissions](permissions.md) | Policies on a model ("editors change their own posts") that the admin, resources and realtime respect |
+| [API tokens](api-tokens.md) | Bearer tokens for scripts, apps and other servers: turning them on, narrowing permissions, revoking, testing |
 | [Organizations](organizations.md) | Users create organizations, invite members by email and switch the active one; policies scope rows to it |
 | [Internationalization](i18n.md) | Translations, locales per layer, translating models, the language switcher |
-| [Email](email.md) | `sendMail()`, mailers, templates, auth emails |
+| [Email](email.md) | `sendMail()`, `queueMail()`, mailers, templates, auth emails |
 | [Background tasks](tasks.md) | `defineTask`, `enqueue`, the worker, cron schedules |
 | [Realtime](realtime.md) | Channels over SSE and WebSocket, `publish`, `broadcastModel`, `useRealtime`, scaling with Postgres |
 | [Files & uploads](files.md) | `fileColumn`, uploads, disk/S3 storage |
@@ -25,7 +26,7 @@ New to Knit? Start with **[Getting started](getting-started.md)**: it installs K
 | [Sitemaps & feeds](sitemaps-and-feeds.md) | `/sitemap.xml`, RSS and Atom |
 | [Observability](observability.md) | OpenTelemetry traces for requests, queries, tasks, realtime, mail and cache |
 | [Logging](logging.md) | LogLayer: pretty dev output, JSON in production, request logs, redaction |
-| [Security](security.md) | CSRF, security headers, CSP |
+| [Security](security.md) | CSRF, security headers, CSP, rate limiting |
 | [Testing](testing.md) | Test databases, factories, the HTTP client, `pnpm test` |
 | [Knit in Nuxt DevTools](devtools.md) | The dev-only Knit tab: models, routes, tasks, mail, realtime, errors, migrations |
 | [`manage` CLI](cli.md) | Every command, seeds, custom commands |

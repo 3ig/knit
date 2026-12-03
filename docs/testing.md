@@ -49,7 +49,9 @@ An end-to-end test builds the app, boots the production server and talks to it o
 | `NUXT_KNIT_ALLOW_SETUP=always` | Lets the test create the first admin through the setup API (`POST /api/_knit/setup`), which production otherwise refuses |
 | `NUXT_BETTER_AUTH_SECRET` | Signs the session cookies; without it the server warns and uses an insecure development secret |
 
-`createTestClient(url('/'))` keeps cookies, sends the server's own `Origin` (so the CSRF guard accepts its writes) and returns errors instead of throwing them. Make one client per user. This test checks the permissions of the `shop-items` resource that `pnpm manage startapp shop` writes (public reads, writes need `shop.add_item`):
+`createTestClient(url('/'))` keeps cookies, sends the server's own `Origin` (so the CSRF guard accepts its writes) and returns errors instead of throwing them. Make one client per user. `createTestClient(url('/'), { token })` calls the API as a script would, with an [API token](api-tokens.md#testing).
+
+Writes are [rate limited](security.md#rate-limiting) to 120 a minute per caller. A suite that writes more than that from one user sets `NUXT_KNIT_RATE_LIMIT_ENABLED=false` before `setup()`; a test of your own limit sets `NUXT_KNIT_RATE_LIMIT_STORE=memory` to keep it out of the database. This test checks the permissions of the `shop-items` resource that `pnpm manage startapp shop` writes (public reads, writes need `shop.add_item`):
 
 ```ts
 // apps/web/test/e2e/shop.test.ts

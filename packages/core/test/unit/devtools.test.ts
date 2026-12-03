@@ -13,7 +13,7 @@ import { createTestDatabase, type TestDatabase } from '../../testing'
 import { buildDevRoutesManifest, flattenPages, layerOfFile, renderDevRoutesModule } from '../../kernel/devtools'
 import { registerAdminModel, type RegisteredAdminModel } from '../../server/lib/admin'
 import { buildDevOverview, describeChannelRule, devCookieVerdict, devHostKind, devRequestAllowed, hostnameOf, isLoopbackAddress, type DevOverviewInput } from '../../server/lib/dev/overview'
-import { devRowCounts, EXACT_COUNT_BELOW, needsExactCount, type RowCountDatabase } from '../../server/lib/dev/row-counts'
+import { tableRowCounts, EXACT_COUNT_BELOW, needsExactCount, type RowCountDatabase } from '../../server/lib/row-counts'
 import { defineEndpoint, endpointOf, type EndpointRoute } from '../../server/lib/endpoints'
 import { DEFAULT_REALTIME_SETTINGS, defineChannel, MemoryBackend, RealtimeBroker } from '../../server/lib/realtime'
 import { defineResource, type ResourceDefinition } from '../../server/lib/resources'
@@ -120,7 +120,7 @@ describe('devCookieVerdict', () => {
   })
 })
 
-describe('devRowCounts', () => {
+describe('tableRowCounts', () => {
   let t: TestDatabase<typeof schema>
   beforeAll(async () => {
     t = await createTestDatabase({ schema })
@@ -139,7 +139,7 @@ describe('devRowCounts', () => {
   it('uses the database estimate for a large table instead of counting its rows', async () => {
     const db = t.db as unknown as RowCountDatabase
     await t.db.execute(sql`insert into auth_group (name) values ('editors'), ('authors')`)
-    const before = await devRowCounts(db, [coreSchema.authGroup, blogSchema.post])
+    const before = await tableRowCounts(db, [coreSchema.authGroup, blogSchema.post])
     expect(before.counts.get('auth_group')).toBe(2)
     expect(before.counts.get('blog_post')).toBe(0)
     expect(before.approximate.size).toBe(0)
@@ -153,7 +153,7 @@ describe('devRowCounts', () => {
         return db.execute(query)
       },
     }
-    const after = await devRowCounts(spy, [coreSchema.authGroup, blogSchema.post])
+    const after = await tableRowCounts(spy, [coreSchema.authGroup, blogSchema.post])
     expect(after.counts.get('auth_group')).toBe(250_000)
     expect([...after.approximate]).toEqual(['auth_group'])
     expect(after.counts.get('blog_post')).toBe(0)
@@ -164,7 +164,7 @@ describe('devRowCounts', () => {
 
   it('leaves out a table that does not exist yet', async () => {
     const missing = pgTable('not_migrated_yet', { id: integer('id').primaryKey() })
-    const { counts } = await devRowCounts(t.db as unknown as RowCountDatabase, [missing, blogSchema.post])
+    const { counts } = await tableRowCounts(t.db as unknown as RowCountDatabase, [missing, blogSchema.post])
     expect(counts.has('not_migrated_yet')).toBe(false)
     expect(counts.get('blog_post')).toBe(0)
   })

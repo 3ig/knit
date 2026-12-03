@@ -7,6 +7,8 @@
     "latest": "Última publicación",
     "browser": "Tu navegador",
     "online": "en línea",
-    "offline": "sin conexión"
+    "offline": "sin conexión",
+    "recent": "Entradas recientes",
+    "loadMore": "Cargar más"
   }
 }

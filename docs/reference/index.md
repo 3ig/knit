@@ -11,7 +11,7 @@ Every public function, type, component, setting and command in Knit, generated f
 | [Admin](admin.md) | Registering models in the admin, actions, inlines and the admin's data types. |
 | [Resources](resources.md) | REST APIs from models: `defineResource`, permission rules and the client types. |
 | [Endpoints](endpoints.md) | Custom API routes with a permission, validated input and an OpenAPI entry: `defineEndpoint`, `runEndpoint`. |
-| [Auth and permissions](auth.md) | The BetterAuth instance, sessions, access checks and permission management. |
+| [Auth and permissions](auth.md) | The BetterAuth instance, sessions, access checks, permission management and API tokens. |
 | [Tasks](tasks.md) | Background tasks: `defineTask`, `enqueue`, the queue and the worker. |
 | [Realtime](realtime.md) | Channels, publishing, model broadcasts and the broker. |
 | [Email](mail.md) | Sending mail, mailers, templates and the test outbox. |
@@ -19,7 +19,7 @@ Every public function, type, component, setting and command in Knit, generated f
 | [Cache](cache.md) | The cache behind `cached()` and `useCache()`. |
 | [Sitemaps and feeds](sitemaps-and-feeds.md) | Sitemap sources and RSS/Atom feeds. |
 | [Logging and telemetry](logging.md) | Knit's logger, and OpenTelemetry tracing (`withSpan`). |
-| [Security](security.md) | CSRF checks, security headers and Content-Security-Policy helpers. |
+| [Security](security.md) | CSRF checks, security headers, Content-Security-Policy helpers and rate limiting. |
 | [Commands and seeds](commands.md) | Custom `pnpm manage` commands and seed files. |
 | [Testing](testing.md) | Test databases, factories and the HTTP test client. |
 | [Errors and settings](errors.md) | Coded errors (`KnitError`) and the settings schema. |
@@ -32,7 +32,7 @@ Every public function, type, component, setting and command in Knit, generated f
 
 ## How stable is it
 
-552 public names (functions, classes, types and constants; 32 of them experimental), 4 components and 28 commands. This page is the whole public API:
+571 public names (functions, classes, types and constants; 47 of them experimental), 4 components and 29 commands. This page is the whole public API:
 
 - **Listed here** is public. It changes only with a changelog entry, and `pnpm manage upgrade` says what to do.
 - **Marked Experimental** is public but young (added in the last releases): it may change in a minor release.

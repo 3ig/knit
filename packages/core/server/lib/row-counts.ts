@@ -1,6 +1,6 @@
 /**
- * Row counts for the Knit DevTools tab (dev only). The tab asks every couple of seconds, so a
- * table is counted row by row only while that is cheap: Postgres' own estimate
+ * Row counts for the admin dashboard and the Knit DevTools tab. A table is counted row by row
+ * only while that is cheap: Postgres' own estimate
  * (`pg_class.reltuples`, kept by VACUUM and ANALYZE) is used for tables it puts at
  * `EXACT_COUNT_BELOW` rows or more.
  *
@@ -13,14 +13,14 @@ import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
 export const EXACT_COUNT_BELOW = 10_000
 
 /** Row counts by table name, and which of them are estimates. */
-export interface DevRowCounts {
+export interface TableRowCounts {
   /** Rows per table name; a table that does not exist yet is left out. */
   counts: Map<string, number | null>
   /** The table names whose count is the database's estimate. */
   approximate: Set<string>
 }
 
-/** What `devRowCounts()` needs from the database. */
+/** What `tableRowCounts()` needs from the database. */
 export interface RowCountDatabase {
   execute: (query: SQL) => PromiseLike<{ rows: Record<string, unknown>[] }>
 }
@@ -44,8 +44,8 @@ function qualified(table: PgTable): { label: string, ref: SQL, regclass: string 
  * Row count per table, in at most two queries: one reads every table's estimate from the catalog
  * (no table is scanned), the second counts only the tables that are small or have no estimate.
  */
-export async function devRowCounts(db: RowCountDatabase, tables: readonly PgTable[]): Promise<DevRowCounts> {
-  const result: DevRowCounts = { counts: new Map(), approximate: new Set() }
+export async function tableRowCounts(db: RowCountDatabase, tables: readonly PgTable[]): Promise<TableRowCounts> {
+  const result: TableRowCounts = { counts: new Map(), approximate: new Set() }
   if (!tables.length) return result
   const refs = tables.map(qualified)
   // NULL for a table that does not exist; -1 for one that was never vacuumed or analysed.

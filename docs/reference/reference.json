@@ -117,7 +117,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L100"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L124"
     },
     {
       "name": "CommitCallback",
@@ -129,6 +129,62 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L13"
+    },
+    {
+      "name": "CursorPage",
+      "kind": "interface",
+      "importFrom": "`import { CursorPage } from '@knit-framework/core/models'`",
+      "signature": "interface CursorPage<TItem> {\n    items: TItem[];\n    next: string | null;\n    perPage: number;\n}",
+      "summary": "One page of a cursor list, returned by `paginateCursor`. There is no total: nothing is counted.",
+      "params": [],
+      "members": [
+        {
+          "name": "items",
+          "type": "TItem[]",
+          "optional": false,
+          "summary": "The rows on this page."
+        },
+        {
+          "name": "next",
+          "type": "string | null",
+          "optional": false,
+          "summary": "Pass as `after` for the next page; `null` on the last page."
+        },
+        {
+          "name": "perPage",
+          "type": "number",
+          "optional": false,
+          "summary": "Page size used."
+        }
+      ],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L91"
+    },
+    {
+      "name": "CursorPaginateOptions",
+      "kind": "interface",
+      "importFrom": "`import { CursorPaginateOptions } from '@knit-framework/core/models'`",
+      "signature": "interface CursorPaginateOptions {\n    after?: string | null | undefined;\n    perPage?: number;\n}",
+      "summary": "Page selection for `paginateCursor`.",
+      "params": [],
+      "members": [
+        {
+          "name": "after",
+          "type": "string | null | undefined",
+          "optional": true,
+          "summary": "The `next` cursor of the page before; omit for the first page."
+        },
+        {
+          "name": "perPage",
+          "type": "number",
+          "optional": true,
+          "summary": "Items per page (1–1000). Default: the model's `perPage` meta, else 25."
+        }
+      ],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L80"
     },
     {
       "name": "defineModelMeta",
@@ -194,7 +250,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L219"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L243"
     },
     {
       "name": "DeletedMode",
@@ -262,7 +318,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L92"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L116"
     },
     {
       "name": "FindOptions",
@@ -353,7 +409,7 @@
       "members": [],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L253"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L277"
     },
     {
       "name": "HistoryEntry",
@@ -426,7 +482,7 @@
       ],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L259"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L283"
     },
     {
       "name": "inActiveOrganization",
@@ -466,6 +522,18 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L94"
     },
     {
+      "name": "InvalidCursorError",
+      "kind": "class",
+      "importFrom": "`import { InvalidCursorError } from '@knit-framework/core/models'`",
+      "signature": "class InvalidCursorError extends ModelError {\n    readonly statusCode;\n    readonly statusMessage: string;\n    constructor(reason: string);\n}",
+      "summary": "400: the cursor is malformed, or belongs to a list with another ordering.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/keyset.ts#L28"
+    },
+    {
       "name": "isRowOwner",
       "kind": "function",
       "importFrom": "`import { isRowOwner } from '@knit-framework/core/models'`",
@@ -493,7 +561,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L86"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L110"
     },
     {
       "name": "ModelActor",
@@ -623,7 +691,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L113"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L137"
     },
     {
       "name": "ModelPolicy",
@@ -713,7 +781,7 @@
       "name": "ModelService",
       "kind": "interface",
       "importFrom": "`import { ModelService } from '@knit-framework/core/models'`",
-      "signature": "interface ModelService<T extends PgTable> {\n    readonly table: T;\n    readonly meta: ResolvedModelMeta<T>;\n    readonly pk: string;\n    readonly db: ModelDatabase;\n    get(target: PrimaryKeyValue | WhereInput<T>): Promise<Row<T>>;\n    first(query?: FindOptions<T>): Promise<Row<T> | undefined>;\n    find(query?: FindOptions<T>): Promise<Row<T>[]>;\n    filter(query?: FindOptions<T>): Promise<Row<T>[]>;\n    count(where?: WhereInput<T>): Promise<number>;\n    exists(where?: WhereInput<T>): Promise<boolean>;\n    paginate(query: FindOptions<T> | undefined, options?: PaginateOptions): Promise<Page<Row<T>>>;\n    create(data: NewRow<T>, options?: WriteOptions): Promise<Row<T>>;\n    createFromInput(input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    update(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions): Promise<Row<T>>;\n    updateFromInput(id: PrimaryKeyValue, input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    delete(id: PrimaryKeyValue): Promise<Row<T>>;\n    bulkDelete(target: readonly PrimaryKeyValue[] | WhereInput<T>): Promise<number>;\n    withDeleted(): ModelService<T>;\n    onlyDeleted(): ModelService<T>;\n    restore(id: PrimaryKeyValue): Promise<Row<T>>;\n    hardDelete(id: PrimaryKeyValue): Promise<Row<T>>;\n    history(id: PrimaryKeyValue): Promise<HistoryEntry[]>;\n    search(q: string, options?: SearchOptions<T>): Promise<SearchResult<T>[]>;\n    as(actor: ModelActor): ModelService<T>;\n    can(action: 'view' | 'change' | 'delete', row: Row<T>): Promise<boolean>;\n}",
+      "signature": "interface ModelService<T extends PgTable> {\n    readonly table: T;\n    readonly meta: ResolvedModelMeta<T>;\n    readonly pk: string;\n    readonly db: ModelDatabase;\n    get(target: PrimaryKeyValue | WhereInput<T>): Promise<Row<T>>;\n    first(query?: FindOptions<T>): Promise<Row<T> | undefined>;\n    find(query?: FindOptions<T>): Promise<Row<T>[]>;\n    filter(query?: FindOptions<T>): Promise<Row<T>[]>;\n    count(where?: WhereInput<T>): Promise<number>;\n    exists(where?: WhereInput<T>): Promise<boolean>;\n    paginate(query: FindOptions<T> | undefined, options?: PaginateOptions): Promise<Page<Row<T>>>;\n    paginateCursor(query: FindOptions<T> | undefined, options?: CursorPaginateOptions): Promise<CursorPage<Row<T>>>;\n    create(data: NewRow<T>, options?: WriteOptions): Promise<Row<T>>;\n    createFromInput(input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    update(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions): Promise<Row<T>>;\n    updateFromInput(id: PrimaryKeyValue, input: unknown, options?: WriteOptions): Promise<Row<T>>;\n    delete(id: PrimaryKeyValue): Promise<Row<T>>;\n    bulkDelete(target: readonly PrimaryKeyValue[] | WhereInput<T>): Promise<number>;\n    withDeleted(): ModelService<T>;\n    onlyDeleted(): ModelService<T>;\n    restore(id: PrimaryKeyValue): Promise<Row<T>>;\n    hardDelete(id: PrimaryKeyValue): Promise<Row<T>>;\n    history(id: PrimaryKeyValue): Promise<HistoryEntry[]>;\n    search(q: string, options?: SearchOptions<T>): Promise<SearchResult<T>[]>;\n    as(actor: ModelActor): ModelService<T>;\n    can(action: 'view' | 'change' | 'delete', row: Row<T>): Promise<boolean>;\n}",
       "summary": "Reads and writes one table, returned by `useModel`. Every write is validated (the table's\ndrizzle-zod schema, then the model's field validators and `clean()`), fires the model signals\nand runs in a transaction.",
       "params": [],
       "members": [
@@ -782,6 +850,12 @@
           "type": "(query: FindOptions<T> | undefined, options?: PaginateOptions) => Promise<Page<Row<T>>>",
           "optional": false,
           "summary": "One page of matching rows plus the total count. `perPage` is clamped to 1–1000 and defaults\nto the `perPage` meta, else 25."
+        },
+        {
+          "name": "paginateCursor",
+          "type": "(query: FindOptions<T> | undefined, options?: CursorPaginateOptions) => Promise<CursorPage<Row<T>>>",
+          "optional": false,
+          "summary": "One page of matching rows by cursor: no count, and every page costs the same, however deep.\nFor large tables and \"load more\" lists. Rows come in `orderBy` (default: the model's\n`ordering`), then by primary key; pass the page's `next` as `after` for the one that follows.\n\n`orderBy` takes field names only (no SQL expressions). With `search`, rows are filtered by\nthe search and keep that ordering (not best match first). A malformed cursor throws\n`InvalidCursorError` (a 400)."
         },
         {
           "name": "create",
@@ -869,7 +943,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L92"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L95"
     },
     {
       "name": "ModelSignal",
@@ -1150,7 +1224,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L201"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L225"
     },
     {
       "name": "PreSaveArgs",
@@ -1198,7 +1272,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L182"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L206"
     },
     {
       "name": "PrimaryKey",
@@ -1310,7 +1384,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L176"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L200"
     },
     {
       "name": "Row",
@@ -1373,7 +1447,7 @@
       ],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L64"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L67"
     },
     {
       "name": "SearchResult",
@@ -1385,7 +1459,7 @@
       "members": [],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L85"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L88"
     },
     {
       "name": "searchVector",
@@ -1500,7 +1574,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L236"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L260"
     },
     {
       "name": "SignalHandler",
@@ -1511,7 +1585,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L293"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L317"
     },
     {
       "name": "SignalName",
@@ -1522,7 +1596,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L290"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L314"
     },
     {
       "name": "signals",
@@ -1578,7 +1652,7 @@
       "examples": [
         "```ts\nconst posts = useModel(tables.post)\nconst post = await posts.create({ title: 'Hello', slug: 'hello' })\nawait posts.update(post.id, { published: true })\nconst page = await posts.paginate({ where: { published: true } }, { page: 1, perPage: 20 })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L320"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L341"
     },
     {
       "name": "UseModelOptions",
@@ -1608,7 +1682,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L45"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L48"
     },
     {
       "name": "ValidationError",
@@ -1661,7 +1735,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L77"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L101"
     },
     {
       "name": "closeDatabase",
@@ -2064,7 +2138,29 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L385"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L428"
+    },
+    {
+      "name": "apiToken",
+      "kind": "const",
+      "importFrom": "`import { apiToken } from '@knit-framework/core/schema'`",
+      "signature": "const apiToken: PgTable // knit_api_token: id, userId, name, start, hash, permissions, expiresAt, lastUsedAt, revokedAt, createdAt",
+      "summary": "API tokens: keys a script, a mobile app or another server sends as `Authorization: Bearer …`\nto act as a user. Only a hash of the token is stored.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L379"
+    },
+    {
+      "name": "ApiTokenRow",
+      "kind": "type",
+      "importFrom": "`import { ApiTokenRow } from '@knit-framework/core/schema'`",
+      "signature": "type ApiTokenRow = typeof apiToken.$inferSelect;",
+      "summary": "A row of `knit_api_token`.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L430"
     },
     {
       "name": "authGroup",
@@ -2086,7 +2182,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L381"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L424"
     },
     {
       "name": "authGroupPermissions",
@@ -2119,7 +2215,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L383"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L426"
     },
     {
       "name": "authUserGroups",
@@ -2174,7 +2270,18 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L387"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L432"
+    },
+    {
+      "name": "knitRateLimit",
+      "kind": "const",
+      "importFrom": "`import { knitRateLimit } from '@knit-framework/core/schema'`",
+      "signature": "const knitRateLimit: PgTable // knit_rate_limit: key, count, expiresAt",
+      "summary": "Rate limit counts for the `database` store: one row per caller and window.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L362"
     },
     {
       "name": "knitTask",
@@ -2333,7 +2440,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L379"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L422"
     },
     {
       "name": "softDeleteColumn",
@@ -2385,7 +2492,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L377"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L420"
     },
     {
       "name": "verification",
@@ -2662,7 +2769,7 @@
       ],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L554"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L560"
     },
     {
       "name": "AdminDatabase",
@@ -2895,7 +3002,7 @@
       "name": "AdminModelConfig",
       "kind": "interface",
       "importFrom": "`import { AdminModelConfig } from '@knit-framework/core/admin'`",
-      "signature": "interface AdminModelConfig<T extends PgTable = PgTable> {\n    slug?: string;\n    label?: string;\n    labelPlural?: string;\n    group?: string;\n    listDisplay?: AdminListColumn<T>[];\n    searchFields?: AdminField<T>[];\n    ordering?: AdminOrdering<T>[];\n    readonlyFields?: AdminField<T>[];\n    exclude?: AdminField<T>[];\n    displayField?: AdminField<T>;\n    perPage?: number;\n    icon?: string;\n    help?: Partial<Record<AdminField<T>, string>>;\n    prepopulatedFields?: Partial<Record<AdminField<T>, AdminField<T>>>;\n    widgets?: Partial<Record<AdminField<T>, AdminWidget | AdminCustomWidget>>;\n    choices?: Partial<Record<AdminField<T>, readonly string[]>>;\n    permissions?: Partial<AdminPermissions>;\n    customPermissions?: AdminCustomPermission[];\n    listFilter?: AdminField<T>[];\n    dateHierarchy?: AdminField<T>;\n    actions?: AdminAction[];\n    objectActions?: AdminObjectAction<T>[];\n    fields?: AdminField<T>[];\n    fieldsets?: AdminFieldset<T>[];\n    inlines?: AdminInline[];\n    listEditable?: AdminField<T>[];\n    viewOnSite?: (row: T['$inferSelect']) => string | null | undefined;\n    autocompleteFields?: AdminField<T>[];\n    rawIdFields?: AdminField<T>[];\n    manyToMany?: AdminManyToMany[];\n    panels?: AdminPanel[];\n}",
+      "signature": "interface AdminModelConfig<T extends PgTable = PgTable> {\n    slug?: string;\n    label?: string;\n    labelPlural?: string;\n    group?: string;\n    listDisplay?: AdminListColumn<T>[];\n    searchFields?: AdminField<T>[];\n    ordering?: AdminOrdering<T>[];\n    readonlyFields?: AdminField<T>[];\n    exclude?: AdminField<T>[];\n    displayField?: AdminField<T>;\n    perPage?: number;\n    count?: boolean;\n    icon?: string;\n    help?: Partial<Record<AdminField<T>, string>>;\n    prepopulatedFields?: Partial<Record<AdminField<T>, AdminField<T>>>;\n    widgets?: Partial<Record<AdminField<T>, AdminWidget | AdminCustomWidget>>;\n    choices?: Partial<Record<AdminField<T>, readonly string[]>>;\n    permissions?: Partial<AdminPermissions>;\n    customPermissions?: AdminCustomPermission[];\n    listFilter?: AdminField<T>[];\n    dateHierarchy?: AdminField<T>;\n    actions?: AdminAction[];\n    objectActions?: AdminObjectAction<T>[];\n    fields?: AdminField<T>[];\n    fieldsets?: AdminFieldset<T>[];\n    inlines?: AdminInline[];\n    listEditable?: AdminField<T>[];\n    viewOnSite?: (row: T['$inferSelect']) => string | null | undefined;\n    autocompleteFields?: AdminField<T>[];\n    rawIdFields?: AdminField<T>[];\n    manyToMany?: AdminManyToMany[];\n    panels?: AdminPanel[];\n}",
       "summary": "Options for `registerAdminModel`. Field names are type-checked against the table.",
       "params": [],
       "members": [
@@ -2965,6 +3072,13 @@
           "optional": true,
           "summary": "Page size for the list view.",
           "default": "25"
+        },
+        {
+          "name": "count",
+          "type": "boolean",
+          "optional": true,
+          "summary": "`false`: the list never counts its rows. It shows previous and next instead of numbered\npages, and the dashboard shows Postgres' estimate. For tables where `count(*)` is too slow.",
+          "default": "true"
         },
         {
           "name": "icon",
@@ -3288,7 +3402,7 @@
       ],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L516"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L522"
     },
     {
       "name": "AdminPanel",
@@ -3380,7 +3494,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L506"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L512"
     },
     {
       "name": "getAdminModels",
@@ -3391,7 +3505,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L501"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L507"
     },
     {
       "name": "getAdminPages",
@@ -3403,7 +3517,7 @@
       "members": [],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L649"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L655"
     },
     {
       "name": "getDashboardCard",
@@ -3421,7 +3535,7 @@
       "members": [],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L694"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L700"
     },
     {
       "name": "getDashboardCards",
@@ -3433,7 +3547,7 @@
       "members": [],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L686"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L692"
     },
     {
       "name": "logAdminEntries",
@@ -3501,7 +3615,7 @@
       "examples": [
         "```ts\nregisterAdminModel(post, {\n  listDisplay: ['title', 'published', 'createdAt'],\n  searchFields: ['title', 'body'],\n  ordering: ['-createdAt'],\n  prepopulatedFields: { slug: 'title' },\n  customPermissions: ['publish_post'],\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L473"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L479"
     },
     {
       "name": "registerAdminPage",
@@ -3521,7 +3635,7 @@
         "```ts\nregisterAdminPage({ path: 'blog-insights', label: 'Insights', icon: 'i-lucide-chart-line', group: 'Blog', permission: 'blog.view_post' })\n```"
       ],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L635"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L641"
     },
     {
       "name": "registerDashboardCard",
@@ -3541,7 +3655,7 @@
         "```ts\nregisterDashboardCard({\n  name: 'blog-stats',\n  component: 'BlogStatsCard', // app/admin/BlogStatsCard.vue\n  title: 'Blog',\n  size: 'md',\n  permission: 'blog.view_post',\n  data: async ({ objects }) => ({ posts: await objects(post).count() }),\n})\n```"
       ],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L673"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L679"
     },
     {
       "name": "RegisteredAdminModel",
@@ -3577,7 +3691,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L389"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L395"
     },
     {
       "name": "RegisteredAdminPage",
@@ -3610,7 +3724,7 @@
       ],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L541"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L547"
     },
     {
       "name": "RegisteredDashboardCard",
@@ -3637,7 +3751,7 @@
       ],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L586"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L592"
     },
     {
       "name": "tabularInline",
@@ -3670,7 +3784,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L477"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L483"
     },
     {
       "name": "AdminActionInput",
@@ -3813,7 +3927,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L465"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L471"
     },
     {
       "name": "AdminBulkDeleteResponse",
@@ -3831,7 +3945,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L453"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L459"
     },
     {
       "name": "AdminBulkRestoreResponse",
@@ -3849,7 +3963,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L459"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L465"
     },
     {
       "name": "AdminCardDataResponse",
@@ -3867,7 +3981,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L439"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L445"
     },
     {
       "name": "AdminCardSize",
@@ -3879,7 +3993,7 @@
       "members": [],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L399"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L405"
     },
     {
       "name": "AdminChangeMessage",
@@ -3939,7 +4053,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L480"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L486"
     },
     {
       "name": "AdminChoice",
@@ -3963,7 +4077,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L356"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L360"
     },
     {
       "name": "AdminColor",
@@ -4113,7 +4227,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L316"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L318"
     },
     {
       "name": "AdminDateLevel",
@@ -4124,7 +4238,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L313"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L315"
     },
     {
       "name": "AdminFieldMeta",
@@ -4369,7 +4483,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L553"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L559"
     },
     {
       "name": "AdminIndexCard",
@@ -4411,7 +4525,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L402"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L408"
     },
     {
       "name": "AdminIndexGroup",
@@ -4441,13 +4555,13 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L416"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L422"
     },
     {
       "name": "AdminIndexModel",
       "kind": "interface",
       "importFrom": "`import { AdminIndexModel } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminIndexModel {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    count: number;\n    unmigrated?: boolean;\n    permissions: AdminPermissions;\n    access: import('./auth').AdminModelAccess;\n}",
+      "signature": "interface AdminIndexModel {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    count: number | null;\n    approximate?: boolean;\n    unmigrated?: boolean;\n    permissions: AdminPermissions;\n    access: import('./auth').AdminModelAccess;\n}",
       "summary": "One model on the admin dashboard.",
       "params": [],
       "members": [
@@ -4477,9 +4591,15 @@
         },
         {
           "name": "count",
-          "type": "number",
+          "type": "number | null",
           "optional": false,
-          "summary": "Number of rows."
+          "summary": "Number of rows; `null` when they were not counted (`count: false` and a row-level scope)."
+        },
+        {
+          "name": "approximate",
+          "type": "boolean",
+          "optional": true,
+          "summary": "`count` is the database's estimate, not an exact count."
         },
         {
           "name": "unmigrated",
@@ -4501,7 +4621,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L364"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L368"
     },
     {
       "name": "AdminIndexPage",
@@ -4537,7 +4657,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L384"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L390"
     },
     {
       "name": "AdminIndexResponse",
@@ -4567,7 +4687,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L426"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L432"
     },
     {
       "name": "AdminInlineFormRow",
@@ -4603,7 +4723,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L567"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L573"
     },
     {
       "name": "AdminInlineMeta",
@@ -4687,13 +4807,13 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L537"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L543"
     },
     {
       "name": "AdminListResponse",
       "kind": "interface",
       "importFrom": "`import { AdminListResponse } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminListResponse {\n    items: AdminRow[];\n    total: number;\n    page: number;\n    perPage: number;\n    labels: Record<string, Record<string, string>>;\n    dateHierarchy: AdminDateHierarchy | null;\n    access?: Record<string, AdminRowAccess>;\n    siteUrls: Record<string, string>;\n    computed: Record<string, Record<string, unknown>>;\n}",
+      "signature": "interface AdminListResponse {\n    items: AdminRow[];\n    total: number | null;\n    hasMore?: boolean;\n    page: number;\n    perPage: number;\n    labels: Record<string, Record<string, string>>;\n    dateHierarchy: AdminDateHierarchy | null;\n    access?: Record<string, AdminRowAccess>;\n    siteUrls: Record<string, string>;\n    computed: Record<string, Record<string, unknown>>;\n}",
       "summary": "One page of a model's list (`GET /api/_admin/:model`).",
       "params": [],
       "members": [
@@ -4705,9 +4825,15 @@
         },
         {
           "name": "total",
-          "type": "number",
+          "type": "number | null",
           "optional": false,
-          "summary": "Rows matching the search and filters, across every page."
+          "summary": "Rows matching the search and filters, across every page; `null` when the model has `count: false`."
+        },
+        {
+          "name": "hasMore",
+          "type": "boolean",
+          "optional": true,
+          "summary": "Whether a next page exists. Sent only when the rows were not counted."
         },
         {
           "name": "page",
@@ -4753,7 +4879,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L331"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L333"
     },
     {
       "name": "AdminLogEntry",
@@ -4837,7 +4963,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L500"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L506"
     },
     {
       "name": "AdminLogResponse",
@@ -4855,7 +4981,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L531"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L537"
     },
     {
       "name": "AdminManyToManyMeta",
@@ -4933,7 +5059,7 @@
       "name": "AdminModelMeta",
       "kind": "interface",
       "importFrom": "`import { AdminModelMeta } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminModelMeta {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    group: string;\n    primaryKey: string;\n    displayField: string;\n    perPage: number;\n    ordering: string[];\n    listDisplay: string[];\n    computedColumns: AdminComputedColumnMeta[];\n    panels: AdminPanelMeta[];\n    searchFields: string[];\n    permissions: AdminPermissions;\n    access: import('./auth').AdminModelAccess;\n    fields: AdminFieldMeta[];\n    fieldsets: AdminFieldsetMeta[];\n    listFilter: AdminFilterMeta[];\n    dateHierarchy: string | null;\n    softDelete: string | null;\n    canHardDelete: boolean;\n    fullTextSearch: boolean;\n    ownerField: string | null;\n    listEditable: string[];\n    actions: AdminActionMeta[];\n    objectActions: AdminObjectActionMeta[];\n    inlines: AdminInlineMeta[];\n    manyToMany: AdminManyToManyMeta[];\n    viewOnSite: boolean;\n}",
+      "signature": "interface AdminModelMeta {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    group: string;\n    primaryKey: string;\n    displayField: string;\n    perPage: number;\n    count: boolean;\n    ordering: string[];\n    listDisplay: string[];\n    computedColumns: AdminComputedColumnMeta[];\n    panels: AdminPanelMeta[];\n    searchFields: string[];\n    permissions: AdminPermissions;\n    access: import('./auth').AdminModelAccess;\n    fields: AdminFieldMeta[];\n    fieldsets: AdminFieldsetMeta[];\n    listFilter: AdminFilterMeta[];\n    dateHierarchy: string | null;\n    softDelete: string | null;\n    canHardDelete: boolean;\n    fullTextSearch: boolean;\n    ownerField: string | null;\n    listEditable: string[];\n    actions: AdminActionMeta[];\n    objectActions: AdminObjectActionMeta[];\n    inlines: AdminInlineMeta[];\n    manyToMany: AdminManyToManyMeta[];\n    viewOnSite: boolean;\n}",
       "summary": "Everything the admin UI needs to render one model (`GET /api/_admin/:model/_meta`).",
       "params": [],
       "members": [
@@ -4984,6 +5110,12 @@
           "type": "number",
           "optional": false,
           "summary": "List page size."
+        },
+        {
+          "name": "count",
+          "type": "boolean",
+          "optional": false,
+          "summary": "False when the list never counts its rows (`count: false`): no total, previous and next only."
         },
         {
           "name": "ordering",
@@ -5227,7 +5359,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L579"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L585"
     },
     {
       "name": "AdminRelationMeta",
@@ -5268,7 +5400,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L328"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L330"
     },
     {
       "name": "AdminRowAccess",
@@ -5292,7 +5424,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L545"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L551"
     },
     {
       "name": "AdminValidationIssue",
@@ -5316,7 +5448,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L445"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L451"
     },
     {
       "name": "AdminWidget",
@@ -5346,7 +5478,7 @@
       "examples": [
         "```ts\npermissions: {\n  // the author may edit, but only while they still hold the permission\n  update: allOf(isOwner('authorId'), 'blog.change_comment'),\n}\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L102"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L103"
     },
     {
       "name": "anyOf",
@@ -5365,7 +5497,7 @@
       "examples": [
         "```ts\npermissions: {\n  delete: anyOf(isOwner('authorId'), 'staff'),\n}\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L120"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L121"
     },
     {
       "name": "buildOpenApiDocument",
@@ -5387,7 +5519,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L151"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L155"
     },
     {
       "name": "checkRule",
@@ -5409,7 +5541,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L59"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L60"
     },
     {
       "name": "createResource",
@@ -5431,7 +5563,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L215"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L251"
     },
     {
       "name": "defineResource",
@@ -5477,7 +5609,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L238"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L274"
     },
     {
       "name": "getResource",
@@ -5524,7 +5656,7 @@
       "examples": [
         "```ts\npermissions: {\n  update: isOwner('authorId'),\n  delete: [isOwner('authorId'), 'blog.delete_comment'],\n}\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L136"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L137"
     },
     {
       "name": "JsonSchema",
@@ -5574,8 +5706,8 @@
       "name": "listResource",
       "kind": "function",
       "importFrom": "`import { listResource } from '@knit-framework/core/resources'`",
-      "signature": "async function listResource(ctx: ResourceContext, query: ResourceQuery): Promise<ResourcePage<SerializedRow>>;",
-      "summary": "`GET <prefix>/<slug>`",
+      "signature": "async function listResource(ctx: ResourceContext, query: ResourceQuery): Promise<ResourcePage<SerializedRow> | ResourceCursorPage<SerializedRow>>;",
+      "summary": "`GET <prefix>/<slug>`: numbered pages with a total, or, for a request with `?cursor=` (and\nalways for a `pagination: 'cursor'` resource), a cursor page: no count, `next` for the page after.",
       "params": [
         {
           "name": "ctx",
@@ -5590,7 +5722,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L142"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L162"
     },
     {
       "name": "OpenApiDocument",
@@ -5644,7 +5776,7 @@
       "name": "OpenApiOptions",
       "kind": "interface",
       "importFrom": "`import { OpenApiOptions } from '@knit-framework/core/resources'`",
-      "signature": "interface OpenApiOptions {\n    prefix: string;\n    title?: string;\n    version?: string;\n    description?: string;\n    serverUrl?: string;\n    endpoints?: readonly EndpointRoute[];\n}",
+      "signature": "interface OpenApiOptions {\n    prefix: string;\n    title?: string;\n    version?: string;\n    description?: string;\n    serverUrl?: string;\n    endpoints?: readonly EndpointRoute[];\n    apiTokens?: boolean;\n    rateLimit?: boolean;\n}",
       "summary": "Options for `buildOpenApiDocument()`.",
       "params": [],
       "members": [
@@ -5685,6 +5817,18 @@
           "type": "readonly EndpointRoute[]",
           "optional": true,
           "summary": "Custom routes declared with `defineEndpoint()`, documented next to the resources."
+        },
+        {
+          "name": "apiTokens",
+          "type": "boolean",
+          "optional": true,
+          "summary": "API tokens are on (`knit.auth.apiTokens.enabled`): documents the bearer scheme on every operation that takes a session."
+        },
+        {
+          "name": "rateLimit",
+          "type": "boolean",
+          "optional": true,
+          "summary": "Rate limiting is on (`knit.rateLimit.enabled`): documents the 429 on every operation. Default: true."
         }
       ],
       "examples": [],
@@ -5743,7 +5887,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L293"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L330"
     },
     {
       "name": "ResourceContext",
@@ -5815,7 +5959,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L29"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L30"
     },
     {
       "name": "ResourceDefinition",
@@ -5826,7 +5970,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L180"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L199"
     },
     {
       "name": "ResourceEvent",
@@ -5850,7 +5994,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L21"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L22"
     },
     {
       "name": "ResourceLevel",
@@ -5867,7 +6011,7 @@
       "name": "ResourceOptions",
       "kind": "interface",
       "importFrom": "`import { ResourceOptions } from '@knit-framework/core/resources'`",
-      "signature": "interface ResourceOptions<T extends PgTable, P = undefined, Slug extends string = string, Filter extends FieldKey<T> = FieldKey<T>, Serialized extends SerializedRow = SerializedRow> {\n    slug?: Slug;\n    label?: string;\n    labelPlural?: string;\n    fields?: readonly FieldKey<T>[];\n    exclude?: readonly FieldKey<T>[];\n    readonlyFields?: readonly FieldKey<T>[];\n    searchFields?: readonly FieldKey<T>[];\n    filterFields?: readonly Filter[];\n    orderingFields?: readonly FieldKey<T>[];\n    ordering?: readonly (FieldKey<T> | `-${FieldKey<T>}`)[];\n    perPage?: number;\n    maxPerPage?: number;\n    displayField?: FieldKey<T>;\n    widgets?: Partial<Record<FieldKey<T>, AdminWidget>>;\n    labels?: Partial<Record<FieldKey<T>, string>>;\n    help?: Partial<Record<FieldKey<T>, string>>;\n    permissions?: ResourcePermissions<T>;\n    scope?: (ctx: ResourceContext<T>) => MaybePromise<WhereInput<T> | undefined>;\n    beforeCreate?: (data: Partial<NewRow<T>>, ctx: ResourceContext<T>) => MaybePromise<Partial<NewRow<T>> | void>;\n    beforeUpdate?: (data: Partial<NewRow<T>>, ctx: ResourceContext<T>) => MaybePromise<Partial<NewRow<T>> | void>;\n    prefetch?: (rows: Row<T>[], ctx: ResourceContext<T>) => MaybePromise<P>;\n    serialize?: (row: Row<T>, ctx: ResourceContext<T>, prefetched: P) => MaybePromise<Serialized>;\n}",
+      "signature": "interface ResourceOptions<T extends PgTable, P = undefined, Slug extends string = string, Filter extends FieldKey<T> = FieldKey<T>, Serialized extends SerializedRow = SerializedRow> {\n    slug?: Slug;\n    label?: string;\n    labelPlural?: string;\n    fields?: readonly FieldKey<T>[];\n    exclude?: readonly FieldKey<T>[];\n    readonlyFields?: readonly FieldKey<T>[];\n    searchFields?: readonly FieldKey<T>[];\n    filterFields?: readonly Filter[];\n    orderingFields?: readonly FieldKey<T>[];\n    ordering?: readonly (FieldKey<T> | `-${FieldKey<T>}`)[];\n    perPage?: number;\n    maxPerPage?: number;\n    pagination?: 'page' | 'cursor';\n    displayField?: FieldKey<T>;\n    widgets?: Partial<Record<FieldKey<T>, AdminWidget>>;\n    labels?: Partial<Record<FieldKey<T>, string>>;\n    help?: Partial<Record<FieldKey<T>, string>>;\n    permissions?: ResourcePermissions<T>;\n    rateLimit?: RateLimitOption | {\n        read?: RateLimitOption;\n        write?: RateLimitOption;\n    };\n    scope?: (ctx: ResourceContext<T>) => MaybePromise<WhereInput<T> | undefined>;\n    beforeCreate?: (data: Partial<NewRow<T>>, ctx: ResourceContext<T>) => MaybePromise<Partial<NewRow<T>> | void>;\n    beforeUpdate?: (data: Partial<NewRow<T>>, ctx: ResourceContext<T>) => MaybePromise<Partial<NewRow<T>> | void>;\n    prefetch?: (rows: Row<T>[], ctx: ResourceContext<T>) => MaybePromise<P>;\n    serialize?: (row: Row<T>, ctx: ResourceContext<T>, prefetched: P) => MaybePromise<Serialized>;\n}",
       "summary": "`Slug`, `Filter` and `Serialized` are inferred by `defineResource()` from the literal `slug`,\nthe literal `filterFields` and what `serialize` returns; they type `useResource('<slug>')`.",
       "params": [],
       "members": [
@@ -5952,6 +6096,13 @@
           "default": "100"
         },
         {
+          "name": "pagination",
+          "type": "'page' | 'cursor'",
+          "optional": true,
+          "summary": "How lists are paged. `'page'`: numbered pages with a total (`?page=`), and cursor pages for a\nrequest that sends `?cursor=`. `'cursor'`: cursor pages only, so the table is never counted;\n`?page=` is a 400. Use it for large tables.",
+          "default": "'page'"
+        },
+        {
           "name": "displayField",
           "type": "FieldKey<T>",
           "optional": true,
@@ -5982,6 +6133,13 @@
           "optional": true,
           "summary": "A rule per action. Signed out and denied is a 401, signed in and denied a 403.",
           "default": "reads (`list`, `retrieve`) `'public'`; writes (`create`, `update`, `delete`) denied"
+        },
+        {
+          "name": "rateLimit",
+          "type": "RateLimitOption | { read?: RateLimitOption, write?: RateLimitOption }",
+          "optional": true,
+          "summary": "How often one caller (a token, a signed-in user, else an address) may call this resource:\none rule for everything, or one each for reads and writes. `false` is no limit. Over the\nlimit is a 429 with `Retry-After`.",
+          "default": "the `knit.rateLimit.reads` / `knit.rateLimit.writes` settings, shared with every other route"
         },
         {
           "name": "scope",
@@ -6016,7 +6174,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L75"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L76"
     },
     {
       "name": "ResourcePermissionError",
@@ -6027,7 +6185,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L144"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L145"
     },
     {
       "name": "ResourcePermissions",
@@ -6038,7 +6196,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L66"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L67"
     },
     {
       "name": "ResourceQuery",
@@ -6049,7 +6207,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L25"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L26"
     },
     {
       "name": "ResourceRequestError",
@@ -6060,7 +6218,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L157"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L158"
     },
     {
       "name": "ResourceRule",
@@ -6071,7 +6229,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L59"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L60"
     },
     {
       "name": "resourceSchema",
@@ -6093,7 +6251,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L258"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L294"
     },
     {
       "name": "ResourceUser",
@@ -6104,7 +6262,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L15"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L16"
     },
     {
       "name": "retrieveResource",
@@ -6126,7 +6284,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L197"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L233"
     },
     {
       "name": "SerializedRow",
@@ -6137,7 +6295,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L69"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L70"
     },
     {
       "name": "updateResource",
@@ -6164,7 +6322,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L226"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L262"
     },
     {
       "name": "DEFAULT_RESOURCE_PREFIX",
@@ -6186,7 +6344,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L142"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L158"
     },
     {
       "name": "KNIT_MODEL_FORM_LABELS",
@@ -6197,7 +6355,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L168"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L184"
     },
     {
       "name": "KnitFieldInputLabels",
@@ -6245,7 +6403,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L126"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L142"
     },
     {
       "name": "KnitModelFormLabels",
@@ -6293,7 +6451,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L152"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L168"
     },
     {
       "name": "RESOURCE_ACTIONS",
@@ -6321,7 +6479,7 @@
       "name": "RESOURCE_RESERVED_PARAMS",
       "kind": "const",
       "importFrom": "`import { RESOURCE_RESERVED_PARAMS } from '@knit-framework/core/resources/types'`",
-      "signature": "const RESOURCE_RESERVED_PARAMS: readonly [\"page\", \"perPage\", \"q\", \"sort\"]",
+      "signature": "const RESOURCE_RESERVED_PARAMS: readonly [\"page\", \"perPage\", \"q\", \"sort\", \"cursor\"]",
       "summary": "Query parameters with a fixed meaning on list endpoints; every other key is a filter.",
       "params": [],
       "members": [],
@@ -6361,7 +6519,38 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L104"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L120"
+    },
+    {
+      "name": "ResourceCursorPage",
+      "kind": "interface",
+      "importFrom": "`import { ResourceCursorPage } from '@knit-framework/core/resources/types'`",
+      "signature": "interface ResourceCursorPage<TItem = Record<string, unknown>> {\n    items: TItem[];\n    next: string | null;\n    perPage: number;\n}",
+      "summary": "`GET <prefix>/<slug>?cursor=`: one page of serialized rows by cursor. Nothing is counted, so\nthere is no total; ask for the next page with `?cursor=<next>` until `next` is `null`.",
+      "params": [],
+      "members": [
+        {
+          "name": "items",
+          "type": "TItem[]",
+          "optional": false,
+          "summary": "The rows on this page."
+        },
+        {
+          "name": "next",
+          "type": "string | null",
+          "optional": false,
+          "summary": "The cursor of the next page; `null` on the last page."
+        },
+        {
+          "name": "perPage",
+          "type": "number",
+          "optional": false,
+          "summary": "Page size."
+        }
+      ],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L86"
     },
     {
       "name": "ResourceFieldMeta",
@@ -6401,7 +6590,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L212"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L228"
     },
     {
       "name": "ResourceIndex",
@@ -6431,7 +6620,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L94"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L110"
     },
     {
       "name": "ResourceIndexEntry",
@@ -6473,7 +6662,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L80"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L96"
     },
     {
       "name": "ResourceLevel",
@@ -6526,7 +6715,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L66"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L68"
     },
     {
       "name": "resourceParseError",
@@ -6543,13 +6732,13 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L245"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L261"
     },
     {
       "name": "ResourceSchema",
       "kind": "interface",
       "importFrom": "`import { ResourceSchema } from '@knit-framework/core/resources/types'`",
-      "signature": "interface ResourceSchema {\n    slug: string;\n    label: string;\n    labelPlural: string;\n    primaryKey: string;\n    displayField: string;\n    fields: ResourceFieldMeta[];\n    permissions: Record<ResourceAction, boolean>;\n    searchFields: string[];\n    filterFields: string[];\n    orderingFields: string[];\n    ordering: string[];\n    perPage: number;\n    maxPerPage: number;\n    endpoints: {\n        list: string;\n        schema: string;\n    };\n}",
+      "signature": "interface ResourceSchema {\n    slug: string;\n    label: string;\n    labelPlural: string;\n    primaryKey: string;\n    displayField: string;\n    fields: ResourceFieldMeta[];\n    permissions: Record<ResourceAction, boolean>;\n    searchFields: string[];\n    filterFields: string[];\n    orderingFields: string[];\n    ordering: string[];\n    perPage: number;\n    maxPerPage: number;\n    pagination: 'page' | 'cursor';\n    endpoints: {\n        list: string;\n        schema: string;\n    };\n}",
       "summary": "`GET <prefix>/<slug>/_schema`: form metadata and the current user's permissions.",
       "params": [],
       "members": [
@@ -6632,6 +6821,12 @@
           "summary": "Largest `?perPage=` honoured."
         },
         {
+          "name": "pagination",
+          "type": "'page' | 'cursor'",
+          "optional": false,
+          "summary": "`page`: numbered pages, and cursor pages with `?cursor=`; `cursor`: cursor pages only."
+        },
+        {
           "name": "endpoints",
           "type": "{ list: string, schema: string }",
           "optional": false,
@@ -6661,7 +6856,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L192"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L208"
     },
     {
       "name": "resourceUrl",
@@ -6683,7 +6878,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L115"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L131"
     },
     {
       "name": "ResourceValidationIssue",
@@ -6694,7 +6889,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L112"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L128"
     },
     {
       "name": "defineEndpoint",
@@ -6773,7 +6968,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L16"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L17"
     },
     {
       "name": "EndpointContext",
@@ -6803,7 +6998,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L36"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L37"
     },
     {
       "name": "EndpointDefinition",
@@ -6827,7 +7022,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L104"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L114"
     },
     {
       "name": "EndpointHandler",
@@ -6838,7 +7033,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L112"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L122"
     },
     {
       "name": "EndpointObjectSchema",
@@ -6849,13 +7044,13 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L13"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L14"
     },
     {
       "name": "EndpointOptions",
       "kind": "interface",
       "importFrom": "`import { EndpointOptions } from '@knit-framework/core/endpoints'`",
-      "signature": "interface EndpointOptions<Body extends z.ZodType | undefined, Query extends EndpointObjectSchema | undefined, Params extends EndpointObjectSchema | undefined, Response extends z.ZodType | undefined, Result> {\n    permission: EndpointRule;\n    summary?: string;\n    description?: string;\n    tags?: readonly string[];\n    operationId?: string;\n    deprecated?: boolean;\n    status?: number;\n    body?: Body;\n    query?: Query;\n    params?: Params;\n    response?: Response;\n    handler: (ctx: EndpointContext<SchemaOutput<Body, undefined>, SchemaOutput<Query, Record<string, unknown>>, SchemaOutput<Params, Record<string, string>>>) => MaybePromise<Response extends z.ZodType ? z.input<Response> : Result>;\n}",
+      "signature": "interface EndpointOptions<Body extends z.ZodType | undefined, Query extends EndpointObjectSchema | undefined, Params extends EndpointObjectSchema | undefined, Response extends z.ZodType | undefined, Result> {\n    permission: EndpointRule;\n    summary?: string;\n    description?: string;\n    tags?: readonly string[];\n    operationId?: string;\n    deprecated?: boolean;\n    status?: number;\n    rateLimit?: RateLimitOption;\n    body?: Body;\n    query?: Query;\n    params?: Params;\n    response?: Response;\n    handler: (ctx: EndpointContext<SchemaOutput<Body, undefined>, SchemaOutput<Query, Record<string, unknown>>, SchemaOutput<Params, Record<string, string>>>) => MaybePromise<Response extends z.ZodType ? z.input<Response> : Result>;\n}",
       "summary": "Options for `defineEndpoint()`.",
       "params": [],
       "members": [
@@ -6903,6 +7098,13 @@
           "default": "200"
         },
         {
+          "name": "rateLimit",
+          "type": "RateLimitOption",
+          "optional": true,
+          "summary": "How often one caller (a token, a signed-in user, else an address) may call this endpoint.\n`false` is no limit. Over the limit is a 429 with `Retry-After`.",
+          "default": "the `knit.rateLimit.reads` (GET) / `knit.rateLimit.writes` settings, shared with every other route"
+        },
+        {
           "name": "body",
           "type": "Body",
           "optional": true,
@@ -6934,7 +7136,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L62"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L63"
     },
     {
       "name": "EndpointPermissionError",
@@ -7046,7 +7248,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L120"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L130"
     },
     {
       "name": "EndpointRule",
@@ -7057,7 +7259,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L52"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L53"
     },
     {
       "name": "getEndpoints",
@@ -7103,7 +7305,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L59"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L60"
     },
     {
       "name": "z",
@@ -7138,7 +7340,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L251"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L277"
     },
     {
       "name": "CLIENT_IP_HEADER",
@@ -7149,7 +7351,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L19"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L20"
     },
     {
       "name": "hasRole",
@@ -7182,7 +7384,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L249"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L275"
     },
     {
       "name": "STAFF_ROLE",
@@ -8330,6 +8532,126 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L38"
+    },
+    {
+      "name": "createApiToken",
+      "kind": "function",
+      "importFrom": "`import { createApiToken } from '@knit-framework/core/api-tokens'`",
+      "signature": "async function createApiToken(db: Db, input: CreateApiTokenInput): Promise<{\n    token: string;\n    row: ApiTokenRow;\n}>;",
+      "summary": "Creates a token for a user and returns it. The token itself is returned once and never stored:\nshow it to the user now.",
+      "params": [
+        {
+          "name": "db",
+          "type": "Db",
+          "summary": ""
+        },
+        {
+          "name": "input",
+          "type": "CreateApiTokenInput",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "const { token } = await createApiToken(db, { userId: bot.id, name: 'Nightly import', permissions: ['blog.add_post'] })",
+        "const { token } = await createApiToken(db, { userId: bot.id, name: 'Nightly import', permissions: ['blog.add_post'] })"
+      ],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/api-tokens.ts#L99"
+    },
+    {
+      "name": "CreateApiTokenInput",
+      "kind": "interface",
+      "importFrom": "`import { CreateApiTokenInput } from '@knit-framework/core/api-tokens'`",
+      "signature": "interface CreateApiTokenInput {\n    userId: string;\n    name: string;\n    permissions?: readonly string[] | null | undefined;\n    expiresAt?: Date | null | undefined;\n    maxLifetimeDays?: number | undefined;\n}",
+      "summary": "What `createApiToken()` takes.",
+      "params": [],
+      "members": [
+        {
+          "name": "userId",
+          "type": "string",
+          "optional": false,
+          "summary": "The user the token acts as."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "summary": "A label to tell tokens apart (\"CI\", \"Mobile app\")."
+        },
+        {
+          "name": "permissions",
+          "type": "readonly string[] | null | undefined",
+          "optional": true,
+          "summary": "Narrow the token to these permissions (`blog.view_post`); omit for everything its user may do."
+        },
+        {
+          "name": "expiresAt",
+          "type": "Date | null | undefined",
+          "optional": true,
+          "summary": "When the token stops working; omit for no expiry (unless `maxLifetimeDays` sets one)."
+        },
+        {
+          "name": "maxLifetimeDays",
+          "type": "number | undefined",
+          "optional": true,
+          "summary": "The longest lifetime allowed, in days (`knit.auth.apiTokens.maxLifetime`); 0 is no limit."
+        }
+      ],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/api-tokens.ts#L45"
+    },
+    {
+      "name": "listApiTokens",
+      "kind": "function",
+      "importFrom": "`import { listApiTokens } from '@knit-framework/core/api-tokens'`",
+      "signature": "async function listApiTokens(db: Db, userId: string): Promise<ApiTokenRow[]>;",
+      "summary": "A user's tokens that still work or have expired (revoked ones are left out), newest first.",
+      "params": [
+        {
+          "name": "db",
+          "type": "Db",
+          "summary": ""
+        },
+        {
+          "name": "userId",
+          "type": "string",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/api-tokens.ts#L127"
+    },
+    {
+      "name": "revokeApiToken",
+      "kind": "function",
+      "importFrom": "`import { revokeApiToken } from '@knit-framework/core/api-tokens'`",
+      "signature": "async function revokeApiToken(db: Db, id: string, userId?: string): Promise<boolean>;",
+      "summary": "Revokes a token: it stops working at once for writes, and within half a minute for reads.\nWith `userId`, only that user's token. Returns whether a token was revoked.",
+      "params": [
+        {
+          "name": "db",
+          "type": "Db",
+          "summary": ""
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "summary": ""
+        },
+        {
+          "name": "userId",
+          "type": "string | undefined",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/api-tokens.ts#L136"
     },
     {
       "name": "configureTasks",
@@ -9874,7 +10196,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L139"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L150"
     },
     {
       "name": "configureMail",
@@ -9891,7 +10213,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L119"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L130"
     },
     {
       "name": "DEFAULT_FROM",
@@ -9902,7 +10224,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L104"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L115"
     },
     {
       "name": "defineMailTemplate",
@@ -9922,7 +10244,7 @@
         "const welcome = defineMailTemplate<{ name: string }>({\n  subject: p => `Welcome, ${p.name}`,\n  text: p => `Hi ${p.name}, thanks for signing up.`,\n})\nawait welcome.send('ada@example.com', { name: 'Ada' })",
         "const welcome = defineMailTemplate<{ name: string }>({\n  subject: p => `Welcome, ${p.name}`,\n  text: p => `Hi ${p.name}, thanks for signing up.`,\n})\nawait welcome.send('ada@example.com', { name: 'Ada' })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L346"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L470"
     },
     {
       "name": "escapeMailHtml",
@@ -9939,7 +10261,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L362"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L490"
     },
     {
       "name": "getOutbox",
@@ -9950,7 +10272,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L134"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L145"
     },
     {
       "name": "MailAddress",
@@ -9961,7 +10283,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L15"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L21"
     },
     {
       "name": "MailBackend",
@@ -9972,7 +10294,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L78"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L84"
     },
     {
       "name": "MailerConfig",
@@ -9983,7 +10305,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L71"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L77"
     },
     {
       "name": "MailMessage",
@@ -10049,13 +10371,13 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L18"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L24"
     },
     {
       "name": "MailSettings",
       "kind": "interface",
       "importFrom": "`import { MailSettings } from '@knit-framework/core/mail'`",
-      "signature": "interface MailSettings {\n    defaultFrom: MailAddress;\n    mailers: Record<string, MailerConfig> & {\n        default: MailerConfig;\n    };\n}",
+      "signature": "interface MailSettings {\n    defaultFrom: MailAddress;\n    mailers: Record<string, MailerConfig> & {\n        default: MailerConfig;\n    };\n    queueSecret?: string | undefined;\n}",
       "summary": "What `configureMail()` takes and `getMailSettings()` returns.",
       "params": [],
       "members": [
@@ -10070,16 +10392,22 @@
           "type": "Record<string, MailerConfig> & { default: MailerConfig }",
           "optional": false,
           "summary": "Named mailers. `default` is used unless `sendMail(…, { using })` says otherwise."
+        },
+        {
+          "name": "queueSecret",
+          "type": "string | undefined",
+          "optional": true,
+          "summary": "Encrypts messages queued with `queueMail()` while they wait in `knit_task`, so a reset link\ncan't be read from the task table. Knit sets it from the auth secret."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L81"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L87"
     },
     {
       "name": "MailTemplate",
       "kind": "interface",
       "importFrom": "`import { MailTemplate } from '@knit-framework/core/mail'`",
-      "signature": "interface MailTemplate<P> {\n    render: (props: P) => RenderedMail;\n    send: (to: MailAddress | MailAddress[], props: P, overrides?: Omit<MailMessage, 'to' | 'subject' | 'text' | 'html'> & SendMailOptions) => Promise<SentMail>;\n}",
+      "signature": "interface MailTemplate<P> {\n    render: (props: P) => RenderedMail;\n    send: (to: MailAddress | MailAddress[], props: P, overrides?: Omit<MailMessage, 'to' | 'subject' | 'text' | 'html'> & SendMailOptions) => Promise<SentMail>;\n    queue: (to: MailAddress | MailAddress[], props: P, overrides?: Omit<MailMessage, 'to' | 'subject' | 'text' | 'html'> & SendMailOptions) => Promise<void>;\n}",
       "summary": "A template made by `defineMailTemplate()`.",
       "params": [],
       "members": [
@@ -10094,10 +10422,16 @@
           "type": "( to: MailAddress | MailAddress[], props: P, overrides?: Omit<MailMessage, 'to' | 'subject' | 'text' | 'html'> & SendMailOptions, ) => Promise<SentMail>",
           "optional": false,
           "summary": "Renders and sends to `to`; `overrides` sets other message fields and the mailer (`using`)."
+        },
+        {
+          "name": "queue",
+          "type": "( to: MailAddress | MailAddress[], props: P, overrides?: Omit<MailMessage, 'to' | 'subject' | 'text' | 'html'> & SendMailOptions, ) => Promise<void>",
+          "optional": false,
+          "summary": "Renders and sends with `queueMail()`: a failing mailer doesn't fail the caller."
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L326"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L441"
     },
     {
       "name": "MailTemplateDefinition",
@@ -10127,7 +10461,33 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L316"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L431"
+    },
+    {
+      "name": "queueMail",
+      "kind": "function",
+      "importFrom": "`import { queueMail } from '@knit-framework/core/mail'`",
+      "signature": "async function queueMail(message: MailMessage, options: SendMailOptions = {}): Promise<void>;",
+      "summary": "Sends one email without letting the mailer fail the caller. Use it for mail a request triggers;\n`sendMail()` when you need to know the message went out.\n\n- `database` task backend: the message becomes a `knit.send-mail` task and this returns at once.\n  A worker sends it, trying up to five times with a growing delay.\n- `immediate` backend (the default): it is sent now, in this process. A failure is logged and\n  not retried.\n\nThrows `KNIT_E1802` at once when there is no recipient.",
+      "params": [
+        {
+          "name": "message",
+          "type": "MailMessage",
+          "summary": ""
+        },
+        {
+          "name": "options",
+          "type": "SendMailOptions",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "await queueMail({ to: user.email, subject: 'Your export is ready', text: `Download it here: ${url}` })",
+        "await queueMail({ to: user.email, subject: 'Your export is ready', text: `Download it here: ${url}` })"
+      ],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L391"
     },
     {
       "name": "RenderedMail",
@@ -10157,7 +10517,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L306"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L421"
     },
     {
       "name": "sendMail",
@@ -10182,7 +10542,7 @@
         "await sendMail({\n  to: user.email,\n  subject: 'Your export is ready',\n  text: `Download it here: ${url}`,\n  html: `<p><a href=\"${escapeMailHtml(url)}\">Download your export</a></p>`,\n})\nawait sendMail({ to: 'ops@example.com', subject: 'Nightly report', text: report }, { using: 'bulk' })",
         "await sendMail({\n  to: user.email,\n  subject: 'Your export is ready',\n  text: `Download it here: ${url}`,\n  html: `<p><a href=\"${escapeMailHtml(url)}\">Download your export</a></p>`,\n})\nawait sendMail({ to: 'ops@example.com', subject: 'Nightly report', text: report }, { using: 'bulk' })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L233"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L244"
     },
     {
       "name": "SendMailOptions",
@@ -10201,7 +10561,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L89"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L100"
     },
     {
       "name": "SentMail",
@@ -10285,7 +10645,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L40"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L46"
     },
     {
       "name": "invitationEmail",
@@ -11887,7 +12247,7 @@
       "name": "CsrfOptions",
       "kind": "interface",
       "importFrom": "`import { CsrfOptions } from '@knit-framework/core/security'`",
-      "signature": "interface CsrfOptions {\n    trustedOrigins: readonly string[];\n    exempt: readonly string[];\n}",
+      "signature": "interface CsrfOptions {\n    trustedOrigins: readonly string[];\n    exempt: readonly string[];\n    apiTokens?: boolean;\n}",
       "summary": "What `checkCsrf()` checks against.",
       "params": [],
       "members": [
@@ -11902,6 +12262,12 @@
           "type": "readonly string[]",
           "optional": false,
           "summary": "Path prefixes that skip the check."
+        },
+        {
+          "name": "apiTokens",
+          "type": "boolean",
+          "optional": true,
+          "summary": "API tokens are on (`knit.auth.apiTokens.enabled`): a request carrying one skips the check."
         }
       ],
       "examples": [],
@@ -12006,6 +12372,119 @@
       ],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L7"
+    },
+    {
+      "name": "checkRateLimit",
+      "kind": "function",
+      "importFrom": "`import { checkRateLimit } from '@knit-framework/core/rate-limit'`",
+      "signature": "async function checkRateLimit(key: string, rule: RateLimitRule): Promise<RateLimitResult>;",
+      "summary": "Counts one request against `key` and says whether it is within `rule`. When the store fails\n(the database is down, the table is missing) the request is allowed and the error is logged:\na broken limiter must not take the site down.",
+      "params": [
+        {
+          "name": "key",
+          "type": "string",
+          "summary": ""
+        },
+        {
+          "name": "rule",
+          "type": "RateLimitRule",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "const result = await checkRateLimit(`export:${user.id}`, { max: 5, window: 3600 })\nif (!result.allowed) throw createError({ statusCode: 429, statusMessage: 'Too many exports' })",
+        "const result = await checkRateLimit(`export:${user.id}`, { max: 5, window: 3600 })\nif (!result.allowed) throw createError({ statusCode: 429, statusMessage: 'Too many exports' })"
+      ],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/rate-limit/index.ts#L165"
+    },
+    {
+      "name": "RateLimitError",
+      "kind": "class",
+      "importFrom": "`import { RateLimitError } from '@knit-framework/core/rate-limit'`",
+      "signature": "class RateLimitError extends Error {\n    static readonly __h3_error__;\n    readonly statusCode;\n    readonly statusMessage;\n    readonly fatal;\n    readonly unhandled;\n    readonly data: {\n        retryAfter: number;\n    };\n    constructor(readonly result: RateLimitResult);\n    toJSON(): {\n        message: string;\n        statusCode: number;\n        statusMessage: string;\n        data: {\n            retryAfter: number;\n        };\n    };\n}",
+      "summary": "Thrown when a caller is over a limit: a 429 with `data.retryAfter` (seconds). h3 recognises it\nby the static flag, as it does the model errors.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/rate-limit/index.ts#L186"
+    },
+    {
+      "name": "RateLimitOption",
+      "kind": "type",
+      "importFrom": "`import { RateLimitOption } from '@knit-framework/core/rate-limit'`",
+      "signature": "type RateLimitOption = RateLimitRule | false;",
+      "summary": "What a limited route may set: a rule, or `false` for no limit.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/rate-limit/index.ts#L31"
+    },
+    {
+      "name": "RateLimitResult",
+      "kind": "interface",
+      "importFrom": "`import { RateLimitResult } from '@knit-framework/core/rate-limit'`",
+      "signature": "interface RateLimitResult {\n    allowed: boolean;\n    limit: number;\n    remaining: number;\n    resetAt: Date;\n}",
+      "summary": "The outcome of one `checkRateLimit()` call.",
+      "params": [],
+      "members": [
+        {
+          "name": "allowed",
+          "type": "boolean",
+          "optional": false,
+          "summary": "Whether the request is within the limit."
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "optional": false,
+          "summary": "The rule's `max`."
+        },
+        {
+          "name": "remaining",
+          "type": "number",
+          "optional": false,
+          "summary": "Requests left in this window."
+        },
+        {
+          "name": "resetAt",
+          "type": "Date",
+          "optional": false,
+          "summary": "When the window ends and the count starts over."
+        }
+      ],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/rate-limit/index.ts#L37"
+    },
+    {
+      "name": "RateLimitRule",
+      "kind": "interface",
+      "importFrom": "`import { RateLimitRule } from '@knit-framework/core/rate-limit'`",
+      "signature": "interface RateLimitRule {\n    max: number;\n    window?: number;\n}",
+      "summary": "A limit: at most `max` requests per `window` seconds for one caller.",
+      "params": [],
+      "members": [
+        {
+          "name": "max",
+          "type": "number",
+          "optional": false,
+          "summary": "Requests allowed in one window."
+        },
+        {
+          "name": "window",
+          "type": "number",
+          "optional": true,
+          "summary": "Window length in seconds.",
+          "default": "60"
+        }
+      ],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/rate-limit/index.ts#L17"
     },
     {
       "name": "ArgsDef",
@@ -12289,20 +12768,25 @@
       "name": "createTestClient",
       "kind": "function",
       "importFrom": "`import { createTestClient } from '@knit-framework/core/testing'`",
-      "signature": "function createTestClient(baseURL: string): TestClient;",
+      "signature": "function createTestClient(baseURL: string, options: TestClientOptions = {}): TestClient;",
       "summary": "Creates an HTTP client with a cookie jar for end-to-end tests. Requests send JSON, a same-origin\n`Origin` header (so the CSRF guard accepts them) and don't follow redirects.",
       "params": [
         {
           "name": "baseURL",
           "type": "string",
           "summary": "URL of a running Knit server, e.g. `url('/')` from `@nuxt/test-utils/e2e`."
+        },
+        {
+          "name": "options",
+          "type": "TestClientOptions",
+          "summary": "`token`: an API token to send with every request; `headers`: extra headers."
         }
       ],
       "members": [],
       "examples": [
-        "```ts\nconst client = createTestClient(url('/'))\nawait client.signIn('admin@example.com', 'correct-horse-battery')\nconst res = await client.post('/api/r/comments', { postId: 1, body: 'Nice!' })\nexpect(res.status).toBe(201)\nawait client.signOut()\n```"
+        "```ts\nconst client = createTestClient(url('/'))\nawait client.signIn('admin@example.com', 'correct-horse-battery')\nconst res = await client.post('/api/r/comments', { postId: 1, body: 'Nice!' })\nexpect(res.status).toBe(201)\nawait client.signOut()\n\n// As a script would call the API, with an API token\nconst script = createTestClient(url('/'), { token })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L110"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L122"
     },
     {
       "name": "createTestDatabase",
@@ -12474,6 +12958,30 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L19"
     },
     {
+      "name": "TestClientOptions",
+      "kind": "interface",
+      "importFrom": "`import { TestClientOptions } from '@knit-framework/core/testing'`",
+      "signature": "interface TestClientOptions {\n    token?: string;\n    headers?: Record<string, string>;\n}",
+      "summary": "Options for `createTestClient()`.",
+      "params": [],
+      "members": [
+        {
+          "name": "token",
+          "type": "string",
+          "optional": true,
+          "summary": "An API token: every request carries `Authorization: Bearer <token>`."
+        },
+        {
+          "name": "headers",
+          "type": "Record<string, string>",
+          "optional": true,
+          "summary": "Extra headers for every request (they replace the defaults of the same name, `origin` included)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L49"
+    },
+    {
       "name": "TestDatabase",
       "kind": "interface",
       "importFrom": "`import { TestDatabase } from '@knit-framework/core/testing'`",
@@ -12555,7 +13063,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L49"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L57"
     },
     {
       "name": "totpCode",
@@ -12579,7 +13087,7 @@
       "examples": [
         "```ts\nconst { data } = await client.post<{ totpURI: string }>('/api/auth/two-factor/enable', { password })\nawait client.post('/api/auth/two-factor/verify-totp', { code: totpCode(data.totpURI) })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L87"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L95"
     },
     {
       "name": "ERROR_CODES",
@@ -12601,7 +13109,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L170"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L171"
     },
     {
       "name": "errorDocsUrl",
@@ -12612,13 +13120,13 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1803\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L173"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L174"
     },
     {
       "name": "errorReference",
@@ -12629,7 +13137,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1803\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
@@ -12672,7 +13180,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L178"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L179"
     },
     {
       "name": "knitError",
@@ -12683,7 +13191,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1803\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": "A code from `ERROR_CODES`."
         },
         {
@@ -12724,7 +13232,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L167"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L168"
     },
     {
       "name": "KnitErrorOptions",
@@ -12748,7 +13256,7 @@
       "name": "KnitConfig",
       "kind": "interface",
       "importFrom": "`import { KnitConfig } from '@knit-framework/core/config'`",
-      "signature": "interface KnitConfig {\n    databaseUrl: string;\n    databaseDirectUrl: string;\n    knit: {\n        database: {\n            poolMax: number;\n            idleTimeout: number;\n            statementTimeout: number;\n            ssl: '' | 'require' | 'no-verify';\n        };\n        dataDir: string;\n        rootDir: string;\n        devToken: string;\n        devToolsToken: string;\n        dev: {\n            allowedHosts: string[];\n        };\n        migrationsDir: string;\n        autoMigrate: Toggle;\n        allowSetup: Toggle;\n        history: {\n            keepDays: number;\n        };\n        log: {\n            level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';\n            format: '' | 'pretty' | 'json';\n            requests: boolean;\n            redact: string[];\n        };\n        siteUrl: string;\n        auth: {\n            providers: Record<SocialProviderId, {\n                clientId: string;\n                clientSecret: string;\n            }>;\n            oidc: {\n                discoveryUrl: string;\n                clientId: string;\n                clientSecret: string;\n                label: string;\n            };\n            twoFactor: TwoFactorMode;\n            passkeys: boolean;\n            sessionCache: number;\n            organizations: {\n                enabled: boolean;\n                allowUserToCreate: boolean;\n                creatorRole: 'owner';\n                invitationExpiresIn: number;\n                membershipLimit: number;\n            };\n        };\n        telemetry: {\n            enabled: boolean;\n            serviceName: string;\n        };\n        security: {\n            csrf: boolean;\n            trustedOrigins: string[];\n            csrfExempt: string[];\n            csp: boolean;\n            cspReportOnly: boolean;\n            cspExtra: string;\n            frameOptions: '' | 'DENY' | 'SAMEORIGIN';\n            referrerPolicy: string;\n            crossOriginOpenerPolicy: string;\n            hstsSeconds: number;\n            hstsIncludeSubdomains: boolean;\n            hstsPreload: boolean;\n            trustProxy: boolean;\n            maxBodySize: number;\n            maxBodySizeExempt: string[];\n        };\n        tasks: {\n            backend: 'immediate' | 'database';\n            serverWorker: Toggle;\n            pollInterval: number;\n            maxAttempts: number;\n            retryDelay: number;\n            staleAfter: number;\n        };\n        cache: {\n            driver: 'memory' | 'fs' | 'redis';\n            base: string;\n            url: string;\n            ttl: number;\n            maxEntries: number;\n        };\n        realtime: {\n            backend: 'memory' | 'postgres';\n            heartbeat: number;\n            history: number;\n            maxPayload: number;\n            maxChannels: number;\n        };\n        storage: {\n            driver: 'fs' | 's3';\n            dir: string;\n            maxSize: number;\n            allowedTypes: string[];\n            s3: {\n                endpoint: string;\n                region: string;\n                bucket: string;\n                accessKeyId: string;\n                secretAccessKey: string;\n            };\n        };\n    };\n    betterAuth: {\n        secret: string;\n        url: string;\n        appName: string;\n        requireEmailVerification: boolean;\n        rateLimit: boolean;\n        trustProxy: boolean;\n    };\n    mail: {\n        mailer: '' | 'console' | 'smtp' | 'memory';\n        url: string;\n        from: string;\n    };\n}",
+      "signature": "interface KnitConfig {\n    databaseUrl: string;\n    databaseDirectUrl: string;\n    knit: {\n        database: {\n            poolMax: number;\n            idleTimeout: number;\n            statementTimeout: number;\n            ssl: '' | 'require' | 'no-verify';\n        };\n        dataDir: string;\n        rootDir: string;\n        devToken: string;\n        devToolsToken: string;\n        dev: {\n            allowedHosts: string[];\n        };\n        migrationsDir: string;\n        autoMigrate: Toggle;\n        allowSetup: Toggle;\n        history: {\n            keepDays: number;\n        };\n        log: {\n            level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';\n            format: '' | 'pretty' | 'json';\n            requests: boolean;\n            redact: string[];\n        };\n        siteUrl: string;\n        auth: {\n            providers: Record<SocialProviderId, {\n                clientId: string;\n                clientSecret: string;\n            }>;\n            oidc: {\n                discoveryUrl: string;\n                clientId: string;\n                clientSecret: string;\n                label: string;\n            };\n            twoFactor: TwoFactorMode;\n            passkeys: boolean;\n            sessionCache: number;\n            organizations: {\n                enabled: boolean;\n                allowUserToCreate: boolean;\n                creatorRole: 'owner';\n                invitationExpiresIn: number;\n                membershipLimit: number;\n            };\n            apiTokens: {\n                enabled: boolean;\n                create: 'authenticated' | 'staff';\n                maxLifetime: number;\n            };\n        };\n        rateLimit: {\n            enabled: boolean;\n            store: 'database' | 'memory';\n            writes: number;\n            uploads: number;\n            reads: number;\n        };\n        telemetry: {\n            enabled: boolean;\n            serviceName: string;\n        };\n        security: {\n            csrf: boolean;\n            trustedOrigins: string[];\n            csrfExempt: string[];\n            csp: boolean;\n            cspReportOnly: boolean;\n            cspExtra: string;\n            frameOptions: '' | 'DENY' | 'SAMEORIGIN';\n            referrerPolicy: string;\n            crossOriginOpenerPolicy: string;\n            hstsSeconds: number;\n            hstsIncludeSubdomains: boolean;\n            hstsPreload: boolean;\n            trustProxy: boolean;\n            maxBodySize: number;\n            maxBodySizeExempt: string[];\n        };\n        tasks: {\n            backend: 'immediate' | 'database';\n            serverWorker: Toggle;\n            pollInterval: number;\n            maxAttempts: number;\n            retryDelay: number;\n            staleAfter: number;\n        };\n        cache: {\n            driver: 'memory' | 'fs' | 'redis';\n            base: string;\n            url: string;\n            ttl: number;\n            maxEntries: number;\n        };\n        realtime: {\n            backend: 'memory' | 'postgres';\n            heartbeat: number;\n            history: number;\n            maxPayload: number;\n            maxChannels: number;\n        };\n        storage: {\n            driver: 'fs' | 's3';\n            dir: string;\n            maxSize: number;\n            allowedTypes: string[];\n            s3: {\n                endpoint: string;\n                region: string;\n                bucket: string;\n                accessKeyId: string;\n                secretAccessKey: string;\n            };\n        };\n    };\n    betterAuth: {\n        secret: string;\n        url: string;\n        appName: string;\n        requireEmailVerification: boolean;\n        rateLimit: boolean;\n        trustProxy: boolean;\n    };\n    mail: {\n        mailer: '' | 'console' | 'smtp' | 'memory';\n        url: string;\n        from: string;\n    };\n}",
       "summary": "Every setting, checked and normalised: booleans are booleans, lists are arrays, enums are their choice.",
       "params": [],
       "members": [
@@ -12766,7 +13274,7 @@
         },
         {
           "name": "knit",
-          "type": "{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string /** The token in the Knit DevTools page's cookie (dev only). */ devToolsToken: string /** Development server settings (`knit.dev.*`). */ dev: { allowedHosts: string[] } migrationsDir: string autoMigrate: Toggle allowSetup: Toggle /** Model change history. */ history: { keepDays: number } log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor, passkeys and organizations. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean /** Seconds a session read may be served from the cookie cache; `0` is off. */ sessionCache: number /** Organizations (`knit.auth.organizations.*`). */ organizations: { enabled: boolean, allowUserToCreate: boolean, creatorRole: 'owner', invitationExpiresIn: number, membershipLimit: number } } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean maxBodySize: number maxBodySizeExempt: string[] } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number, maxEntries: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }",
+          "type": "{ database: { poolMax: number, idleTimeout: number, statementTimeout: number, ssl: '' | 'require' | 'no-verify' } dataDir: string rootDir: string devToken: string /** The token in the Knit DevTools page's cookie (dev only). */ devToolsToken: string /** Development server settings (`knit.dev.*`). */ dev: { allowedHosts: string[] } migrationsDir: string autoMigrate: Toggle allowSetup: Toggle /** Model change history. */ history: { keepDays: number } log: { level: '' | 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal', format: '' | 'pretty' | 'json', requests: boolean, redact: string[] } siteUrl: string /** Sign-in options: social providers, the generic OpenID Connect provider, two-factor, passkeys and organizations. */ auth: { providers: Record<SocialProviderId, { clientId: string, clientSecret: string }> oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string } twoFactor: TwoFactorMode passkeys: boolean /** Seconds a session read may be served from the cookie cache; `0` is off. */ sessionCache: number /** Organizations (`knit.auth.organizations.*`). */ organizations: { enabled: boolean, allowUserToCreate: boolean, creatorRole: 'owner', invitationExpiresIn: number, membershipLimit: number } /** API tokens (`knit.auth.apiTokens.*`). */ apiTokens: { enabled: boolean, create: 'authenticated' | 'staff', maxLifetime: number } } /** Rate limits for resources, endpoints and uploads (`knit.rateLimit.*`); the numbers are per caller per minute. */ rateLimit: { enabled: boolean, store: 'database' | 'memory', writes: number, uploads: number, reads: number } telemetry: { enabled: boolean, serviceName: string } security: { csrf: boolean trustedOrigins: string[] csrfExempt: string[] csp: boolean cspReportOnly: boolean cspExtra: string frameOptions: '' | 'DENY' | 'SAMEORIGIN' referrerPolicy: string crossOriginOpenerPolicy: string hstsSeconds: number hstsIncludeSubdomains: boolean hstsPreload: boolean trustProxy: boolean maxBodySize: number maxBodySizeExempt: string[] } tasks: { backend: 'immediate' | 'database', serverWorker: Toggle, pollInterval: number, maxAttempts: number, retryDelay: number, staleAfter: number } cache: { driver: 'memory' | 'fs' | 'redis', base: string, url: string, ttl: number, maxEntries: number } realtime: { backend: 'memory' | 'postgres', heartbeat: number, history: number, maxPayload: number, maxChannels: number } storage: { driver: 'fs' | 's3' dir: string maxSize: number allowedTypes: string[] s3: { endpoint: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } } }",
           "optional": false,
           "summary": "Knit's own settings (`NUXT_KNIT_*`): database, logging, security, tasks, cache, realtime, storage."
         },
@@ -12784,7 +13292,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L334"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/config-schema.ts#L354"
     },
     {
       "name": "SETTING_GROUPS",
@@ -12921,7 +13429,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L64"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L67"
     },
     {
       "name": "useAdminDB",
@@ -12932,7 +13440,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L124"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L127"
     },
     {
       "name": "getAuthAccess",
@@ -12949,7 +13457,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L124"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L189"
     },
     {
       "name": "getAuthSession",
@@ -12966,7 +13474,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L60"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L64"
     },
     {
       "name": "hasPerm",
@@ -12991,7 +13499,7 @@
         "if (await hasPerm(session, 'blog.change_post')) { … }",
         "if (await hasPerm(session, 'blog.change_post')) { … }"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L215"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L280"
     },
     {
       "name": "hasPerms",
@@ -13013,7 +13521,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L222"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L287"
     },
     {
       "name": "requestOrganization",
@@ -13034,7 +13542,7 @@
         "```ts\nconst org = await requestOrganization(event)\nif (!org) throw createError({ statusCode: 400, statusMessage: 'Choose an organization first' })\n```"
       ],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L118"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L183"
     },
     {
       "name": "requireAdmin",
@@ -13051,7 +13559,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L137"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L202"
     },
     {
       "name": "requireAdminAccess",
@@ -13068,7 +13576,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L160"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L225"
     },
     {
       "name": "requireAdminPermission",
@@ -13090,7 +13598,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L200"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L265"
     },
     {
       "name": "requireAuth",
@@ -13107,7 +13615,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L129"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L194"
     },
     {
       "name": "requirePermission",
@@ -13132,7 +13640,7 @@
         "```ts\n// server/api/posts/[id]/publish.post.ts\nexport default defineEventHandler(async (event) => {\n  await requirePermission(event, 'blog.publish_post')\n  const id = Number(getRouterParam(event, 'id'))\n  return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })\n})\n```",
         "```ts\n// server/api/posts/[id]/publish.post.ts\nexport default defineEventHandler(async (event) => {\n  await requirePermission(event, 'blog.publish_post')\n  const id = Number(getRouterParam(event, 'id'))\n  return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L190"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L255"
     },
     {
       "name": "requireStaff",
@@ -13149,7 +13657,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L149"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L214"
     },
     {
       "name": "requireSuperuser",
@@ -13166,7 +13674,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L146"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L211"
     },
     {
       "name": "useServerAuth",
@@ -13177,7 +13685,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L16"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L19"
     },
     {
       "name": "cached",
@@ -13607,6 +14115,37 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L47"
+    },
+    {
+      "name": "assertRateLimit",
+      "kind": "function",
+      "importFrom": "Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.",
+      "signature": "async function assertRateLimit(event: H3Event, name: string, rule: {\n    max: number;\n    window?: number;\n}): Promise<RateLimitResult | undefined>;",
+      "summary": "Counts this request against a limit and throws a 429 (`Retry-After`, `RateLimit-*` headers) when\nthe caller is over it. Resources, `defineEndpoint()` routes and uploads call it for you; call it\nin a plain handler that needs a limit of its own.",
+      "params": [
+        {
+          "name": "event",
+          "type": "H3Event<globalThis.EventHandlerRequest>",
+          "summary": "The request."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "summary": "What is limited; callers are counted per name."
+        },
+        {
+          "name": "rule",
+          "type": "{ max: number; window?: number; }",
+          "summary": "At most `max` requests per `window` seconds (default 60) for one caller."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "// server/api/export.post.ts\nexport default defineEventHandler(async (event) => {\n  await assertRateLimit(event, 'export', { max: 5, window: 3600 })\n  // …\n})",
+        "// server/api/export.post.ts\nexport default defineEventHandler(async (event) => {\n  await assertRateLimit(event, 'export', { max: 5, window: 3600 })\n  // …\n})"
+      ],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/rate-limit.ts#L33"
     },
     {
       "name": "broadcastModel",
@@ -14331,7 +14870,7 @@
         "```ts\nconst comments = useResource('comments')\nconst { items, total, page, q, pending, refresh } = comments.list({\n  filters: () => ({ postId: post.value?.id }),\n  perPage: 20,\n})\nawait comments.create({ postId: 3, body: 'Nice!' })\nawait comments.update(3, { body: 'Nicer!' })\n```",
         "```ts\nconst comments = useResource('comments')\nconst { items, total, page, q, pending, refresh } = comments.list({\n  filters: () => ({ postId: post.value?.id }),\n  perPage: 20,\n})\nawait comments.create({ postId: 3, body: 'Nice!' })\nawait comments.update(3, { body: 'Nicer!' })\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useResource.ts#L159"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useResource.ts#L250"
     }
   ],
   "components": [
@@ -14615,6 +15154,33 @@
           "name": "--json",
           "type": "boolean",
           "description": "Print the created user as JSON (needs --no-input)"
+        }
+      ]
+    },
+    {
+      "name": "createtoken",
+      "description": "Create an API token for a user and print it once (for scripts, CI and other servers).",
+      "args": [
+        {
+          "name": "<email>",
+          "type": "positional",
+          "description": "Email address of the user the token acts as"
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "description": "A label to tell tokens apart",
+          "default": "CLI"
+        },
+        {
+          "name": "--expires",
+          "type": "string",
+          "description": "Days until the token expires (default: never, or the site's longest lifetime)"
+        },
+        {
+          "name": "--permission",
+          "type": "string",
+          "description": "Narrow the token to these permissions, comma-separated (default: everything the user may do)"
         }
       ]
     },
@@ -15445,6 +16011,30 @@
       "group": "Sign-in"
     },
     {
+      "env": "NUXT_KNIT_AUTH_API_TOKENS_ENABLED",
+      "path": "knit.auth.apiTokens.enabled",
+      "default": false,
+      "description": "API tokens: users create tokens that scripts, apps and other servers send as `Authorization: Bearer …` to call resources and endpoints as them (docs/api-tokens.md). Off: a token is not accepted anywhere.",
+      "example": "true",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_API_TOKENS_CREATE",
+      "path": "knit.auth.apiTokens.create",
+      "default": "authenticated",
+      "description": "Who may create tokens for themselves on the account page: every signed-in user (`authenticated`) or only `staff`. Superusers and `pnpm manage createtoken` can always create one.",
+      "example": "staff",
+      "group": "Sign-in"
+    },
+    {
+      "env": "NUXT_KNIT_AUTH_API_TOKENS_MAX_LIFETIME",
+      "path": "knit.auth.apiTokens.maxLifetime",
+      "default": 0,
+      "description": "The longest a token may live, in days; a token created without an expiry gets this one. 0: tokens may live until revoked.",
+      "example": "90",
+      "group": "Sign-in"
+    },
+    {
       "env": "NUXT_MAIL_MAILER",
       "path": "mail.mailer",
       "default": "",
@@ -15586,6 +16176,46 @@
       "default": "",
       "description": "Path prefixes the body size limit skips (your own upload or import endpoints, which must then limit what they read), comma-separated.",
       "example": "/api/imports/",
+      "group": "Security"
+    },
+    {
+      "env": "NUXT_KNIT_RATE_LIMIT_ENABLED",
+      "path": "knit.rateLimit.enabled",
+      "default": true,
+      "description": "Rate limit resources, endpoints and uploads. Off: only the sign-in limits (`NUXT_BETTER_AUTH_RATE_LIMIT`) remain.",
+      "example": "false",
+      "group": "Security"
+    },
+    {
+      "env": "NUXT_KNIT_RATE_LIMIT_STORE",
+      "path": "knit.rateLimit.store",
+      "default": "database",
+      "description": "Where counts are kept: `database` (the `knit_rate_limit` table, shared by every instance) or `memory` (one process).",
+      "example": "memory",
+      "group": "Security"
+    },
+    {
+      "env": "NUXT_KNIT_RATE_LIMIT_WRITES",
+      "path": "knit.rateLimit.writes",
+      "default": 120,
+      "description": "Writes to resources and endpoints one caller may make per minute, unless the route sets its own `rateLimit`; 0 is no limit.",
+      "example": "600",
+      "group": "Security"
+    },
+    {
+      "env": "NUXT_KNIT_RATE_LIMIT_UPLOADS",
+      "path": "knit.rateLimit.uploads",
+      "default": 30,
+      "description": "Upload requests one caller may make per minute; 0 is no limit.",
+      "example": "100",
+      "group": "Security"
+    },
+    {
+      "env": "NUXT_KNIT_RATE_LIMIT_READS",
+      "path": "knit.rateLimit.reads",
+      "default": 0,
+      "description": "Reads from resources and endpoints one caller may make per minute, unless the route sets its own `rateLimit`; 0 (the default) is no limit.",
+      "example": "600",
       "group": "Security"
     },
     {

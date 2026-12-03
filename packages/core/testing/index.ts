@@ -7,4 +7,4 @@
  */
 export { createTestDatabase, type CreateTestDatabaseOptions, type TestDatabase } from './database'
 export { defineFactory, type Factory } from './factory'
-export { createTestClient, totpCode, type TestClient, type TestResponse, type TestSignInOptions } from './client'
+export { createTestClient, totpCode, type TestClient, type TestClientOptions, type TestResponse, type TestSignInOptions } from './client'

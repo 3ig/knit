@@ -15,7 +15,7 @@ function blocks(d: ProjectDescription): Record<DescribeSection, Block[]> {
       { title: 'Admin pages', items: d.adminPages.map(p => `${p.path} · ${p.group} / ${p.label}${p.permission ? ` · ${p.permission}` : ''}`) },
       { title: 'Dashboard cards', items: d.dashboardCards.map(c => `${c.name} (${c.component})${c.permission ? ` · ${c.permission}` : ''}`) },
     ],
-    resources: [{ title: 'Resources', items: d.resources.map(r => `${r.url} (${r.table}) · ${Object.entries(r.permissions).map(([a, p]) => `${a}: ${p}`).join(', ')}`) }],
+    resources: [{ title: 'Resources', items: d.resources.map(r => `${r.url} (${r.table}) · ${Object.entries(r.permissions).map(([a, p]) => `${a}: ${p}`).join(', ')} · ${r.pagination === 'cursor' ? 'cursor pages' : 'pages'} of ${r.perPage} · limit: ${r.rateLimit.read} reads, ${r.rateLimit.write} writes`) }],
     tasks: [{ title: 'Tasks', items: d.tasks.map(t => `${t.name}${t.schedule ? ` [${t.schedule}]` : ''}`) }],
     channels: [{ title: 'Channels', items: d.channels.map(c => c.name) }],
     routes: [

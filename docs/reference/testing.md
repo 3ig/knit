@@ -12,7 +12,7 @@ Creates an HTTP client with a cookie jar for end-to-end tests. Requests send JSO
 `Origin` header (so the CSRF guard accepts them) and don't follow redirects.
 
 ```ts
-function createTestClient(baseURL: string): TestClient;
+function createTestClient(baseURL: string, options: TestClientOptions = {}): TestClient;
 ```
 
 `import { createTestClient } from '@knit-framework/core/testing'`
@@ -20,6 +20,7 @@ function createTestClient(baseURL: string): TestClient;
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `baseURL` | `string` | URL of a running Knit server, e.g. `url('/')` from `@nuxt/test-utils/e2e`. |
+| `options` | `TestClientOptions` | `token`: an API token to send with every request; `headers`: extra headers. |
 
 **Example**
 
@@ -29,9 +30,12 @@ await client.signIn('admin@example.com', 'correct-horse-battery')
 const res = await client.post('/api/r/comments', { postId: 1, body: 'Nice!' })
 expect(res.status).toBe(201)
 await client.signOut()
+
+// As a script would call the API, with an API token
+const script = createTestClient(url('/'), { token })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L110)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L122)
 
 ### createTestDatabase
 
@@ -164,6 +168,26 @@ interface TestClient {
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L19)
 
+### TestClientOptions
+
+Options for `createTestClient()`.
+
+```ts
+interface TestClientOptions {
+    token?: string;
+    headers?: Record<string, string>;
+}
+```
+
+`import { TestClientOptions } from '@knit-framework/core/testing'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `token?` | `string` |  | An API token: every request carries `Authorization: Bearer <token>`. |
+| `headers?` | `Record<string, string>` |  | Extra headers for every request (they replace the defaults of the same name, `origin` included). |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L49)
+
 ### TestDatabase
 
 A test database returned by `createTestDatabase()`.
@@ -226,7 +250,7 @@ interface TestSignInOptions {
 | `totp?` | `string` |  | The authenticator secret (base32) or the `otpauth://` URI from enrolment; the client computes the current code. |
 | `backupCode?` | `string` |  | One of the backup codes from enrolment, instead of `totp`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L49)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L57)
 
 ### totpCode
 
@@ -251,7 +275,7 @@ const { data } = await client.post<{ totpURI: string }>('/api/auth/two-factor/en
 await client.post('/api/auth/two-factor/verify-totp', { code: totpCode(data.totpURI) })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L87)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/client.ts#L95)
 
 ## See also
 

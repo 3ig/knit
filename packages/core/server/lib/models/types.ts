@@ -73,6 +73,30 @@ export interface Page<TItem> {
   pages: number
 }
 
+/**
+ * Page selection for `paginateCursor`.
+ * @experimental
+ */
+export interface CursorPaginateOptions {
+  /** The `next` cursor of the page before; omit for the first page. */
+  after?: string | null | undefined
+  /** Items per page (1–1000). Default: the model's `perPage` meta, else 25. */
+  perPage?: number
+}
+
+/**
+ * One page of a cursor list, returned by `paginateCursor`. There is no total: nothing is counted.
+ * @experimental
+ */
+export interface CursorPage<TItem> {
+  /** The rows on this page. */
+  items: TItem[]
+  /** Pass as `after` for the next page; `null` on the last page. */
+  next: string | null
+  /** Page size used. */
+  perPage: number
+}
+
 /** Options for `create`, `update` and their `FromInput` variants. */
 export interface WriteOptions {
   /**

@@ -27,7 +27,7 @@ describe('sign-in settings', () => {
     expect(config.knit.auth.twoFactor).toBe('optional')
     expect(config.knit.auth.passkeys).toBe(true)
     expect(enabledSignInMethods(config)).toEqual(['password', 'two-factor (optional)', 'passkeys'])
-    expect(signInOptionsFrom(config)).toEqual({ providers: [], oidc: null, twoFactor: 'optional', passkeys: true, organizations: false })
+    expect(signInOptionsFrom(config)).toEqual({ providers: [], oidc: null, twoFactor: 'optional', passkeys: true, organizations: false, apiTokens: false })
   })
 
   it('enable a provider only with both its client id and secret', () => {

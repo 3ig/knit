@@ -81,7 +81,7 @@ interface EndpointAuthContext {
 | `actor` | `ModelActor` |  | The user as the model service sees it: `useModel(table).as(ctx.actor)` applies row-level policies. |
 | `db` | `ModelDatabase` |  | The request's database (`useDB()`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L16)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L17)
 
 ### EndpointContext
 
@@ -103,7 +103,7 @@ interface EndpointContext<Body, Query, Params> extends EndpointAuthContext {
 | `query` | `Query` |  | The query string, parsed by the `query` schema (the raw values without one). |
 | `params` | `Params` |  | Route parameters (`[id]` in the file name), parsed by the `params` schema (raw strings without one). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L36)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L37)
 
 ### EndpointDefinition
 
@@ -123,7 +123,7 @@ interface EndpointDefinition {
 | `kind` | `'knit-endpoint'` |  | Marks the object as an endpoint definition. |
 | `options` | `EndpointOptions<z.ZodType | undefined, EndpointObjectSchema | undefined, EndpointObjectSchema | undefined, z.ZodType | undefined, unknown>` |  | The options given to `defineEndpoint()`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L104)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L114)
 
 ### EndpointHandler
 
@@ -138,7 +138,7 @@ type EndpointHandler<Output> = ((event: ResourceEvent) => Promise<Output>) & {
 
 `import { EndpointHandler } from '@knit-framework/core/endpoints'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L112)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L122)
 
 ### EndpointObjectSchema
 
@@ -150,7 +150,7 @@ type EndpointObjectSchema = z.ZodObject<z.ZodRawShape>;
 
 `import { EndpointObjectSchema } from '@knit-framework/core/endpoints'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L13)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L14)
 
 ### EndpointOptions
 
@@ -165,6 +165,7 @@ interface EndpointOptions<Body extends z.ZodType | undefined, Query extends Endp
     operationId?: string;
     deprecated?: boolean;
     status?: number;
+    rateLimit?: RateLimitOption;
     body?: Body;
     query?: Query;
     params?: Params;
@@ -184,13 +185,14 @@ interface EndpointOptions<Body extends z.ZodType | undefined, Query extends Endp
 | `operationId?` | `string` |  | OpenAPI `operationId`. Default: from the method and path (`postBlogWordCount`). |
 | `deprecated?` | `boolean` |  | Marks the operation as deprecated in the OpenAPI document. |
 | `status?` | `number` | `200` | Status of a successful response. |
+| `rateLimit?` | `RateLimitOption` | `the 'knit.rateLimit.reads' (GET) / 'knit.rateLimit.writes' settings, shared with every other route` | How often one caller (a token, a signed-in user, else an address) may call this endpoint. `false` is no limit. Over the limit is a 429 with `Retry-After`. |
 | `body?` | `Body` |  | Schema for the JSON body. Failures are a 422 with `data.issues`, like model validation. |
 | `query?` | `Query` |  | Schema for the query string. Values arrive as strings: use `z.coerce.number()` and friends. Failures are a 400. |
 | `params?` | `Params` |  | Schema for the route parameters. Values arrive as strings. Failures are a 400. |
 | `response?` | `Response` |  | Schema for the response. The handler's result is parsed with it (unknown keys of objects are dropped, so nothing leaks by accident) and it types the response for the OpenAPI document. |
 | `handler` | `( ctx: EndpointContext<SchemaOutput<Body, undefined>, SchemaOutput<Query, Record<string, unknown>>, SchemaOutput<Params, Record<string, string>>>, ) => MaybePromise<Response extends z.ZodType ? z.input<Response> : Result>` |  | Does the work. Return the response body (JSON), or throw an h3 error / `ValidationError`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L62)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L63)
 
 ### EndpointPermissionError
 
@@ -279,7 +281,7 @@ interface EndpointRoute {
 | `file?` | `string` |  | The file, relative to the project (for messages). |
 | `definition` | `EndpointDefinition` |  | The endpoint's options. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L120)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L130)
 
 ### EndpointRule
 
@@ -295,7 +297,7 @@ type EndpointRule = ResourceLevel | KnitPermissionRule | ((ctx: EndpointAuthCont
 
 `import { EndpointRule } from '@knit-framework/core/endpoints'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L52)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L53)
 
 ### getEndpoints
 
@@ -342,7 +344,7 @@ type SchemaOutput<S, Fallback> = S extends z.ZodType ? z.output<S> : Fallback;
 
 `import { SchemaOutput } from '@knit-framework/core/endpoints'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L59)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L60)
 
 ### z
 

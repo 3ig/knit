@@ -90,7 +90,8 @@
           "save": "Guardar el formulario actual"
         },
         "cards": "Tarjetas del panel",
-        "cardFailed": "No se pudo cargar «{card}»"
+        "cardFailed": "No se pudo cargar «{card}»",
+        "approximate": "Una estimación: la tabla es demasiado grande para contarla en cada visita."
       },
       "flags": {
         "add": "Añadido",
@@ -174,7 +175,10 @@
         "purged": "Eliminados definitivamente: {count}",
         "trashEmpty": "La papelera está vacía",
         "trashEmptyDescription": "Los elementos eliminados ({modelsLower}) quedan aquí hasta que los restaures o los elimines definitivamente.",
-        "backToList": "Volver a {modelsLower}"
+        "backToList": "Volver a {modelsLower}",
+        "showingUncounted": "Mostrando {start}–{end}",
+        "previous": "Anterior",
+        "next": "Siguiente"
       },
       "dates": {
         "nav": "Navegación por fechas",
@@ -658,6 +662,36 @@
         "invalid": "Esta invitación ya no es válida o se envió a otra dirección de correo.",
         "signedInAs": "Has iniciado sesión como {email}",
         "switchAccount": "Usar otra cuenta"
+      },
+      "tokens": {
+        "title": "Tokens de API",
+        "description": "Claves para que scripts, aplicaciones y otros servidores llamen a la API de este sitio en tu nombre. Envía uno como \"Authorization: Bearer …\".",
+        "none": "No tienes tokens de API.",
+        "name": "Nombre",
+        "namePlaceholder": "CI, aplicación móvil, …",
+        "expiresIn": "Caduca en (días)",
+        "never": "Nunca",
+        "maxLifetime": "Como máximo {count} día | Como máximo {count} días",
+        "create": "Crear token",
+        "narrow": "Limitar lo que puede hacer este token",
+        "narrowDescription": "Sin esto, el token puede hacer todo lo que tú puedes.",
+        "choosePermissions": "Elegir permisos",
+        "createdTitle": "Token \"{name}\" creado",
+        "createdDescription": "Cópialo ahora. No se guarda y no volverá a mostrarse.",
+        "copy": "Copiar",
+        "dismiss": "Hecho",
+        "revoke": "Revocar",
+        "revokeConfirm": "¿Revocar este token? Lo que lo use dejará de funcionar.",
+        "revoked": "Token revocado",
+        "failed": "No se pudieron cargar o cambiar los tokens.",
+        "expired": "Caducado",
+        "expires": "Caduca el",
+        "noExpiry": "Sin caducidad",
+        "lastUsed": "Último uso",
+        "neverUsed": "Sin usar",
+        "fullAccess": "Todo lo que tú puedes hacer",
+        "narrowedTo": "{count} permiso | {count} permisos",
+        "staffOnly": "En este sitio solo el personal puede crear tokens de API."
       }
     },
     "groups": {
@@ -881,6 +915,31 @@
         },
         "help": {
           "status": "Ponlo en `canceled` para retirar la invitación; aceptarla o rechazarla corresponde a la persona invitada."
+        }
+      },
+      "api-tokens": {
+        "label": "Token de API",
+        "labelPlural": "Tokens de API",
+        "fields": {
+          "id": "ID",
+          "userId": "Usuario",
+          "name": "Nombre",
+          "start": "Empieza por",
+          "permissions": "Permisos",
+          "expiresAt": "Caduca el",
+          "lastUsedAt": "Último uso el",
+          "revokedAt": "Revocado el",
+          "createdAt": "Creado el"
+        },
+        "help": {
+          "permissions": "Los permisos a los que está limitado el token. Vacío: todo lo que puede hacer su usuario."
+        },
+        "actions": {
+          "revoke": {
+            "label": "Revocar seleccionados",
+            "confirm": "¿Revocar los tokens seleccionados? Lo que los use dejará de funcionar.",
+            "done": "{count} token revocado | {count} tokens revocados"
+          }
         }
       }
     },

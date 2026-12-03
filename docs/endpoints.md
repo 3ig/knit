@@ -60,9 +60,12 @@ A running `pnpm dev` picks up new endpoint files. Files that don't call `defineE
 | `tags` | OpenAPI tags. Default: the first path segment after `/api`, capitalised (`/api/blog/…` → `Blog`). |
 | `operationId` | Default: the method and the path (`postBlogWordCount`, `getReportsByPath`). SDK generators name functions after it. |
 | `deprecated` | Marks the operation as deprecated in the document. |
+| `rateLimit` | `{ max, window }` (seconds) per caller for this endpoint, or `false` for no limit. Default: the [settings](security.md#rate-limiting), 120 writes a minute and unlimited reads, shared with every other route. Over the limit: 429 with `Retry-After`. |
 | `handler` | Does the work; see [The handler](#the-handler). |
 
-A request goes through the steps in this order: permission, `params`, `query`, `body`, handler, `response`.
+A request goes through the steps in this order: rate limit, permission, `params`, `query`, `body`, handler, `response`.
+
+A script or another server calls an endpoint with an [API token](api-tokens.md) (`Authorization: Bearer knit_…`); the permission is checked against the token's user.
 
 ## Permission
 

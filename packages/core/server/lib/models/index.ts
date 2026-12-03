@@ -15,6 +15,7 @@ export {
 } from './errors'
 export { defineModelMeta, getModelMeta, setModelDatabase } from './registry'
 export { buildScopeWhere, buildWhere, useModel, type ModelService, type SearchOptions, type SearchResult, type UseModelOptions } from './service'
+export { decodeCursor, encodeCursor, InvalidCursorError, keysetOrderBy, keysetPage, keysetTerms, keysetWhere, type KeysetPage, type KeysetTerm } from './keyset'
 export { notDeletedWhere, softDeleteColumnOf, type DeletedMode } from './soft-delete'
 export { configureHistory, HISTORY_META_KEY, historyChanges, historyFieldKeys, pruneHistory, purgeHistory, readHistory, readHistoryWhere, REDACTED } from './history'
 export { searchIndex, searchVector, searchVectorInfo, softDeleteColumn, type SearchVectorInfo, type SearchVectorOptions, type SearchWeight } from './columns'
@@ -26,6 +27,8 @@ export { ambientTransaction, atomic, inAtomicBlock, onCommit, type CommitCallbac
 export { columnKeyForName, columnsOf, modelNameOf, primaryKeyOf, sortByDependencies, tablesOf, type PrimaryKey } from './table'
 export type {
   CleanContext,
+  CursorPage,
+  CursorPaginateOptions,
   DeleteArgs,
   FieldKey,
   FieldValidator,

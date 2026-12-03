@@ -328,6 +328,12 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
    * @default 25
    */
   perPage?: number
+  /**
+   * `false`: the list never counts its rows. It shows previous and next instead of numbered
+   * pages, and the dashboard shows Postgres' estimate. For tables where `count(*)` is too slow.
+   * @default true
+   */
+  count?: boolean
   /** Iconify icon for navigation, e.g. `i-lucide-file-text`. Defaults to `i-lucide-table-2`. */
   icon?: string
   /** Help text rendered under each form field. */

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { setup, url } from '@nuxt/test-utils/e2e'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createTestClient, type TestClient } from '../../testing'
-import type { ResourcePage, ResourceSchema } from '../../shared/resources'
+import type { ResourceCursorPage, ResourcePage, ResourceSchema } from '../../shared/resources'
 
 Object.assign(process.env, {
   NUXT_KNIT_DATA_DIR: 'memory://',
@@ -150,6 +150,25 @@ describe('public resources (/api/r)', () => {
     expect((await anon.get('/api/r/comments/_choices/authorId')).status).toBe(404)
   })
 
+  it('pages a list by cursor, with no total', async () => {
+    for (const body of ['Cursor one', 'Cursor two', 'Cursor three']) expect((await ann.post('/api/r/comments', { postId, body })).status).toBe(201)
+    const all = await ann.get<ResourcePage<Comment>>(`/api/r/comments?postId=${postId}&perPage=100`)
+    expect(all.data.total).toBeGreaterThanOrEqual(3)
+    const walked: number[] = []
+    let cursor: string | null = ''
+    while (cursor !== null) {
+      const page: { status: number, data: ResourceCursorPage<Comment> } = await ann.get<ResourceCursorPage<Comment>>(`/api/r/comments?postId=${postId}&perPage=2&cursor=${encodeURIComponent(cursor)}`)
+      expect(page.status).toBe(200)
+      expect(page.data).not.toHaveProperty('total')
+      expect(page.data.items.length).toBeLessThanOrEqual(2)
+      walked.push(...page.data.items.map(c => c.id))
+      cursor = page.data.next
+    }
+    expect(walked).toEqual(all.data.items.map(c => c.id))
+    const bad = await ann.get<{ statusMessage?: string }>('/api/r/comments?cursor=not-a-cursor')
+    expect(bad.status).toBe(400)
+  })
+
   it('serves a valid OpenAPI 3.1 document and the docs page', async () => {
     const res = await anon.get<{
       openapi: string
@@ -161,6 +180,7 @@ describe('public resources (/api/r)', () => {
     expect(res.data.paths['/api/r/comments']?.post?.operationId).toBe('commentsCreate')
     expect(Object.keys(res.data.paths['/api/r/comments/{id}'] ?? {})).toEqual(expect.arrayContaining(['get', 'patch', 'delete']))
     expect(Object.keys(res.data.components.schemas.CommentCreate?.properties ?? {}).sort()).toEqual(['body', 'postId'])
+    expect(res.data.components.schemas.CommentCursorPage?.properties).toHaveProperty('next')
     // Every $ref resolves.
     const refs = JSON.stringify(res.data).match(/"#\/components\/[^"]+"/g) ?? []
     for (const ref of new Set(refs)) {
@@ -190,7 +210,7 @@ describe('public resources (/api/r)', () => {
     const doc = await anon.get<{ paths: Record<string, Record<string, Record<string, unknown>>>, tags: { name: string }[] }>('/api/r/openapi.json')
     const op = doc.data.paths['/api/blog/word-count']?.['post']
     expect(op).toMatchObject({ 'x-knit-permission': 'authenticated', 'summary': 'Count the words in a post', 'tags': ['Blog'] })
-    expect(Object.keys(op?.['responses'] as object).sort()).toEqual(['200', '401', '403', '422'])
+    expect(Object.keys(op?.['responses'] as object).sort()).toEqual(['200', '401', '403', '422', '429'])
     expect(doc.data.tags.map(t => t.name)).toContain('Blog')
   })
 

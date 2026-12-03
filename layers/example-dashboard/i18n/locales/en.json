@@ -7,6 +7,8 @@
     "latest": "Latest post",
     "browser": "Your browser",
     "online": "online",
-    "offline": "offline"
+    "offline": "offline",
+    "recent": "Recent posts",
+    "loadMore": "Load more"
   }
 }

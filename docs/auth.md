@@ -252,6 +252,10 @@ await client.signOut()
 await client.signIn(email, password, { totp: enable.data.totpURI })
 ```
 
+### API tokens
+
+Scripts, mobile apps and other servers sign in with a token instead of a session: `Authorization: Bearer knit_…`. Off by default (`NUXT_KNIT_AUTH_API_TOKENS_ENABLED=true`); users create and revoke tokens on `/accounts/security`. See [API tokens](api-tokens.md).
+
 ### Organizations
 
 Users can create organizations, invite members by email and switch the active one; a model's policy then shows each user only their organization's rows. Off by default: `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true`. See [Organizations](organizations.md).

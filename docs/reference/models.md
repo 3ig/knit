@@ -95,7 +95,7 @@ interface CleanContext<T extends PgTable> {
 | `existing?` | `Row<T>` |  | The stored row, on update. |
 | `db` | `ModelDatabase` |  | The transaction the write runs in. Use it for any query `clean()` makes. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L100)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L124)
 
 ### CommitCallback
 
@@ -108,6 +108,52 @@ type CommitCallback = () => void | Promise<void>;
 `import { CommitCallback } from '@knit-framework/core/models'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L13)
+
+### CursorPage
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+One page of a cursor list, returned by `paginateCursor`. There is no total: nothing is counted.
+
+```ts
+interface CursorPage<TItem> {
+    items: TItem[];
+    next: string | null;
+    perPage: number;
+}
+```
+
+`import { CursorPage } from '@knit-framework/core/models'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `items` | `TItem[]` |  | The rows on this page. |
+| `next` | `string | null` |  | Pass as `after` for the next page; `null` on the last page. |
+| `perPage` | `number` |  | Page size used. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L91)
+
+### CursorPaginateOptions
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+Page selection for `paginateCursor`.
+
+```ts
+interface CursorPaginateOptions {
+    after?: string | null | undefined;
+    perPage?: number;
+}
+```
+
+`import { CursorPaginateOptions } from '@knit-framework/core/models'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `after?` | `string | null | undefined` |  | The `next` cursor of the page before; omit for the first page. |
+| `perPage?` | `number` |  | Items per page (1–1000). Default: the model's `perPage` meta, else 25. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L80)
 
 ### defineModelMeta
 
@@ -157,7 +203,7 @@ interface DeleteArgs<T extends PgTable> {
 | `db` | `ModelDatabase` |  | The transaction the delete runs in. Use it for any query the receiver makes. |
 | `actor` | `ModelActor | null` |  | Who is deleting (see `PreSaveArgs.actor`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L219)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L243)
 
 ### DeletedMode
 
@@ -232,7 +278,7 @@ type FieldValidator<T extends PgTable, K extends FieldKey<T>> = (value: Row<T>[K
 
 `import { FieldValidator } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L92)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L116)
 
 ### FindOptions
 
@@ -304,7 +350,7 @@ type HistoryAction = 'create' | 'update' | 'delete' | 'soft_delete' | 'restore';
 
 `import { HistoryAction } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L253)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L277)
 
 ### HistoryEntry
 
@@ -345,7 +391,7 @@ interface HistoryEntry {
 | `changes` | `Record<string, [unknown, unknown]>` |  | The changed fields as `{ field: [before, after] }` (JSON values: dates as ISO strings). A create has `null` befores, a delete `null` afters, a hard delete of a soft-delete model no fields at all. Redacted values are `'[redacted]'`. |
 | `requestId` | `string | null` |  | The request that made the change (`x-request-id`), when there was one. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L259)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L283)
 
 ### inActiveOrganization
 
@@ -382,6 +428,24 @@ function inAtomicBlock(db: ModelDatabase): boolean;
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/transaction.ts#L94)
 
+### InvalidCursorError
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+400: the cursor is malformed, or belongs to a list with another ordering.
+
+```ts
+class InvalidCursorError extends ModelError {
+    readonly statusCode;
+    readonly statusMessage: string;
+    constructor(reason: string);
+}
+```
+
+`import { InvalidCursorError } from '@knit-framework/core/models'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/keyset.ts#L28)
+
 ### isRowOwner
 
 Row rule: the row's `field` holds the actor's user id.
@@ -410,7 +474,7 @@ type MaybePromise<T> = T | Promise<T>;
 
 `import { MaybePromise } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L86)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L110)
 
 ### ModelActor
 
@@ -520,7 +584,7 @@ interface ModelMeta<T extends PgTable> {
 | `history?` | `boolean | { exclude?: readonly FieldKey<T>[] /** * Whether 'hardDelete()' also deletes the row's earlier history entries. * @default true */ purgeOnHardDelete?: boolean }` |  | Change history: every create, update, delete and restore made through `useModel` is recorded in `knit_history`, field by field, inside the write's transaction. `exclude` lists fields never recorded. Secret-looking fields (and secret-looking keys inside JSON values) are recorded as changed without their values; file fields keep only their storage key. Read it with `useModel(table).history(id)`. `hardDelete()` records who removed the row and when, without its field values, and deletes the row's earlier entries (they hold its values); `purgeOnHardDelete: false` keeps them. |
 | `search?` | `FieldKey<T>` |  | Full-text search: the field holding the search vector (see `searchVector()`). Enables `useModel(table).search(q)`, `find({ search })`, and ranked `?q=` searches in the admin and resources. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L113)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L137)
 
 ### ModelPolicy
 
@@ -593,6 +657,7 @@ interface ModelService<T extends PgTable> {
     count(where?: WhereInput<T>): Promise<number>;
     exists(where?: WhereInput<T>): Promise<boolean>;
     paginate(query: FindOptions<T> | undefined, options?: PaginateOptions): Promise<Page<Row<T>>>;
+    paginateCursor(query: FindOptions<T> | undefined, options?: CursorPaginateOptions): Promise<CursorPage<Row<T>>>;
     create(data: NewRow<T>, options?: WriteOptions): Promise<Row<T>>;
     createFromInput(input: unknown, options?: WriteOptions): Promise<Row<T>>;
     update(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions): Promise<Row<T>>;
@@ -625,6 +690,7 @@ interface ModelService<T extends PgTable> {
 | `count` | `(where?: WhereInput<T>) => Promise<number>` |  | Number of matching rows (every row without a filter). |
 | `exists` | `(where?: WhereInput<T>) => Promise<boolean>` |  | True if at least one row matches. |
 | `paginate` | `(query: FindOptions<T> | undefined, options?: PaginateOptions) => Promise<Page<Row<T>>>` |  | One page of matching rows plus the total count. `perPage` is clamped to 1–1000 and defaults to the `perPage` meta, else 25. |
+| `paginateCursor` | `(query: FindOptions<T> | undefined, options?: CursorPaginateOptions) => Promise<CursorPage<Row<T>>>` |  | One page of matching rows by cursor: no count, and every page costs the same, however deep. For large tables and "load more" lists. Rows come in `orderBy` (default: the model's `ordering`), then by primary key; pass the page's `next` as `after` for the one that follows. `orderBy` takes field names only (no SQL expressions). With `search`, rows are filtered by the search and keep that ordering (not best match first). A malformed cursor throws `InvalidCursorError` (a 400). |
 | `create` | `(data: NewRow<T>, options?: WriteOptions) => Promise<Row<T>>` |  | Validates and inserts a row, firing `preSave` / `postSave`. Throws `ValidationError` with field-level issues (unique, foreign-key and not-null violations included). |
 | `createFromInput` | `(input: unknown, options?: WriteOptions) => Promise<Row<T>>` |  | Like `create`, for untrusted payloads (request bodies, fixtures): strings are coerced. Neither accepts a value for the `softDelete` field (a `ValidationError`): rows reach the trash through `delete()` only. |
 | `update` | `(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions) => Promise<Row<T>>` |  | Validates and updates the given fields of one row, locking it for the transaction. Field validators run for the changed fields; `clean()` sees the stored row merged with the changes. Throws `DoesNotExistError` / `ValidationError`. |
@@ -640,7 +706,7 @@ interface ModelService<T extends PgTable> {
 | `as` | `(actor: ModelActor) => ModelService<T>` |  | The same service acting as `actor`: the model's row-level `policy` applies. Reads only see the policy's `scope` (and rows passing `view`); `update`, `delete` and `create` check the rule against the stored row (locked in the transaction) and throw a `PermissionDeniedError` (403). A row outside the scope is "not found". Superusers bypass the policy. |
 | `can` | `(action: "view" | "change" | "delete", row: Row<T>) => Promise<boolean>` |  | Whether the current actor may `view`, `change` or `delete` `row` under the policy (true without an actor). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L92)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L95)
 
 ### ModelSignal
 
@@ -868,7 +934,7 @@ interface PostSaveArgs<T extends PgTable> {
 | `db` | `ModelDatabase` |  | The transaction the write runs in, still open. Use it for any query the receiver makes. |
 | `actor` | `ModelActor | null` |  | Who is writing (see `PreSaveArgs.actor`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L201)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L225)
 
 ### PreSaveArgs
 
@@ -896,7 +962,7 @@ interface PreSaveArgs<T extends PgTable> {
 | `db` | `ModelDatabase` |  | The transaction the write runs in. Use it for any query the receiver makes. |
 | `actor` | `ModelActor | null` |  | Who is writing: the service's actor (`useModel(table).as(actor)`), else the signed-in user of the current request, else `null` (a task, a command, a seed). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L182)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L206)
 
 ### PrimaryKey
 
@@ -988,7 +1054,7 @@ interface ResolvedModelMeta<T extends PgTable> extends ModelMeta<T> {
 | `verboseName` | `string` |  | Human-readable singular name, also the label in the admin and resources. Default: the table name without its app prefix (`blog_post` -> `post`). |
 | `verboseNamePlural` | `string` |  | Human-readable plural name. Default: `verboseName + 's'`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L176)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L200)
 
 ### Row
 
@@ -1052,7 +1118,7 @@ interface SearchOptions<T extends PgTable> {
 | `limit?` | `number` | `50` | Most rows to return, best matches first. |
 | `headline?` | `FieldKey<T> | { field: FieldKey<T>, options?: string }` |  | Add a `headline` to each row: an excerpt of this field with the matching words in `<b>…</b>`. The field's text is HTML-escaped before it is highlighted, so the only markup in the result is the highlighting: it is safe for `v-html`. Pass `{ field, options }` for `ts_headline` options, e.g. `'MaxWords=20, MinWords=10'` (markers you set with `StartSel`/`StopSel` are output as given). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L64)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L67)
 
 ### SearchResult
 
@@ -1069,7 +1135,7 @@ type SearchResult<T extends PgTable> = Row<T> & {
 
 `import { SearchResult } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L85)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L88)
 
 ### searchVector
 
@@ -1176,7 +1242,7 @@ interface SignalArgsMap<T extends PgTable> {
 | `preDelete` | `DeleteArgs<T>` |  | Arguments of `preDelete` receivers. |
 | `postDelete` | `DeleteArgs<T>` |  | Arguments of `postDelete` receivers. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L236)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L260)
 
 ### SignalHandler
 
@@ -1188,7 +1254,7 @@ type SignalHandler<T extends PgTable, N extends SignalName> = (args: SignalArgsM
 
 `import { SignalHandler } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L293)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L317)
 
 ### SignalName
 
@@ -1200,7 +1266,7 @@ type SignalName = keyof SignalArgsMap<PgTable>;
 
 `import { SignalName } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L290)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L314)
 
 ### signals
 
@@ -1274,7 +1340,7 @@ await posts.update(post.id, { published: true })
 const page = await posts.paginate({ where: { published: true } }, { page: 1, perPage: 20 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L320)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L341)
 
 ### UseModelOptions
 
@@ -1296,7 +1362,7 @@ interface UseModelOptions {
 | `actor?` | `ModelActor` |  | Act as this user: the model's row-level `policy` applies (reads are scoped, writes checked). Same as `useModel(table).as(actor)`. Omitted: no policy, every row. |
 | `deleted?` | `DeletedMode` |  | For a model with `softDelete`: which rows reads see, live ones (`exclude`, the default), every row (`include`, as `withDeleted()`) or the trash (`only`, as `onlyDeleted()`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L45)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L48)
 
 ### ValidationError
 
@@ -1379,7 +1445,7 @@ interface WriteOptions {
 | --- | --- | --- | --- |
 | `fields?` | `readonly string[]` |  | Only these fields may be written; any other key in the payload is dropped before validation (the admin passes its writable fields, excluding readonly/excluded ones). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L77)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L101)
 
 ## See also
 

@@ -9,13 +9,14 @@ import {
   RESOURCE_RESERVED_PARAMS,
   resourceUrl,
   type ResourceChoice,
+  type ResourceCursorPage,
   type ResourceFieldMeta,
   type ResourcePage,
   type ResourceSchema,
 } from '../../../shared/resources'
 import { adminSearchRank, buildAdminWhere } from '../admin/filters'
 import { relationTargetKey } from '../admin/introspect'
-import { buildScopeWhere, filterViewRule, getModelMeta, notDeletedWhere, policyApplies, policyContext, useModel, type ModelActor, type ModelService, type Row, type WhereInput } from '../models'
+import { buildScopeWhere, columnsOf, filterViewRule, getModelMeta, keysetPage, keysetTerms, notDeletedWhere, policyApplies, policyContext, useModel, type ModelActor, type ModelService, type Row, type WhereInput } from '../models'
 import { resourceInfo, type ResourceInfo } from './introspect'
 import { authorize, describePermissions, ResourcePermissionError, ResourceRequestError, ruleFor, ruleIsDynamic } from './permissions'
 import { findResourceForTable } from './registry'
@@ -138,14 +139,53 @@ function labelOf(ctx: ResourceContext<PgTable>): string {
   return ctx.action === 'list' || ctx.action === 'create' ? info.labelPlural.toLowerCase() : `this ${info.label.toLowerCase()}`
 }
 
-/** `GET <prefix>/<slug>` */
-export async function listResource(ctx: ResourceContext, query: ResourceQuery): Promise<ResourcePage<SerializedRow>> {
+/**
+ * @internal
+ * The fields a cursor list is ordered by: `?sort=` limited to `orderingFields`, else the default
+ * ordering. (`resourceOrderBy` is the same for numbered pages, where a search may rank first.)
+ */
+function resourceCursorOrdering(info: ResourceInfo, sort: string | undefined): string[] {
+  const allowed = new Set(info.orderingFields)
+  const requested = (sort ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  for (const term of requested) {
+    if (!allowed.has(term.replace(/^-/, ''))) {
+      throw new ResourceRequestError(400, `Cannot sort by "${term.replace(/^-/, '')}". Allowed: ${info.orderingFields.join(', ') || '(none)'}.`)
+    }
+  }
+  return requested.length ? requested : info.ordering
+}
+
+/**
+ * `GET <prefix>/<slug>`: numbered pages with a total, or, for a request with `?cursor=` (and
+ * always for a `pagination: 'cursor'` resource), a cursor page: no count, `next` for the page after.
+ */
+export async function listResource(ctx: ResourceContext, query: ResourceQuery): Promise<ResourcePage<SerializedRow> | ResourceCursorPage<SerializedRow>> {
   const info = resourceInfo(ctx.resource)
   await authorize(ctx, labelOf(ctx))
-  const page = positiveInt(first(query['page']), 'page') ?? 1
   const perPage = Math.min(positiveInt(first(query['perPage']), 'perPage') ?? info.perPage, info.maxPerPage)
   const where = and(await resolveScope(ctx), resourceFilterWhere(info, query))
   const table: PgTable = ctx.resource.table
+  // The model policy's `view` rule, row by row (a total follows the scopes alone).
+  const objects = useModel(table, { db: ctx.db, actor: resourceActor(ctx) })
+  const viewable = async (rows: Row<PgTable>[]): Promise<Row<PgTable>[]> => {
+    const out: Row<PgTable>[] = []
+    for (const row of rows) if (await objects.can('view', row)) out.push(row)
+    return out
+  }
+
+  const cursor = first(query['cursor'])
+  if (cursor !== undefined || info.pagination === 'cursor') {
+    if (first(query['page']) !== undefined) {
+      throw new ResourceRequestError(400, info.pagination === 'cursor'
+        ? `${info.labelPlural} are paged by cursor: send \`cursor\` (the \`next\` of the page before), not \`page\`.`
+        : 'Send `page` or `cursor`, not both.')
+    }
+    const terms = keysetTerms(columnsOf(table), resourceCursorOrdering(info, first(query['sort'])), info.primaryKey)
+    const { rows, next } = await keysetPage<Row<PgTable>>(ctx.db, table, { where, terms, after: cursor || undefined, perPage })
+    return { items: await serializeRows(ctx, await viewable(rows)), next, perPage }
+  }
+
+  const page = positiveInt(first(query['page']), 'page') ?? 1
   const [total, rows] = await Promise.all([
     ctx.db.$count(table, where),
     ctx.db.select().from(table).where(where)
@@ -154,12 +194,8 @@ export async function listResource(ctx: ResourceContext, query: ResourceQuery): 
       .offset((page - 1) * perPage),
   ])
   const count = Number(total)
-  // The model policy's `view` rule, row by row (the total follows the scopes alone).
-  const objects = useModel(table, { db: ctx.db, actor: resourceActor(ctx) })
-  const viewable: Row<PgTable>[] = []
-  for (const row of rows as Row<PgTable>[]) if (await objects.can('view', row)) viewable.push(row)
   return {
-    items: await serializeRows(ctx, viewable),
+    items: await serializeRows(ctx, await viewable(rows as Row<PgTable>[])),
     total: count,
     page,
     perPage,
@@ -275,6 +311,7 @@ export async function resourceSchema(ctx: ResourceContext, prefix: string): Prom
     ordering: info.ordering,
     perPage: info.perPage,
     maxPerPage: info.maxPerPage,
+    pagination: info.pagination,
     endpoints: {
       list: resourceUrl(prefix, ctx.resource.slug),
       schema: resourceUrl(prefix, ctx.resource.slug, '_schema'),

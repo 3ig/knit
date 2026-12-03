@@ -521,7 +521,7 @@ await comments.create({ postId: 3, body: 'Nice!' })
 await comments.update(3, { body: 'Nicer!' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useResource.ts#L159)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useResource.ts#L250)
 
 ## See also
 

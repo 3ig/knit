@@ -124,6 +124,9 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.auth.organizations.creatorRole', group: 'Sign-in', kind: { type: 'enum', choices: ['owner'], refused: { admin: 'must be owner: with `admin` the creator could not delete the organization, and its admins could make members owners' } }, default: 'owner', description: 'The role the creator of an organization gets. Only `owner` is accepted; the setting remains so that existing env files keep working.', example: 'owner' }),
   spec({ path: 'knit.auth.organizations.invitationExpiresIn', group: 'Sign-in', kind: { type: 'integer', min: 60 }, default: 172800, description: 'How long an invitation link works, in seconds.', example: '604800' }),
   spec({ path: 'knit.auth.organizations.membershipLimit', group: 'Sign-in', kind: { type: 'integer', min: 1 }, default: 100, description: 'The most members one organization may have.', example: '500' }),
+  spec({ path: 'knit.auth.apiTokens.enabled', group: 'Sign-in', kind: boolean, default: false, description: 'API tokens: users create tokens that scripts, apps and other servers send as `Authorization: Bearer …` to call resources and endpoints as them (docs/api-tokens.md). Off: a token is not accepted anywhere.', example: 'true' }),
+  spec({ path: 'knit.auth.apiTokens.create', group: 'Sign-in', kind: { type: 'enum', choices: ['authenticated', 'staff'] }, default: 'authenticated', description: 'Who may create tokens for themselves on the account page: every signed-in user (`authenticated`) or only `staff`. Superusers and `pnpm manage createtoken` can always create one.', example: 'staff' }),
+  spec({ path: 'knit.auth.apiTokens.maxLifetime', group: 'Sign-in', kind: { type: 'integer', min: 0 }, default: 0, description: 'The longest a token may live, in days; a token created without an expiry gets this one. 0: tokens may live until revoked.', example: '90' }),
 
   // --- Email ---
   spec({ path: 'mail.mailer', group: 'Email', kind: { type: 'enum', choices: ['console', 'smtp', 'memory', ''] }, default: '', description: 'How mail is sent: `console` (printed), `smtp` or `memory` (kept for tests). Empty: `smtp` when `NUXT_MAIL_URL` is set, else `console`.', example: 'smtp' }),
@@ -146,6 +149,11 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.security.trustProxy', group: 'Security', kind: boolean, default: false, description: 'Trust `X-Forwarded-Proto` and `X-Forwarded-Host` from a reverse proxy.', example: 'true' }),
   spec({ path: 'knit.security.maxBodySize', group: 'Security', kind: { type: 'integer', min: 0 }, default: 1024 * 1024, description: 'Largest request body, in bytes, for every route except uploads (`NUXT_KNIT_STORAGE_MAX_SIZE` sets theirs); bigger bodies get 413, chunked ones included. 0 turns the limit off.', example: '5242880' }),
   spec({ path: 'knit.security.maxBodySizeExempt', group: 'Security', kind: { type: 'list', item: 'path' }, default: '', description: 'Path prefixes the body size limit skips (your own upload or import endpoints, which must then limit what they read), comma-separated.', example: '/api/imports/' }),
+  spec({ path: 'knit.rateLimit.enabled', group: 'Security', kind: boolean, default: true, description: 'Rate limit resources, endpoints and uploads. Off: only the sign-in limits (`NUXT_BETTER_AUTH_RATE_LIMIT`) remain.', example: 'false' }),
+  spec({ path: 'knit.rateLimit.store', group: 'Security', kind: { type: 'enum', choices: ['database', 'memory'] }, default: 'database', description: 'Where counts are kept: `database` (the `knit_rate_limit` table, shared by every instance) or `memory` (one process).', example: 'memory' }),
+  spec({ path: 'knit.rateLimit.writes', group: 'Security', kind: { type: 'integer', min: 0 }, default: 120, description: 'Writes to resources and endpoints one caller may make per minute, unless the route sets its own `rateLimit`; 0 is no limit.', example: '600' }),
+  spec({ path: 'knit.rateLimit.uploads', group: 'Security', kind: { type: 'integer', min: 0 }, default: 30, description: 'Upload requests one caller may make per minute; 0 is no limit.', example: '100' }),
+  spec({ path: 'knit.rateLimit.reads', group: 'Security', kind: { type: 'integer', min: 0 }, default: 0, description: 'Reads from resources and endpoints one caller may make per minute, unless the route sets its own `rateLimit`; 0 (the default) is no limit.', example: '600' }),
 
   // --- Logging ---
   spec({ path: 'knit.log.level', group: 'Logging', kind: { type: 'enum', choices: ['trace', 'debug', 'info', 'warn', 'error', 'fatal', ''] }, default: '', description: 'Lowest level logged. Empty: `debug` in development, `info` in production.', example: 'warn' }),
@@ -254,6 +262,18 @@ export function runtimeConfigDefaults() {
           invitationExpiresIn: knit('auth.organizations.invitationExpiresIn') as number,
           membershipLimit: knit('auth.organizations.membershipLimit') as number,
         },
+        apiTokens: {
+          enabled: knit('auth.apiTokens.enabled') as boolean,
+          create: knit('auth.apiTokens.create') as string,
+          maxLifetime: knit('auth.apiTokens.maxLifetime') as number,
+        },
+      },
+      rateLimit: {
+        enabled: knit('rateLimit.enabled') as boolean,
+        store: knit('rateLimit.store') as string,
+        writes: knit('rateLimit.writes') as number,
+        uploads: knit('rateLimit.uploads') as number,
+        reads: knit('rateLimit.reads') as number,
       },
       telemetry: {
         enabled: knit('telemetry.enabled') as boolean,
@@ -363,7 +383,11 @@ export interface KnitConfig {
       sessionCache: number
       /** Organizations (`knit.auth.organizations.*`). */
       organizations: { enabled: boolean, allowUserToCreate: boolean, creatorRole: 'owner', invitationExpiresIn: number, membershipLimit: number }
+      /** API tokens (`knit.auth.apiTokens.*`). */
+      apiTokens: { enabled: boolean, create: 'authenticated' | 'staff', maxLifetime: number }
     }
+    /** Rate limits for resources, endpoints and uploads (`knit.rateLimit.*`); the numbers are per caller per minute. */
+    rateLimit: { enabled: boolean, store: 'database' | 'memory', writes: number, uploads: number, reads: number }
     telemetry: { enabled: boolean, serviceName: string }
     security: {
       csrf: boolean

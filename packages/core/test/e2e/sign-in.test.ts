@@ -136,6 +136,7 @@ describe('sign-in options', () => {
       twoFactor: 'staff',
       passkeys: true,
       organizations: false,
+      apiTokens: false,
     })
     expect(JSON.stringify(res.data)).not.toContain('secret')
   })

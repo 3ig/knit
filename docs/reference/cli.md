@@ -56,6 +56,21 @@ pnpm manage createsuperuser
 | `--yes` | boolean |  | Same as --no-input |
 | `--json` | boolean |  | Print the created user as JSON (needs --no-input) |
 
+## createtoken
+
+Create an API token for a user and print it once (for scripts, CI and other servers).
+
+```bash
+pnpm manage createtoken <email>
+```
+
+| Argument | Type | Default | Description |
+| --- | --- | --- | --- |
+| `<email>` | positional |  | Email address of the user the token acts as |
+| `--name` | string | `CLI` | A label to tell tokens apart |
+| `--expires` | string |  | Days until the token expires (default: never, or the site's longest lifetime) |
+| `--permission` | string |  | Narrow the token to these permissions, comma-separated (default: everything the user may do) |
+
 ## dbshell
 
 Interactive SQL shell for the project database (PGlite or Postgres).

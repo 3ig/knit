@@ -19,7 +19,7 @@ export const RESOURCE_LEVELS = ['public', 'authenticated', 'staff', 'superuser']
 export type ResourceLevel = (typeof RESOURCE_LEVELS)[number]
 
 /** Query parameters with a fixed meaning on list endpoints; every other key is a filter. */
-export const RESOURCE_RESERVED_PARAMS = ['page', 'perPage', 'q', 'sort'] as const
+export const RESOURCE_RESERVED_PARAMS = ['page', 'perPage', 'q', 'sort', 'cursor'] as const
 
 /** One form field of a resource: the admin's field metadata plus where FK options come from. */
 export interface ResourceFieldMeta extends AdminFieldMeta {
@@ -58,6 +58,8 @@ export interface ResourceSchema {
   perPage: number
   /** Largest `?perPage=` honoured. */
   maxPerPage: number
+  /** `page`: numbered pages, and cursor pages with `?cursor=`; `cursor`: cursor pages only. */
+  pagination: 'page' | 'cursor'
   /** Absolute paths of the list endpoint and this schema. */
   endpoints: { list: string, schema: string }
 }
@@ -74,6 +76,20 @@ export interface ResourcePage<TItem = Record<string, unknown>> {
   perPage: number
   /** Number of pages. */
   pages: number
+}
+
+/**
+ * `GET <prefix>/<slug>?cursor=`: one page of serialized rows by cursor. Nothing is counted, so
+ * there is no total; ask for the next page with `?cursor=<next>` until `next` is `null`.
+ * @experimental
+ */
+export interface ResourceCursorPage<TItem = Record<string, unknown>> {
+  /** The rows on this page. */
+  items: TItem[]
+  /** The cursor of the next page; `null` on the last page. */
+  next: string | null
+  /** Page size. */
+  perPage: number
 }
 
 /** `GET <prefix>`: the resource index. */

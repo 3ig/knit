@@ -262,6 +262,8 @@ export interface AdminModelMeta {
   displayField: string
   /** List page size. */
   perPage: number
+  /** False when the list never counts its rows (`count: false`): no total, previous and next only. */
+  count: boolean
   /** Default list order (`-field` is descending). Default: newest primary key first. */
   ordering: string[]
   /** Columns shown in the list: field keys and computed column names, in order. */
@@ -331,8 +333,10 @@ export type AdminRow = Record<string, unknown>
 export interface AdminListResponse {
   /** Rows on this page. */
   items: AdminRow[]
-  /** Rows matching the search and filters, across every page. */
-  total: number
+  /** Rows matching the search and filters, across every page; `null` when the model has `count: false`. */
+  total: number | null
+  /** Whether a next page exists. Sent only when the rows were not counted. */
+  hasMore?: boolean
   /** This page's number (1-based). */
   page: number
   /** Page size used. */
@@ -370,8 +374,10 @@ export interface AdminIndexModel {
   label: string
   /** Plural label. */
   labelPlural: string
-  /** Number of rows. */
-  count: number
+  /** Number of rows; `null` when they were not counted (`count: false` and a row-level scope). */
+  count: number | null
+  /** `count` is the database's estimate, not an exact count. */
+  approximate?: boolean
   /** The table doesn't exist yet (no migration for a newly registered model); `count` is 0. */
   unmigrated?: boolean
   /** Which writes the signed-in user may make. */

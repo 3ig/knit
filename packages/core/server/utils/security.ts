@@ -49,7 +49,7 @@ export function assertCsrf(event: H3Event, options: { endpoint?: boolean } = {})
       requestOrigin: getPublicRequestURL(event).origin,
       ...(options.endpoint ? { endpoint: true } : {}),
     },
-    { trustedOrigins: trustedRequestOrigins(), exempt: settings.csrfExempt },
+    { trustedOrigins: trustedRequestOrigins(), exempt: settings.csrfExempt, apiTokens: useKnitConfig().knit.auth.apiTokens.enabled },
   )
   if (!verdict.ok) {
     throw createError({ statusCode: 403, statusMessage: 'CSRF check failed', message: verdict.reason })

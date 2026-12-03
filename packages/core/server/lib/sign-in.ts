@@ -13,7 +13,7 @@ export function signInOptionsFrom(config: KnitConfig): SignInOptions {
     .filter(id => auth.providers[id].clientId && auth.providers[id].clientSecret)
     .map(id => ({ id, label: SOCIAL_PROVIDER_INFO[id].label, icon: SOCIAL_PROVIDER_INFO[id].icon }))
   const oidc = auth.oidc.discoveryUrl && auth.oidc.clientId ? { label: auth.oidc.label || 'Single sign-on' } : null
-  return { providers, oidc, twoFactor: auth.twoFactor, passkeys: auth.passkeys, organizations: auth.organizations.enabled }
+  return { providers, oidc, twoFactor: auth.twoFactor, passkeys: auth.passkeys, organizations: auth.organizations.enabled, apiTokens: auth.apiTokens.enabled ? auth.apiTokens.create : false }
 }
 
 /** Provider ids `signIn.social` accepts with these options (`github`, …, `oidc`). */

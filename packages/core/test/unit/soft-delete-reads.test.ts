@@ -46,6 +46,10 @@ const ALLOWED: Record<string, { reads: number, reason: string }> = {
   // History is kept for rows in the trash: the row is read with the trash and then checked by
   // assertAdminRowAllowed(…, { deleted: 'include' }); a row that is gone is refused where a policy applies.
   'api/_admin/[model]/[id]/history.get.ts|model.table': { reads: 1, reason: 'history covers the trash; checked with assertAdminRowAllowed' },
+  // The dashboard's counts: the scope is built with adminScope() in the loop above the query.
+  'api/_admin/index.get.ts|model.table': { reads: 1, reason: 'counts within the adminScope() resolved for each model just before' },
+  // Cursor pages: paginateCursor() and the resource list pass a `where` they built with scoped() / resolveScope().
+  'lib/models/keyset.ts|table': { reads: 1, reason: 'keysetPage() receives a `where` its callers already scoped' },
   // The model service: `selectWhere()` gets a `where` its callers built with scoped().
   'lib/models/service.ts|t': { reads: 1, reason: 'selectWhere() receives a `where` its callers built with scoped()' },
   // Join tables of many-to-many fields: rows of the join table itself, never soft-deleted.

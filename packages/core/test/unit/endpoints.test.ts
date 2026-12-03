@@ -207,7 +207,7 @@ describe('OpenAPI', () => {
       expect.objectContaining({ name: 'mode', in: 'query', required: false, schema: { type: 'string', enum: ['now', 'later'] } }),
     ])
     const responses = op['responses'] as Record<string, unknown>
-    expect(Object.keys(responses).sort()).toEqual(['200', '400', '401', '403', '422'])
+    expect(Object.keys(responses).sort()).toEqual(['200', '400', '401', '403', '422', '429'])
     expect(responses['200']).toMatchObject({ content: { 'application/json': { schema: { properties: { id: { type: 'number' } } } } } })
     expect(doc.tags.map(t => t.name)).toEqual(['Blog'])
   })
@@ -218,10 +218,10 @@ describe('OpenAPI', () => {
     const doc = buildOpenApiDocument([], { prefix: '/api/r', endpoints: [route('ANY', '/api/health', health), route('ANY', '/api/signups', created)] })
     const get = doc.paths['/api/health']!['get'] as Record<string, unknown>
     expect(get).toMatchObject({ security: [{}, { cookieAuth: [] }], operationId: 'getHealth', tags: ['Health'] })
-    expect(Object.keys(get['responses'] as object)).toEqual(['200'])
+    expect(Object.keys(get['responses'] as object)).toEqual(['200', '429'])
     const post = doc.paths['/api/signups']!['post'] as Record<string, unknown>
     expect(post).toMatchObject({ operationId: 'signUp', tags: ['Signups'] })
-    expect(Object.keys(post['responses'] as object).sort()).toEqual(['201', '401', '403', '422'])
+    expect(Object.keys(post['responses'] as object).sort()).toEqual(['201', '401', '403', '422', '429'])
   })
 
   it('lists endpoints on the docs page, HEAD and OPTIONS included', () => {

@@ -6,6 +6,7 @@ import type { PgTable } from 'drizzle-orm/pg-core'
 import { accessHasPerm, type AuthAccess } from '../../../shared/auth'
 import type { ResourceAction } from '../../../shared/resources'
 import { ModelError } from '../models'
+import type { RateLimitOption } from '../rate-limit'
 import type { ResourceContext, ResourceDefinition, ResourceRule } from './types'
 
 const WRITE_ACTIONS = new Set<ResourceAction>(['create', 'update', 'delete'])
@@ -192,4 +193,14 @@ export async function describePermissions(
     }
   }))
   return Object.fromEntries(entries) as Record<ResourceAction, boolean>
+}
+
+/**
+ * @internal
+ * A resource's `rateLimit` option for reads or writes: its one rule, or the one for that kind.
+ */
+export function resourceRateLimit(option: RateLimitOption | { read?: RateLimitOption, write?: RateLimitOption } | undefined, kind: 'read' | 'write'): RateLimitOption | undefined {
+  if (option === undefined || option === false) return option
+  if ('max' in option) return option
+  return (option as { read?: RateLimitOption, write?: RateLimitOption })[kind]
 }

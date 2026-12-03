@@ -5,6 +5,7 @@ import type { KnitPermissionInput, KnitPermissionRule } from '../../../shared/kn
 import type { ResourceLevel } from '../../../shared/resources'
 import type { AuthSession } from '../auth'
 import type { ActorOrganization, ModelActor, ModelDatabase } from '../models'
+import type { RateLimitOption } from '../rate-limit'
 import type { ResourceEvent, ResourceUser } from '../resources/types'
 
 type MaybePromise<T> = T | Promise<T>
@@ -83,6 +84,15 @@ export interface EndpointOptions<
    * @default 200
    */
   status?: number
+  /**
+   * How often one caller (a token, a signed-in user, else an address) may call this endpoint.
+   * `false` is no limit. Over the limit is a 429 with `Retry-After`.
+   * @default the `knit.rateLimit.reads` (GET) / `knit.rateLimit.writes` settings, shared with every other route
+   * @experimental
+   * @example
+   * rateLimit: { max: 5, window: 3600 }
+   */
+  rateLimit?: RateLimitOption
   /** Schema for the JSON body. Failures are a 422 with `data.issues`, like model validation. */
   body?: Body
   /** Schema for the query string. Values arrive as strings: use `z.coerce.number()` and friends. Failures are a 400. */

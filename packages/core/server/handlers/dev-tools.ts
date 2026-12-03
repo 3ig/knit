@@ -18,7 +18,7 @@ import { DEVTOOLS_COOKIE, DEVTOOLS_ROUTES, type DevMigrateResult, type DevOvervi
 import { getAdminModels } from '../lib/admin'
 import { recentItems } from '../lib/dev/recent'
 import { buildDevOverview, devRequestAllowed } from '../lib/dev/overview'
-import { devRowCounts, type DevRowCounts, type RowCountDatabase } from '../lib/dev/row-counts'
+import { tableRowCounts, type TableRowCounts, type RowCountDatabase } from '../lib/row-counts'
 import { getEndpoints, registerEndpointModules, type EndpointModule } from '../lib/endpoints'
 import { applyMigrations, migrationStatus } from '../lib/migrations'
 import { tablesOf } from '../lib/models/table'
@@ -40,7 +40,7 @@ async function overview(): Promise<DevOverview> {
   }
   const backend = useKnitConfig().knit.tasks.backend
   const [rows, queue, migrations, broker] = await Promise.all([
-    devRowCounts(db as unknown as RowCountDatabase, tables).catch((): DevRowCounts => ({ counts: new Map(), approximate: new Set() })),
+    tableRowCounts(db as unknown as RowCountDatabase, tables).catch((): TableRowCounts => ({ counts: new Map(), approximate: new Set() })),
     backend === 'database' ? queueStats(db as unknown as QueueDatabase).catch(() => undefined) : Promise.resolve(undefined),
     migrationStatus(db, useMigrationSource()).catch((error: unknown) => ({ error: errorMessage(error) })),
     getBroker(),

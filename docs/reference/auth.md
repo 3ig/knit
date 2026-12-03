@@ -1,6 +1,6 @@
 # Auth and permissions
 
-The BetterAuth instance, sessions, access checks and permission management. For concepts and examples, read the [guide](../auth.md).
+The BetterAuth instance, sessions, access checks, permission management and API tokens. For concepts and examples, read the [guide](../auth.md).
 
 <!-- Generated from the source by scripts/reference. Do not edit: change the TSDoc comments and run `pnpm docs:reference`. -->
 
@@ -28,7 +28,7 @@ type AuthSession = KnitAuth['$Infer']['Session'];
 
 `import { AuthSession } from '@knit-framework/core/auth'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L251)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L277)
 
 ### CLIENT_IP_HEADER
 
@@ -40,7 +40,7 @@ const CLIENT_IP_HEADER: "x-knit-client-ip"
 
 `import { CLIENT_IP_HEADER } from '@knit-framework/core/auth'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L19)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L20)
 
 ### hasRole
 
@@ -64,7 +64,7 @@ type KnitAuth = ReturnType<typeof createAuth<Record<string, unknown>>>;
 
 `import { KnitAuth } from '@knit-framework/core/auth'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L249)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L275)
 
 ### STAFF_ROLE
 
@@ -874,6 +874,95 @@ function withRole(role: string | null | undefined, name: string, enabled: boolea
 `import { withRole } from '@knit-framework/core/permissions'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L38)
+
+## `@knit-framework/core/api-tokens`
+
+### createApiToken
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+Creates a token for a user and returns it. The token itself is returned once and never stored:
+show it to the user now.
+
+```ts
+async function createApiToken(db: Db, input: CreateApiTokenInput): Promise<{
+    token: string;
+    row: ApiTokenRow;
+}>;
+```
+
+`import { createApiToken } from '@knit-framework/core/api-tokens'`
+
+**Example**
+
+```ts
+const { token } = await createApiToken(db, { userId: bot.id, name: 'Nightly import', permissions: ['blog.add_post'] })
+```
+
+**Example**
+
+```ts
+const { token } = await createApiToken(db, { userId: bot.id, name: 'Nightly import', permissions: ['blog.add_post'] })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/api-tokens.ts#L99)
+
+### CreateApiTokenInput
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+What `createApiToken()` takes.
+
+```ts
+interface CreateApiTokenInput {
+    userId: string;
+    name: string;
+    permissions?: readonly string[] | null | undefined;
+    expiresAt?: Date | null | undefined;
+    maxLifetimeDays?: number | undefined;
+}
+```
+
+`import { CreateApiTokenInput } from '@knit-framework/core/api-tokens'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `userId` | `string` |  | The user the token acts as. |
+| `name` | `string` |  | A label to tell tokens apart ("CI", "Mobile app"). |
+| `permissions?` | `readonly string[] | null | undefined` |  | Narrow the token to these permissions (`blog.view_post`); omit for everything its user may do. |
+| `expiresAt?` | `Date | null | undefined` |  | When the token stops working; omit for no expiry (unless `maxLifetimeDays` sets one). |
+| `maxLifetimeDays?` | `number | undefined` |  | The longest lifetime allowed, in days (`knit.auth.apiTokens.maxLifetime`); 0 is no limit. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/api-tokens.ts#L45)
+
+### listApiTokens
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+A user's tokens that still work or have expired (revoked ones are left out), newest first.
+
+```ts
+async function listApiTokens(db: Db, userId: string): Promise<ApiTokenRow[]>;
+```
+
+`import { listApiTokens } from '@knit-framework/core/api-tokens'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/api-tokens.ts#L127)
+
+### revokeApiToken
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+Revokes a token: it stops working at once for writes, and within half a minute for reads.
+With `userId`, only that user's token. Returns whether a token was revoked.
+
+```ts
+async function revokeApiToken(db: Db, id: string, userId?: string): Promise<boolean>;
+```
+
+`import { revokeApiToken } from '@knit-framework/core/api-tokens'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/api-tokens.ts#L136)
 
 ## See also
 

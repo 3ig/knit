@@ -67,6 +67,20 @@ On update, field validators run for the fields being changed and `clean()` sees 
 (seeds, custom commands, `manage shell`), import from `@knit-framework/core/models`. `manage` binds its database, so
 `useModel(table)` works there too; inside a command or seed you can also pass `{ db }` explicitly.
 
+### Pages without a count
+
+`paginate()` runs the query twice: once for the rows, once to count them. On a large table, or for a "load more" list, use `paginateCursor()`: it returns the rows after a cursor and counts nothing.
+
+```ts
+const posts = useModel(post)
+
+const first = await posts.paginateCursor({ where: { published: true }, orderBy: ['-publishedAt'] }, { perPage: 20 })
+// { items, next, perPage }: `next` is a string, or null on the last page
+const second = await posts.paginateCursor({ where: { published: true }, orderBy: ['-publishedAt'] }, { after: first.next, perPage: 20 })
+```
+
+Pass the same `where`, `search` and `orderBy` for every page. Rows are ordered by `orderBy` (the model's `ordering` when you give none), then by the primary key, so ties never skip or repeat a row; columns that can be null are handled. The cursor is a string you can hand to a client. A cursor that was changed, or made for another order, throws `InvalidCursorError` (status 400). `orderBy` must name columns: a raw `sql` term cannot be turned into a cursor, and with `search` the rows come in `orderBy` order, not by best match. Soft delete and row-level policies (`.as(event)`) apply as in every other read.
+
 ## Soft delete
 
 With `softDelete`, deleting a row moves it to a trash instead of removing it: Knit sets a timestamp, and every read

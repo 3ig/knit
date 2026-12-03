@@ -3,7 +3,9 @@ import type { AdminIndexGroup, AdminIndexResponse } from '../../../shared/admin'
 import { accessHasPerm } from '../../../shared/auth'
 import { getAdminModels, getAdminPages, getDashboardCards } from '../../lib/admin'
 import { introspectModel } from '../../lib/admin/introspect'
-import { errorHint, isMissingTableError } from '../../lib/logger/hints'
+import { isMissingTableError } from '../../lib/logger/hints'
+import { tableRowCounts, type RowCountDatabase } from '../../lib/row-counts'
+import { getTableConfig } from 'drizzle-orm/pg-core'
 
 /**
  * Registered models grouped by app label, with row counts, plus the custom pages and dashboard
@@ -19,31 +21,52 @@ export default defineEventHandler(async (event): Promise<AdminIndexResponse> => 
     return found
   }
 
+  const visible = []
   for (const model of getAdminModels()) {
     const access = effectiveAdminPermissions(authAccess, model)
     if (!access.view) continue
     // Organizations, members and invitations are served only while organizations are on.
     if (!adminModelEnabled(model)) continue
-    const { meta } = introspectModel(model)
+    visible.push({ model, access, meta: introspectModel(model).meta, scope: await adminScope(event, model.table) })
+  }
+  // Tables nothing narrows for this user: one query reads Postgres' estimates, a second counts the
+  // small ones exactly. A table with 10,000 rows or more shows its estimate.
+  const unscoped = await tableRowCounts(db as unknown as RowCountDatabase, visible.filter(v => !v.scope).map(v => v.model.table))
+
+  for (const { model, access, meta, scope } of visible) {
     // A model registered before its migration exists must not take the whole dashboard down.
-    let rows = 0
+    let rows: number | null = 0
     let unmigrated = false
-    try {
-      // Counted within the user's row-level scope, like the list.
-      const [row] = await db.select({ value: count() }).from(model.table).where(await adminScope(event, model.table))
-      rows = row?.value ?? 0
+    let approximate = false
+    const name = getTableConfig(model.table).name
+    if (!scope) {
+      rows = unscoped.counts.get(name) ?? 0
+      approximate = unscoped.approximate.has(name)
+      unmigrated = !unscoped.counts.has(name)
     }
-    catch (error) {
-      if (!isMissingTableError(error)) throw error
-      unmigrated = true
-      useLogger('admin').warn(`Admin model "${meta.slug}" has no table yet. ${errorHint(error) ?? ''}`.trim())
+    else if (!meta.count) {
+      // `count: false` with a row-level scope: no estimate fits, and counting is what the option refuses.
+      rows = null
     }
+    else {
+      try {
+        // Counted within the user's row-level scope, like the list.
+        const [row] = await db.select({ value: count() }).from(model.table).where(scope)
+        rows = row?.value ?? 0
+      }
+      catch (error) {
+        if (!isMissingTableError(error)) throw error
+        unmigrated = true
+      }
+    }
+    if (unmigrated) useLogger('admin').warn(`Admin model "${meta.slug}" has no table yet. Run \`pnpm manage makemigrations\` and \`pnpm manage migrate\`.`)
     group(meta.group).models.push({
       slug: meta.slug,
       icon: meta.icon,
       label: meta.label,
       labelPlural: meta.labelPlural,
       count: rows,
+      ...(approximate ? { approximate } : {}),
       ...(unmigrated ? { unmigrated } : {}),
       permissions: toAdminPermissions(access),
       access,

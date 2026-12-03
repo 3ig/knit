@@ -4,11 +4,11 @@
  */
 import { eq } from 'drizzle-orm'
 import { integer, pgTable, text } from 'drizzle-orm/pg-core'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import commentsResource from '../../../../layers/example-blog/server/resources/comments'
 import postsResource from '../../../../layers/example-blog/server/resources/posts'
 import { NO_ACCESS, type AuthAccess } from '../../shared/auth'
-import type { ResourceAction } from '../../shared/resources'
+import type { ResourceAction, ResourceCursorPage, ResourcePage } from '../../shared/resources'
 import { defineModelMeta, type ModelDatabase } from '../../server/lib/models'
 import {
   allOf,
@@ -230,6 +230,45 @@ describe('resource operations (scope, hooks, serialize)', () => {
     expect(page).toMatchObject({ total: 2, page: 2, perPage: 1, pages: 2 })
     expect(page.items[0]).toMatchObject({ body: 'Ann pending', author: { id: 'ann', name: 'Ann' } })
     await expect(listResource(ctx(comments, 'list'), { sort: 'nope' })).rejects.toMatchObject({ statusCode: 400 })
+  })
+
+  it('pages by cursor without counting, in the same order as numbered pages', async () => {
+    const mod = { id: 'mod', access: { isStaff: true, permissions: ['blog.change_comment'] } }
+    const numbered = await listResource(ctx(comments, 'list', mod), { perPage: '10' }) as ResourcePage<{ body: string }>
+    const count = vi.spyOn(t.db, '$count')
+    const bodies: string[] = []
+    let cursor = ''
+    for (let i = 0; i < 5; i++) {
+      const page = await listResource(ctx(comments, 'list', mod), { perPage: '2', cursor }) as ResourceCursorPage<{ body: string }>
+      expect(page).not.toHaveProperty('total')
+      expect(page.perPage).toBe(2)
+      bodies.push(...page.items.map(c => c.body))
+      if (!page.next) break
+      cursor = page.next
+    }
+    expect(bodies).toEqual(numbered.items.map(c => c.body))
+    expect(bodies).toHaveLength(3)
+    expect(count).not.toHaveBeenCalled()
+    count.mockRestore()
+
+    // The scope still applies: an anonymous caller pages through approved comments only.
+    const anonymous = await listResource(ctx(comments, 'list'), { cursor: '' }) as ResourceCursorPage<{ body: string }>
+    expect(anonymous.items.map(c => c.body)).toEqual(['Approved by mods'])
+    expect(anonymous.next).toBeNull()
+  })
+
+  it('refuses a bad cursor, a cursor with a page, and a page on a cursor-only resource', async () => {
+    await expect(listResource(ctx(comments, 'list'), { cursor: 'nope' })).rejects.toMatchObject({ statusCode: 400 })
+    await expect(listResource(ctx(comments, 'list'), { cursor: '', page: '2' })).rejects.toMatchObject({ statusCode: 400 })
+    await expect(listResource(ctx(comments, 'list'), { cursor: '', sort: 'nope' })).rejects.toMatchObject({ statusCode: 400 })
+
+    const feed = defineResource(blogSchema.comment, { slug: 'comment-feed', pagination: 'cursor', perPage: 1, permissions: { list: 'public', retrieve: 'public' }, fields: ['id', 'body'] }) as unknown as ResourceDefinition
+    await expect(listResource(ctx(feed, 'list'), { page: '1' })).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('paged by cursor') })
+    const first = await listResource(ctx(feed, 'list', { id: 'mod', access: { isStaff: true, permissions: ['blog.change_comment'] } }), {}) as ResourceCursorPage
+    expect(first).toMatchObject({ perPage: 1, next: expect.any(String) })
+    expect(first).not.toHaveProperty('total')
+    expect(resourceInfo(feed).pagination).toBe('cursor')
+    expect(resourceInfo(comments).pagination).toBe('page')
   })
 
   it('hides rows outside the scope (404) and checks row-level rules (403)', async () => {

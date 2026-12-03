@@ -389,7 +389,32 @@ type AdminLogEntryRow = typeof adminLogEntry.$inferSelect;
 
 `import { AdminLogEntryRow } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L385)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L428)
+
+### apiToken
+
+API tokens: keys a script, a mobile app or another server sends as `Authorization: Bearer …`
+to act as a user. Only a hash of the token is stored.
+
+```ts
+const apiToken: PgTable // knit_api_token: id, userId, name, start, hash, permissions, expiresAt, lastUsedAt, revokedAt, createdAt
+```
+
+`import { apiToken } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L379)
+
+### ApiTokenRow
+
+A row of `knit_api_token`.
+
+```ts
+type ApiTokenRow = typeof apiToken.$inferSelect;
+```
+
+`import { ApiTokenRow } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L430)
 
 ### authGroup
 
@@ -413,7 +438,7 @@ type AuthGroup = typeof authGroup.$inferSelect;
 
 `import { AuthGroup } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L381)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L424)
 
 ### authGroupPermissions
 
@@ -450,7 +475,7 @@ type AuthPermission = typeof authPermission.$inferSelect;
 
 `import { AuthPermission } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L383)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L426)
 
 ### authUserGroups
 
@@ -511,7 +536,19 @@ type KnitHistoryRow = typeof knitHistory.$inferSelect;
 
 `import { KnitHistoryRow } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L387)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L432)
+
+### knitRateLimit
+
+Rate limit counts for the `database` store: one row per caller and window.
+
+```ts
+const knitRateLimit: PgTable // knit_rate_limit: key, count, expiresAt
+```
+
+`import { knitRateLimit } from '@knit-framework/core/schema'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L362)
 
 ### knitTask
 
@@ -691,7 +728,7 @@ type Session = typeof session.$inferSelect;
 
 `import { Session } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L379)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L422)
 
 ### softDeleteColumn
 
@@ -757,7 +794,7 @@ type User = typeof user.$inferSelect;
 
 `import { User } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L377)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/database/schema.ts#L420)
 
 ### verification
 

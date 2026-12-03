@@ -45,6 +45,14 @@ export interface TestClient {
   readonly cookies: string
 }
 
+/** Options for `createTestClient()`. */
+export interface TestClientOptions {
+  /** An API token: every request carries `Authorization: Bearer <token>`. */
+  token?: string
+  /** Extra headers for every request (they replace the defaults of the same name, `origin` included). */
+  headers?: Record<string, string>
+}
+
 /** Options for `TestClient.signIn()` when the account uses two-factor authentication. */
 export interface TestSignInOptions {
   /** The authenticator secret (base32) or the `otpauth://` URI from enrolment; the client computes the current code. */
@@ -98,6 +106,7 @@ export function totpCode(secret: string, time: number = Date.now()): string {
  * Creates an HTTP client with a cookie jar for end-to-end tests. Requests send JSON, a same-origin
  * `Origin` header (so the CSRF guard accepts them) and don't follow redirects.
  * @param baseURL URL of a running Knit server, e.g. `url('/')` from `@nuxt/test-utils/e2e`.
+ * @param options `token`: an API token to send with every request; `headers`: extra headers.
  * @example
  * ```ts
  * const client = createTestClient(url('/'))
@@ -105,9 +114,12 @@ export function totpCode(secret: string, time: number = Date.now()): string {
  * const res = await client.post('/api/r/comments', { postId: 1, body: 'Nice!' })
  * expect(res.status).toBe(201)
  * await client.signOut()
+ *
+ * // As a script would call the API, with an API token
+ * const script = createTestClient(url('/'), { token })
  * ```
  */
-export function createTestClient(baseURL: string): TestClient {
+export function createTestClient(baseURL: string, options: TestClientOptions = {}): TestClient {
   const jar = new Map<string, string>()
   const origin = new URL(baseURL).origin
 
@@ -124,7 +136,8 @@ export function createTestClient(baseURL: string): TestClient {
   }
 
   async function request<T>(method: string, path: string, body?: unknown): Promise<TestResponse<T>> {
-    const headers: Record<string, string> = { origin, accept: 'application/json' }
+    const headers: Record<string, string> = { origin, accept: 'application/json', ...options.headers }
+    if (options.token) headers.authorization = `Bearer ${options.token}`
     if (jar.size) headers.cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ')
     if (body !== undefined) headers['content-type'] = 'application/json'
     const response = await fetch(new URL(path, baseURL), {

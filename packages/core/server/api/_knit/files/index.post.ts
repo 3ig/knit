@@ -5,11 +5,13 @@ import { BodyTooLargeError, checkDeclaredBody, MULTIPART_OVERHEAD, readBodyWithL
 
 /**
  * Upload one or more files (multipart field `file`). Requires a signed-in user.
- * Limits: `knit.storage.maxSize` bytes per request, MIME types in `knit.storage.allowedTypes`.
+ * Limits: `knit.storage.maxSize` bytes per request, MIME types in `knit.storage.allowedTypes`,
+ * `knit.rateLimit.uploads` requests per minute for one user.
  * Returns `{ files: StoredFile[] }`, ready to store in a `fileColumn()`.
  */
 export default defineEventHandler(async (event): Promise<UploadResponse> => {
   const session = await requireAuth(event)
+  await limitRequest(event, 'uploads', undefined, 'uploads')
   const { maxSize, allowedTypes } = useStorageSettings()
 
   // The body is counted while it is read (chunked uploads have no length to check up front)

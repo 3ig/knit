@@ -127,9 +127,12 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
   { label: t('knit.admin.list.exportJson'), icon: 'i-lucide-file-json', to: exportUrl('json'), external: true, target: '_blank' },
 ])
 
-const total = computed(() => list.value?.total ?? 0)
-const rangeStart = computed(() => (total.value === 0 ? 0 : (page.value - 1) * perPage.value + 1))
-const rangeEnd = computed(() => Math.min(page.value * perPage.value, total.value))
+/** False for a model with `count: false`: no total, previous and next instead of numbered pages. */
+const isCounted = computed(() => list.value?.total !== null)
+const shown = computed(() => list.value?.items.length ?? 0)
+const total = computed(() => list.value?.total ?? shown.value)
+const rangeStart = computed(() => (shown.value === 0 ? 0 : (page.value - 1) * perPage.value + 1))
+const rangeEnd = computed(() => (isCounted.value ? Math.min(page.value * perPage.value, total.value) : (page.value - 1) * perPage.value + shown.value))
 /** "1 post" / "3 posts" in the active language. */
 const counted = (count: number): string => countOf(meta.value, count)
 
@@ -690,13 +693,17 @@ defineShortcuts({
         </template>
       </UTable>
 
-      <div v-if="total > 0" class="flex shrink-0 flex-wrap items-center justify-between gap-3 text-sm text-muted">
+      <div v-if="total > 0 || page > 1" class="flex shrink-0 flex-wrap items-center justify-between gap-3 text-sm text-muted">
         <p class="tabular-nums">
           <template v-if="selectedRows.length">{{ t('knit.admin.list.selected', { count: n(selectedRows.length) }, selectedRows.length) }} · </template>
-          {{ t('knit.admin.list.showing', { start: n(rangeStart), end: n(rangeEnd), total: counted(total) }) }}
+          {{ isCounted ? t('knit.admin.list.showing', { start: n(rangeStart), end: n(rangeEnd), total: counted(total) }) : t('knit.admin.list.showingUncounted', { start: n(rangeStart), end: n(rangeEnd) }) }}
         </p>
+        <div v-if="!isCounted && (page > 1 || list?.hasMore)" class="flex items-center gap-2" data-testid="uncounted-pagination">
+          <UButton :label="t('knit.admin.list.previous')" icon="i-lucide-chevron-left" color="neutral" variant="outline" size="sm" :disabled="page <= 1" @click="page -= 1" />
+          <UButton :label="t('knit.admin.list.next')" trailing-icon="i-lucide-chevron-right" color="neutral" variant="outline" size="sm" :disabled="!list?.hasMore" @click="page += 1" />
+        </div>
         <UPagination
-          v-if="total > perPage"
+          v-else-if="isCounted && total > perPage"
           v-model:page="page"
           :total="total"
           :items-per-page="perPage"

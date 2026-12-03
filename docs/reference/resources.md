@@ -25,7 +25,7 @@ permissions: {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L102)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L103)
 
 ### anyOf
 
@@ -45,7 +45,7 @@ permissions: {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L120)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L121)
 
 ### buildOpenApiDocument
 
@@ -57,7 +57,7 @@ function buildOpenApiDocument(resources: readonly ResourceDefinition[], options:
 
 `import { buildOpenApiDocument } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L151)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L155)
 
 ### checkRule
 
@@ -69,7 +69,7 @@ async function checkRule<T extends PgTable>(rule: ResourceRule<T> | null, ctx: R
 
 `import { checkRule } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L59)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L60)
 
 ### createResource
 
@@ -81,7 +81,7 @@ async function createResource(ctx: ResourceContext, body: unknown): Promise<Seri
 
 `import { createResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L215)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L251)
 
 ### defineResource
 
@@ -136,7 +136,7 @@ async function deleteResource(ctx: ResourceContext, rawId: string): Promise<void
 
 `import { deleteResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L238)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L274)
 
 ### getResource
 
@@ -186,7 +186,7 @@ permissions: {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L136)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L137)
 
 ### JsonSchema
 
@@ -242,15 +242,16 @@ type KnitResourceSlugInput = (string & KnitResourceSlug) | (string & NonNullable
 
 ### listResource
 
-`GET <prefix>/<slug>`
+`GET <prefix>/<slug>`: numbered pages with a total, or, for a request with `?cursor=` (and
+always for a `pagination: 'cursor'` resource), a cursor page: no count, `next` for the page after.
 
 ```ts
-async function listResource(ctx: ResourceContext, query: ResourceQuery): Promise<ResourcePage<SerializedRow>>;
+async function listResource(ctx: ResourceContext, query: ResourceQuery): Promise<ResourcePage<SerializedRow> | ResourceCursorPage<SerializedRow>>;
 ```
 
 `import { listResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L142)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L162)
 
 ### OpenApiDocument
 
@@ -305,6 +306,8 @@ interface OpenApiOptions {
     description?: string;
     serverUrl?: string;
     endpoints?: readonly EndpointRoute[];
+    apiTokens?: boolean;
+    rateLimit?: boolean;
 }
 ```
 
@@ -318,6 +321,8 @@ interface OpenApiOptions {
 | `description?` | `string` |  | `info.description` of the document. |
 | `serverUrl?` | `string` |  | Absolute base URL for `servers` (omitted when empty: paths are then relative to the host). |
 | `endpoints?` | `readonly EndpointRoute[]` |  | Custom routes declared with `defineEndpoint()`, documented next to the resources. |
+| `apiTokens?` | `boolean` |  | API tokens are on (`knit.auth.apiTokens.enabled`): documents the bearer scheme on every operation that takes a session. |
+| `rateLimit?` | `boolean` |  | Rate limiting is on (`knit.rateLimit.enabled`): documents the 429 on every operation. Default: true. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L44)
 
@@ -356,7 +361,7 @@ async function resourceChoices(ctx: ResourceContext, field: string, query: Resou
 
 `import { resourceChoices } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L293)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L330)
 
 ### ResourceContext
 
@@ -392,7 +397,7 @@ interface ResourceContext<T extends PgTable = PgTable> {
 | `resource` | `ResourceDefinition<T>` |  | The resource handling the request. |
 | `row?` | `Row<T>` |  | The row being retrieved, updated or deleted (inside `scope`), for row-level rules. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L29)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L30)
 
 ### ResourceDefinition
 
@@ -410,7 +415,7 @@ interface ResourceDefinition<T extends PgTable = PgTable, Slug extends string = 
 
 `import { ResourceDefinition } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L180)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L199)
 
 ### ResourceEvent
 
@@ -432,7 +437,7 @@ interface ResourceEvent {
 | `path` | `string` |  | Request path, including the query string. |
 | `headers` | `Headers` |  | Request headers. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L21)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L22)
 
 ### ResourceLevel
 
@@ -465,11 +470,16 @@ interface ResourceOptions<T extends PgTable, P = undefined, Slug extends string 
     ordering?: readonly (FieldKey<T> | `-${FieldKey<T>}`)[];
     perPage?: number;
     maxPerPage?: number;
+    pagination?: 'page' | 'cursor';
     displayField?: FieldKey<T>;
     widgets?: Partial<Record<FieldKey<T>, AdminWidget>>;
     labels?: Partial<Record<FieldKey<T>, string>>;
     help?: Partial<Record<FieldKey<T>, string>>;
     permissions?: ResourcePermissions<T>;
+    rateLimit?: RateLimitOption | {
+        read?: RateLimitOption;
+        write?: RateLimitOption;
+    };
     scope?: (ctx: ResourceContext<T>) => MaybePromise<WhereInput<T> | undefined>;
     beforeCreate?: (data: Partial<NewRow<T>>, ctx: ResourceContext<T>) => MaybePromise<Partial<NewRow<T>> | void>;
     beforeUpdate?: (data: Partial<NewRow<T>>, ctx: ResourceContext<T>) => MaybePromise<Partial<NewRow<T>> | void>;
@@ -494,18 +504,20 @@ interface ResourceOptions<T extends PgTable, P = undefined, Slug extends string 
 | `ordering?` | `readonly (FieldKey<T> | '-${FieldKey<T>}')[]` | `the model's 'ordering', else the primary key descending` | Default order. The primary key is always the tiebreaker. |
 | `perPage?` | `number` | `the model's 'perPage', else 20` | Default page size. |
 | `maxPerPage?` | `number` | `100` | Largest `?perPage=` honoured. |
+| `pagination?` | `'page' | 'cursor'` | `'page'` | How lists are paged. `'page'`: numbered pages with a total (`?page=`), and cursor pages for a request that sends `?cursor=`. `'cursor'`: cursor pages only, so the table is never counted; `?page=` is a 400. Use it for large tables. |
 | `displayField?` | `FieldKey<T>` | `name/title/label/email/slug, else the primary key` | Field used to label rows in `_choices`. |
 | `widgets?` | `Partial<Record<FieldKey<T>, AdminWidget>>` |  | Form widget overrides (same widgets as the admin). Inferred from the column by default. |
 | `labels?` | `Partial<Record<FieldKey<T>, string>>` |  | Form field labels. Inferred from the field name by default. |
 | `help?` | `Partial<Record<FieldKey<T>, string>>` |  | Help text under form fields. |
 | `permissions?` | `ResourcePermissions<T>` | `reads ('list', 'retrieve') ''public''; writes ('create', 'update', 'delete') denied` | A rule per action. Signed out and denied is a 401, signed in and denied a 403. |
+| `rateLimit?` | `RateLimitOption | { read?: RateLimitOption, write?: RateLimitOption }` | `the 'knit.rateLimit.reads' / 'knit.rateLimit.writes' settings, shared with every other route` | How often one caller (a token, a signed-in user, else an address) may call this resource: one rule for everything, or one each for reads and writes. `false` is no limit. Over the limit is a 429 with `Retry-After`. |
 | `scope?` | `(ctx: ResourceContext<T>) => MaybePromise<WhereInput<T> | undefined>` |  | Row-level scoping: rows outside the returned filter (`{ field: value }`, `sql` or a callback) don't exist for this request and answer 404 (list, retrieve, update and delete; `ctx.action` says which). `undefined` = all rows. |
 | `beforeCreate?` | `(data: Partial<NewRow<T>>, ctx: ResourceContext<T>) => MaybePromise<Partial<NewRow<T>> | void>` |  | Receives the writable fields from the request body before `useModel().create`; returns the data to write. Keys it adds are written even if read-only. |
 | `beforeUpdate?` | `(data: Partial<NewRow<T>>, ctx: ResourceContext<T>) => MaybePromise<Partial<NewRow<T>> | void>` |  | Same as `beforeCreate`, for updates; `ctx.row` is the stored row. |
 | `prefetch?` | `(rows: Row<T>[], ctx: ResourceContext<T>) => MaybePromise<P>` |  | Runs once per response before `serialize`, with every row about to be serialized: load related data in one query and return it. |
 | `serialize?` | `(row: Row<T>, ctx: ResourceContext<T>, prefetched: P) => MaybePromise<Serialized>` | `the visible fields` | Shapes one row for output. `row` is the full row (excluded fields included). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L75)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L76)
 
 ### ResourcePermissionError
 
@@ -521,7 +533,7 @@ class ResourcePermissionError extends ModelError {
 
 `import { ResourcePermissionError } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L144)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L145)
 
 ### ResourcePermissions
 
@@ -533,7 +545,7 @@ type ResourcePermissions<T extends PgTable = PgTable> = Partial<Record<ResourceA
 
 `import { ResourcePermissions } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L66)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L67)
 
 ### ResourceQuery
 
@@ -545,7 +557,7 @@ type ResourceQuery = Record<string, unknown>;
 
 `import { ResourceQuery } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L25)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L26)
 
 ### ResourceRequestError
 
@@ -560,7 +572,7 @@ class ResourceRequestError extends ModelError {
 
 `import { ResourceRequestError } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L157)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L158)
 
 ### ResourceRule
 
@@ -576,7 +588,7 @@ type ResourceRule<T extends PgTable = PgTable> = ResourceLevel | KnitPermissionR
 
 `import { ResourceRule } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L59)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L60)
 
 ### resourceSchema
 
@@ -588,7 +600,7 @@ async function resourceSchema(ctx: ResourceContext, prefix: string): Promise<Res
 
 `import { resourceSchema } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L258)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L294)
 
 ### ResourceUser
 
@@ -600,7 +612,7 @@ type ResourceUser = AuthSession['user'];
 
 `import { ResourceUser } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L15)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L16)
 
 ### retrieveResource
 
@@ -612,7 +624,7 @@ async function retrieveResource(ctx: ResourceContext, rawId: string): Promise<Se
 
 `import { retrieveResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L197)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L233)
 
 ### SerializedRow
 
@@ -624,7 +636,7 @@ type SerializedRow = Record<string, unknown>;
 
 `import { SerializedRow } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L69)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L70)
 
 ### updateResource
 
@@ -636,7 +648,7 @@ async function updateResource(ctx: ResourceContext, rawId: string, body: unknown
 
 `import { updateResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L226)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L262)
 
 ## `@knit-framework/core/resources/types`
 
@@ -662,7 +674,7 @@ const KNIT_FIELD_INPUT_LABELS: KnitFieldInputLabels
 
 `import { KNIT_FIELD_INPUT_LABELS } from '@knit-framework/core/resources/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L142)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L158)
 
 ### KNIT_MODEL_FORM_LABELS
 
@@ -674,7 +686,7 @@ const KNIT_MODEL_FORM_LABELS: KnitModelFormLabels
 
 `import { KNIT_MODEL_FORM_LABELS } from '@knit-framework/core/resources/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L168)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L184)
 
 ### KnitFieldInputLabels
 
@@ -702,7 +714,7 @@ interface KnitFieldInputLabels {
 | `idPlaceholder` | `string` |  | Placeholder of a raw-id input. |
 | `lookup` | `string` |  | Label of the raw-id lookup button. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L126)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L142)
 
 ### KnitModelFormLabels
 
@@ -730,7 +742,7 @@ interface KnitModelFormLabels {
 | `error` | `string` |  | Toast/alert title after a failed save. |
 | `forbidden` | `string` |  | Shown when the user may not create/update. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L152)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L168)
 
 ### RESOURCE_ACTIONS
 
@@ -761,7 +773,7 @@ const RESOURCE_LEVELS: readonly ["public", "authenticated", "staff", "superuser"
 Query parameters with a fixed meaning on list endpoints; every other key is a filter.
 
 ```ts
-const RESOURCE_RESERVED_PARAMS: readonly ["page", "perPage", "q", "sort"]
+const RESOURCE_RESERVED_PARAMS: readonly ["page", "perPage", "q", "sort", "cursor"]
 ```
 
 `import { RESOURCE_RESERVED_PARAMS } from '@knit-framework/core/resources/types'`
@@ -798,7 +810,32 @@ interface ResourceChoice {
 | `value` | `string | number` |  | The foreign key value. |
 | `label` | `string` |  | Text shown for the option. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L104)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L120)
+
+### ResourceCursorPage
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+`GET <prefix>/<slug>?cursor=`: one page of serialized rows by cursor. Nothing is counted, so
+there is no total; ask for the next page with `?cursor=<next>` until `next` is `null`.
+
+```ts
+interface ResourceCursorPage<TItem = Record<string, unknown>> {
+    items: TItem[];
+    next: string | null;
+    perPage: number;
+}
+```
+
+`import { ResourceCursorPage } from '@knit-framework/core/resources/types'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `items` | `TItem[]` |  | The rows on this page. |
+| `next` | `string | null` |  | The cursor of the next page; `null` on the last page. |
+| `perPage` | `number` |  | Page size. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L86)
 
 ### ResourceFieldMeta
 
@@ -831,7 +868,7 @@ function resourceFromFormValue(field: AdminFieldMeta, value: unknown): {
 
 `import { resourceFromFormValue } from '@knit-framework/core/resources/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L212)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L228)
 
 ### ResourceIndex
 
@@ -853,7 +890,7 @@ interface ResourceIndex {
 | `openapi` | `string` |  | URL of the OpenAPI document. |
 | `docs` | `string` |  | URL of the HTML reference. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L94)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L110)
 
 ### ResourceIndexEntry
 
@@ -879,7 +916,7 @@ interface ResourceIndexEntry {
 | `url` | `string` |  | URL of the list endpoint. |
 | `schema` | `string` |  | URL of the `_schema` endpoint. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L80)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L96)
 
 ### ResourceLevel
 
@@ -917,7 +954,7 @@ interface ResourcePage<TItem = Record<string, unknown>> {
 | `perPage` | `number` |  | Page size. |
 | `pages` | `number` |  | Number of pages. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L66)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L68)
 
 ### resourceParseError
 
@@ -933,7 +970,7 @@ function resourceParseError(error: unknown): {
 
 `import { resourceParseError } from '@knit-framework/core/resources/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L245)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L261)
 
 ### ResourceSchema
 
@@ -954,6 +991,7 @@ interface ResourceSchema {
     ordering: string[];
     perPage: number;
     maxPerPage: number;
+    pagination: 'page' | 'cursor';
     endpoints: {
         list: string;
         schema: string;
@@ -978,6 +1016,7 @@ interface ResourceSchema {
 | `ordering` | `string[]` |  | Default order (`-field` for descending). |
 | `perPage` | `number` |  | Default page size. |
 | `maxPerPage` | `number` |  | Largest `?perPage=` honoured. |
+| `pagination` | `'page' | 'cursor'` |  | `page`: numbered pages, and cursor pages with `?cursor=`; `cursor`: cursor pages only. |
 | `endpoints` | `{ list: string, schema: string }` |  | Absolute paths of the list endpoint and this schema. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L31)
@@ -992,7 +1031,7 @@ function resourceToFormValue(field: AdminFieldMeta, value: unknown): unknown;
 
 `import { resourceToFormValue } from '@knit-framework/core/resources/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L192)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L208)
 
 ### resourceUrl
 
@@ -1004,7 +1043,7 @@ function resourceUrl(prefix: string, ...segments: (string | number)[]): string;
 
 `import { resourceUrl } from '@knit-framework/core/resources/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L115)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L131)
 
 ### ResourceValidationIssue
 
@@ -1016,7 +1055,7 @@ type ResourceValidationIssue = AdminValidationIssue;
 
 `import { ResourceValidationIssue } from '@knit-framework/core/resources/types'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L112)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/resources.ts#L128)
 
 ## See also
 

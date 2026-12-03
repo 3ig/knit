@@ -21,7 +21,7 @@ export type Cases = [
   // Without `serialize()`, the table's columns.
   Expect<Equal<Knit.Resources['posts']['row']['title'], string>>,
   Expect<Equal<keyof Knit.Channels, 'comments:post:{id}'>>,
-  Expect<Equal<keyof Knit.Tasks, 'blog.word-count' | 'blog.stats' | 'knit.prune-history'>>,
+  Expect<Equal<keyof Knit.Tasks, 'blog.word-count' | 'blog.stats' | 'knit.prune-history' | 'knit.send-mail' | 'knit.prune-rate-limits'>>,
 ]
 
 declare const dynamicName: string

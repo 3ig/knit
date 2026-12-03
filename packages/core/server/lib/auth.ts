@@ -11,6 +11,7 @@ import { OIDC_PROVIDER_ID, SOCIAL_PROVIDERS, type SocialProviderId } from '../..
 import { account, invitation, member, organization, passkey, session, twoFactor, user, verification } from '../database/schema'
 import { invitationEmail, invitationEmailLocale, passwordResetEmail, verifyEmailEmail } from './mail/templates'
 import { resolveAccess } from './permissions'
+import type { RateLimitStore } from './rate-limit'
 
 /** BetterAuth's provider callback routes (social providers and the generic OpenID Connect one). */
 const PROVIDER_CALLBACK = /^\/(?:callback|oauth2\/callback)\//
@@ -36,6 +37,11 @@ export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
   disableSignUp?: boolean
   /** BetterAuth rate limiting. Default: enabled (100 requests per minute, stricter on credential routes). */
   rateLimit?: boolean
+  /**
+   * Where the sign-in limits are counted. Default: BetterAuth's memory store (one process); the
+   * server passes Knit's rate limit store, so with the `database` store every instance shares them.
+   */
+  rateLimitStore?: () => RateLimitStore
   /** Public site URL (`knit.siteUrl`); with `baseURL`, its host is the passkey relying party. Default: `baseURL`. */
   siteUrl?: string
   /** Built-in social providers with their OAuth client; one without both values is skipped. */
@@ -92,6 +98,25 @@ function passkeyRelyingParty(url: string | undefined): { rpID: string, origin: s
 }
 
 /**
+ * BetterAuth's rate limit storage on a Knit store. A store that fails lets the request through,
+ * like the rest of Knit's limiter.
+ */
+function authRateLimitStorage(store: () => RateLimitStore): { consume: (key: string, rule: { window: number, max: number }) => Promise<{ allowed: boolean, retryAfter: number | null }> } {
+  return {
+    async consume(key, rule) {
+      try {
+        const { count, resetAt } = await store().hit(`auth|${key}|${rule.window}`, rule.window)
+        if (count <= rule.max) return { allowed: true, retryAfter: null }
+        return { allowed: false, retryAfter: Math.max(1, Math.ceil((resetAt.getTime() - Date.now()) / 1000)) }
+      }
+      catch {
+        return { allowed: true, retryAfter: null }
+      }
+    },
+  }
+}
+
+/**
  * @internal
  * Builds the Better Auth instance: email and password sign-in, email verification, rate limiting,
  * social and OpenID Connect providers, two-factor authentication, passkeys, organizations, the admin plugin, and
@@ -136,7 +161,7 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
       requireEmailVerification: options.requireEmailVerification ?? false,
       revokeSessionsOnPasswordReset: true,
       async sendResetPassword({ user, url }) {
-        await passwordResetEmail.send(user.email, { name: user.name, url, siteName })
+        await passwordResetEmail.queue(user.email, { name: user.name, url, siteName })
       },
     },
     emailVerification: {
@@ -144,7 +169,7 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
       sendOnSignIn: options.requireEmailVerification ?? false,
       autoSignInAfterVerification: true,
       async sendVerificationEmail({ user, url }) {
-        await verifyEmailEmail.send(user.email, { name: user.name, url, siteName })
+        await verifyEmailEmail.queue(user.email, { name: user.name, url, siteName })
       },
     },
     rateLimit: {
@@ -157,6 +182,7 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
         // Each invitation sends an email to an address the inviter chose.
         '/organization/invite-member': { window: 60, max: 10 },
       },
+      ...(options.rateLimitStore ? { customStorage: authRateLimitStorage(options.rateLimitStore) } : {}),
     },
     // A short-lived signed copy of the session in a cookie, so most reads make no query. A revoked
     // session, a ban or a role change reaches cached reads within `sessionCache` seconds.
@@ -191,7 +217,7 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
         cancelPendingInvitationsOnReInvite: true,
         async sendInvitationEmail({ id, email, role, organization, inviter }, request) {
           const origin = options.baseURL || (request ? new URL(request.url).origin : '')
-          await invitationEmail.send(email, {
+          await invitationEmail.queue(email, {
             name: email,
             inviter: inviter.user.name || inviter.user.email,
             organization: organization.name,

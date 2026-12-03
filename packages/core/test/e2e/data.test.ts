@@ -206,6 +206,17 @@ describe('soft delete, history and search (example blog posts)', () => {
     const rows = await admin.get<AdminListResponse>(`/api/_admin/history?q=${id}`)
     expect(rows.status).toBe(200)
     expect(rows.data.items.some(r => r['table'] === 'blog_post')).toBe(true)
+    // `count: false`: the history list counts nothing; one extra row says whether a next page exists.
+    expect(rows.data.total).toBeNull()
+    expect(rows.data.hasMore).toBe(false)
+    const first = await admin.get<AdminListResponse>('/api/_admin/history?perPage=2')
+    expect(first.data).toMatchObject({ total: null, hasMore: true, page: 1 })
+    expect(first.data.items).toHaveLength(2)
+    const second = await admin.get<AdminListResponse>('/api/_admin/history?perPage=2&page=2')
+    expect(second.data.items[0]?.['id']).not.toBe(first.data.items[0]?.['id'])
+    // The dashboard shows a count for it without counting within a scope.
+    const index = await admin.get<{ groups: { models: { slug: string, count: number | null }[] }[] }>('/api/_admin')
+    expect(index.data.groups.flatMap(g => g.models).find(m => m.slug === 'history')?.count).toBeGreaterThan(3)
     expect((await admin.post('/api/_admin/history', {})).status).toBe(403)
   })
 

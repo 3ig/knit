@@ -50,10 +50,12 @@ export interface SignInOptions {
   passkeys: boolean
   /** Organizations are on (`knit.auth.organizations.enabled`): the pages and the account menu's switcher show. */
   organizations: boolean
+  /** API tokens: `false` when off, else who may create them on the account page (`knit.auth.apiTokens.*`). */
+  apiTokens: false | 'authenticated' | 'staff'
 }
 
 /** Sign-in options when nothing is known yet (before the endpoint answers). */
-export const DEFAULT_SIGN_IN_OPTIONS: SignInOptions = { providers: [], oidc: null, twoFactor: 'off', passkeys: false, organizations: false }
+export const DEFAULT_SIGN_IN_OPTIONS: SignInOptions = { providers: [], oidc: null, twoFactor: 'off', passkeys: false, organizations: false, apiTokens: false }
 
 /** True for `staff`/`superuser` users when `mode` is `staff` and they have not enrolled in two-factor authentication. */
 export function needsTwoFactorEnrolment(mode: TwoFactorMode, user: { twoFactorEnabled?: boolean | null | undefined } | null | undefined, isStaff: boolean): boolean {

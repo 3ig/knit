@@ -1,9 +1,12 @@
 import type { H3Event } from 'h3'
 import { accessCanEnterAdmin, accessHasPerm, accessHasPerms, hasSessionCookie, NO_ACCESS, type AuthAccess, type KnitPermissionInput } from '../../shared/auth'
 import { ADMIN_ROLE, createAuth, hasRole, type AuthSession } from '../lib/auth'
+import { apiTokenCache, apiTokenRefusedOn, bearerApiToken, hashApiToken, resolveApiToken, touchApiToken } from '../lib/api-tokens'
+import { rateLimitSettings } from '../lib/rate-limit'
 import { userHasPerm, userHasPerms, type PermissionSubject } from '../lib/permissions'
 import { needsTwoFactorEnrolment } from '../../shared/sign-in'
 import type { ActorOrganization } from '../lib/models'
+import type { ApiTokenRow } from '../database/schema'
 import { activeOrganizationIdOf, resolveActorOrganization } from '../lib/organizations'
 
 type ServerAuth = ReturnType<typeof createAuth<Knit.Schema>>
@@ -38,6 +41,7 @@ export function useServerAuth(): ServerAuth {
       siteName: config.betterAuth.appName,
       requireEmailVerification: config.betterAuth.requireEmailVerification,
       rateLimit: config.betterAuth.rateLimit,
+      rateLimitStore: () => rateLimitSettings().store,
       disableSignUp: !(accounts?.allowSignup ?? true),
       // BetterAuth's lines in Knit's log format. Without NUXT_BETTER_AUTH_URL, dev derives the URL
       // from each request (as intended), so its "Base URL is not set" warning is dropped there;
@@ -59,7 +63,8 @@ export function useServerAuth(): ServerAuth {
 /** Returns the current session (or `null`), cached per request. Includes `access` (permissions). */
 export async function getAuthSession(event: H3Event): Promise<AuthSession | null> {
   if (event.context.authSession !== undefined) return event.context.authSession
-  const result = await readSession(event)
+  const token = requestApiToken(event)
+  const result = token ? await readTokenSession(event, token) : await readSession(event)
   // Resolved with the session, so the model layer's request context (plain `useModel` writes,
   // signals, history) knows the organization without another await.
   event.context.authOrganization = await sessionOrganization(result ?? null)
@@ -77,6 +82,66 @@ export async function getAuthSession(event: H3Event): Promise<AuthSession | null
 function sessionMayBeCached(event: H3Event): boolean {
   if (event.method !== 'GET' && event.method !== 'HEAD') return false
   return !/^\/api\/_(?:admin|knit)(?:\/|$|\?)/.test(event.path)
+}
+
+/** The API token a request carries, when API tokens are on (`knit.auth.apiTokens.enabled`). */
+function requestApiToken(event: H3Event): string | null {
+  if (!useKnitConfig().knit.auth.apiTokens.enabled) return null
+  return bearerApiToken(event.headers.get('authorization'))
+}
+
+const TOKEN_CACHE_MS = 30_000
+
+/**
+ * The session of a request that carries an API token. Such a request is authenticated by the
+ * token alone: its cookies are ignored, and a token that doesn't work is a 401, never a fall
+ * back to the cookie or to an anonymous request.
+ *
+ * Reads may reuse a looked-up token for half a minute; writes always ask the database, so a
+ * revoked token stops writing at once.
+ */
+async function readTokenSession(event: H3Event, token: string): Promise<AuthSession> {
+  const refuse = (statusMessage: string): never => {
+    throw createError({ statusCode: 401, statusMessage })
+  }
+  if (apiTokenRefusedOn(event.path)) refuse('API tokens are not accepted here')
+  const key = hashApiToken(token)
+  const now = Date.now()
+  const cached = sessionMayBeCached(event) ? apiTokenCache.get(key) : undefined
+  let resolved = cached && now - cached.at < TOKEN_CACHE_MS && !(cached.resolved.row.expiresAt && cached.resolved.row.expiresAt.getTime() <= now)
+    ? cached.resolved
+    : undefined
+  if (!resolved) {
+    const db = useDB() as unknown as Parameters<typeof resolveApiToken>[0]
+    resolved = (await resolveApiToken(db, token)) ?? undefined
+    if (!resolved) {
+      apiTokenCache.delete(key)
+      return refuse('Invalid, expired or revoked API token')
+    }
+    if (apiTokenCache.size >= 5000) apiTokenCache.clear()
+    apiTokenCache.set(key, { at: now, resolved })
+    await touchApiToken(db, resolved.row).catch(() => undefined)
+  }
+  const { row, user, access } = resolved
+  event.context.authToken = row
+  // The same shape a cookie session has, so resources, endpoints and the require* helpers treat
+  // a token like any signed-in user. There is no active organization.
+  return {
+    user,
+    access,
+    session: {
+      id: `api-token:${row.id}`,
+      userId: user.id,
+      token: '',
+      expiresAt: row.expiresAt ?? new Date(now + 86_400_000),
+      createdAt: row.createdAt,
+      updatedAt: row.lastUsedAt ?? row.createdAt,
+      ipAddress: null,
+      userAgent: null,
+      impersonatedBy: null,
+      activeOrganizationId: null,
+    },
+  } as unknown as AuthSession
 }
 
 async function readSession(event: H3Event): Promise<AuthSession | null> {
@@ -230,5 +295,7 @@ declare module 'h3' {
     authSession?: AuthSession | null
     /** The session's active organization with the user's role (see `requestOrganization`). */
     authOrganization?: ActorOrganization | null
+    /** The API token that authenticated this request, if one did. */
+    authToken?: ApiTokenRow | null
   }
 }

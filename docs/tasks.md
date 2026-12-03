@@ -82,6 +82,17 @@ During a deploy, old and new versions of the app run side by side and share the 
 
 Scheduled runs are claimed and enqueued in one transaction, so if the enqueue fails, the claim is rolled back and the run isn't silently lost. Only a missing `knit_task_schedule` table (migrations not applied yet) makes every process enqueue scheduled tasks on its own, with a warning; any other database error skips that run and logs it.
 
+## Built-in tasks
+
+Knit registers a few tasks of its own. They show in the admin under Tasks and in `pnpm manage describe tasks` like yours.
+
+| Task | When | What it does |
+| --- | --- | --- |
+| `knit.send-mail` | enqueued by `queueMail()` | Sends one email, up to five attempts ([Email](email.md#mail-that-must-not-fail-the-request)). |
+| `knit.prune-rate-limits` | hourly | Deletes expired rows of `knit_rate_limit` ([Security](security.md#rate-limiting)). |
+
+Scheduled ones run only with `NUXT_KNIT_TASKS_BACKEND=database`, like every cron schedule.
+
 ## Typed tasks
 
 `defineTask` records the task's name, payload and result, so enqueueing by name is checked:

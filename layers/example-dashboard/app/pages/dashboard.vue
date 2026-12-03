@@ -11,6 +11,9 @@ useHead({ title: () => t('dashboard.title') })
 
 const posts = useResource<typeof post>('posts').list({ perPage: 100, key: 'dashboard-posts' })
 
+// A list that grows: five posts now, five more per click. It pages by cursor, so the server counts nothing.
+const recent = useResource<typeof post>('posts').infinite({ perPage: 5, key: 'dashboard-recent' })
+
 const browser = reactive({
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   online: navigator.onLine,
@@ -63,5 +66,21 @@ const latest = computed(() => posts.items.value[0])
         </p>
       </UCard>
     </div>
+
+    <UCard data-testid="recent-posts">
+      <template #header>
+        <h2 class="font-semibold text-highlighted">{{ t('dashboard.recent') }}</h2>
+      </template>
+      <ul class="divide-y divide-default">
+        <li v-for="item in recent.items.value" :key="item.id" class="flex items-center justify-between gap-3 py-2">
+          <ULink :to="`/blog/${item.slug}`" class="min-w-0 truncate font-medium">{{ item.title }}</ULink>
+          <NuxtTime v-if="item.publishedAt" :datetime="item.publishedAt" :locale="locale" date-style="medium" class="shrink-0 text-sm text-muted" />
+        </li>
+      </ul>
+      <p v-if="!recent.items.value.length" class="text-sm text-muted">—</p>
+      <template v-if="recent.hasMore.value" #footer>
+        <UButton :label="t('dashboard.loadMore')" icon="i-lucide-chevrons-down" color="neutral" variant="subtle" :loading="recent.loadingMore.value" data-testid="load-more" @click="recent.loadMore()" />
+      </template>
+    </UCard>
   </UContainer>
 </template>

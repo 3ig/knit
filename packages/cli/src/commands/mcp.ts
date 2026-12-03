@@ -385,6 +385,11 @@ const resourceOutput = z.looseObject({
   permissions: z.record(z.string(), z.string()),
   filterFields: names,
   searchFields: names,
+  ordering: names,
+  pagination: z.enum(['page', 'cursor']),
+  perPage: z.number(),
+  maxPerPage: z.number(),
+  rateLimit: z.object({ read: z.string(), write: z.string() }),
   endpoints: z.array(z.looseObject({ method: z.string(), path: z.string(), action: z.string(), permission: z.string().optional() })),
 })
 const openApiOutput = z.looseObject({ openapi: z.string(), info: open, paths: z.record(z.string(), z.unknown()) })

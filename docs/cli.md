@@ -48,6 +48,7 @@ pnpm manage …     # management commands (the `knit` command; `pnpm manage --ve
 | `pnpm manage loaddata <file…>` | Load fixtures: upsert by primary key, tables in foreign-key order, one transaction, sequences reset. Signals and validation are skipped: rows are written as they are in the file |
 | `pnpm manage flush [--no-input]` | Delete all rows from every table (`TRUNCATE … RESTART IDENTITY CASCADE`), after asking. Keeps the schema and migration history |
 | `pnpm manage createsuperuser [--email] [--name] [--no-input]` | Create an admin user. With `--no-input`, the password comes from `KNIT_SUPERUSER_PASSWORD` |
+| `pnpm manage createtoken <email> [--name] [--expires <days>] [--permission a,b]` | Create an [API token](api-tokens.md) for a user and print it once on stdout. `--permission` narrows it to some of the user's permissions |
 | `pnpm manage changepassword <email> [--no-input]` | Set a user's password and sign them out everywhere. With `--no-input`, the password comes from `KNIT_NEW_PASSWORD` |
 | `pnpm manage sendtestemail <to>[,<to>…] [--mailer]` | Send a test email through the configured mailer |
 

@@ -78,6 +78,18 @@ registerAdminModel(category, {
 })
 ```
 
+### Large tables
+
+A list normally counts its rows on every visit, for the total and the page numbers. On a table with millions of rows that count is the slow part. Turn it off for such a model:
+
+```ts
+registerAdminModel(event, { count: false })
+```
+
+The list then shows "Showing 1–25" with **Previous** and **Next** instead of numbered pages. Knit's own change-history list works this way.
+
+The dashboard never scans a large table: for a table Postgres estimates at 10,000 rows or more it shows that estimate, marked with ≈. The estimate is kept by autovacuum and `ANALYZE`, so it can lag by a little. Smaller tables, and models where a row-level policy narrows what you see, are counted exactly (a model with `count: false` and such a policy shows no number).
+
 ## Extending the admin
 
 Beyond options, the admin renders your own Vue components and pages. Put components in a layer's `app/admin/` folder: each file is registered globally with the `Admin` prefix, so `layers/blog/app/admin/WordCountCard.vue` becomes `<AdminWordCountCard>`, and subfolders prefix the name (`app/admin/cards/Top.vue` → `AdminCardsTop`). In `admin.ts` you name them without the prefix: `component: 'WordCountCard'`. A name that no layer provides shows a placeholder in development, and `pnpm manage check` reports it ([KNIT_E1406](errors/KNIT_E1406.md)). Don't reuse the names of Knit's own admin components (`CellValue`, `Navbar`, `Logo`, `Extension`…): a file with such a name would replace Knit's component on every admin page, and `component: 'Extension'` would make the component that renders extensions render itself. `check` reports both as errors.

@@ -355,6 +355,7 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     primaryKey,
     displayField,
     perPage: config.perPage,
+    count: config.count !== false,
     ordering: ordering.length ? ordering : [`-${primaryKey}`],
     listDisplay,
     computedColumns: computedMeta,

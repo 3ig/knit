@@ -19,6 +19,7 @@ import {
   DEFAULT_RESOURCE_PREFIX,
   resourceUrl,
   type ResourceChoice,
+  type ResourceCursorPage,
   type ResourcePage,
   type ResourceSchema,
 } from '#knit/resources-types'
@@ -43,6 +44,23 @@ export interface ResourceListOptions<FilterKey extends string = string> {
   filters?: MaybeRefOrGetter<Partial<Record<FilterKey, ResourceFilterValue>>>
   /** Initial page (1-based). */
   page?: number
+  perPage?: number
+  /** Initial search text (`?q=`). */
+  q?: string
+  /** Initial sort, e.g. `-createdAt`. */
+  sort?: string
+  /** `useFetch` key; defaults to one derived from the slug. */
+  key?: string
+  /** Don't fetch during SSR. */
+  lazy?: boolean
+  server?: boolean
+}
+
+/** Options for `useResource().infinite()`. */
+export interface ResourceInfiniteOptions<FilterKey extends string = string> {
+  /** `?field=value` filters (only the resource's `filterFields` are honoured). `undefined` values are dropped. */
+  filters?: MaybeRefOrGetter<Partial<Record<FilterKey, ResourceFilterValue>>>
+  /** Rows per load. Default: the resource's `perPage`. */
   perPage?: number
   /** Initial search text (`?q=`). */
   q?: string
@@ -110,15 +128,88 @@ function createResourceClient<Row, Input extends object, FilterKey extends strin
     }
   }
 
+  /**
+   * A list that grows: the first rows now (rendered on the server), more with `loadMore()` until
+   * `hasMore` is false. For "load more" buttons and infinite scroll. It pages by cursor, so the
+   * server counts nothing and there is no total. Changing `q`, `sort` or the filters starts over.
+   * @experimental
+   */
+  function infinite(options: ResourceInfiniteOptions<FilterKey> = {}) {
+    const perPage = ref<number | undefined>(options.perPage)
+    const q = ref(options.q ?? '')
+    const sort = ref(options.sort ?? '')
+    const query = computed(() => {
+      const filters: Record<string, ResourceFilterValue> = Object.fromEntries(
+        Object.entries<ResourceFilterValue>(toValue(options.filters) ?? {}).filter(([, v]) => v !== undefined),
+      )
+      return { ...filters, perPage: perPage.value, q: q.value || undefined, sort: sort.value || undefined }
+    })
+    const firstQuery = computed(() => ({ ...query.value, cursor: '' }))
+    const first = useFetch<ResourceCursorPage<Row>>(base, {
+      key: options.key ?? `knit:resource:${slug}:infinite`,
+      query: firstQuery,
+      ...(headers ? { headers } : {}),
+      ...(options.lazy !== undefined ? { lazy: options.lazy } : {}),
+      ...(options.server !== undefined ? { server: options.server } : {}),
+      watch: [firstQuery],
+    })
+    const more = ref([]) as Ref<Row[]>
+    const next = ref<string | null>(null)
+    const loadingMore = ref(false)
+    // A new first page (first load, a refresh, another search): what was loaded after the old one goes.
+    watch(() => first.data.value, (page) => {
+      more.value = []
+      next.value = page?.next ?? null
+    }, { immediate: true })
+
+    /** Loads the next rows and appends them. Does nothing while a load is running or at the end. */
+    async function loadMore(): Promise<void> {
+      if (next.value === null || loadingMore.value) return
+      loadingMore.value = true
+      const startedFrom = first.data.value
+      try {
+        const page = await call<ResourceCursorPage<Row>>(base, { query: { ...query.value, cursor: next.value } })
+        // The list started over while this was loading: these rows belong to the old one.
+        if (first.data.value !== startedFrom) return
+        more.value = [...more.value, ...page.items]
+        next.value = page.next
+      }
+      finally {
+        loadingMore.value = false
+      }
+    }
+
+    return {
+      ...first,
+      /** Every row loaded so far. */
+      items: computed<Row[]>(() => [...((first.data.value?.items ?? []) as Row[]), ...more.value]),
+      /** Whether `loadMore()` has more rows to fetch. */
+      hasMore: computed(() => next.value !== null),
+      loadMore,
+      /** True while `loadMore()` is fetching. */
+      loadingMore: loadingMore as Ref<boolean>,
+      perPage,
+      q,
+      sort,
+    }
+  }
+
   return {
     slug,
     url: base,
     list,
+    infinite,
     /** One row (404 outside the resource's scope). */
     get: (id: Id): Promise<Row> => call<Row>(resourceUrl(prefix, slug, id)),
     /** One page without reactivity (scripts, event handlers). */
     fetchPage: (query: Partial<Record<FilterKey | 'page' | 'perPage' | 'q' | 'sort', ResourceFilterValue>> = {}): Promise<ResourcePage<Row>> =>
       call<ResourcePage<Row>>(base, { query }),
+    /**
+     * One page by cursor, without reactivity: pass the page's `next` as `cursor` for the one after (omit it for the first).
+     * @experimental
+     */
+    fetchCursorPage: (query: Partial<Record<FilterKey | 'perPage' | 'q' | 'sort' | 'cursor', ResourceFilterValue>> = {}): Promise<ResourceCursorPage<Row>> =>
+      call<ResourceCursorPage<Row>>(base, { query: { ...query, cursor: query.cursor ?? '' } }),
     create: (data: Input): Promise<Row> => call<Row>(base, { method: 'POST', body: data }),
     update: (id: Id, data: Input): Promise<Row> => call<Row>(resourceUrl(prefix, slug, id), { method: 'PATCH', body: data }),
     remove: (id: Id): Promise<void> => call<void>(resourceUrl(prefix, slug, id), { method: 'DELETE' }),

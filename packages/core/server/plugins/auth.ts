@@ -6,7 +6,8 @@ import { configureMail, mailSettingsFrom } from '../lib/mail'
  * - creates the permissions of every registered admin model once the database is ready
  */
 export default defineNitroPlugin(() => {
-  configureMail(mailSettingsFrom(useKnitConfig().mail))
+  const config = useKnitConfig()
+  configureMail({ ...mailSettingsFrom(config.mail), queueSecret: config.betterAuth.secret || undefined })
 
   usePermissionsSynced().catch((error: unknown) => {
     useLogger('auth').withError(error).warn('Could not sync permissions yet')

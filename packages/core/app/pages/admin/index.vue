@@ -17,7 +17,7 @@ const { modelLabel, modelParams, countOf } = useAdminI18n()
 const { data: recent } = await useFetch<AdminLogResponse>('/api/_admin/_log', { query: { limit: 10 } })
 const objectPath = (model: string, objectId: string): string => `/admin/${model}/${encodeURIComponent(objectId)}`
 
-const totalRecords = computed(() => models.value.reduce((sum, m) => sum + m.count, 0))
+const totalRecords = computed(() => models.value.reduce((sum, m) => sum + (m.count ?? 0), 0))
 const summary = computed(() => t('knit.admin.dashboard.summary', {
   models: t('knit.admin.dashboard.models', { count: n(models.value.length) }, models.value.length),
   apps: t('knit.admin.dashboard.apps', { count: n(groups.value.length) }, groups.value.length),
@@ -76,8 +76,8 @@ const tips = computed(() => [
                   <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0" />
                   {{ t('knit.admin.dashboard.unmigrated') }}
                 </p>
-                <p v-else class="text-sm text-muted tabular-nums">
-                  {{ countOf(m, m.count) }}
+                <p v-else-if="m.count !== null" class="text-sm text-muted tabular-nums" :title="m.approximate ? t('knit.admin.dashboard.approximate') : undefined">
+                  {{ m.approximate ? '≈ ' : '' }}{{ countOf(m, m.count) }}
                 </p>
               </div>
               <UTooltip v-if="m.permissions.create && !m.unmigrated" :text="t('knit.admin.nav.add', modelParams(m))">

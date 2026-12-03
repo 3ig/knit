@@ -90,7 +90,8 @@
           "save": "Aktuelles Formular speichern"
         },
         "cards": "Dashboard-Karten",
-        "cardFailed": "„{card}“ konnte nicht geladen werden"
+        "cardFailed": "„{card}“ konnte nicht geladen werden",
+        "approximate": "Eine Schätzung: Die Tabelle ist zu groß, um sie bei jedem Aufruf zu zählen."
       },
       "flags": {
         "add": "Hinzugefügt",
@@ -174,7 +175,10 @@
         "purged": "{count} endgültig gelöscht",
         "trashEmpty": "Der Papierkorb ist leer",
         "trashEmptyDescription": "Gelöschte {models} bleiben hier, bis du sie wiederherstellst oder endgültig löschst.",
-        "backToList": "Zurück zu {models}"
+        "backToList": "Zurück zu {models}",
+        "showingUncounted": "{start}–{end}",
+        "previous": "Zurück",
+        "next": "Weiter"
       },
       "dates": {
         "nav": "Datumsnavigation",
@@ -658,6 +662,36 @@
         "invalid": "Diese Einladung ist nicht mehr gültig, oder sie wurde an eine andere E-Mail-Adresse geschickt.",
         "signedInAs": "Angemeldet als {email}",
         "switchAccount": "Anderes Konto verwenden"
+      },
+      "tokens": {
+        "title": "API-Token",
+        "description": "Schlüssel, mit denen Skripte, Apps und andere Server die API dieser Website in Ihrem Namen aufrufen. Senden Sie einen als \"Authorization: Bearer …\".",
+        "none": "Sie haben keine API-Token.",
+        "name": "Name",
+        "namePlaceholder": "CI, mobile App, …",
+        "expiresIn": "Läuft ab in (Tagen)",
+        "never": "Nie",
+        "maxLifetime": "Höchstens {count} Tag | Höchstens {count} Tage",
+        "create": "Token erstellen",
+        "narrow": "Einschränken, was dieses Token darf",
+        "narrowDescription": "Ohne Einschränkung darf das Token alles, was Sie dürfen.",
+        "choosePermissions": "Berechtigungen wählen",
+        "createdTitle": "Token \"{name}\" erstellt",
+        "createdDescription": "Kopieren Sie es jetzt. Es wird nicht gespeichert und nicht noch einmal angezeigt.",
+        "copy": "Kopieren",
+        "dismiss": "Fertig",
+        "revoke": "Widerrufen",
+        "revokeConfirm": "Dieses Token widerrufen? Alles, was es verwendet, funktioniert dann nicht mehr.",
+        "revoked": "Token widerrufen",
+        "failed": "Die Token konnten nicht geladen oder geändert werden.",
+        "expired": "Abgelaufen",
+        "expires": "Läuft ab am",
+        "noExpiry": "Kein Ablaufdatum",
+        "lastUsed": "Zuletzt verwendet",
+        "neverUsed": "Nie verwendet",
+        "fullAccess": "Alles, was Sie dürfen",
+        "narrowedTo": "{count} Berechtigung | {count} Berechtigungen",
+        "staffOnly": "Auf dieser Website dürfen nur Mitarbeiter API-Token erstellen."
       }
     },
     "groups": {
@@ -881,6 +915,31 @@
         },
         "help": {
           "status": "Auf `canceled` setzen, um die Einladung zurückzuziehen; annehmen oder ablehnen kann nur die eingeladene Person."
+        }
+      },
+      "api-tokens": {
+        "label": "API-Token",
+        "labelPlural": "API-Token",
+        "fields": {
+          "id": "ID",
+          "userId": "Benutzer",
+          "name": "Name",
+          "start": "Beginnt mit",
+          "permissions": "Berechtigungen",
+          "expiresAt": "Läuft ab am",
+          "lastUsedAt": "Zuletzt verwendet am",
+          "revokedAt": "Widerrufen am",
+          "createdAt": "Erstellt am"
+        },
+        "help": {
+          "permissions": "Die Berechtigungen, auf die das Token eingeschränkt ist. Leer: alles, was sein Benutzer darf."
+        },
+        "actions": {
+          "revoke": {
+            "label": "Ausgewählte widerrufen",
+            "confirm": "Die ausgewählten Token widerrufen? Alles, was sie verwendet, funktioniert dann nicht mehr.",
+            "done": "{count} Token widerrufen | {count} Token widerrufen"
+          }
         }
       }
     },

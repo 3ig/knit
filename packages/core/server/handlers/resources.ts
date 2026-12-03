@@ -24,6 +24,7 @@ import {
   renderResourceDocs,
   resourceChoices,
   resourceInfo,
+  resourceRateLimit,
   resourceSchema,
   ResourceRequestError,
   retrieveResource,
@@ -47,7 +48,7 @@ function openApiDocument(prefix: string): OpenApiDocument {
     }
     openapi = {
       prefix,
-      doc: buildOpenApiDocument(useResourceRegistry(), { prefix, endpoints: getEndpoints(), ...(title !== undefined ? { title } : {}) }),
+      doc: buildOpenApiDocument(useResourceRegistry(), { prefix, endpoints: getEndpoints(), apiTokens: useKnitConfig().knit.auth.apiTokens.enabled, rateLimit: useKnitConfig().knit.rateLimit.enabled, ...(title !== undefined ? { title } : {}) }),
     }
   }
   return openapi.doc
@@ -70,7 +71,13 @@ export default defineEventHandler(async (event) => {
   const rest = pathname.slice(prefix.length).replace(/^\/+|\/+$/g, '')
   const segments = rest ? rest.split('/').map(s => decodeURIComponent(s)) : []
   const method = event.method === 'HEAD' ? 'GET' : event.method
-  const context = (resource: ResourceDefinition, action: ResourceAction) => createResourceContext(event, resource, action)
+  // The rate limit is checked once the caller is known and before the body is read.
+  const context = async (resource: ResourceDefinition, action: ResourceAction): Promise<Awaited<ReturnType<typeof createResourceContext>>> => {
+    const ctx = await createResourceContext(event, resource, action)
+    const kind = action === 'list' || action === 'retrieve' ? 'read' : 'write'
+    await limitRequest(event, `resource:${resource.slug}:${kind}`, resourceRateLimit(resource.options.rateLimit, kind), kind === 'read' ? 'reads' : 'writes')
+    return ctx
+  }
 
   if (segments.length === 0) {
     if (method !== 'GET') methodNotAllowed(event, ['GET'])

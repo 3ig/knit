@@ -355,6 +355,49 @@ export const knitHistory = pgTable(
   ],
 )
 
+/**
+ * Rate limit counts for the `database` store: one row per caller and window.
+ * @signature const knitRateLimit: PgTable // knit_rate_limit: key, count, expiresAt
+ */
+export const knitRateLimit = pgTable(
+  'knit_rate_limit',
+  {
+    /** What is limited, who is calling and the window length. */
+    key: text('key').primaryKey(),
+    count: integer('count').notNull().default(0),
+    /** When this window ends and the count starts over. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  t => [index('knit_rate_limit_expires_at_idx').on(t.expiresAt)],
+)
+
+/**
+ * API tokens: keys a script, a mobile app or another server sends as `Authorization: Bearer …`
+ * to act as a user. Only a hash of the token is stored.
+ * @signature const apiToken: PgTable // knit_api_token: id, userId, name, start, hash, permissions, expiresAt, lastUsedAt, revokedAt, createdAt
+ */
+export const apiToken = pgTable(
+  'knit_api_token',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 100 }).notNull(),
+    /** The first characters of the token, to tell tokens apart. */
+    start: varchar('start', { length: 16 }).notNull(),
+    /** SHA-256 of the token, hex. */
+    hash: varchar('hash', { length: 64 }).notNull().unique('knit_api_token_hash_unique'),
+    /** Permission codenames the token is narrowed to; `null` is everything its user may do. */
+    permissions: jsonb('permissions').$type<string[] | null>(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('knit_api_token_user_id_idx').on(t.userId)],
+)
+
 // Column helpers for model options (soft delete, full-text search).
 export { searchIndex, searchVector, softDeleteColumn, type SearchVectorOptions, type SearchWeight } from '../lib/models/columns'
 
@@ -383,5 +426,7 @@ export type AuthGroup = typeof authGroup.$inferSelect
 export type AuthPermission = typeof authPermission.$inferSelect
 /** A row of `admin_log_entry` (the admin history). */
 export type AdminLogEntryRow = typeof adminLogEntry.$inferSelect
+/** A row of `knit_api_token`. */
+export type ApiTokenRow = typeof apiToken.$inferSelect
 /** A row of `knit_history` (the model change history). */
 export type KnitHistoryRow = typeof knitHistory.$inferSelect

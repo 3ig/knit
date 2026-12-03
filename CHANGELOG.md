@@ -4,6 +4,26 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-04
+
+Four gaps a real project hits early: the APIs take tokens, are rate limited and page without counting, and a mail server that is down no longer fails a request.
+
+### Added
+
+- **API tokens.** With `NUXT_KNIT_AUTH_API_TOKENS_ENABLED=true`, scripts, mobile apps and other servers call resources and endpoints with `Authorization: Bearer knit_…`. A token acts as a user and can be narrowed to some of that user's permissions; it is shown once and stored as a hash. Users create and revoke tokens on `/accounts/security`, staff see and revoke all of them in the admin, and `pnpm manage createtoken <email>` makes one for a server or CI. Tokens are refused on the admin API, the auth routes and realtime. `createTestClient(url, { token })` calls the API as a script would, and the OpenAPI document gains a `bearerAuth` scheme (docs/api-tokens.md).
+- **Rate limiting for resources, endpoints and uploads.** Each caller (a token, a signed-in user, else an IP address) may make 120 writes and 30 uploads a minute by default; reads are unlimited unless you set `NUXT_KNIT_RATE_LIMIT_READS`. A resource or endpoint sets its own with `rateLimit: { max, window }`, and `assertRateLimit(event, name, rule)` limits a plain handler. Over the limit: 429 with `Retry-After` and `RateLimit-*` headers. Counts are kept in Postgres (`knit_rate_limit`), so limits hold across instances, and the sign-in limits now use the same store; `NUXT_KNIT_RATE_LIMIT_STORE=memory` keeps them per process (docs/security.md#rate-limiting).
+- **Queued email.** `queueMail(message)` and `template.queue(to, props)` never fail the caller. With the database task backend the message becomes a `knit.send-mail` task that is tried up to five times; a waiting message is stored encrypted and removed once sent. With the default `immediate` backend it is sent in the request and a failure is logged (docs/email.md#mail-that-must-not-fail-the-request).
+- **Cursor pagination.** `GET /api/r/<slug>?cursor=` returns `{ items, next, perPage }` and counts nothing; `pagination: 'cursor'` on a resource refuses numbered pages altogether. `useModel(table).paginateCursor()` does the same in your own code, and `useResource(slug).infinite()` gives a page a "load more" list (the example dashboard has one). Existing page responses are unchanged (docs/resources.md#cursor-pagination).
+- **Admin lists for large tables.** `registerAdminModel(table, { count: false })` stops a list from counting its rows: it shows previous and next instead of numbered pages. The dashboard shows Postgres' estimate (marked ≈) for tables of 10,000 rows or more instead of counting them (docs/admin.md#large-tables).
+- `pnpm manage describe` and the `knit` MCP server report each resource's pagination mode, page sizes, resolved ordering and search fields and its rate limits, each endpoint's rate limit, and the token and rate-limit settings. `pnpm manage openapi` includes the 429 responses and the bearer scheme like the server's document.
+
+### Changed
+
+- **Knit's own emails no longer fail the request.** Password reset, email verification and organization invitations are queued (see above): when the mail server is down, the request succeeds and the failure is logged, or retried by the worker with the database task backend. Before, the request returned a 500.
+- The admin's "History entries" list no longer counts its rows (`count: false`).
+- `AdminListResponse.total` is `null`, and `hasMore` is set, for a model with `count: false`; `AdminIndexModel.count` may be `null` and carries `approximate` for an estimate.
+- **Upgrade note:** Knit has two new tables, `knit_api_token` and `knit_rate_limit`. `pnpm manage upgrade` generates the migration; by hand, run `pnpm manage makemigrations` and `pnpm manage migrate`. Until it is applied, rate limits let every request through and log an error. Writes to resources and endpoints are now limited to 120 a minute per caller and uploads to 30: raise `NUXT_KNIT_RATE_LIMIT_WRITES` / `NUXT_KNIT_RATE_LIMIT_UPLOADS`, give a busy route its own `rateLimit`, or set `NUXT_KNIT_RATE_LIMIT_ENABLED=false`. Behind a proxy, set `NUXT_BETTER_AUTH_TRUST_PROXY=true`, or all anonymous visitors share one limit. An end-to-end suite that writes more than 120 times a minute as one user sets `NUXT_KNIT_RATE_LIMIT_ENABLED=false`. Code that relied on a failed auth email turning into an error response must check the logs or the Tasks list instead.
+
 ## [0.10.0] - 2026-12-03
 
 ### Added
@@ -408,7 +428,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/3ig/knit/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/3ig/knit/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/3ig/knit/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/3ig/knit/compare/v0.8.0...v0.9.0

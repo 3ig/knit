@@ -18,7 +18,8 @@ import { discoverLayerResources, normalizeResourcePrefix } from '@knit-framework
 import { apiRoute, discoverLayerEndpoints, pageRoute, type DiscoveredEndpoint } from '@knit-framework/core/kernel/endpoints'
 import { defineEndpoint, describeEndpointRule, getEndpoints, registerEndpointModules, type EndpointModule } from '@knit-framework/core/endpoints'
 import { getChannels, registerChannelModules } from '@knit-framework/core/realtime'
-import { buildOpenApiDocument, describeRule, getResources, registerResourceModules, type OpenApiDocument } from '@knit-framework/core/resources'
+import { buildOpenApiDocument, describeRule, getResources, registerResourceModules, resourceRateLimit, type OpenApiDocument } from '@knit-framework/core/resources'
+import type { RateLimitOption } from '@knit-framework/core/rate-limit'
 import { DEFAULT_RESOURCE_PREFIX, RESOURCE_ACTIONS, type ResourceAction } from '@knit-framework/core/resources/types'
 import { listTasks, registerTaskModules } from '@knit-framework/core/tasks'
 import type { ArgsDef, CommandDef } from 'citty'
@@ -129,13 +130,31 @@ export interface ProjectDescription {
   adminPages: { path: string, label: string, group: string, permission?: string }[]
   /** Dashboard cards (`registerDashboardCard`). */
   dashboardCards: { name: string, component: string, title?: string, permission?: string }[]
-  resources: { slug: string, table: string, url: string, fields: string[], writable: string[], permissions: Record<string, string>, filterFields: string[], searchFields: string[] }[]
+  /**
+   * Resources, with `searchFields`, `ordering` and `perPage` as resolved (the model's meta fills what
+   * the resource leaves out) and the limit on reads and writes per caller (`120/60s`, or `none`).
+   */
+  resources: {
+    slug: string
+    table: string
+    url: string
+    fields: string[]
+    writable: string[]
+    permissions: Record<string, string>
+    filterFields: string[]
+    searchFields: string[]
+    ordering: string[]
+    pagination: 'page' | 'cursor'
+    perPage: number
+    maxPerPage: number
+    rateLimit: { read: string, write: string }
+  }[]
   tasks: { name: string, schedule?: string, description?: string }[]
   channels: { name: string, description?: string }[]
   routes: {
     pages: { path: string, file: string, layer: string }[]
     /** Server routes; those declared with `defineEndpoint()` also carry their `permission` and `summary`. */
-    api: { method: string, path: string, file: string, layer: string, permission?: string, summary?: string }[]
+    api: { method: string, path: string, file: string, layer: string, permission?: string, summary?: string, rateLimit?: string }[]
     /** Endpoints generated from `defineResource()`, plus the shared index, OpenAPI document and docs page. */
     resources: ResourceRoute[]
   }
@@ -238,10 +257,12 @@ export function resourceSettings(loaded: Pick<ProjectConfig, 'layers'>): Resourc
   }
 }
 
-function openApiFor(settings: ResourceSettings): OpenApiDocument {
+function openApiFor(settings: ResourceSettings, config: ProjectConfig['config']): OpenApiDocument {
   return buildOpenApiDocument(getResources(), {
     prefix: settings.prefix,
     endpoints: getEndpoints(),
+    apiTokens: config.knit.auth.apiTokens.enabled,
+    rateLimit: config.knit.rateLimit.enabled,
     ...(settings.title === undefined ? {} : { title: settings.title }),
   })
 }
@@ -258,7 +279,7 @@ export async function projectOpenApi(): Promise<{ document: OpenApiDocument, war
   await loadMergedSchema(loaded.project)
   registerResourceModules(await importModules(discoverLayerResources(loaded.layers), warnings, loaded.project.root))
   registerEndpointModules(await importEndpointModules(discoverLayerEndpoints(loaded.layers), warnings, loaded.project.root))
-  return { document: openApiFor(resourceSettings(loaded)), warnings }
+  return { document: openApiFor(resourceSettings(loaded), loaded.config), warnings }
 }
 
 /**
@@ -386,13 +407,20 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
   // `_choices/:field` exists where the OpenAPI document has it (a foreign key to another resource).
   let openApiPaths: Record<string, unknown> = {}
   try {
-    openApiPaths = getResources().length || getEndpoints().length ? openApiFor(resourceConfig).paths : {}
+    openApiPaths = getResources().length || getEndpoints().length ? openApiFor(resourceConfig, config).paths : {}
   }
   catch (error) {
     warnings.push(`Could not build the OpenAPI document: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`)
   }
 
   // Routes: every layer's pages and server/api files.
+  // The limit a route ends up with: its own rule, else the setting per minute; `none` when unlimited.
+  const limits = config.knit.rateLimit
+  const describeLimit = (option: RateLimitOption | undefined, kind: 'reads' | 'writes'): string => {
+    if (!limits.enabled || option === false) return 'none'
+    if (option) return option.max > 0 ? `${option.max}/${Math.max(1, option.window ?? 60)}s` : 'none'
+    return limits[kind] > 0 ? `${limits[kind]}/60s` : 'none'
+  }
   const pages: ProjectDescription['routes']['pages'] = []
   const api: ProjectDescription['routes']['api'] = []
   const endpointByRoute = new Map(getEndpoints().map(e => [`${e.method} ${e.path}`, e.definition]))
@@ -410,6 +438,7 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
           layer: layer.name,
           ...(endpoint ? { permission: describeEndpointRule(endpoint.options.permission) } : {}),
           ...(endpoint?.options.summary ? { summary: endpoint.options.summary } : {}),
+          ...(endpoint ? { rateLimit: describeLimit(endpoint.options.rateLimit, route.method === 'GET' || route.method === 'HEAD' ? 'reads' : 'writes') } : {}),
         })
       }
     }
@@ -442,6 +471,9 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
     const excluded = new Set<string>(r.options.exclude ?? [])
     const fields = (r.options.fields ? [...r.options.fields] : all).filter(f => !excluded.has(f))
     const readonly = new Set<string>(r.options.readonlyFields ?? [])
+    const meta = getModelMeta(r.table)
+    const pk = Object.entries(getTableColumns(r.table)).find(([, c]) => c.primary)?.[0] ?? 'id'
+    const ordering = ((r.options.ordering ?? meta.ordering ?? []) as readonly string[]).map(String)
     return {
       slug: r.slug,
       table: getTableName(r.table),
@@ -453,7 +485,15 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
         return [action, configured === undefined ? (action === 'list' || action === 'retrieve' ? 'public' : 'denied') : describeRule(configured)]
       })),
       filterFields: (r.options.filterFields ?? []).map(String),
-      searchFields: (r.options.searchFields ?? []).map(String),
+      searchFields: ((r.options.searchFields ?? meta.searchFields ?? []) as readonly string[]).map(String).filter(f => fields.includes(f)),
+      ordering: ordering.length ? ordering : [`-${pk}`],
+      pagination: r.options.pagination ?? 'page',
+      perPage: r.options.perPage ?? meta.perPage ?? 20,
+      maxPerPage: Math.max(1, r.options.maxPerPage ?? 100),
+      rateLimit: {
+        read: describeLimit(resourceRateLimit(r.options.rateLimit, 'read'), 'reads'),
+        write: describeLimit(resourceRateLimit(r.options.rateLimit, 'write'), 'writes'),
+      },
     }
   })
   const resourceRoutes: ResourceRoute[] = resources.length
@@ -496,6 +536,8 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
       'knit.auth.signInMethods': enabledSignInMethods(config).join(', '),
       'knit.auth.twoFactor': config.knit.auth.twoFactor,
       'knit.auth.organizations.enabled': String(config.knit.auth.organizations.enabled),
+      'knit.auth.apiTokens.enabled': String(config.knit.auth.apiTokens.enabled),
+      'knit.rateLimit': limits.enabled ? `${limits.store} store · ${(['writes', 'uploads', 'reads'] as const).map(k => `${k} ${limits[k] > 0 ? `${limits[k]}/min` : 'unlimited'}`).join(', ')}` : 'off',
       'knit.auth.sessionCache': `${config.knit.auth.sessionCache}s`,
     },
     apps: layers.length

@@ -97,6 +97,10 @@ pnpm manage test --unit                  # fast; pnpm test runs e2e too (builds 
 - **Resources** must be *exported*. `_choices` for a foreign key goes through the target table's resource (no resource, no choices).
 - **Realtime channels are default-deny:** a channel without `authorize` needs a signed-in user. `broadcastModel` fires after commit, for `useModel` writes only.
 - **CSRF:** cookie-carrying cross-site `POST`/`PUT`/`PATCH`/`DELETE` to `/api/**` get 403. With curl, send no `Origin` or the server's own origin. Webhooks go in `NUXT_KNIT_SECURITY_CSRF_EXEMPT`.
+- **Writes are rate limited:** 120 a minute per caller on resources and endpoints, 30 uploads; over it is a 429 with `Retry-After`. A route's own `rateLimit` replaces the default; a test suite that hammers writes sets `NUXT_KNIT_RATE_LIMIT_ENABLED=false`.
+- **API tokens** (`Authorization: Bearer knit_…`, off until `NUXT_KNIT_AUTH_API_TOKENS_ENABLED=true`) act as a user, ignore cookies, and are refused on `/api/_admin`, `/api/auth` and realtime. Your handlers need no changes: `requireAuth`, permissions and policies see the token's user.
+- **`queueMail()` in requests, `sendMail()` in scripts:** `sendMail()` throws when the mailer fails; `queueMail()` and `template.queue()` never do.
+- **Cursor pages have no `total`:** `?cursor=`, `paginateCursor()` and `useResource().infinite()` return `next` instead. Keep `list()` / `paginate()` where you show page numbers.
 - **Vue's `useModel` shadows Knit's** in typechecking. In server files, import it explicitly from `@knit-framework/core/models`.
 - **Two dev servers on `localhost`** share cookies across ports. Use `http://<name>.localhost:<port>`.
 - **Drizzle renders columns unqualified inside `` sql`…` ``.** In correlated subqueries, write table-qualified names.

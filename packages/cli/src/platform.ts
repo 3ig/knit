@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { loadNuxtConfig } from '@nuxt/kit'
 import type { ConfigProblem, KnitConfig } from '@knit-framework/core/config'
 import { discoverLayerModules } from '@knit-framework/core/kernel/platform'
+import { configureMail, mailSettingsFrom } from '@knit-framework/core/mail'
 import { configureHistory } from '@knit-framework/core/models'
 import {
   configureTasks,
@@ -70,6 +71,8 @@ export async function openTaskEnvironment(options: { backend?: TaskBackend } = {
   })
   // The core history-pruning task reads how long to keep change history.
   configureHistory({ keepDays: loaded.config.knit.history.keepDays })
+  // The core `knit.send-mail` task sends queued email with the project's mailer.
+  configureMail({ ...mailSettingsFrom(loaded.config.mail), queueSecret: loaded.config.betterAuth.secret || undefined })
   return {
     ...loaded,
     db: queueDb,

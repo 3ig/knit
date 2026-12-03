@@ -16,6 +16,7 @@ import { checkPolicyRule, policyApplies, policyContext, type ModelActor, type Mo
 import { searchVectorInfo } from './columns'
 import { modelRequestContext } from './context'
 import { ensureHistoryReceivers, readHistory } from './history'
+import { keysetPage, keysetTerms } from './keyset'
 import { notDeletedWhere, softDeleteColumnOf, type DeletedMode } from './soft-delete'
 import { accessHasPerm, hardDeletePermission } from '../../../shared/auth'
 import { getModelMeta, resolveModelDatabase } from './registry'
@@ -23,6 +24,8 @@ import { signals } from './signals'
 import { atomic } from './transaction'
 import { columnsOf, primaryKeyOf } from './table'
 import type {
+  CursorPage,
+  CursorPaginateOptions,
   FieldKey,
   FindOptions,
   HistoryEntry,
@@ -138,6 +141,24 @@ export interface ModelService<T extends PgTable> {
    * ```
    */
   paginate(query: FindOptions<T> | undefined, options?: PaginateOptions): Promise<Page<Row<T>>>
+  /**
+   * One page of matching rows by cursor: no count, and every page costs the same, however deep.
+   * For large tables and "load more" lists. Rows come in `orderBy` (default: the model's
+   * `ordering`), then by primary key; pass the page's `next` as `after` for the one that follows.
+   *
+   * `orderBy` takes field names only (no SQL expressions). With `search`, rows are filtered by
+   * the search and keep that ordering (not best match first). A malformed cursor throws
+   * `InvalidCursorError` (a 400).
+   *
+   * @experimental
+   * @example
+   * ```ts
+   * const posts = useModel(tables.post)
+   * let page = await posts.paginateCursor({ where: { published: true }, orderBy: '-publishedAt' }, { perPage: 50 })
+   * while (page.next) page = await posts.paginateCursor({ where: { published: true }, orderBy: '-publishedAt' }, { after: page.next, perPage: 50 })
+   * ```
+   */
+  paginateCursor(query: FindOptions<T> | undefined, options?: CursorPaginateOptions): Promise<CursorPage<Row<T>>>
 
   /**
    * Validates and inserts a row, firing `preSave` / `postSave`. Throws `ValidationError` with
@@ -583,6 +604,26 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
         find({ ...query, limit: perPage, offset: (page - 1) * perPage }, true),
       ])
       return { items, total, page, perPage, pages: Math.max(1, Math.ceil(total / perPage)) }
+    },
+
+    async paginateCursor(query = {}, options = {}) {
+      const perPage = Math.min(Math.max(Math.trunc(options.perPage ?? meta.perPage ?? 25), 1), 1000)
+      const items: readonly OrderInput<T>[] = query.orderBy === undefined
+        ? (meta.ordering ?? [])
+        : (Array.isArray(query.orderBy) ? query.orderBy : [query.orderBy as OrderInput<T>])
+      const fields: string[] = []
+      for (const item of items) {
+        if (typeof item !== 'string') throw knitError('KNIT_E1303', `[knit:models] paginateCursor() orders by field names only, and ${name} got an SQL expression. Order by a field (\`'-createdAt'\`), or use paginate().`)
+        const key = item.startsWith('-') ? item.slice(1) : item
+        if (!columns[key]) throw knitError('KNIT_E1303', `[knit:models] Unknown field "${key}" in ordering for ${name}. Fields: ${Object.keys(columns).join(', ')} (prefix with - for descending).`)
+        fields.push(item)
+      }
+      const where = await scoped(and(buildWhere(table, query.where), searchParts(query.search)?.where))
+      const { rows, next } = await keysetPage<AnyRow>(db, t, { where, terms: keysetTerms(columns, fields, pkKey), after: options.after ?? undefined, perPage })
+      if (!policy?.view) return { items: rows as Row<T>[], next, perPage }
+      // `view` runs per row after the query, as in `find()`: a page may hold fewer rows than `perPage`.
+      const visible = await Promise.all(rows.map(row => allowed('view', row)))
+      return { items: rows.filter((_, i) => visible[i]) as Row<T>[], next, perPage }
     },
 
     create: (data, options = {}) => insert(data, options.fields),

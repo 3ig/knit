@@ -60,6 +60,10 @@ export interface OpenApiOptions {
   serverUrl?: string
   /** Custom routes declared with `defineEndpoint()`, documented next to the resources. */
   endpoints?: readonly EndpointRoute[]
+  /** API tokens are on (`knit.auth.apiTokens.enabled`): documents the bearer scheme on every operation that takes a session. */
+  apiTokens?: boolean
+  /** Rate limiting is on (`knit.rateLimit.enabled`): documents the 429 on every operation. Default: true. */
+  rateLimit?: boolean
 }
 
 const { createSelectSchema } = createSchemaFactory({ coerce: { date: true } })
@@ -222,6 +226,15 @@ export function buildOpenApiDocument(resources: readonly ResourceDefinition[], o
       },
       required: ['items', 'total', 'page', 'perPage', 'pages'],
     }
+    schemas[`${name}CursorPage`] = {
+      type: 'object',
+      properties: {
+        items: { type: 'array', items: ref(name) },
+        next: { type: ['string', 'null'], description: 'The cursor of the next page, or null on the last one.' },
+        perPage: { type: 'integer' },
+      },
+      required: ['items', 'next', 'perPage'],
+    }
     tags.push({ name: info.labelPlural })
 
     const base = resourceUrl(options.prefix, resource.slug)
@@ -235,7 +248,8 @@ export function buildOpenApiDocument(resources: readonly ResourceDefinition[], o
     const op = camel(resource.slug)
 
     const listParams: JsonSchema[] = [
-      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+      ...(info.pagination === 'cursor' ? [] : [{ name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } }]),
+      { name: 'cursor', in: 'query', description: `Page by cursor instead of by number: send it empty for the first page, then the \`next\` of each page for the one after. Nothing is counted, so the response has no total.${info.pagination === 'cursor' ? ' This list is paged by cursor only.' : ''}`, schema: { type: 'string' } },
       { name: 'perPage', in: 'query', schema: { type: 'integer', minimum: 1, maximum: info.maxPerPage, default: info.perPage } },
       { name: 'sort', in: 'query', description: `Comma-separated; prefix with "-" for descending. Allowed: ${info.orderingFields.join(', ')}. Default: ${info.ordering.join(',')}.`, schema: { type: 'string' } },
     ]
@@ -252,7 +266,7 @@ export function buildOpenApiDocument(resources: readonly ResourceDefinition[], o
         operationId: `${op}List`,
         summary: `List ${info.labelPlural.toLowerCase()}`,
         parameters: listParams,
-        responses: { 200: { description: 'One page of rows.', content: jsonContent(ref(`${name}Page`)) }, ...errorRefs('400', '401', '403') },
+        responses: { 200: { description: 'One page of rows: numbered, or by cursor for a request with `cursor`.', content: jsonContent(info.pagination === 'cursor' ? ref(`${name}CursorPage`) : { oneOf: [ref(`${name}Page`), ref(`${name}CursorPage`)] }) }, ...errorRefs('400', '401', '403') },
       }),
       post: operation(resource, info, 'create', {
         operationId: `${op}Create`,
@@ -323,6 +337,17 @@ export function buildOpenApiDocument(resources: readonly ResourceDefinition[], o
     for (const name of endpoints.tags) if (!tags.some(t => t.name === name)) tags.push({ name })
   }
 
+  // What applies to every operation: a token works wherever the session cookie does, and any
+  // call can be refused for coming too often.
+  for (const operations of Object.values(paths)) {
+    for (const operation of Object.values(operations as Record<string, JsonSchema>)) {
+      if (!operation || typeof operation !== 'object' || !('responses' in operation)) continue
+      const op = operation as { security?: Record<string, unknown>[], responses: Record<string, JsonSchema> }
+      if (options.apiTokens && op.security?.some(s => 'cookieAuth' in s)) op.security = [...op.security, { bearerAuth: [] }]
+      if (options.rateLimit !== false) op.responses['429'] = { $ref: '#/components/responses/Error429' }
+    }
+  }
+
   const errorResponse = (description: string): JsonSchema => ({ description, content: jsonContent(ref('Error')) })
   return {
     openapi: '3.1.0',
@@ -338,12 +363,14 @@ export function buildOpenApiDocument(resources: readonly ResourceDefinition[], o
       schemas,
       securitySchemes: {
         cookieAuth: { type: 'apiKey', in: 'cookie', name: 'better-auth.session_token', description: 'BetterAuth session cookie (sign in with POST /api/auth/sign-in/email).' },
+        ...(options.apiTokens ? { bearerAuth: { type: 'http', scheme: 'bearer', description: 'An API token (`knit_…`), created on the account\'s Security page or with `pnpm manage createtoken`. The request acts as the token\'s user; its cookies are ignored.' } } : {}),
       },
       responses: {
         Error400: errorResponse('Malformed request (bad page, sort, body, query string or route parameters).'),
         Error401: errorResponse('Authentication required.'),
         Error403: errorResponse('Permission denied (or cross-site request rejected by the CSRF guard).'),
         Error404: errorResponse('Not found, or outside the resource\'s scope for this user.'),
+        ...(options.rateLimit !== false ? { Error429: { ...errorResponse('Too many requests; `data.retryAfter` and the `Retry-After` header say how many seconds to wait.'), headers: { 'Retry-After': { schema: { type: 'integer' }, description: 'Seconds until the limit starts over.' } } } } : {}),
         ValidationFailed: { description: 'Validation failed; `data.issues` lists field errors.', content: jsonContent(ref('ValidationError')) },
       },
     },

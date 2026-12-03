@@ -5,7 +5,8 @@ import { adminShowsHistoryFields } from './server/lib/admin/log'
 import { defineModelMeta, getModelMeta, policyApplies, signals } from './server/lib/models'
 import { assertNotLastOwner, cleanOrganizationInvitation, cleanOrganizationMember } from './server/lib/organizations'
 import { ORGANIZATION_ROLES } from './shared/organizations'
-import { adminLogEntry, authGroup, invitation, knitHistory, knitTask, member, organization, passkey, session, twoFactor, user } from './server/database/schema'
+import { revokeApiToken } from './server/lib/api-tokens'
+import { adminLogEntry, apiToken, authGroup, invitation, knitHistory, knitTask, member, organization, passkey, session, twoFactor, user } from './server/database/schema'
 
 // Only superusers manage superusers. Staff who may change users (`auth.change_user`) can't edit a
 // superuser, make anyone one, or act on one (reset two-factor, remove passkeys, sign out): the
@@ -222,6 +223,8 @@ registerAdminModel(knitHistory, {
   displayField: 'objectId',
   listFilter: ['action', 'table', 'userId', 'time'],
   dateHierarchy: 'time',
+  // One row per change of every tracked model: never counted, previous and next instead of pages.
+  count: false,
   permissions: { create: false, update: false, delete: false },
 })
 
@@ -303,6 +306,38 @@ registerAdminModel(invitation, {
   help: { status: 'Set it to `canceled` to withdraw the invitation; the invited user accepts or rejects it themselves.' },
   // Invitations are sent from the organization's page, which emails the link.
   permissions: { create: false },
+})
+
+// API tokens: who has which, and a way to revoke one. Never the token or its hash.
+registerAdminModel(apiToken, {
+  slug: 'api-tokens',
+  icon: 'i-lucide-key-square',
+  group: 'Authentication',
+  label: 'API token',
+  listDisplay: ['name', 'userId', 'start', 'expiresAt', 'lastUsedAt', 'revokedAt'],
+  searchFields: ['name', 'start'],
+  ordering: ['-createdAt'],
+  displayField: 'name',
+  listFilter: ['userId', 'revokedAt', 'expiresAt'],
+  exclude: ['hash'],
+  readonlyFields: ['id', 'userId', 'name', 'start', 'permissions', 'expiresAt', 'lastUsedAt', 'revokedAt', 'createdAt'],
+  help: { permissions: 'The permissions the token is narrowed to. Empty: everything its user may do.' },
+  permissions: { create: false },
+  actions: [
+    {
+      name: 'revoke',
+      label: 'Revoke selected',
+      icon: 'i-lucide-ban',
+      confirm: 'Revoke the selected tokens? Whatever uses them stops working.',
+      async handler({ ids, db }) {
+        let count = 0
+        for (const id of ids) {
+          if (await revokeApiToken(db as unknown as Parameters<typeof revokeApiToken>[0], String(id))) count++
+        }
+        return { message: `${count} token(s) revoked.`, params: { count } }
+      },
+    },
+  ],
 })
 
 // Group and user permission pages (app/pages/admin/auth/**), linked under Authentication.

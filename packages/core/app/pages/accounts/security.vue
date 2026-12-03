@@ -386,6 +386,12 @@ onMounted(() => Promise.all([loadAccounts(), loadPasskeys(), loadSessions()]))
         </div>
       </section>
 
+      <!-- API tokens -->
+      <template v-if="options.apiTokens">
+        <USeparator />
+        <AccountsApiTokens />
+      </template>
+
       <USeparator />
 
       <!-- Sessions -->
