@@ -3,7 +3,7 @@
  */
 import { createSchemaFactory } from 'drizzle-zod'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { z } from 'zod'
+import type { z } from 'zod'
 import type { AdminValidationIssue } from '../../../shared/admin'
 import type { IntrospectedModel } from './introspect'
 

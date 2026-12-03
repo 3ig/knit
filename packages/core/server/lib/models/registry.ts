@@ -59,8 +59,8 @@ export function defineModelMeta<T extends PgTable>(table: T, meta: ModelMeta<T>)
 }
 
 /**
- * The `softDelete` and `search` options must name a column of the right kind: a nullable timestamp,
- * and a `searchVector()` column. Throws `KNIT_E1305` otherwise.
+ * The `softDelete` and `search` options must name a column of the right kind (a nullable timestamp,
+ * and a `searchVector()` column), `searchFields` and `ordering` existing columns. Throws `KNIT_E1305` otherwise.
  */
 function checkModelOptions(table: PgTable, meta: ModelMeta<PgTable>): void {
   const columns = columnsOf(table)
@@ -72,6 +72,13 @@ function checkModelOptions(table: PgTable, meta: ModelMeta<PgTable>): void {
     if (!['PgTimestamp', 'PgTimestampString'].includes(column.columnType) || column.notNull) {
       throw knitError('KNIT_E1305', `[knit:models] softDelete of ${name}: "${meta.softDelete}" must be a nullable timestamp column, e.g. \`deletedAt: softDeleteColumn()\`.`)
     }
+  }
+  for (const key of meta.searchFields ?? []) {
+    if (!columns[key]) throw knitError('KNIT_E1305', `[knit:models] searchFields of ${name} names "${key}", which is not a column. Fields: ${fields}.`)
+  }
+  for (const term of meta.ordering ?? []) {
+    const key = String(term).replace(/^-/, '')
+    if (!columns[key]) throw knitError('KNIT_E1305', `[knit:models] ordering of ${name} names "${key}", which is not a column. Fields: ${fields}.`)
   }
   if (meta.search !== undefined) {
     const column = columns[meta.search]

@@ -43,6 +43,14 @@ What the command does, step by step, if you'd rather:
 
 Versions before 1.0 may change APIs in minor releases (0.3 → 0.4). Patch releases (0.3.0 → 0.3.1) never need code changes.
 
+## What counts as public
+
+The [API reference](reference/index.md) is the public API, and says how many names that is. Until 1.0:
+
+- A name **listed there** changes only with a changelog entry and, when you have to do something, a step in `pnpm manage upgrade`.
+- A name **marked Experimental** there is public but young, and may change in a minor release.
+- Anything **not listed** is Knit's own plumbing, even when it can be imported (exports tagged `@internal`, the `kernel` import paths). It changes without notice; if you need one, open an issue so it can become public.
+
 ## Read the docs for your version
 
 The guides describe one Knit version. The [documentation site](https://3ig.github.io/knit/) shows the latest release; its version switcher (in the header) opens the same page for an older release (`/knit/v0.4/`) or for `main`, which may describe changes not released yet (`/knit/next/`). Your project needs no site: `@knit-framework/core` carries the guides of its own version (`node_modules/@knit-framework/core/docs`), and the project's `llms.txt` and the [`knit` MCP server](ai-agents.md)'s `knit_docs` and `knit_reference` tools read them there, so a coding agent always reads the docs of the version you have installed. After an upgrade, they describe the new version.

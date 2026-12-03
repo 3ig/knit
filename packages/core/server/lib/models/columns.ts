@@ -10,10 +10,16 @@ import { knitError } from '../../../shared/errors'
 /** Marks a column built by `searchVector()`; `Symbol.for` keeps it working across module copies. */
 export const SEARCH_VECTOR_MARK: unique symbol = Symbol.for('knit.searchVector') as never
 
-/** A search-vector field's weight: `A` counts most, `D` least. */
+/**
+ * A search-vector field's weight: `A` counts most, `D` least.
+ * @experimental
+ */
 export type SearchWeight = 'A' | 'B' | 'C' | 'D'
 
-/** Options for `searchVector()`. */
+/**
+ * Options for `searchVector()`.
+ * @experimental
+ */
 export interface SearchVectorOptions {
   /**
    * The text-search configuration (`english`, `german`, `simple`, …): it decides stemming and stop
@@ -23,7 +29,7 @@ export interface SearchVectorOptions {
   language?: string
 }
 
-/** What `searchVector()` records on its column. */
+/** @internal What `searchVector()` records on its column. */
 export interface SearchVectorInfo {
   /** The text-search configuration searches use. */
   language: string
@@ -74,6 +80,7 @@ export function softDeleteColumn(name = 'deleted_at') {
  *   search: searchVector('search', { title: 'A', body: 'B' }),
  * }, t => [searchIndex(t.search)])
  * defineModelMeta(post, { search: 'search' })
+ * @experimental
  */
 export function searchVector(name: string, weights: Readonly<Record<string, SearchWeight>>, options: SearchVectorOptions = {}) {
   const language = options.language ?? 'english'
@@ -99,12 +106,13 @@ export function searchVector(name: string, weights: Readonly<Record<string, Sear
  * @param column The search-vector column (`t.search`).
  * @example
  * export const post = pgTable('blog_post', { …, search: searchVector('search', { title: 'A' }) }, t => [searchIndex(t.search)])
+ * @experimental
  */
 export function searchIndex(column: PgColumn) {
   return index(`${getTableName(column.table)}_${column.name}_idx`).using('gin', column)
 }
 
-/** The search-vector settings of a column built by `searchVector()`, or `undefined`. */
+/** @internal The search-vector settings of a column built by `searchVector()`, or `undefined`. */
 export function searchVectorInfo(column: PgColumn | undefined): SearchVectorInfo | undefined {
   const config = (column as unknown as { config?: Record<symbol, unknown> } | undefined)?.config
   return config?.[SEARCH_VECTOR_MARK] as SearchVectorInfo | undefined

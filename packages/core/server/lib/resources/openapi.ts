@@ -20,7 +20,6 @@ import type { EndpointRoute } from '../endpoints/types'
 
 export type { JsonSchema } from './json-schema'
 
-
 /** The OpenAPI 3.1 document served at `<prefix>/openapi.json`. */
 export interface OpenApiDocument {
   /** OpenAPI version. */
@@ -86,7 +85,7 @@ function withFileRefs(schema: JsonSchema, fields: readonly AdminFieldMeta[]): Js
   return schema
 }
 
-/** Human description of a permission rule for docs (`x-knit-permission`). */
+/** @internal Human description of a permission rule for docs (`x-knit-permission`). */
 export function describeRule(rule: ResourceRule | null): string {
   if (rule === null) return 'denied'
   if (typeof rule === 'function') return 'custom (may depend on the row)'
@@ -140,11 +139,11 @@ function operation(
   const rule = ruleFor({ resource }, action)
   const permission = describeRule(rule)
   return {
-    tags: [info.labelPlural],
+    'tags': [info.labelPlural],
     'x-knit-permission': permission,
-    security: security(rule),
+    'security': security(rule),
     ...spec,
-    description: [spec['description'], `Permission: \`${permission}\`.`].filter(Boolean).join('\n\n'),
+    'description': [spec['description'], `Permission: \`${permission}\`.`].filter(Boolean).join('\n\n'),
   }
 }
 

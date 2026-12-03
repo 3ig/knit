@@ -15,7 +15,7 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **Lint rules for Knit conventions.** Writes that bypass `useModel`, a resource with no explicit `fields`, a custom API route that reads its input without `defineEndpoint`, a channel without `authorize`, a missing translation key. | Conventions that are only written in a guide get broken; a lint rule teaches at the moment of the mistake. | M |
+| **Lint rules for Knit conventions.** Writes that bypass `useModel`, a custom API route that reads its input without `defineEndpoint`, a channel without `authorize`, a missing translation key. | Conventions that are only written in a guide get broken; a lint rule teaches at the moment of the mistake. | M |
 
 ## Built for agents
 
@@ -41,7 +41,7 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 | **Migrations owned by their layer.** Knit ships the migrations for its own tables, data migrations included, and a layer can ship its own. | Today every project generates the SQL for Knit's tables itself, and a published app can't bring its tables along. | L |
 | **Publishable apps.** Document and test the path for sharing an app (a layer) on npm, with a small directory of community apps. Needs layer-owned migrations first. | A framework's value compounds when apps can be reused across projects. | M |
 | **Ready for Nuxt 5 and Drizzle 1.0.** Stop relying on internals of Nuxt, h3 and drizzle-kit that the next major versions remove. | Upgrading Knit should not have to wait for Knit to catch up. | L |
-| **Stability policy and 1.0.** What counts as public API, how deprecations work, how long versions are supported. Comes after the public API is trimmed and marked, and after real projects have used it. | Teams adopt frameworks they can plan around. | S |
+| **Stability policy and 1.0.** What counts as public API, how deprecations work, how long versions are supported. The public API is marked since 0.10 ([what counts as public](upgrading.md#what-counts-as-public)); the policy itself comes after real projects have used it. | Teams adopt frameworks they can plan around. | S |
 | **Benchmarks.** Cold start, requests per second for a resource endpoint, admin list time at 1M rows, build time, published and tracked per release. | Performance claims should be measured, and regressions noticed. | M |
 
 ## See also

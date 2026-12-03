@@ -1,6 +1,6 @@
 {
   "name": "@knit-framework/cli",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "The Knit CLI (`knit`): migrations, startapp, shell, check, describe, an MCP server and more.",
   "license": "MIT",
   "repository": {

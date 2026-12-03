@@ -2,14 +2,14 @@
 import { toJsonSchema, type JsonSchema } from '../resources/json-schema'
 import type { EndpointObjectSchema, EndpointRoute, EndpointRule } from './types'
 
-/** Human description of an endpoint rule (`x-knit-permission`). */
+/** @internal Human description of an endpoint rule (`x-knit-permission`). */
 export function describeEndpointRule(rule: EndpointRule): string {
   if (typeof rule === 'function') return 'custom'
   if (Array.isArray(rule)) return (rule as readonly EndpointRule[]).map(describeEndpointRule).join(' OR ')
   return rule as string
 }
 
-/** `/api/blog/posts/:slug` → `/api/blog/posts/{slug}` (catch-alls and optional segments too). */
+/** @internal `/api/blog/posts/:slug` → `/api/blog/posts/{slug}` (catch-alls and optional segments too). */
 export function openApiPath(path: string): string {
   return path.replace(/:([A-Za-z_]\w*)[*?]?/g, '{$1}')
 }
@@ -19,6 +19,7 @@ function pathParamNames(path: string): string[] {
 }
 
 /**
+ * @internal
  * The OpenAPI method for a route. Files without a method suffix answer every method; they are
  * documented as `post` when they take a body, `get` otherwise.
  */
@@ -36,7 +37,7 @@ function defaultOperationId(method: string, path: string): string {
   return method + parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join('')
 }
 
-/** The first path segment after `/api`, capitalised (`/api/blog/x` → `Blog`); `API` when there is none. */
+/** @internal The first path segment after `/api`, capitalised (`/api/blog/x` → `Blog`); `API` when there is none. */
 export function defaultEndpointTag(path: string): string {
   const first = path.replace(/^\/api(?=\/|$)/, '').split('/').find(s => s && !s.startsWith(':'))
   return first ? first.charAt(0).toUpperCase() + first.slice(1) : 'API'
@@ -64,7 +65,7 @@ const jsonContent = (schema: JsonSchema): JsonSchema => ({ 'application/json': {
 const errorRef = (code: '401' | '403' | '422'): JsonSchema =>
   ({ $ref: `#/components/responses/${code === '422' ? 'ValidationFailed' : `Error${code}`}` })
 
-/** Paths and tags for the endpoints, in the shape of the resources' document. */
+/** @internal Paths and tags for the endpoints, in the shape of the resources' document. */
 export function endpointPaths(endpoints: readonly EndpointRoute[]): { paths: Record<string, Record<string, unknown>>, tags: string[] } {
   const paths: Record<string, Record<string, unknown>> = {}
   const tags: string[] = []
@@ -98,16 +99,16 @@ export function endpointPaths(endpoints: readonly EndpointRoute[]): { paths: Rec
     const path = openApiPath(route.path)
     paths[path] ??= {}
     paths[path][method] = {
-      tags: operationTags,
-      operationId: options.operationId ?? defaultOperationId(method, route.path),
+      'tags': operationTags,
+      'operationId': options.operationId ?? defaultOperationId(method, route.path),
       ...(options.summary ? { summary: options.summary } : {}),
-      description: [options.description, `Permission: \`${permission}\`.`].filter(Boolean).join('\n\n'),
+      'description': [options.description, `Permission: \`${permission}\`.`].filter(Boolean).join('\n\n'),
       ...(options.deprecated ? { deprecated: true } : {}),
       'x-knit-permission': permission,
-      security: isPublic ? [{}, { cookieAuth: [] }] : [{ cookieAuth: [] }],
+      'security': isPublic ? [{}, { cookieAuth: [] }] : [{ cookieAuth: [] }],
       ...(params.length ? { parameters: params } : {}),
       ...(options.body ? { requestBody: { required: true, content: jsonContent(toJsonSchema(options.body, 'input')) } } : {}),
-      responses: { [status]: success, ...errors },
+      'responses': { [status]: success, ...errors },
     }
   }
   return { paths, tags }

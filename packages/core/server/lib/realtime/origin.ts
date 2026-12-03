@@ -7,6 +7,7 @@
 import { toOrigin } from '../security'
 
 /**
+ * @internal
  * True when a handshake with this `Origin` may proceed. No `Origin` (curl, server-to-server
  * clients) carries no ambient browser credentials and is allowed, like the CSRF guard does.
  */

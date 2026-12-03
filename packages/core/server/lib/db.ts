@@ -55,14 +55,14 @@ export interface KnitQueryResultHKT extends PgQueryResultHKT {
 }
 
 /** Driver-specific handle, discriminated by `$backend`. */
-export type KnitClient =
-  | { $backend: 'pglite', $client: PGlite }
-  | {
-    $backend: 'postgres'
-    $client: pg.Pool
-    /** How to open a session of its own (migrations' advisory lock): `DATABASE_DIRECT_URL` when set, else the pool's URL. */
-    $direct: pg.ClientConfig
-  }
+export type KnitClient
+  = | { $backend: 'pglite', $client: PGlite }
+    | {
+      $backend: 'postgres'
+      $client: pg.Pool
+      /** How to open a session of its own (migrations' advisory lock): `DATABASE_DIRECT_URL` when set, else the pool's URL. */
+      $direct: pg.ClientConfig
+    }
 
 /** Connection settings for Postgres (`runtimeConfig.knit.database`). */
 export interface PostgresOptions {
@@ -81,7 +81,7 @@ export interface PostgresOptions {
   directUrl?: string
 }
 
-/** node-postgres settings for `url` with `options` applied. */
+/** @internal node-postgres settings for `url` with `options` applied. */
 export function postgresClientConfig(url: string, options: PostgresOptions = {}): pg.ClientConfig {
   return {
     connectionString: url,
@@ -93,8 +93,8 @@ export function postgresClientConfig(url: string, options: PostgresOptions = {})
 }
 
 /** The pg-core Drizzle database, independent of the driver behind it. */
-export type KnitDatabase<TSchema extends Record<string, unknown>> =
-  PgDatabase<KnitQueryResultHKT, TSchema> & KnitClient
+export type KnitDatabase<TSchema extends Record<string, unknown>>
+  = PgDatabase<KnitQueryResultHKT, TSchema> & KnitClient
 
 /** Options for `createDatabase`. */
 export interface CreateDatabaseOptions<TSchema extends Record<string, unknown>> {
@@ -127,8 +127,8 @@ export class DatabaseLockedError extends KnitError {
   ) {
     super(
       'KNIT_E1201',
-      `PGlite database at "${dataDir}" is in use by process ${pid}. ` +
-        'PGlite is single-process: stop the dev server (or other `manage` command) and retry.',
+      `PGlite database at "${dataDir}" is in use by process ${pid}. `
+      + 'PGlite is single-process: stop the dev server (or other `manage` command) and retry.',
     )
     this.name = 'DatabaseLockedError'
   }
@@ -136,12 +136,13 @@ export class DatabaseLockedError extends KnitError {
 
 const POSTGRES_URL_RE = /^postgres(?:ql)?:\/\//i
 
-/** True for `postgres://` / `postgresql://` URLs. */
+/** @internal True for `postgres://` / `postgresql://` URLs. */
 export function isPostgresUrl(url: string | undefined): boolean {
   return Boolean(url && POSTGRES_URL_RE.test(url))
 }
 
 /**
+ * @internal
  * The Postgres URL to use, or `undefined` for PGlite. Reads `DATABASE_URL`; any other scheme
  * is rejected loudly rather than silently falling back to PGlite.
  */
@@ -154,7 +155,7 @@ export function resolveDatabaseUrl(env: Record<string, string | undefined> = pro
   return url
 }
 
-/** Host/database part of a connection string with the password stripped, for log lines. */
+/** @internal Host/database part of a connection string with the password stripped, for log lines. */
 export function describeDatabaseUrl(url: string): string {
   try {
     const parsed = new URL(url)

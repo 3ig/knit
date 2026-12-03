@@ -8,6 +8,8 @@ The model service (`useModel`), model metadata, validation errors and signals. F
 
 ### ActorOrganization
 
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
 The organization a request acts in: the session's active organization and the user's role there.
 
 ```ts
@@ -24,7 +26,7 @@ interface ActorOrganization {
 | `id` | `string` |  | The organization's id (`auth_organization.id`). |
 | `role` | `string` |  | The user's role in it: `owner`, `admin` or `member` (comma-separated when they have several). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L16)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L19)
 
 ### allRules
 
@@ -36,7 +38,7 @@ function allRules<T extends PgTable>(...rules: PolicyRule<T>[]): (ctx: PolicyCon
 
 `import { allRules } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L157)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L162)
 
 ### atomic
 
@@ -71,7 +73,7 @@ async function checkPolicyRule<T extends PgTable>(rule: PolicyRule<T> | undefine
 
 `import { checkPolicyRule } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L102)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L105)
 
 ### CleanContext
 
@@ -94,18 +96,6 @@ interface CleanContext<T extends PgTable> {
 | `db` | `ModelDatabase` |  | The transaction the write runs in. Use it for any query `clean()` makes. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L100)
-
-### columnsOf
-
-JS key -> column for every column of the table.
-
-```ts
-function columnsOf(table: PgTable): Record<string, PgColumn>;
-```
-
-`import { columnsOf } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/table.ts#L32)
 
 ### CommitCallback
 
@@ -167,7 +157,7 @@ interface DeleteArgs<T extends PgTable> {
 | `db` | `ModelDatabase` |  | The transaction the delete runs in. Use it for any query the receiver makes. |
 | `actor` | `ModelActor | null` |  | Who is deleting (see `PreSaveArgs.actor`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L211)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L219)
 
 ### DeletedMode
 
@@ -280,9 +270,11 @@ function getModelMeta<T extends PgTable>(table: T): ResolvedModelMeta<T>;
 
 `import { getModelMeta } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L86)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L93)
 
 ### hasOrganizationRole
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 Row rule: the actor has one of `roles` in the active organization.
 
@@ -298,24 +290,11 @@ function hasOrganizationRole<T extends PgTable>(...roles: string[]): (ctx: Polic
 defineModelMeta(project, { policy: { delete: hasOrganizationRole('owner', 'admin') } })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L152)
-
-### HISTORY_META_KEY
-
-The key in a stored entry's `changes` that holds facts about the writer instead of a field: the
-impersonated user, or the id of an actor that is not a user. It keeps the `[before, after]` shape
-(`[null, { impersonating?, actor? }]`), and `readHistory` lifts it out into `impersonatedUserId` /
-`actorId`, so `changes` only ever names fields. (`knit_history` has no column for it.)
-
-```ts
-const HISTORY_META_KEY: "$meta"
-```
-
-`import { HISTORY_META_KEY } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/history.ts#L27)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L157)
 
 ### HistoryAction
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 What a change-history entry records: `create`, `update`, `delete`, `soft_delete` or `restore`.
 
@@ -325,25 +304,11 @@ type HistoryAction = 'create' | 'update' | 'delete' | 'soft_delete' | 'restore';
 
 `import { HistoryAction } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L240)
-
-### historyChanges
-
-`{ field: [before, after] }` for the recorded columns that differ between `before` and `after`
-(`undefined` on either side: a create or a delete, every field with a value).
-
-```ts
-function historyChanges(table: PgTable, before: AnyRow | undefined, after: AnyRow | undefined, exclude: ReadonlySet<string> = new Set()): Record<string, [
-    unknown,
-    unknown
-]>;
-```
-
-`import { historyChanges } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/history.ts#L139)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L253)
 
 ### HistoryEntry
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 One change-history entry, as `useModel(table).history(id)` returns it.
 
@@ -380,9 +345,11 @@ interface HistoryEntry {
 | `changes` | `Record<string, [unknown, unknown]>` |  | The changed fields as `{ field: [before, after] }` (JSON values: dates as ISO strings). A create has `null` befores, a delete `null` afters, a hard delete of a soft-delete model no fields at all. Redacted values are `'[redacted]'`. |
 | `requestId` | `string | null` |  | The request that made the change (`x-request-id`), when there was one. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L243)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L259)
 
 ### inActiveOrganization
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 Scope: only the rows whose `field` holds the actor's active organization. Without an active
 organization the scope matches no rows.
@@ -401,7 +368,7 @@ defineModelMeta(project, {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L141)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L145)
 
 ### inAtomicBlock
 
@@ -431,7 +398,7 @@ function isRowOwner<T extends PgTable>(field: keyof Row<T> & string): (ctx: Poli
 defineModelMeta(posts, { policy: { change: isRowOwner('authorId') } })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L127)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L130)
 
 ### MaybePromise
 
@@ -468,7 +435,7 @@ interface ModelActor {
 | `access` | `AuthAccess` |  | Their effective access (superuser, staff, permissions). |
 | `organization?` | `ActorOrganization | null` |  | The active organization and the user's role in it, or `null`/absent when there is none (organizations off, none chosen, or no longer a member). `requestActor(event)` fills it. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L24)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L27)
 
 ### ModelDatabase
 
@@ -521,6 +488,7 @@ interface ModelMeta<T extends PgTable> {
     verboseName?: string;
     verboseNamePlural?: string;
     ordering?: readonly (FieldKey<T> | `-${FieldKey<T>}`)[];
+    searchFields?: readonly FieldKey<T>[];
     perPage?: number;
     validators?: {
         [K in FieldKey<T>]?: readonly FieldValidator<T, K>[];
@@ -540,9 +508,10 @@ interface ModelMeta<T extends PgTable> {
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `verboseName?` | `string` |  | Human-readable singular name. Default: the table name without its app prefix (`blog_post` -> `post`). |
+| `verboseName?` | `string` |  | Human-readable singular name, also the label in the admin and resources. Default: the table name without its app prefix (`blog_post` -> `post`). |
 | `verboseNamePlural?` | `string` |  | Human-readable plural name. Default: `verboseName + 's'`. |
-| `ordering?` | `readonly (FieldKey<T> | '-${FieldKey<T>}')[]` |  | Default order for `find`/`paginate`, e.g. `['-createdAt']`. |
+| `ordering?` | `readonly (FieldKey<T> | '-${FieldKey<T>}')[]` |  | Default order for `find`/`paginate`, the admin list and resources, e.g. `['-createdAt']`. |
+| `searchFields?` | `readonly FieldKey<T>[]` |  | Text fields the admin search box and a resource's `?q=` match. The admin and resources use the ones they show; their own `searchFields` replaces the list (`[]` turns the search off). |
 | `perPage?` | `number` |  | Default page size for `paginate`. |
 | `validators?` | `{ [K in FieldKey<T>]?: readonly FieldValidator<T, K>[] }` |  | Per-field validators, run on create (every listed field) and update (changed fields). |
 | `clean?` | `(row: Partial<Row<T>>, context: CleanContext<T>) => MaybePromise<Partial<NewRow<T>> | undefined | void>` |  | Model-wide validation, run after field validation on every create/update. On update, `row` is the stored row merged with the changes. Throw a `ValidationError` to reject, mutate `row` or return changes to normalise values. |
@@ -552,54 +521,6 @@ interface ModelMeta<T extends PgTable> {
 | `search?` | `FieldKey<T>` |  | Full-text search: the field holding the search vector (see `searchVector()`). Enables `useModel(table).search(q)`, `find({ search })`, and ranked `?q=` searches in the admin and resources. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L113)
-
-### modelNameOf
-
-`blog_post` -> `post`, `auth_user` -> `user`, `item` -> `item`.
-
-```ts
-function modelNameOf(table: PgTable): string;
-```
-
-`import { modelNameOf } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/table.ts#L57)
-
-### ModelOptionProblem
-
-One finding about a model's options.
-
-```ts
-interface ModelOptionProblem {
-    level: 'error' | 'warn';
-    message: string;
-    hint?: string;
-    code?: 'KNIT_E1305';
-}
-```
-
-`import { ModelOptionProblem } from '@knit-framework/core/models'`
-
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `level` | `'error' | 'warn'` |  | `error` fails `manage check`; `warn` is reported only. |
-| `message` | `string` |  | What is wrong, in one line. |
-| `hint?` | `string` |  | How to fix it. |
-| `code?` | `'KNIT_E1305'` |  | The error code whose page explains it. |
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/checks.ts#L11)
-
-### modelOptionProblems
-
-The problems with `table`'s model options (empty when there are none).
-
-```ts
-function modelOptionProblems(table: PgTable): ModelOptionProblem[];
-```
-
-`import { modelOptionProblems } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/checks.ts#L23)
 
 ### ModelPolicy
 
@@ -629,7 +550,7 @@ interface ModelPolicy<T extends PgTable> {
 | `assignOwner?` | `keyof Row<T> & string` |  | On create by a signed-in actor (superusers included), set this field to their user id when it is empty: the author of a post, the owner of a document. |
 | `assignOrganization?` | `keyof Row<T> & string` |  | On create, set this field to the actor's active organization when it is empty. Acting as anyone but a superuser, a row may only be created in, or moved to, the active organization (anything else is a 403). Pair it with `scope: inActiveOrganization(field)`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L63)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L66)
 
 ### ModelRequestContext
 
@@ -719,7 +640,7 @@ interface ModelService<T extends PgTable> {
 | `as` | `(actor: ModelActor) => ModelService<T>` |  | The same service acting as `actor`: the model's row-level `policy` applies. Reads only see the policy's `scope` (and rows passing `view`); `update`, `delete` and `create` check the rule against the stored row (locked in the transaction) and throw a `PermissionDeniedError` (403). A row outside the scope is "not found". Superusers bypass the policy. |
 | `can` | `(action: "view" | "change" | "delete", row: Row<T>) => Promise<boolean>` |  | Whether the current actor may `view`, `change` or `delete` `row` under the policy (true without an actor). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L86)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L92)
 
 ### ModelSignal
 
@@ -878,33 +799,6 @@ class PermissionDeniedError extends ModelError {
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/errors.ts#L112)
 
-### policyApplies
-
-True when the policy applies to `actor` (anyone but a superuser).
-
-```ts
-function policyApplies(policy: ModelPolicy<PgTable> | undefined, actor: ModelActor | undefined): policy is ModelPolicy<PgTable>;
-```
-
-`import { policyApplies } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L116)
-
-### policyContext
-
-The policy context for `actor`, about `row` or `values`.
-
-```ts
-function policyContext<T extends PgTable>(actor: ModelActor, extra: {
-    row?: Row<T>;
-    values?: Partial<NewRow<T>>;
-} = {}): PolicyContext<T>;
-```
-
-`import { policyContext } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L91)
-
 ### PolicyContext
 
 What a policy rule receives.
@@ -931,7 +825,7 @@ interface PolicyContext<T extends PgTable> {
 | `row?` | `Row<T>` |  | The row the rule is about (view, change, delete). |
 | `values?` | `Partial<NewRow<T>>` |  | The values about to be inserted (create). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L37)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L40)
 
 ### PolicyRule
 
@@ -944,7 +838,7 @@ type PolicyRule<T extends PgTable> = 'authenticated' | KnitPermissionInput | ((c
 
 `import { PolicyRule } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L56)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/policy.ts#L59)
 
 ### PostSaveArgs
 
@@ -974,7 +868,7 @@ interface PostSaveArgs<T extends PgTable> {
 | `db` | `ModelDatabase` |  | The transaction the write runs in, still open. Use it for any query the receiver makes. |
 | `actor` | `ModelActor | null` |  | Who is writing (see `PreSaveArgs.actor`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L193)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L201)
 
 ### PreSaveArgs
 
@@ -1002,7 +896,7 @@ interface PreSaveArgs<T extends PgTable> {
 | `db` | `ModelDatabase` |  | The transaction the write runs in. Use it for any query the receiver makes. |
 | `actor` | `ModelActor | null` |  | Who is writing: the service's actor (`useModel(table).as(actor)`), else the signed-in user of the current request, else `null` (a task, a command, a seed). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L174)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L182)
 
 ### PrimaryKey
 
@@ -1024,18 +918,6 @@ interface PrimaryKey {
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/table.ts#L7)
 
-### primaryKeyOf
-
-The table's single-column primary key (Knit requires exactly one, like the admin).
-
-```ts
-function primaryKeyOf(table: PgTable): PrimaryKey;
-```
-
-`import { primaryKeyOf } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/table.ts#L17)
-
 ### PrimaryKeyValue
 
 Primary-key value.
@@ -1050,6 +932,8 @@ type PrimaryKeyValue = string | number | bigint;
 
 ### pruneHistory
 
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
 Deletes history entries older than `keepDays` days (`knit.history.keepDays` by default). Returns
 how many were deleted; 0 days keeps everything.
 
@@ -1059,9 +943,11 @@ async function pruneHistory(db: ModelDatabase, keepDays: number = config().keepD
 
 `import { pruneHistory } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/history.ts#L281)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/history.ts#L285)
 
 ### purgeHistory
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 Deletes every history entry of one row of `table` and returns how many: for an erasure request on
 a model without soft delete (`hardDelete()` does it by itself). Inside a model write, pass the
@@ -1082,19 +968,7 @@ await atomic(useDB(), async (tx) => {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/history.ts#L270)
-
-### REDACTED
-
-What a redacted value is recorded as.
-
-```ts
-const REDACTED: "[redacted]"
-```
-
-`import { REDACTED } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/history.ts#L19)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/history.ts#L273)
 
 ### ResolvedModelMeta
 
@@ -1111,10 +985,10 @@ interface ResolvedModelMeta<T extends PgTable> extends ModelMeta<T> {
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `verboseName` | `string` |  | Human-readable singular name. Default: the table name without its app prefix (`blog_post` -> `post`). |
+| `verboseName` | `string` |  | Human-readable singular name, also the label in the admin and resources. Default: the table name without its app prefix (`blog_post` -> `post`). |
 | `verboseNamePlural` | `string` |  | Human-readable plural name. Default: `verboseName + 's'`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L168)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L176)
 
 ### Row
 
@@ -1129,6 +1003,8 @@ type Row<T extends PgTable> = InferSelectModel<T>;
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L13)
 
 ### searchIndex
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 A GIN index on a `searchVector()` column, for the table's extra config, so searches don't read
 every row. Named `<table>_<column>_idx`.
@@ -1149,9 +1025,11 @@ function searchIndex(column: PgColumn);
 export const post = pgTable('blog_post', { …, search: searchVector('search', { title: 'A' }) }, t => [searchIndex(t.search)])
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L103)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L111)
 
 ### SearchOptions
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 Options for `search()`.
 
@@ -1174,9 +1052,11 @@ interface SearchOptions<T extends PgTable> {
 | `limit?` | `number` | `50` | Most rows to return, best matches first. |
 | `headline?` | `FieldKey<T> | { field: FieldKey<T>, options?: string }` |  | Add a `headline` to each row: an excerpt of this field with the matching words in `<b>…</b>`. The field's text is HTML-escaped before it is highlighted, so the only markup in the result is the highlighting: it is safe for `v-html`. Pass `{ field, options }` for `ts_headline` options, e.g. `'MaxWords=20, MinWords=10'` (markers you set with `StartSel`/`StopSel` are output as given). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L61)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L64)
 
 ### SearchResult
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 A row returned by `search()`: the row, its `rank` (higher is better) and, when asked for, a `headline`.
 
@@ -1189,9 +1069,11 @@ type SearchResult<T extends PgTable> = Row<T> & {
 
 `import { SearchResult } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L79)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L85)
 
 ### searchVector
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 A generated `tsvector` column for full-text search, kept up to date by the database from the
 listed columns: `setweight(to_tsvector(language, coalesce(column, '')), weight)` for each, joined.
@@ -1223,41 +1105,11 @@ export const post = pgTable('blog_post', {
 defineModelMeta(post, { search: 'search' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L78)
-
-### searchVectorInfo
-
-The search-vector settings of a column built by `searchVector()`, or `undefined`.
-
-```ts
-function searchVectorInfo(column: PgColumn | undefined): SearchVectorInfo | undefined;
-```
-
-`import { searchVectorInfo } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L108)
-
-### SearchVectorInfo
-
-What `searchVector()` records on its column.
-
-```ts
-interface SearchVectorInfo {
-    language: string;
-    weights: Readonly<Record<string, SearchWeight>>;
-}
-```
-
-`import { SearchVectorInfo } from '@knit-framework/core/models'`
-
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `language` | `string` |  | The text-search configuration searches use. |
-| `weights` | `Readonly<Record<string, SearchWeight>>` |  | The indexed SQL columns and their weights. |
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L27)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L85)
 
 ### SearchVectorOptions
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 Options for `searchVector()`.
 
@@ -1273,9 +1125,11 @@ interface SearchVectorOptions {
 | --- | --- | --- | --- |
 | `language?` | `string` | `'english'` | The text-search configuration (`english`, `german`, `simple`, …): it decides stemming and stop words. Searches use the same one. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L17)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L23)
 
 ### SearchWeight
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 A search-vector field's weight: `A` counts most, `D` least.
 
@@ -1285,7 +1139,7 @@ type SearchWeight = 'A' | 'B' | 'C' | 'D';
 
 `import { SearchWeight } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L14)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L17)
 
 ### setModelDatabase
 
@@ -1298,7 +1152,7 @@ function setModelDatabase(db: ModelDatabase | (() => ModelDatabase) | undefined)
 
 `import { setModelDatabase } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L96)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L103)
 
 ### SignalArgsMap
 
@@ -1322,7 +1176,7 @@ interface SignalArgsMap<T extends PgTable> {
 | `preDelete` | `DeleteArgs<T>` |  | Arguments of `preDelete` receivers. |
 | `postDelete` | `DeleteArgs<T>` |  | Arguments of `postDelete` receivers. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L228)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L236)
 
 ### SignalHandler
 
@@ -1334,7 +1188,7 @@ type SignalHandler<T extends PgTable, N extends SignalName> = (args: SignalArgsM
 
 `import { SignalHandler } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L277)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L293)
 
 ### SignalName
 
@@ -1346,7 +1200,7 @@ type SignalName = keyof SignalArgsMap<PgTable>;
 
 `import { SignalName } from '@knit-framework/core/models'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L274)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/types.ts#L290)
 
 ### signals
 
@@ -1397,47 +1251,7 @@ export const post = pgTable('blog_post', {
 defineModelMeta(post, { softDelete: 'deletedAt' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L56)
-
-### softDeleteColumnOf
-
-The soft-delete column of `table`, or `undefined` when the model has no `softDelete` option.
-
-```ts
-function softDeleteColumnOf(table: PgTable): {
-    key: string;
-    column: PgColumn;
-} | undefined;
-```
-
-`import { softDeleteColumnOf } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/soft-delete.ts#L16)
-
-### sortByDependencies
-
-Orders tables so that referenced tables come before the tables referencing them
-(self-references are ignored). Used by `loaddata`, `dumpdata` and `flush`.
-
-```ts
-function sortByDependencies(tables: readonly PgTable[]): PgTable[];
-```
-
-`import { sortByDependencies } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/table.ts#L67)
-
-### tablesOf
-
-Every Drizzle pg table in a (merged) schema module, keyed by export name.
-
-```ts
-function tablesOf(schema: Record<string, unknown>): Record<string, PgTable>;
-```
-
-`import { tablesOf } from '@knit-framework/core/models'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/table.ts#L50)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L62)
 
 ### useModel
 
@@ -1460,7 +1274,7 @@ await posts.update(post.id, { published: true })
 const page = await posts.paginate({ where: { published: true } }, { page: 1, perPage: 20 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L314)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/service.ts#L320)
 
 ### UseModelOptions
 

@@ -1,6 +1,6 @@
 {
   "name": "@knit-framework/core",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Knit, the batteries-included full-stack framework for TypeScript: the core layer (models, admin, auth, REST resources, tasks, realtime) on Nuxt.",
   "license": "MIT",
   "repository": {
@@ -76,7 +76,7 @@
     "prepack": "node ../../scripts/copy-docs.mjs"
   },
   "dependencies": {
-    "@better-auth/passkey": "^1.7.29",
+    "@better-auth/passkey": "~1.7.29",
     "@electric-sql/pglite": "^0.6.1",
     "@iconify-json/lucide": "^1.2.161",
     "@loglayer/plugin-redaction": "^4.1.0",
@@ -86,7 +86,7 @@
     "@nuxt/ui": "^4.13.1",
     "@nuxtjs/i18n": "^10.7.0",
     "aws4fetch": "^1.0.20",
-    "better-auth": "^1.7.29",
+    "better-auth": "~1.7.29",
     "citty": "^0.2.2",
     "croner": "^11.0.1",
     "drizzle-orm": "^0.45.4",

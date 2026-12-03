@@ -27,32 +27,6 @@ const info = await enqueue(wordCount, { postId: 1 })
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L40)
 
-### createScheduler
-
-Cron scheduler over the registered tasks. Runs missed while the process was down are skipped.
-Each due run is claimed first, so it is enqueued once in total: by default in the database, in
-the same transaction as the enqueue; with a custom `claim`, by that function, before enqueueing.
-
-```ts
-function createScheduler(start: Date = new Date(), claim?: ScheduleClaim): Scheduler;
-```
-
-`import { createScheduler } from '@knit-framework/core/tasks'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L89)
-
-### DEFAULT_LEASE_SECONDS
-
-How long a claimed task's lease lasts by default, in seconds (the worker renews it while the task runs).
-
-```ts
-const DEFAULT_LEASE_SECONDS: 120
-```
-
-`import { DEFAULT_LEASE_SECONDS } from '@knit-framework/core/tasks'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L33)
-
 ### defineTask
 
 Defines a task. Export it from a layer's `server/tasks/*.ts` and it is
@@ -364,32 +338,6 @@ function listTasks(): AnyTask[];
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/registry.ts#L95)
 
-### processAlive
-
-Whether a process on this host still runs (`EPERM`: it runs, as another user).
-
-```ts
-function processAlive(pid: number): boolean;
-```
-
-`import { processAlive } from '@knit-framework/core/tasks'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L222)
-
-### processWorkerId
-
-This process's worker id, `host:pid:random`: recorded in `locked_by` on claimed tasks and in
-`claimed_by` on scheduled runs. The random part tells a restarted process that got the same pid
-(pid 1 in a container) from the one that died.
-
-```ts
-const processWorkerId: string
-```
-
-`import { processWorkerId } from '@knit-framework/core/tasks'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L31)
-
 ### QueueDatabase
 
 What queue operations need: any PGlite Drizzle instance (the schema is irrelevant to them).
@@ -412,53 +360,7 @@ async function queueStats(db: QueueDatabase): Promise<Record<TaskStatus, number>
 
 `import { queueStats } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L255)
-
-### requeueInterruptedTasks
-
-Releases tasks interrupted by a dead worker, and only those:
-- tasks whose lease (`locked_until`) has expired: their worker, on any host, stopped renewing it;
-- tasks claimed by a process on this host that no longer runs (`alive` says so), or by an earlier
-  process with this process's pid (after a container restart the new process often gets the same
-  pid, e.g. 1);
-- rows without a lease (claimed before Knit 0.7.1) running since before `staleBefore`.
-
-Each release counts as a failed attempt: the task goes back to `pending`, or becomes `failed`
-("Worker stopped while running (attempt N of M)") once it has used all its attempts. Safe to call
-from every instance at any time: a task a live worker holds stays where it is. Every worker
-(`runWorker`) calls it periodically; `pnpm manage worker` and the server also call it on start.
-Resolves with the number of tasks released (requeued or failed).
-
-```ts
-async function requeueInterruptedTasks(db: QueueDatabase, options: {
-    host: string;
-    alive: (pid: number) => boolean;
-    staleBefore: Date;
-}): Promise<number>;
-```
-
-`import { requeueInterruptedTasks } from '@knit-framework/core/tasks'`
-
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `db` | `QueueDatabase` |  |
-| `options` | `{ host: string; alive: (pid: number) => boolean; staleBefore: Date; }` | `host`: this machine's hostname; `alive(pid)`: whether a local process still runs; `staleBefore`: rows without a lease started before this are released wherever they run. |
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L208)
-
-### requeueRunningTasks
-
-Puts every running task (or those started before `startedBefore`) back in the queue, whoever runs
-them, without counting the attempt. Use only when no other worker can be running; workers use
-`requeueInterruptedTasks`.
-
-```ts
-async function requeueRunningTasks(db: QueueDatabase, startedBefore?: Date): Promise<number>;
-```
-
-`import { requeueRunningTasks } from '@knit-framework/core/tasks'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L236)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/queue.ts#L257)
 
 ### runWorker
 
@@ -472,37 +374,7 @@ async function runWorker(options: WorkerOptions): Promise<WorkerStats>;
 
 `import { runWorker } from '@knit-framework/core/tasks'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L250)
-
-### ScheduleClaim
-
-Decides whether this process enqueues one scheduled run (see `claimScheduledRun`).
-
-```ts
-type ScheduleClaim = (name: string, runAt: Date) => Promise<boolean>;
-```
-
-`import { ScheduleClaim } from '@knit-framework/core/tasks'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L24)
-
-### Scheduler
-
-A cron scheduler made by `createScheduler()`. Call `tick()` about once a minute.
-
-```ts
-interface Scheduler {
-    tick: (now?: Date) => Promise<string[]>;
-}
-```
-
-`import { Scheduler } from '@knit-framework/core/tasks'`
-
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `tick` | `(now?: Date) => Promise<string[]>` |  | Enqueues every scheduled task with a run due in (lastTick, now]; returns their names. |
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L18)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L252)
 
 ### TASK_STATUSES
 
@@ -671,32 +543,6 @@ type TaskResultOf<N extends string = KnitTaskName> = N extends unknown ? TaskRes
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/types.ts#L132)
 
-### TaskRuntimeOptions
-
-What `configureTasks()` takes.
-
-```ts
-interface TaskRuntimeOptions {
-    backend: TaskBackend;
-    db: () => QueueDatabase;
-    maxAttempts: number;
-    retryDelay: number;
-    log?: (...args: unknown[]) => void;
-}
-```
-
-`import { TaskRuntimeOptions } from '@knit-framework/core/tasks'`
-
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `backend` | `TaskBackend` |  | `immediate` or `database`. |
-| `db` | `() => QueueDatabase` |  | Lazily returns the project database. |
-| `maxAttempts` | `number` |  | Default attempts per task. |
-| `retryDelay` | `number` |  | Default base retry delay (seconds). |
-| `log?` | `(...args: unknown[]) => void` |  | Receives task log lines (`ctx.log`) and failures. Default: Knit's logger, scope `tasks`. |
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/runner.ts#L17)
-
 ### TaskStatus
 
 A queued task's status: `pending`, `running`, `succeeded` or `failed`.
@@ -749,7 +595,7 @@ interface WorkerOptions {
 | `retryDelay?` | `number` |  | Base retry delay (seconds) for tasks that don't set their own. |
 | `log?` | `(...args: unknown[]) => void` |  | Receives one line per task run. Default: Knit's logger, scope `tasks`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L148)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L150)
 
 ### WorkerStats
 
@@ -771,7 +617,7 @@ interface WorkerStats {
 | `failed` | `number` |  | Tasks that failed for good (no attempts left, or an unknown task name past its grace period). |
 | `retried` | `number` |  | Failed attempts put back in the queue for a retry. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L209)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/tasks/worker.ts#L211)
 
 ## See also
 

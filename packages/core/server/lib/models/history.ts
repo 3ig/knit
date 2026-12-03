@@ -15,10 +15,11 @@ import { modelRequestContext } from './context'
 import type { ModelActor } from './policy'
 import type { HistoryAction, HistoryEntry, ModelDatabase, ModelMeta } from './types'
 
-/** What a redacted value is recorded as. */
+/** @internal What a redacted value is recorded as. */
 export const REDACTED = '[redacted]'
 
 /**
+ * @internal
  * The key in a stored entry's `changes` that holds facts about the writer instead of a field: the
  * impersonated user, or the id of an actor that is not a user. It keeps the `[before, after]` shape
  * (`[null, { impersonating?, actor? }]`), and `readHistory` lifts it out into `impersonatedUserId` /
@@ -133,6 +134,7 @@ function sameJson(a: unknown, b: unknown): boolean {
 }
 
 /**
+ * @internal
  * `{ field: [before, after] }` for the recorded columns that differ between `before` and `after`
  * (`undefined` on either side: a create or a delete, every field with a value).
  */
@@ -266,6 +268,7 @@ export async function readHistoryWhere(db: ModelDatabase, where: SQL | undefined
  *   await useModel(tables.customer, { db: tx }).delete(id)
  *   await purgeHistory(tx, tables.customer, id)
  * })
+ * @experimental
  */
 export async function purgeHistory(db: ModelDatabase, table: PgTable, objectId: string | number | bigint): Promise<number> {
   const deleted = await db.delete(knitHistory)
@@ -277,6 +280,7 @@ export async function purgeHistory(db: ModelDatabase, table: PgTable, objectId: 
 /**
  * Deletes history entries older than `keepDays` days (`knit.history.keepDays` by default). Returns
  * how many were deleted; 0 days keeps everything.
+ * @experimental
  */
 export async function pruneHistory(db: ModelDatabase, keepDays: number = config().keepDays): Promise<number> {
   if (!keepDays || keepDays < 0) return 0

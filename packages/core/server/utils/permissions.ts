@@ -7,6 +7,7 @@ import { listPermissions, syncPermissions } from '../lib/permissions'
 let _synced: Promise<void> | undefined
 
 /**
+ * @internal
  * Resolves once `auth_permission` holds the permissions of every registered admin model
  * (started at boot by the auth plugin).
  */
@@ -37,7 +38,7 @@ export function effectiveAdminPermissions(access: AuthAccess, model: RegisteredA
   }
 }
 
-/** The admin UI's `{ create, update, delete }` flags for an effective access. */
+/** @internal The admin UI's `{ create, update, delete }` flags for an effective access. */
 export function toAdminPermissions(access: AdminModelAccess): AdminPermissions {
   return { create: access.add, update: access.change, delete: access.delete }
 }
@@ -47,7 +48,7 @@ export async function getAdminModelAccess(event: H3Event, model: RegisteredAdmin
   return effectiveAdminPermissions(await getAuthAccess(event), model)
 }
 
-/** Which model permission an `/api/_admin/<model>/…` request needs, by HTTP method. */
+/** @internal Which model permission an `/api/_admin/<model>/…` request needs, by HTTP method. */
 export function adminActionForRequest(method: string, subpath: string): ModelAction {
   switch (method.toUpperCase()) {
     case 'GET':
@@ -77,14 +78,14 @@ export async function assertCanGrantPermissions(access: AuthAccess, ids: readonl
   }
 }
 
-/** Parses a positive integer route param (group ids), or throws 400. */
+/** @internal Parses a positive integer route param (group ids), or throws 400. */
 export function parseGroupId(raw: string | undefined): number {
   const id = Number(raw)
   if (!Number.isInteger(id) || id < 1) throw createError({ statusCode: 400, statusMessage: `Invalid group id "${raw}"` })
   return id
 }
 
-/** Splits an `/api/_admin/<slug>/<rest>` path; `slug` is empty for the admin index. */
+/** @internal Splits an `/api/_admin/<slug>/<rest>` path; `slug` is empty for the admin index. */
 export function parseAdminPath(path: string): { slug: string, subpath: string } {
   const pathname = path.split('?')[0]!.replace(/^\/api\/_admin\/?/, '')
   const [slug = '', ...rest] = pathname.split('/')

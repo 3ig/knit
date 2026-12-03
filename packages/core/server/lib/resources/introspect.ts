@@ -57,6 +57,8 @@ export function resourceInfo(resource: ResourceDefinition): ResourceInfo {
   const exclude = allKeys.filter(k => excluded.has(k) || (listed !== undefined && !listed.has(k)))
 
   const modelMeta = getModelMeta(table)
+  // The resource's own `searchFields`, else the model's; either way only fields the resource shows.
+  const searchFields = (options.searchFields ?? modelMeta.searchFields ?? []) as string[]
   const label = options.label ?? capitalize(modelMeta.verboseName)
   const config: AdminModelConfig<PgTable> = {
     slug: resource.slug,
@@ -65,7 +67,7 @@ export function resourceInfo(resource: ResourceDefinition): ResourceInfo {
     fields: (options.fields ? (options.fields.includes(pk as never) ? [...options.fields] : [pk, ...options.fields]) : []) as string[] as NonNullable<AdminModelConfig<PgTable>['fields']>,
     exclude: exclude as NonNullable<AdminModelConfig<PgTable>['exclude']>,
     readonlyFields: (options.readonlyFields ?? []) as string[] as NonNullable<AdminModelConfig<PgTable>['readonlyFields']>,
-    searchFields: (options.searchFields ?? []) as string[] as NonNullable<AdminModelConfig<PgTable>['searchFields']>,
+    searchFields: searchFields as NonNullable<AdminModelConfig<PgTable>['searchFields']>,
     listFilter: (options.filterFields ?? []) as string[] as NonNullable<AdminModelConfig<PgTable>['listFilter']>,
     ...(options.displayField !== undefined ? { displayField: options.displayField as NonNullable<AdminModelConfig<PgTable>['displayField']> } : {}),
     ...(options.widgets !== undefined ? { widgets: options.widgets as NonNullable<AdminModelConfig<PgTable>['widgets']> } : {}),
@@ -76,7 +78,7 @@ export function resourceInfo(resource: ResourceDefinition): ResourceInfo {
   // and expose every column the vector indexes: matching on a field the resource hides would reveal
   // what it contains. Otherwise `?q=` matches the `searchFields` alone.
   const introspected = introspectModel(buildAdminEntry(table, config))
-  const model: IntrospectedModel = options.searchFields?.length && searchableVector(introspected) ? introspected : { ...introspected, fullText: undefined }
+  const model: IntrospectedModel = introspected.meta.searchFields.length && searchableVector(introspected) ? introspected : { ...introspected, fullText: undefined }
 
   const labels = (options.labels ?? {}) as Partial<Record<string, string>>
   const fields = model.meta.fields.map(f => (labels[f.key] ? { ...f, label: labels[f.key]! } : f))

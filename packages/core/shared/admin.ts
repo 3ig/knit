@@ -2,23 +2,24 @@
  * Admin metadata contract shared by the Nitro endpoints and the `/admin` UI.
  */
 
-export type AdminWidget =
-  | 'text'
-  | 'textarea'
-  | 'number'
-  | 'boolean'
-  | 'datetime'
-  | 'date'
-  | 'select'
-  | 'relation'
-  | 'rawId'
-  | 'json'
-  | 'file'
+export type AdminWidget
+  = | 'text'
+    | 'textarea'
+    | 'number'
+    | 'boolean'
+    | 'datetime'
+    | 'date'
+    | 'select'
+    | 'relation'
+    | 'rawId'
+    | 'json'
+    | 'file'
 
 /**
  * A widget rendered by your own Vue component from a layer's `app/admin/` folder, e.g.
  * `{ component: 'ColorPicker' }` for `app/admin/ColorPicker.vue` (registered as `<AdminColorPicker>`).
  * In forms it gets `v-model`, `field` and `disabled`; in list cells `value` and `field`. `props` are passed to both.
+ * @experimental
  */
 export interface AdminCustomWidget {
   /** Component name without the `Admin` prefix: the file name in `app/admin/`, e.g. `ColorPicker`. */
@@ -227,7 +228,10 @@ export interface AdminComputedColumnMeta {
   component?: AdminComponentRef | undefined
 }
 
-/** Where an edit-page panel goes: the right-hand column, or under the form. */
+/**
+ * Where an edit-page panel goes: the right-hand column, or under the form.
+ * @experimental
+ */
 export type AdminPanelPosition = 'sidebar' | 'below'
 
 /** An edit-page panel (`panels: [{ component, position }]`), as the UI renders it. */
@@ -388,7 +392,10 @@ export interface AdminIndexPage {
   icon: string
 }
 
-/** Width of a dashboard card on wide screens: a quarter, half or the whole row. */
+/**
+ * Width of a dashboard card on wide screens: a quarter, half or the whole row.
+ * @experimental
+ */
 export type AdminCardSize = 'sm' | 'md' | 'lg'
 
 /** A dashboard card (`registerDashboardCard`) the user may see. */

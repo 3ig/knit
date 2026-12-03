@@ -71,6 +71,7 @@ export interface TelemetryOptions {
 }
 
 /**
+ * @internal
  * Turns tracing on in this process. Imports `@opentelemetry/api` (and, when nothing registered a
  * tracer provider yet, the Node SDK with the OTLP trace exporter); throws `KNIT_E1005` when they
  * are not installed.
@@ -108,7 +109,7 @@ export async function setupTelemetry(options: TelemetryOptions): Promise<void> {
   s.tracer = api.trace.getTracer('knit')
 }
 
-/** Flushes and stops the SDK Knit started (server shutdown). */
+/** @internal Flushes and stops the SDK Knit started (server shutdown). */
 export async function shutdownTelemetry(): Promise<void> {
   const s = state()
   await s.shutdown?.()

@@ -64,14 +64,14 @@ export interface SecuritySettings {
   trustProxy: boolean
 }
 
-/** Accepts a list or a comma/space separated string (env vars). */
+/** @internal Accepts a list or a comma/space separated string (env vars). */
 export function parseList(value: string | readonly string[] | undefined | null): string[] {
   if (!value) return []
   const items = typeof value === 'string' ? value.split(/[\s,]+/) : value
   return items.map(v => v.trim()).filter(Boolean)
 }
 
-/** Normalises `https://Example.com/path` → `https://example.com`; invalid input → null. */
+/** @internal Normalises `https://Example.com/path` → `https://example.com`; invalid input → null. */
 export function toOrigin(value: string | undefined | null): string | null {
   if (!value) return null
   try {
@@ -83,7 +83,7 @@ export function toOrigin(value: string | undefined | null): string | null {
   }
 }
 
-/** Env-style booleans: `false`, `0`, `off`, `no`, `never` are false. */
+/** @internal Env-style booleans: `false`, `0`, `off`, `no`, `never` are false. */
 export function toBool(value: unknown, fallback: boolean): boolean {
   if (typeof value === 'boolean') return value
   if (typeof value === 'number') return value !== 0
@@ -91,10 +91,10 @@ export function toBool(value: unknown, fallback: boolean): boolean {
   return !['false', '0', 'off', 'no', 'never'].includes(value.trim().toLowerCase())
 }
 
-/** The HTTP methods the CSRF check applies to. */
+/** @internal The HTTP methods the CSRF check applies to. */
 export const UNSAFE_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-/** The parts of a request `checkCsrf()` looks at. */
+/** @internal The parts of a request `checkCsrf()` looks at. */
 export interface CsrfRequest {
   /** HTTP method. */
   method: string
@@ -119,10 +119,11 @@ export interface CsrfOptions {
   exempt: readonly string[]
 }
 
-/** What `checkCsrf()` returns: allowed, or blocked with a reason for the log. */
+/** @internal What `checkCsrf()` returns: allowed, or blocked with a reason for the log. */
 export type CsrfVerdict = { ok: true } | { ok: false, reason: string }
 
 /**
+ * @internal
  * Origin-based CSRF protection (an Origin / Sec-Fetch-Site check, which replaces CSRF tokens):
  * - safe methods, paths outside `/api/` that are not a `defineEndpoint()` route, BetterAuth's
  *   `/api/auth/` (it has its own origin check) and exempt prefixes pass;
@@ -155,7 +156,7 @@ export function checkCsrf(req: CsrfRequest, options: CsrfOptions): CsrfVerdict {
   return { ok: true }
 }
 
-/** 128-bit random nonce, base64. */
+/** @internal 128-bit random nonce, base64. */
 export function generateNonce(): string {
   const bytes = new Uint8Array(16)
   crypto.getRandomValues(bytes)
@@ -164,7 +165,7 @@ export function generateNonce(): string {
   return btoa(binary)
 }
 
-/** What `buildCsp()` needs for one response. */
+/** @internal What `buildCsp()` needs for one response. */
 export interface CspContext {
   /** This response's nonce (`generateNonce()`). */
   nonce: string
@@ -178,7 +179,7 @@ export interface CspContext {
   extra: string
 }
 
-/** Parses `name src src; name2 src` into an ordered map. */
+/** @internal Parses `name src src; name2 src` into an ordered map. */
 export function parseCspDirectives(value: string): Map<string, string[]> {
   const out = new Map<string, string[]>()
   for (const part of value.split(';')) {
@@ -191,27 +192,28 @@ export function parseCspDirectives(value: string): Map<string, string[]> {
 }
 
 /**
+ * @internal
  * Default policy: nonce-based scripts (works with Nuxt SSR, the color-mode script and the
  * payload), inline styles allowed (Vue style bindings, Nuxt UI theme variables need them),
  * no plugins, no framing. Dev adds what Vite HMR and DevTools need.
  */
 export function buildCsp(ctx: CspContext): string {
-  const frameAncestors = ctx.frameOptions.toUpperCase() === 'DENY' ? "'none'" : "'self'"
+  const frameAncestors = ctx.frameOptions.toUpperCase() === 'DENY' ? '\'none\'' : '\'self\''
   const directives = new Map<string, string[]>([
-    ['default-src', ["'self'"]],
-    ['script-src', ["'self'", `'nonce-${ctx.nonce}'`, ...(ctx.dev ? ["'unsafe-eval'"] : [])]],
-    ['style-src', ["'self'", "'unsafe-inline'"]],
-    ['img-src', ["'self'", 'data:', 'blob:']],
-    ['font-src', ["'self'", 'data:']],
-    ['connect-src', ["'self'", ...(ctx.dev ? ['ws:', 'wss:'] : [])]],
-    ['media-src', ["'self'", 'blob:']],
-    ['worker-src', ["'self'", 'blob:']],
-    ['object-src', ["'none'"]],
-    ['base-uri', ["'self'"]],
-    ['form-action', ["'self'"]],
+    ['default-src', ['\'self\'']],
+    ['script-src', ['\'self\'', `'nonce-${ctx.nonce}'`, ...(ctx.dev ? ['\'unsafe-eval\''] : [])]],
+    ['style-src', ['\'self\'', '\'unsafe-inline\'']],
+    ['img-src', ['\'self\'', 'data:', 'blob:']],
+    ['font-src', ['\'self\'', 'data:']],
+    ['connect-src', ['\'self\'', ...(ctx.dev ? ['ws:', 'wss:'] : [])]],
+    ['media-src', ['\'self\'', 'blob:']],
+    ['worker-src', ['\'self\'', 'blob:']],
+    ['object-src', ['\'none\'']],
+    ['base-uri', ['\'self\'']],
+    ['form-action', ['\'self\'']],
     ['frame-ancestors', [frameAncestors]],
   ])
-  if (ctx.dev) directives.set('frame-src', ["'self'"])
+  if (ctx.dev) directives.set('frame-src', ['\'self\''])
   for (const [name, sources] of parseCspDirectives(ctx.extra)) {
     const current = directives.get(name) ?? []
     directives.set(name, [...current, ...sources.filter(s => !current.includes(s))])
@@ -222,7 +224,7 @@ export function buildCsp(ctx: CspContext): string {
 
 const NONCE_TAG_RE = /<(script|style|link)\b(?![^>]*\snonce=)([^>]*)>/gi
 
-/** Adds `nonce` to every `<script>`, `<style>` and script/style `<link>` tag in an HTML fragment. */
+/** @internal Adds `nonce` to every `<script>`, `<style>` and script/style `<link>` tag in an HTML fragment. */
 export function injectNonce(html: string, nonce: string): string {
   return html.replace(NONCE_TAG_RE, (tag, name: string, attrs: string) => {
     if (name.toLowerCase() === 'link' && !/\brel=["']?(?:modulepreload|preload|stylesheet)/i.test(attrs)) return tag
@@ -230,7 +232,7 @@ export function injectNonce(html: string, nonce: string): string {
   })
 }
 
-/** What `securityHeaders()` needs for one response. */
+/** @internal What `securityHeaders()` needs for one response. */
 export interface HeaderContext {
   /** Development mode: no HSTS, and `DENY` framing relaxed to `SAMEORIGIN`. */
   dev: boolean
@@ -238,7 +240,7 @@ export interface HeaderContext {
   https: boolean
 }
 
-/** Static security headers for every response (CSP is added separately for HTML). */
+/** @internal Static security headers for every response (CSP is added separately for HTML). */
 export function securityHeaders(settings: SecuritySettings, ctx: HeaderContext): Record<string, string> {
   const headers: Record<string, string> = { 'X-Content-Type-Options': 'nosniff' }
   if (settings.referrerPolicy) headers['Referrer-Policy'] = settings.referrerPolicy
@@ -255,7 +257,7 @@ export function securityHeaders(settings: SecuritySettings, ctx: HeaderContext):
   return headers
 }
 
-/** DENY in production; dev relaxes DENY to SAMEORIGIN so Nuxt DevTools can frame the app. */
+/** @internal DENY in production; dev relaxes DENY to SAMEORIGIN so Nuxt DevTools can frame the app. */
 export function effectiveFrameOptions(settings: SecuritySettings, dev: boolean): string {
   const value = (settings.frameOptions || '').toUpperCase()
   if (!value) return ''

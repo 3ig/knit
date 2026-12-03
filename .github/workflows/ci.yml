@@ -21,6 +21,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: pnpm lint
       - run: pnpm manage check
       - run: pnpm manage makemigrations --check   # schema changes need a migration
       - run: pnpm docs:reference --check          # the API reference matches the source; every public export is documented
@@ -30,6 +31,52 @@ jobs:
       - run: pnpm build
         env:
           NUXT_BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-0123456789
+
+  # The same tests on the database projects deploy to: every `createTestDatabase()` makes a
+  # database of its own on this server, and the Postgres-only tests (LISTEN/NOTIFY) run too.
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: knit
+          POSTGRES_PASSWORD: knit
+          POSTGRES_DB: knit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U knit"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      KNIT_TEST_DATABASE_URL: postgres://knit:knit@localhost:5432/knit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright-core install --with-deps chromium
+      - run: pnpm test
+
+  # The oldest supported Node (`engines`: >=22).
+  node22:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm exec playwright-core install --with-deps chromium
+      - run: pnpm test
 
   # The published experience: pack the packages and check projects made from them (with the
   # examples, empty, and a 0.4.1 project upgraded), one job each so they run side by side.

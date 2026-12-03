@@ -8,7 +8,8 @@ import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { createTableRelationsHelpers, extractTablesRelationalConfig, getTableColumns, getTableName, is, One } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
-import { getAdminModels } from '@knit-framework/core/admin'
+import { getAdminModels, getAdminPages, getDashboardCards } from '@knit-framework/core/admin'
+import { getModelMeta } from '@knit-framework/core/models'
 import { enabledSignInMethods } from '@knit-framework/core/config'
 import { modelIdentity } from '@knit-framework/core/auth/types'
 import { configureLogger } from '@knit-framework/core/logger'
@@ -60,6 +61,25 @@ export interface DescribedModel {
   relations: { name: string, kind: 'one' | 'many', target: string }[]
   /** Admin slug, when registered. */
   admin?: string
+  /**
+   * What the model's `defineModelMeta` sets (absent without one): names, the default order, the
+   * search fields, and which of soft delete, change history, full-text search and a row-level
+   * policy are on. Raw `useDB()` queries on a model with `softDelete` need `notDeletedWhere(table)`.
+   */
+  options?: {
+    verboseName?: string
+    verboseNamePlural?: string
+    ordering?: string[]
+    searchFields?: string[]
+    /** The field `delete()` stamps instead of removing the row. */
+    softDelete?: string
+    /** Every write through `useModel` is recorded in `knit_history`. */
+    history?: true
+    /** The search vector field behind `useModel(table).search()`. */
+    search?: string
+    /** The parts of the row-level policy that are set: `scope`, `view`, `change`, `delete`, `create`, `assignOwner`, `assignOrganization`. */
+    policy?: string[]
+  }
 }
 
 /** One endpoint the resources handler serves. */
@@ -83,7 +103,9 @@ export function isDescribeSection(value: string): value is DescribeSection {
 }
 
 /** `{ <section>: … }`; `null` when the section is unavailable (migrations without a database). */
-export function selectSection(description: ProjectDescription, section: DescribeSection): Partial<Record<DescribeSection, unknown>> {
+export function selectSection(description: ProjectDescription, section: DescribeSection): Record<string, unknown> {
+  // The admin's pages and cards belong to its section.
+  if (section === 'admin') return { admin: description.admin, adminPages: description.adminPages, dashboardCards: description.dashboardCards }
   return { [section]: description[section] ?? null }
 }
 
@@ -101,7 +123,12 @@ export interface ProjectDescription {
     files: { schema?: string, admin?: string, tasks: string[], resources: string[], channels: string[], sitemaps: string[], commands: string[] }
   }[]
   models: DescribedModel[]
+  /** Registered admin models; `label`, `searchFields` and `ordering` as resolved (the model's meta fills what the registration leaves out). */
   admin: { slug: string, table: string, group: string, label: string, listDisplay: string[], searchFields: string[], listFilter: string[], ordering: string[] }[]
+  /** Custom admin pages (`registerAdminPage`). */
+  adminPages: { path: string, label: string, group: string, permission?: string }[]
+  /** Dashboard cards (`registerDashboardCard`). */
+  dashboardCards: { name: string, component: string, title?: string, permission?: string }[]
   resources: { slug: string, table: string, url: string, fields: string[], writable: string[], permissions: Record<string, string>, filterFields: string[], searchFields: string[] }[]
   tasks: { name: string, schedule?: string, description?: string }[]
   channels: { name: string, description?: string }[]
@@ -116,6 +143,24 @@ export interface ProjectDescription {
   migrations?: { name: string, applied: boolean }[]
   /** Problems met while describing (a module that failed to import, an unreachable database). */
   warnings: string[]
+}
+
+const POLICY_PARTS = ['scope', 'view', 'change', 'delete', 'create', 'assignOwner', 'assignOrganization'] as const
+
+/** `{ options }` for a model with a `defineModelMeta`, else nothing. */
+function modelOptions(table: PgTable): Pick<DescribedModel, 'options'> {
+  const meta = getModelMeta(table)
+  const policy = meta.policy ? POLICY_PARTS.filter(part => meta.policy![part] !== undefined) : []
+  const options: NonNullable<DescribedModel['options']> = {
+    ...(meta.ordering?.length ? { ordering: meta.ordering.map(String) } : {}),
+    ...(meta.searchFields?.length ? { searchFields: meta.searchFields.map(String) } : {}),
+    ...(meta.softDelete ? { softDelete: String(meta.softDelete) } : {}),
+    ...(meta.history ? { history: true as const } : {}),
+    ...(meta.search ? { search: String(meta.search) } : {}),
+    ...(policy.length ? { policy } : {}),
+  }
+  if (!Object.keys(options).length) return {}
+  return { options: { verboseName: meta.verboseName, verboseNamePlural: meta.verboseNamePlural, ...options } }
 }
 
 function listFiles(dir: string, pattern: RegExp, base = dir): string[] {
@@ -323,6 +368,7 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
         target: r.referencedTableName,
       })),
       ...(adminByTable.has(config.name) ? { admin: adminByTable.get(config.name) } : {}),
+      ...modelOptions(table),
     }
   })
 
@@ -448,6 +494,9 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
       'mail.mailer': config.mail.mailer || (config.mail.url ? 'smtp' : 'console'),
       'knitResources.prefix': prefix,
       'knit.auth.signInMethods': enabledSignInMethods(config).join(', '),
+      'knit.auth.twoFactor': config.knit.auth.twoFactor,
+      'knit.auth.organizations.enabled': String(config.knit.auth.organizations.enabled),
+      'knit.auth.sessionCache': `${config.knit.auth.sessionCache}s`,
     },
     apps: layers.length
       ? project.layers.map((layer) => {
@@ -478,11 +527,14 @@ export async function describeProject(options: DescribeOptions = {}): Promise<Pr
       table: m.tableName,
       group: m.config.group,
       label: m.config.label,
-      listDisplay: (m.config.listDisplay ?? []).map(String),
-      searchFields: (m.config.searchFields ?? []).map(String),
+      // Columns only: a computed column (`{ name, value }`) is listed by its name.
+      listDisplay: (m.config.listDisplay ?? []).map(c => (typeof c === 'string' ? c : c.name)),
+      searchFields: ((m.config.searchFields ?? getModelMeta(m.table).searchFields ?? []) as readonly string[]).map(String),
       listFilter: (m.config.listFilter ?? []).map(String),
-      ordering: (m.config.ordering ?? []).map(String),
+      ordering: ((m.config.ordering ?? getModelMeta(m.table).ordering ?? []) as readonly string[]).map(String),
     })),
+    adminPages: getAdminPages().map(p => ({ path: `/admin/${p.path}`, label: p.label, group: p.group, ...(p.permission ? { permission: String(p.permission) } : {}) })),
+    dashboardCards: getDashboardCards().map(c => ({ name: c.name, component: c.component, ...(c.title ? { title: c.title } : {}), ...(c.permission ? { permission: String(c.permission) } : {}) })),
     resources,
     tasks: listTasks().map(t => ({
       name: t.definition.name,

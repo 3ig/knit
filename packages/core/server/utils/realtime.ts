@@ -17,7 +17,7 @@ export { broadcastModel, defineChannel, publish } from '../lib/realtime'
 
 let loaded = false
 
-/** Every declared channel (each layer's `server/channels/*.ts`). */
+/** @internal Every declared channel (each layer's `server/channels/*.ts`). */
 export function useRealtimeChannels(): ChannelDefinition[] {
   if (!loaded) {
     // `channelModules` is used at runtime so production bundling keeps every channel file.
@@ -39,6 +39,7 @@ export function useRealtimeSettings(): RealtimeSettings {
  */
 export async function getRealtimeSession(headers: Headers): Promise<AuthSession | null> {
   if (!headers.get('cookie')) return null
-  const session = await useServerAuth().api.getSession({ headers })
+  // Asked of the database each time: this is how a ban or a sign-out closes a live connection.
+  const session = await useServerAuth().api.getSession({ headers, query: { disableCookieCache: true } })
   return session && !session.user.banned ? session : null
 }

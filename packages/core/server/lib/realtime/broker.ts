@@ -74,7 +74,7 @@ export interface RealtimeSettings {
   maxChannels: number
 }
 
-/** The settings used for anything `configureRealtime()` is not given. */
+/** @internal The settings used for anything `configureRealtime()` is not given. */
 export const DEFAULT_REALTIME_SETTINGS: RealtimeSettings = {
   backend: 'memory',
   history: 200,
@@ -352,6 +352,7 @@ async function createBackend(settings: RealtimeSettings): Promise<RealtimeBacken
 }
 
 /**
+ * @internal
  * Replaces the process broker (closing the previous one). The server calls it at startup from
  * `runtimeConfig`; other processes get a broker configured from the environment on first use, so
  * call it yourself only to use different settings, e.g. in a test.
@@ -384,7 +385,7 @@ export async function getBroker(): Promise<RealtimeBroker> {
   return configureRealtime(realtimeSettingsFromEnv())
 }
 
-/** Closes and forgets the process broker (server shutdown, tests). */
+/** @internal Closes and forgets the process broker (server shutdown, tests). */
 export async function closeRealtime(): Promise<void> {
   const s = store()
   const broker = s.broker ?? (s.pending ? await s.pending.catch(() => undefined) : undefined)

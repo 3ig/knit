@@ -342,6 +342,10 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     return f && !f.readonly && !f.primary && EDITABLE_WIDGETS.has(f.widget)
   })
 
+  // The admin's own `ordering`, else the model's (`defineModelMeta`), without fields the admin hides.
+  const ordering = config.ordering
+    ?? ((modelMeta.ordering ?? []) as string[]).filter(term => fieldKeys.includes(term.replace(/^-/, '')))
+
   const meta: AdminModelMeta = {
     slug: model.slug,
     icon: config.icon,
@@ -351,11 +355,11 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     primaryKey,
     displayField,
     perPage: config.perPage,
-    ordering: config.ordering ?? [`-${primaryKey}`],
+    ordering: ordering.length ? ordering : [`-${primaryKey}`],
     listDisplay,
     computedColumns: computedMeta,
     panels,
-    searchFields: (config.searchFields ?? []).filter(k => fieldKeys.includes(k)),
+    searchFields: ((config.searchFields ?? modelMeta.searchFields ?? []) as string[]).filter(k => fieldKeys.includes(k)),
     permissions: {
       create: config.permissions?.create ?? true,
       update: config.permissions?.update ?? true,

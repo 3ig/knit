@@ -43,12 +43,12 @@ export class EndpointRequestError extends ModelError {
   }
 }
 
-/** Serves an endpoint inside the server: reads the request, calls `runEndpoint()`, sets the status. */
+/** @internal Serves an endpoint inside the server: reads the request, calls `runEndpoint()`, sets the status. */
 export type EndpointRunner = (definition: EndpointDefinition, event: ResourceEvent) => Promise<unknown>
 
 let runner: EndpointRunner | undefined
 
-/** Installs the request runner. The server does this at startup (`server/plugins/knit-endpoints.ts`). */
+/** @internal Installs the request runner. The server does this at startup (`server/plugins/knit-endpoints.ts`). */
 export function setEndpointRunner(next: EndpointRunner | undefined): void {
   runner = next
 }
@@ -108,7 +108,7 @@ export function defineEndpoint<
   return Object.assign(handler, { __is_handler__: true as const, knitEndpoint: definition }) as unknown as EndpointHandler<Response extends z.ZodType ? z.output<Response> : Awaited<Result>>
 }
 
-/** The endpoint definition carried by a module export, or `undefined` for anything else. */
+/** @internal The endpoint definition carried by a module export, or `undefined` for anything else. */
 export function endpointOf(value: unknown): EndpointDefinition | undefined {
   if (typeof value !== 'function') return undefined
   const definition = (value as { knitEndpoint?: unknown }).knitEndpoint
@@ -117,7 +117,7 @@ export function endpointOf(value: unknown): EndpointDefinition | undefined {
     : undefined
 }
 
-/** Evaluates an endpoint rule. Arrays are "any of". Unknown strings without a dot deny. */
+/** @internal Evaluates an endpoint rule. Arrays are "any of". Unknown strings without a dot deny. */
 export async function checkEndpointRule(rule: EndpointRule, ctx: EndpointAuthContext): Promise<boolean> {
   if (typeof rule === 'function') return Boolean(await rule(ctx))
   if (Array.isArray(rule)) {

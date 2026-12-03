@@ -26,11 +26,11 @@ export default defineCommand({
     description: 'Scaffold a new feature layer ("app") under the layers directory.',
   },
   args: {
-    name: { type: 'positional', description: 'App name, e.g. `shop` or `shop-orders`', required: true },
-    install: { type: 'boolean', description: 'Add to the app\'s `extends` and run `pnpm install`', negativeDescription: 'Only create the files: don\'t touch `extends` or run `pnpm install`', default: true },
-    minimal: { type: 'boolean', description: 'Only config, schema, admin and one command (no resource, page, seed, test, locale or README)', default: false },
+    'name': { type: 'positional', description: 'App name, e.g. `shop` or `shop-orders`', required: true },
+    'install': { type: 'boolean', description: 'Add to the app\'s `extends` and run `pnpm install`', negativeDescription: 'Only create the files: don\'t touch `extends` or run `pnpm install`', default: true },
+    'minimal': { type: 'boolean', description: 'Only config, schema, admin and one command (no resource, page, seed, test, locale or README)', default: false },
     'dry-run': { type: 'boolean', description: 'Write nothing: list the files (with --json, their contents too)', default: false },
-    json: { type: 'boolean', description: 'Print `{ app, path, files }` as JSON instead of progress lines', default: false },
+    'json': { type: 'boolean', description: 'Print `{ app, path, files }` as JSON instead of progress lines', default: false },
   },
   async run({ args }) {
     const project = resolveProject()

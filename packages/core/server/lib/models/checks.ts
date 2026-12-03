@@ -7,7 +7,7 @@ import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
 import { getModelMeta } from './registry'
 import { columnsOf } from './table'
 
-/** One finding about a model's options. */
+/** @internal One finding about a model's options. */
 export interface ModelOptionProblem {
   /** `error` fails `manage check`; `warn` is reported only. */
   level: 'error' | 'warn'
@@ -19,7 +19,7 @@ export interface ModelOptionProblem {
   code?: 'KNIT_E1305'
 }
 
-/** The problems with `table`'s model options (empty when there are none). */
+/** @internal The problems with `table`'s model options (empty when there are none). */
 export function modelOptionProblems(table: PgTable): ModelOptionProblem[] {
   const meta = getModelMeta(table)
   const problems: ModelOptionProblem[] = []

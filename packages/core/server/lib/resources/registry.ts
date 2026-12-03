@@ -24,6 +24,7 @@ export function registerResource<T extends PgTable>(resource: ResourceDefinition
 }
 
 /**
+ * @internal
  * Registers every resource exported by the given modules (the generated `#knit/resources`
  * barrel). Returns the number of resources found.
  */
@@ -51,13 +52,13 @@ export function getResources(): ResourceDefinition[] {
   return [...registry().values()]
 }
 
-/** The first resource exposing `table` (used for foreign-key `_choices`). */
+/** @internal The first resource exposing `table` (used for foreign-key `_choices`). */
 export function findResourceForTable(table: PgTable): ResourceDefinition | undefined {
   const name = getTableName(table)
   return getResources().find(r => getTableName(r.table) === name)
 }
 
-/** Empties the registry (tests). */
+/** @internal Empties the registry (tests). */
 export function clearResources(): void {
   registry().clear()
 }

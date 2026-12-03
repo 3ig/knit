@@ -42,6 +42,7 @@ const PRETTY = Symbol.for('knit.logger.pretty')
 type PrettyStore = { [PRETTY]?: () => LogLayerTransport }
 
 /**
+ * @internal
  * Registers the transport used for the `pretty` format (`prettyTransport` from `./pretty`). Until
  * one is registered, `pretty` falls back to JSON lines.
  */
@@ -71,7 +72,7 @@ function parseLevel(value: string | undefined, fallback: LogLevelName): LogLevel
   return (LOG_LEVELS as readonly string[]).includes(v ?? '') ? v as LogLevelName : fallback
 }
 
-/** Settings from `runtimeConfig.knit.log` (or env), with dev/prod defaults. */
+/** @internal Settings from `runtimeConfig.knit.log` (or env), with dev/prod defaults. */
 export function loggerSettingsFrom(
   config: { level?: string | undefined, format?: string | undefined, redact?: string | readonly string[] | undefined } | undefined,
   dev: boolean,
@@ -91,7 +92,7 @@ function store(): Store {
   return (g[KEY] ??= { scoped: new Map() })
 }
 
-/** Installs the process-wide logger (Nitro's plugin and the CLI call this once). */
+/** @internal Installs the process-wide logger (Nitro's plugin and the CLI call this once). */
 export function configureLogger(settings: LoggerSettings): ILogLayer {
   const s = store()
   s.root = createLogger(settings)
@@ -119,7 +120,7 @@ export function getLogger(scope?: string): ILogLayer {
   return scoped
 }
 
-/** Joins console-style arguments into one message (for APIs that take `(...args) => void`). */
+/** @internal Joins console-style arguments into one message (for APIs that take `(...args) => void`). */
 export function formatLogArgs(args: readonly unknown[]): string {
   return args.map(a => (typeof a === 'string' ? a : a instanceof Error ? a.message : JSON.stringify(a))).join(' ')
 }

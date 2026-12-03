@@ -17,9 +17,9 @@ import {
 import { resolve } from 'pathe'
 import { closeProjectDatabase, openProjectDatabase } from './database'
 import { projectSettings } from './settings'
+import { loadProject, type LoadedProject } from './project'
 
 export { configNumber, configString, configValue, configWithEnv, projectSettings } from './settings'
-import { loadProject, type LoadedProject } from './project'
 
 type Config = Record<string, unknown>
 

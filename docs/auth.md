@@ -151,6 +151,33 @@ export default defineAppConfig({
 
 Sign-up sends a verification email. Set `NUXT_BETTER_AUTH_REQUIRE_EMAIL_VERIFICATION=true` to block sign-in until the address is verified. `allowSignup: false` also disables BetterAuth's sign-up endpoint. Rate limiting is on: 100 requests a minute per IP, 3 per 10 s on sign-in, sign-up and change-password, and 3 a minute for password-reset and verification emails.
 
+## Session cache
+
+Reading the session used to cost three queries on every request. For a short time
+(`NUXT_KNIT_AUTH_SESSION_CACHE`, 60 seconds by default) Knit now answers reads from a signed cookie
+and remembered permissions instead:
+
+| Request | Session comes from |
+| --- | --- |
+| A visitor without a session cookie | Nothing is looked up, on the server or in the browser. |
+| Pages and `GET` requests of a signed-in user | The cookie cache; the database when it has run out. |
+| Writes (`POST`, `PUT`, `PATCH`, `DELETE`) | The database, always. |
+| The admin API and `/api/_knit/*` | The database, always. |
+| Realtime connections (the periodic access check) | The database, always. |
+
+What this means:
+
+- A ban, a revoked session, a new role or changed permissions stop **writes and the admin at once**, and
+  reach the user's pages and `GET` requests within the cache time.
+- A user sees their own changes at once: every write drops their cache cookie, so their next read asks
+  the database.
+- A `GET` endpoint that must never act on a stale session (it shows something only a current superuser
+  may see, say) can ask for it: `useServerAuth().api.getSession({ headers: event.headers, query: { disableCookieCache: true } })`.
+- `NUXT_KNIT_AUTH_SESSION_CACHE=0` turns the cache off: every read asks the database.
+
+The cookie (`better-auth.session_data`) is signed, not encrypted: it holds the session and user rows as
+the browser would get them from `/api/auth/get-session` anyway.
+
 ## Sign-in options
 
 Besides email and password, Knit signs people in with social providers, one generic OpenID Connect provider and passkeys, and adds two-factor authentication. Everything is set with environment variables (group **Sign-in** in [Configuration](configuration.md)); the sign-in pages ask `GET /api/_knit/auth/options` what is on and only show those buttons. `pnpm -s manage describe --section settings` lists the enabled methods.

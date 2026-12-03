@@ -12,7 +12,7 @@ import { knitError } from '../../../shared/errors'
 /** Which rows of a soft-delete model a read sees: live ones (`exclude`), all (`include`) or the trash (`only`). */
 export type DeletedMode = 'exclude' | 'include' | 'only'
 
-/** The soft-delete column of `table`, or `undefined` when the model has no `softDelete` option. */
+/** @internal The soft-delete column of `table`, or `undefined` when the model has no `softDelete` option. */
 export function softDeleteColumnOf(table: PgTable): { key: string, column: PgColumn } | undefined {
   const key = getModelMeta(table).softDelete as string | undefined
   if (!key) return undefined

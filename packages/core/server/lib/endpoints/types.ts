@@ -49,11 +49,11 @@ export interface EndpointContext<Body, Query, Params> extends EndpointAuthContex
  * - a function `(ctx) => boolean`, which sees the session but not the input
  * - an array: allowed if **any** entry allows
  */
-export type EndpointRule =
-  | ResourceLevel
-  | KnitPermissionRule
-  | ((ctx: EndpointAuthContext) => MaybePromise<boolean>)
-  | readonly EndpointRule[]
+export type EndpointRule
+  = | ResourceLevel
+    | KnitPermissionRule
+    | ((ctx: EndpointAuthContext) => MaybePromise<boolean>)
+    | readonly EndpointRule[]
 
 /** The output type of an optional schema, or `Fallback` without one. */
 export type SchemaOutput<S, Fallback> = S extends z.ZodType ? z.output<S> : Fallback

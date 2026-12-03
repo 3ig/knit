@@ -75,6 +75,7 @@ export async function useAdminIndex() {
  *   </UDashboardPanel>
  * </template>
  * ```
+ * @experimental
  */
 export function useAdminPage(options: { title?: MaybeRefOrGetter<string | undefined> } = {}) {
   const route = useRoute()
@@ -103,12 +104,12 @@ export function useAdminPage(options: { title?: MaybeRefOrGetter<string | undefi
   return { page, title, breadcrumbs }
 }
 
-/** Re-fetch sidebar counts after a write. */
+/** @internal Re-fetch sidebar counts after a write. */
 export function refreshAdminIndex(): Promise<void> {
   return refreshNuxtData('knit-admin-index')
 }
 
-/** Slugifies a string: lowercase ASCII, hyphen-separated. */
+/** @internal Slugifies a string: lowercase ASCII, hyphen-separated. */
 export function adminSlugify(value: string): string {
   return value
     .normalize('NFKD')
@@ -118,7 +119,7 @@ export function adminSlugify(value: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-/** Human error for a failed admin API call, by HTTP status, in the active language. */
+/** @internal Human error for a failed admin API call, by HTTP status, in the active language. */
 export function adminErrorMessage(statusCode: number | undefined, notFound: string): string {
   const { t } = useNuxtApp().$i18n
   if (statusCode === 401) return t('knit.admin.errors.sessionExpired')

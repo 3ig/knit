@@ -29,7 +29,7 @@ const squash = (s: string): string => s.toLowerCase().replace(/_/g, '')
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isName = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
-/** Problems with field names in `config`, e.g. `listDisplay: unknown field "in_stock" (did you mean "inStock"?)`. */
+/** @internal Problems with field names in `config`, e.g. `listDisplay: unknown field "in_stock" (did you mean "inStock"?)`. */
 export function adminConfigProblems<T extends PgTable>(table: T, config: AdminModelConfig<T>): string[] {
   const known = Object.keys(getTableColumns(table))
   const knownSet = new Set(known)
@@ -107,7 +107,7 @@ export function adminConfigProblems<T extends PgTable>(table: T, config: AdminMo
   return problems
 }
 
-/** Where an `app/admin/` component is used, for `pnpm manage check`. */
+/** @internal Where an `app/admin/` component is used, for `pnpm manage check`. */
 export interface AdminComponentReference {
   /** The registration that uses it, e.g. `Admin "blog_post" widgets.body`. */
   where: string
@@ -115,7 +115,7 @@ export interface AdminComponentReference {
   component: string
 }
 
-/** Every `app/admin/` component that admin registrations name: widgets, computed columns, panels and dashboard cards. */
+/** @internal Every `app/admin/` component that admin registrations name: widgets, computed columns, panels and dashboard cards. */
 export function adminComponentReferences(models: readonly RegisteredAdminModel[], cards: readonly RegisteredDashboardCard[]): AdminComponentReference[] {
   const refs: AdminComponentReference[] = []
   const add = (where: string, component: unknown): void => {
@@ -138,6 +138,7 @@ export function adminComponentReferences(models: readonly RegisteredAdminModel[]
 }
 
 /**
+ * @internal
  * References to components that no layer provides: `available` are the registered names
  * (`AdminColorPicker`) of every layer's `app/admin/*.vue`.
  */
@@ -148,7 +149,7 @@ export function missingAdminComponents(references: readonly AdminComponentRefere
     .map(ref => `${ref.where}: component "${ref.component}" not found (expected app/admin/${ref.component.replace(/^Admin(?=[A-Z0-9])/, '')}.vue in a layer, registered as <${adminComponentName(ref.component)}>)`)
 }
 
-/** An `app/admin/` component file and the name it is registered under (`discoverAdminComponents`). */
+/** @internal An `app/admin/` component file and the name it is registered under (`discoverAdminComponents`). */
 export interface AdminComponentFile {
   /** The registered name, e.g. `AdminColorPicker`. */
   name: string
@@ -157,6 +158,7 @@ export interface AdminComponentFile {
 }
 
 /**
+ * @internal
  * `app/admin/` components registered under a name that one of the admin's own components
  * (`app/components/admin/*`, e.g. `<AdminExtension>`, `<AdminNavbar>`) already has: one of the two
  * would replace the other on every admin page. `taken`: the names from `componentsAdminDirNames`.
@@ -169,6 +171,7 @@ export function adminComponentClashes(components: readonly AdminComponentFile[],
 }
 
 /**
+ * @internal
  * References (widgets, computed columns, panels, dashboard cards) that name one of the admin's own
  * components instead of an `app/admin/` one. `Extension` is the plainest case: `<AdminExtension>`
  * is the component that renders extensions, so it would render itself. `taken`: as for
@@ -186,7 +189,7 @@ export function reservedAdminComponentReferences(references: readonly AdminCompo
     })
 }
 
-/** Custom pages whose path would hide a model's pages (`/admin/<slug>`). */
+/** @internal Custom pages whose path would hide a model's pages (`/admin/<slug>`). */
 export function adminPageProblems(pages: readonly RegisteredAdminPage[], models: readonly RegisteredAdminModel[]): string[] {
   const slugs = new Set(models.map(m => m.slug))
   return pages

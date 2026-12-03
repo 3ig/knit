@@ -48,5 +48,5 @@ export default defineEventHandler(async (event) => {
   ]
   setResponseHeader(event, 'content-type', 'text/csv; charset=utf-8')
   // BOM so spreadsheet apps detect UTF-8.
-  return `﻿${lines.join('\r\n')}\r\n`
+  return `\uFEFF${lines.join('\r\n')}\r\n`
 })

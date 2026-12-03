@@ -10,6 +10,8 @@ import { defineCommand } from 'citty'
 import { join, relative, resolve } from 'pathe'
 import { describeProjectDatabase, loadMergedSchema, schemaProblems } from '../database'
 import { columnsOf, getModelMeta, modelOptionProblems, tablesOf } from '@knit-framework/core/models'
+import { discoverLayerResources } from '@knit-framework/core/kernel/resources'
+import { getResources, registerResourceModules, resourceDefaultProblems } from '@knit-framework/core/resources'
 import { readMigrationState } from '../dev-bridge'
 import { reportConfigProblems, runDeployChecks } from '../deploy-checks'
 import { projectSettings } from '../platform'
@@ -164,6 +166,27 @@ export async function runProjectChecks(report: Report, options: { deploy: boolea
       project.admins.length ? undefined : 'Add an admin.ts with registerAdminModel() to a layer.',
     )
   }
+
+  // Resources: what each leaves to the defaults. Reads are public unless a rule says otherwise, and
+  // every column is exposed unless `fields` or `exclude` says otherwise; both are worth writing down.
+  const resourceModules: Record<string, Record<string, unknown>> = {}
+  for (const file of discoverLayerResources(layerLikes)) {
+    try {
+      resourceModules[file.id] = await import(pathToFileURL(resolve(file.path)).href) as Record<string, unknown>
+    }
+    catch (error) {
+      report('error', `Could not import ${relative(project.root, file.path)}: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`)
+    }
+  }
+  registerResourceModules(resourceModules)
+  let resourceWarnings = 0
+  for (const resource of getResources()) {
+    for (const problem of resourceDefaultProblems(resource)) {
+      resourceWarnings++
+      report('warn', problem.message, problem.hint)
+    }
+  }
+  if (getResources().length && !resourceWarnings) report('ok', `Resources: ${getResources().length}, each says who may read it and which fields it shows`)
 
   const appVue = join(project.appDir, 'app', 'app.vue')
   if (existsSync(appVue) && !readFileSync(appVue, 'utf8').includes('NuxtLayout')) {

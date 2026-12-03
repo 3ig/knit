@@ -3,6 +3,7 @@ import { createCache, createCacheDriver, type CacheSetOptions, type KnitCache } 
 let mounted: Promise<void> | undefined
 
 /**
+ * @internal
  * Mounts the configured driver (`runtimeConfig.knit.cache`: memory | fs | redis) at Nitro's
  * `cache` storage, which Nitro's own `cachedFunction`/`defineCachedEventHandler` also use.
  */

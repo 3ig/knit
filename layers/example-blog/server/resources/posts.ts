@@ -10,7 +10,6 @@ export default defineResource(post, {
   slug: 'posts',
   fields: ['id', 'title', 'slug', 'body', 'cover', 'published', 'publishedAt', 'categoryId'],
   readonlyFields: ['publishedAt'],
-  searchFields: ['title', 'body'],
   filterFields: ['categoryId', 'publishedAt'],
   ordering: ['-publishedAt'],
   perPage: 10,

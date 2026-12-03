@@ -35,8 +35,10 @@ await client.signOut()
 
 ### createTestDatabase
 
-Opens a fresh in-memory PGlite database and applies the project's migrations. Run
-`pnpm manage makemigrations` after a schema change before testing it.
+Opens a fresh database and applies the project's migrations: an in-memory PGlite, or, when
+`KNIT_TEST_DATABASE_URL` is set (`postgres://user:password@localhost:5432/postgres`), a new
+database on that server, dropped by `close()`. Use the second in CI to run the same tests on the
+Postgres you deploy to. Run `pnpm manage makemigrations` after a schema change before testing it.
 
 ```ts
 async function createTestDatabase<TSchema extends Record<string, unknown>>(options: CreateTestDatabaseOptions<TSchema>): Promise<TestDatabase<TSchema>>;
@@ -54,7 +56,7 @@ beforeEach(() => t.reset())
 afterAll(() => t.close())
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/database.ts#L50)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/database.ts#L77)
 
 ### CreateTestDatabaseOptions
 
@@ -76,7 +78,7 @@ interface CreateTestDatabaseOptions<TSchema extends Record<string, unknown>> {
 | `migrationsDir?` | `string` |  | Migrations folder. Defaults to the project app's migrations (from package.json `knit`). |
 | `cwd?` | `string` |  | Directory to resolve project settings from. Defaults to `process.cwd()`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/database.ts#L23)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/database.ts#L26)
 
 ### defineFactory
 
@@ -182,7 +184,7 @@ interface TestDatabase<TSchema extends Record<string, unknown>> {
 | `reset` | `() => Promise<void>` |  | Truncates every table in `schema` (fast reset between tests). |
 | `close` | `() => Promise<void>` |  | Closes the database; call it in `afterAll`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/database.ts#L13)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/database.ts#L16)
 
 ### TestResponse
 

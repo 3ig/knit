@@ -15,21 +15,21 @@ import { errorDocsUrl } from './error-codes'
 import { SOCIAL_PROVIDER_INFO, SOCIAL_PROVIDERS, type SocialProviderId, type TwoFactorMode } from './sign-in'
 
 /** How a value is read and checked. */
-export type SettingKind =
-  | { type: 'string' }
-  | { type: 'boolean' }
-  | { type: 'integer', min?: number, max?: number }
+export type SettingKind
+  = | { type: 'string' }
+    | { type: 'boolean' }
+    | { type: 'integer', min?: number, max?: number }
   /**
    * One of `choices`. `aliases` map other spellings to a choice; matching ignores case unless
    * `caseSensitive`. `refused` lists values that used to be choices, each with why it no longer is.
    */
-  | { type: 'enum', choices: readonly string[], aliases?: Readonly<Record<string, string>>, caseSensitive?: boolean, refused?: Readonly<Record<string, string>> }
+    | { type: 'enum', choices: readonly string[], aliases?: Readonly<Record<string, string>>, caseSensitive?: boolean, refused?: Readonly<Record<string, string>> }
   /** `dev` (only under `nuxt dev`), `always` or `never`. */
-  | { type: 'toggle' }
+    | { type: 'toggle' }
   /** An absolute URL whose scheme is one of `protocols` (without the colon). */
-  | { type: 'url', protocols: readonly string[] }
+    | { type: 'url', protocols: readonly string[] }
   /** Comma- or space-separated values; `item` checks each one. */
-  | { type: 'list', item?: 'origin' | 'path' | 'mime' | 'host' }
+    | { type: 'list', item?: 'origin' | 'path' | 'mime' | 'host' }
 
 /** One setting: where it lives, its environment variable, how it is checked, its default and docs. */
 export interface SettingSpec {
@@ -63,7 +63,7 @@ const string = { type: 'string' } as const
 const boolean = { type: 'boolean' } as const
 const toggle = { type: 'toggle' } as const
 
-/** `knit.tasks.backend` → `NUXT_KNIT_TASKS_BACKEND` (Nuxt's own mapping). */
+/** @internal `knit.tasks.backend` → `NUXT_KNIT_TASKS_BACKEND` (Nuxt's own mapping). */
 export function envName(path: string): string {
   return `NUXT_${path.split('.').map(part => part.replace(/([a-z0-9])([A-Z])/g, '$1_$2')).join('_').toUpperCase()}`
 }
@@ -118,6 +118,7 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.auth.oidc.label', group: 'Sign-in', kind: string, default: 'Single sign-on', description: 'Label of the OpenID Connect sign-in button.', example: 'Acme SSO' }),
   spec({ path: 'knit.auth.twoFactor', group: 'Sign-in', kind: { type: 'enum', choices: ['off', 'optional', 'staff'] }, default: 'optional', description: 'Two-factor authentication (authenticator app codes and backup codes): `off`, `optional` (users may turn it on), or `staff` (staff and superusers must enrol before they can use the admin).', example: 'staff' }),
   spec({ path: 'knit.auth.passkeys', group: 'Sign-in', kind: boolean, default: true, description: 'Let users register passkeys (WebAuthn) and sign in with them. The relying party is the host of `NUXT_KNIT_SITE_URL` or `NUXT_BETTER_AUTH_URL` (the request\'s host in development).', example: 'false' }),
+  spec({ path: 'knit.auth.sessionCache', group: 'Sign-in', kind: { type: 'integer', min: 0, max: 300 }, default: 60, description: 'Seconds a session read may be answered from a signed cookie and cached permissions instead of the database. Pages and `GET` requests use it; writes and the admin API always ask the database. A ban, a revoked session or changed permissions reach cached reads within this time. `0` asks the database every time.', example: '0' }),
   spec({ path: 'knit.auth.organizations.enabled', group: 'Sign-in', kind: boolean, default: false, description: 'Organizations: users create organizations, invite members by email and switch the active one; policies can scope rows to it (docs/organizations.md). Off: the `/api/auth/organization/*` routes answer 404 and the pages are hidden.', example: 'true' }),
   spec({ path: 'knit.auth.organizations.allowUserToCreate', group: 'Sign-in', kind: boolean, default: true, description: 'Let every signed-in user create organizations. Off: only superusers can (from the admin or the server).', example: 'false' }),
   spec({ path: 'knit.auth.organizations.creatorRole', group: 'Sign-in', kind: { type: 'enum', choices: ['owner'], refused: { admin: 'must be owner: with `admin` the creator could not delete the organization, and its admins could make members owners' } }, default: 'owner', description: 'The role the creator of an organization gets. Only `owner` is accepted; the setting remains so that existing env files keep working.', example: 'owner' }),
@@ -190,17 +191,17 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.storage.s3.secretAccessKey', group: 'Storage', kind: string, default: '', secret: true, description: 'S3 secret access key.', example: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY' }),
 ]
 
-/** The settings, by `path`. */
+/** @internal The settings, by `path`. */
 export const SETTINGS_BY_PATH: ReadonlyMap<string, SettingSpec> = new Map(SETTINGS.map(s => [s.path, s]))
 
-/** The prefixes whose unknown variables are reported (Nuxt drops them without a word). */
+/** @internal The prefixes whose unknown variables are reported (Nuxt drops them without a word). */
 export const ENV_PREFIXES = ['NUXT_KNIT_', 'NUXT_BETTER_AUTH_', 'NUXT_MAIL_'] as const
 
 // --- Defaults for nuxt.config.ts ---------------------------------------------------------------
 
 type Toggle = 'dev' | 'always' | 'never'
 
-/** The `runtimeConfig` Knit declares, filled with defaults. Each key maps to its `NUXT_*` variable. */
+/** @internal The `runtimeConfig` Knit declares, filled with defaults. Each key maps to its `NUXT_*` variable. */
 export function runtimeConfigDefaults() {
   const value = <T>(path: string): T => SETTINGS_BY_PATH.get(path)!.default as T
   const knit = (key: string) => value(`knit.${key}`)
@@ -245,6 +246,7 @@ export function runtimeConfigDefaults() {
         },
         twoFactor: knit('auth.twoFactor') as string,
         passkeys: knit('auth.passkeys') as boolean,
+        sessionCache: knit('auth.sessionCache') as number,
         organizations: {
           enabled: knit('auth.organizations.enabled') as boolean,
           allowUserToCreate: knit('auth.organizations.allowUserToCreate') as boolean,
@@ -357,6 +359,8 @@ export interface KnitConfig {
       oidc: { discoveryUrl: string, clientId: string, clientSecret: string, label: string }
       twoFactor: TwoFactorMode
       passkeys: boolean
+      /** Seconds a session read may be served from the cookie cache; `0` is off. */
+      sessionCache: number
       /** Organizations (`knit.auth.organizations.*`). */
       organizations: { enabled: boolean, allowUserToCreate: boolean, creatorRole: 'owner', invitationExpiresIn: number, membershipLimit: number }
     }
@@ -395,7 +399,7 @@ export interface KnitConfig {
   mail: { mailer: '' | 'console' | 'smtp' | 'memory', url: string, from: string }
 }
 
-/** One thing wrong with the configuration. */
+/** @internal One thing wrong with the configuration. */
 export interface ConfigProblem {
   /** The error code; its page explains the fix (docs/errors/<code>.md). */
   code: 'KNIT_E1001' | 'KNIT_E1002' | 'KNIT_E1003' | 'KNIT_E1004'
@@ -409,7 +413,7 @@ export interface ConfigProblem {
   level: 'error' | 'warning'
 }
 
-/** Options for `parseKnitConfig()`. */
+/** @internal Options for `parseKnitConfig()`. */
 export interface ParseConfigOptions {
   /** Production rules apply (the auth secret is required). */
   production: boolean
@@ -417,7 +421,7 @@ export interface ParseConfigOptions {
   env?: Readonly<Record<string, string | undefined>>
 }
 
-/** What `parseKnitConfig()` returns. */
+/** @internal What `parseKnitConfig()` returns. */
 export interface ParsedConfig {
   /** The checked, normalised settings (defaults in place of invalid values). */
   config: KnitConfig
@@ -556,6 +560,7 @@ function problem(code: ConfigProblem['code'], s: SettingSpec, message: string): 
 }
 
 /**
+ * @internal
  * Checks and normalises Knit's settings. `source` is `useRuntimeConfig()` on the server (values
  * already coerced by Nuxt) or the CLI's view of it (raw strings from the environment): both work.
  * Invalid values fall back to their defaults in `config` and are listed in `problems`.
@@ -612,6 +617,7 @@ export function parseKnitConfig(source: unknown, options: ParseConfigOptions): P
 }
 
 /**
+ * @internal
  * The sign-in methods the settings turn on, e.g. `['password', 'github', 'oidc', 'two-factor (staff)', 'passkeys']`.
  * Used by `manage describe`.
  * @param config Validated settings from `parseKnitConfig()` (or `useKnitConfig()`).
@@ -642,7 +648,7 @@ function distance(a: string, b: string): number {
   return row[b.length]!
 }
 
-/** The known variable closest to `name`, when it is close enough to be a typo. */
+/** @internal The known variable closest to `name`, when it is close enough to be a typo. */
 export function closestSetting(name: string): SettingSpec | undefined {
   let best: { spec: SettingSpec, score: number } | undefined
   for (const s of SETTINGS) {
@@ -652,7 +658,7 @@ export function closestSetting(name: string): SettingSpec | undefined {
   return best && best.score <= Math.max(3, Math.floor(name.length / 5)) ? best.spec : undefined
 }
 
-/** `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` and `NUXT_MAIL_*` variables that set nothing. */
+/** @internal `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` and `NUXT_MAIL_*` variables that set nothing. */
 export function unknownEnvProblems(env: Readonly<Record<string, string | undefined>>): ConfigProblem[] {
   const known = new Set(SETTINGS.map(s => s.env))
   const problems: ConfigProblem[] = []
@@ -670,7 +676,7 @@ export function unknownEnvProblems(env: Readonly<Record<string, string | undefin
   return problems
 }
 
-/** All problems as one message, for an error thrown at startup; each line ends with its code and page. */
+/** @internal All problems as one message, for an error thrown at startup; each line ends with its code and page. */
 export function formatConfigProblems(problems: readonly ConfigProblem[]): string {
   const errors = problems.filter(p => p.level === 'error')
   return `[knit:config] ${errors.length} setting(s) need fixing before Knit can start:\n${errors.map(p => `  - ${p.message} (${p.code}: ${errorDocsUrl(p.code)})`).join('\n')}`
@@ -692,6 +698,7 @@ function formatDefault(s: SettingSpec): string {
 }
 
 /**
+ * @internal
  * The settings tables for docs/configuration.md, one per group (between the
  * `<!-- settings:start -->` and `<!-- settings:end -->` markers). Kept in step by a unit test;
  * regenerate with `pnpm docs:config`.
@@ -712,7 +719,7 @@ export const SETTINGS_DOC_START = '<!-- settings:start (generated from packages/
 /** @internal End marker of the generated settings tables in docs/configuration.md. */
 export const SETTINGS_DOC_END = '<!-- settings:end -->'
 
-/** `markdown` with the generated settings tables put between the markers. */
+/** @internal `markdown` with the generated settings tables put between the markers. */
 export function withSettingsTables(markdown: string): string {
   const start = markdown.indexOf(SETTINGS_DOC_START)
   const end = markdown.indexOf(SETTINGS_DOC_END)

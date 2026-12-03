@@ -6,18 +6,6 @@ Knit's logger, and OpenTelemetry tracing (`withSpan`). For concepts and examples
 
 ## `@knit-framework/core/logger`
 
-### configureLogger
-
-Installs the process-wide logger (Nitro's plugin and the CLI call this once).
-
-```ts
-function configureLogger(settings: LoggerSettings): ILogLayer;
-```
-
-`import { configureLogger } from '@knit-framework/core/logger'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L95)
-
 ### createLogger
 
 Creates a standalone LogLayer logger with Knit's transports and secret redaction. Most code
@@ -29,7 +17,7 @@ function createLogger(settings: LoggerSettings): ILogLayer;
 
 `import { createLogger } from '@knit-framework/core/logger'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L56)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L57)
 
 ### DEFAULT_REDACT_PATHS
 
@@ -43,18 +31,6 @@ const DEFAULT_REDACT_PATHS: readonly string[]
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L34)
 
-### formatLogArgs
-
-Joins console-style arguments into one message (for APIs that take `(...args) => void`).
-
-```ts
-function formatLogArgs(args: readonly unknown[]): string;
-```
-
-`import { formatLogArgs } from '@knit-framework/core/logger'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L123)
-
 ### getLogger
 
 The process-wide logger, optionally scoped: `getLogger('tasks').info('…')` prints `[knit:tasks] …`.
@@ -66,7 +42,7 @@ function getLogger(scope?: string): ILogLayer;
 
 `import { getLogger } from '@knit-framework/core/logger'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L106)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L107)
 
 ### LOG_LEVELS
 
@@ -245,22 +221,6 @@ interface LoggerSettings {
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L24)
 
-### loggerSettingsFrom
-
-Settings from `runtimeConfig.knit.log` (or env), with dev/prod defaults.
-
-```ts
-function loggerSettingsFrom(config: {
-    level?: string | undefined;
-    format?: string | undefined;
-    redact?: string | readonly string[] | undefined;
-} | undefined, dev: boolean): LoggerSettings;
-```
-
-`import { loggerSettingsFrom } from '@knit-framework/core/logger'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L75)
-
 ### LogLevelName
 
 A log level: `trace`, `debug`, `info`, `warn`, `error` or `fatal`.
@@ -272,19 +232,6 @@ type LogLevelName = (typeof LOG_LEVELS)[number];
 `import { LogLevelName } from '@knit-framework/core/logger'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L19)
-
-### usePrettyTransport
-
-Registers the transport used for the `pretty` format (`prettyTransport` from `./pretty`). Until
-one is registered, `pretty` falls back to JSON lines.
-
-```ts
-function usePrettyTransport(factory: () => LogLayerTransport): void;
-```
-
-`import { usePrettyTransport } from '@knit-framework/core/logger'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/logger/index.ts#L48)
 
 ## `@knit-framework/core/telemetry`
 
@@ -298,7 +245,7 @@ function currentTraceCarrier(): TraceCarrier | undefined;
 
 `import { currentTraceCarrier } from '@knit-framework/core/telemetry'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L246)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L247)
 
 ### currentTraceIds
 
@@ -313,33 +260,7 @@ function currentTraceIds(): {
 
 `import { currentTraceIds } from '@knit-framework/core/telemetry'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L253)
-
-### setupTelemetry
-
-Turns tracing on in this process. Imports `@opentelemetry/api` (and, when nothing registered a
-tracer provider yet, the Node SDK with the OTLP trace exporter); throws `KNIT_E1005` when they
-are not installed.
-
-```ts
-async function setupTelemetry(options: TelemetryOptions): Promise<void>;
-```
-
-`import { setupTelemetry } from '@knit-framework/core/telemetry'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L78)
-
-### shutdownTelemetry
-
-Flushes and stops the SDK Knit started (server shutdown).
-
-```ts
-async function shutdownTelemetry(): Promise<void>;
-```
-
-`import { shutdownTelemetry } from '@knit-framework/core/telemetry'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L112)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L254)
 
 ### SpanAttributes
 
@@ -363,7 +284,7 @@ function telemetryEnabled(): boolean;
 
 `import { telemetryEnabled } from '@knit-framework/core/telemetry'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L121)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L122)
 
 ### TelemetryOptions
 
@@ -427,7 +348,7 @@ import { withSpan } from '@knit-framework/core/telemetry'
 const report = await withSpan('reports.build', { 'report.kind': 'monthly' }, () => buildReport())
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L171)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/telemetry/index.ts#L172)
 
 ## See also
 

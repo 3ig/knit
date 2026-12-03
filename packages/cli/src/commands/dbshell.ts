@@ -44,7 +44,7 @@ const META_HELP = [
 
 function metaCommandSql(input: string): string | undefined {
   const [cmd, arg] = input.trim().split(/\s+/, 2)
-  const literal = (v: string): string => `'${v.replace(/'/g, "''")}'`
+  const literal = (v: string): string => `'${v.replace(/'/g, '\'\'')}'`
   if (cmd === '\\dt') {
     return `select table_schema as schema, table_name as name from information_schema.tables `
       + `where table_schema = ${literal(arg ?? 'public')} order by 2`

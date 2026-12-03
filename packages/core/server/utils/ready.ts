@@ -2,7 +2,7 @@ import { MIGRATIONS_ASSETS } from '../../kernel/constants'
 import { applyMigrations, directoryMigrations, type MigrationJournal, type MigrationSource } from '../lib/migrations'
 import { knitError } from '../../shared/errors'
 
-/** A `dev | always | never` setting (validated by shared/config-schema.ts): `dev` means only under `nuxt dev`. */
+/** @internal A `dev | always | never` setting (validated by shared/config-schema.ts): `dev` means only under `nuxt dev`. */
 export function knitToggle(mode: 'dev' | 'always' | 'never'): boolean {
   return mode === 'always' || (mode === 'dev' && import.meta.dev)
 }
@@ -10,6 +10,7 @@ export function knitToggle(mode: 'dev' | 'always' | 'never'): boolean {
 let _ready: Promise<void> | undefined
 
 /**
+ * @internal
  * Resolves once the database is usable. In dev, applies pending migrations first, so a fresh
  * clone works with just `pnpm dev` (configure with NUXT_KNIT_AUTO_MIGRATE=dev|always|never).
  */
@@ -28,6 +29,7 @@ export function useKnitReady(): Promise<void> {
 }
 
 /**
+ * @internal
  * Where the server reads migrations: the copy bundled into the build (Nitro server assets; read
  * live from the folder under `nuxt dev`), or `NUXT_KNIT_MIGRATIONS_DIR` when set.
  */

@@ -2,6 +2,7 @@ import { integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { getAdminModel, registerAdminModel } from '../../server/lib/admin'
 import { introspectModel } from '../../server/lib/admin/introspect'
+import { defineModelMeta } from '../../server/lib/models'
 import { adminSchemas } from '../../server/lib/admin/validation'
 import { blogSchema, coreSchema } from './fixtures'
 
@@ -61,6 +62,36 @@ describe('introspectModel', () => {
     expect(users.permissions).toEqual({ create: false, update: true, delete: true })
     expect(users.displayField).toBe('name')
     expect(introspectModel(getAdminModel('blog_category')!).meta.displayField).toBe('name')
+  })
+
+  it('takes labels, ordering and search fields from the model meta', () => {
+    const gadget = pgTable('shop_gadget', { id: integer('id').primaryKey(), name: text('name').notNull(), sku: text('sku').notNull(), note: text('note') })
+    // Registered before the meta is defined: a layer's admin.ts may load first.
+    registerAdminModel(gadget, { exclude: ['note'] })
+    defineModelMeta(gadget, { verboseName: 'gizmo', verboseNamePlural: 'gizmos and gadgets', ordering: ['name', '-note'], searchFields: ['name', 'note'] })
+    const meta = introspectModel(getAdminModel('shop_gadget')!).meta
+    expect(meta.label).toBe('Gizmo')
+    expect(meta.labelPlural).toBe('Gizmos and gadgets')
+    // Fields the admin hides are left out of both.
+    expect(meta.ordering).toEqual(['name'])
+    expect(meta.searchFields).toEqual(['name'])
+  })
+
+  it('lets the admin config win over the model meta', () => {
+    const widget = pgTable('shop_widget', { id: integer('id').primaryKey(), name: text('name').notNull(), sku: text('sku').notNull() })
+    defineModelMeta(widget, { verboseName: 'widget', ordering: ['name'], searchFields: ['name'] })
+    registerAdminModel(widget, { label: 'Part', ordering: ['-sku'], searchFields: [] })
+    const meta = introspectModel(getAdminModel('shop_widget')!).meta
+    expect(meta.label).toBe('Part')
+    expect(meta.labelPlural).toBe('Parts')
+    expect(meta.ordering).toEqual(['-sku'])
+    expect(meta.searchFields).toEqual([])
+  })
+
+  it('refuses model search fields and ordering that are not columns', () => {
+    const thing = pgTable('shop_thing', { id: integer('id').primaryKey(), name: text('name') })
+    expect(() => defineModelMeta(thing, { searchFields: ['nope' as 'name'] })).toThrow(/searchFields of .* names "nope"/)
+    expect(() => defineModelMeta(thing, { ordering: ['-nope' as 'name'] })).toThrow(/ordering of .* names "nope"/)
   })
 
   it('requires a single-column primary key', () => {

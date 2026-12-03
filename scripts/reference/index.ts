@@ -6,7 +6,7 @@
 //   pnpm docs:reference           write the pages
 //   pnpm docs:reference --check   exit 1 when the pages are stale or a public export has no summary
 //
-// An export tagged `@internal` is left out. Whole import paths that exist for Knit's own tooling
+// An export tagged `@internal` is left out; one tagged `@experimental` is marked as such. Whole import paths that exist for Knit's own tooling
 // (the CLI, the kernel) are listed in INTERNAL_ENTRIES and left out too.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
@@ -90,6 +90,8 @@ interface SymbolDoc {
   members: Member[]
   examples: string[]
   deprecated?: string
+  /** Tagged `@experimental`: may change in a minor release. The tag's text, when it has any. */
+  experimental?: string
   source: string
 }
 
@@ -177,8 +179,9 @@ function describe(checker: ts.TypeChecker, exported: ts.Symbol, importFrom: stri
   const signatureTag = tag(symbol, checker, 'signature')[0] ?? tag(exported, checker, 'signature')[0]
   const examples = [...tag(symbol, checker, 'example'), ...tag(exported, checker, 'example')]
   const deprecated = tag(symbol, checker, 'deprecated')[0]
+  const experimental = tag(symbol, checker, 'experimental')[0] ?? tag(exported, checker, 'experimental')[0]
   let kind: SymbolDoc['kind'] = 'const'
-  let signature = ''
+  let signature: string
   let params: SymbolDoc['params'] = []
   let members: Member[] = []
 
@@ -254,6 +257,7 @@ function describe(checker: ts.TypeChecker, exported: ts.Symbol, importFrom: stri
     members,
     examples,
     ...(deprecated !== undefined ? { deprecated } : {}),
+    ...(experimental !== undefined ? { experimental } : {}),
     source: sourceLink(decl),
   }
 }
@@ -328,6 +332,7 @@ const code = (text: string): string => `\`${text.replace(/`/g, '\'')}\``
 function renderSymbol(doc: SymbolDoc): string {
   const lines = [`### ${doc.name}`, '']
   if (doc.deprecated !== undefined) lines.push(`> **Deprecated.** ${doc.deprecated}`, '')
+  if (doc.experimental !== undefined) lines.push(`> **Experimental.** May change in a minor release; the changelog says when it does.${doc.experimental ? ` ${doc.experimental}` : ''}`, '')
   if (doc.summary) lines.push(doc.summary, '')
   lines.push('```ts', doc.signature, '```', '')
   lines.push(doc.importFrom, '')
@@ -463,6 +468,8 @@ pages.set('cli', page('Command line', 'Every built-in `pnpm manage` command and 
 ].join('\n')).join('\n')))
 
 // Index.
+const publicNames = new Set(allSymbols.map(s => s.name))
+const experimentalNames = new Set(allSymbols.filter(s => s.experimental !== undefined).map(s => s.name))
 const ORDER = [...PAGES.map(p => p.slug), 'server-utilities', 'composables', 'components', 'types', 'configuration', 'cli']
 const TITLES: Record<string, string> = Object.fromEntries([...PAGES.map(p => [p.slug, p.title]), ['server-utilities', 'Server utilities'], ['composables', 'Composables'], ['components', 'Components'], ['types', 'Project types'], ['configuration', 'Configuration'], ['cli', 'Command line']])
 const index = `# API reference
@@ -482,13 +489,21 @@ ${ORDER.map(slug => `| [${TITLES[slug]}](${slug}.md) | ${PAGES.find(p => p.slug 
   'cli': 'Every `pnpm manage` command and its options',
 }[slug]} |`).join('\n')}
 
+## How stable is it
+
+${publicNames.size} public names (functions, classes, types and constants; ${experimentalNames.size} of them experimental), ${components.length} components and ${commandDocs.length} commands. This page is the whole public API:
+
+- **Listed here** is public. It changes only with a changelog entry, and \`pnpm manage upgrade\` says what to do.
+- **Marked Experimental** is public but young (added in the last releases): it may change in a minor release.
+- **Not listed** is internal, even when it can be imported: exports tagged \`@internal\` and the \`kernel\` import paths are Knit's own plumbing and change without notice.
+
 Agents: the \`knit\` MCP server answers from the same data with \`knit_reference\` (\`{ "symbol": "defineResource" }\`).
 `
 pages.set('index', index)
 
 const json = `${JSON.stringify({
   generated: 'scripts/reference',
-  symbols: allSymbols.map(s => ({ name: s.name, kind: s.kind, importFrom: s.importFrom, signature: s.signature, summary: s.summary, params: s.params, members: s.members, examples: s.examples, source: s.source })),
+  symbols: allSymbols.map(s => ({ name: s.name, kind: s.kind, importFrom: s.importFrom, signature: s.signature, summary: s.summary, params: s.params, members: s.members, examples: s.examples, ...(s.deprecated !== undefined ? { deprecated: s.deprecated } : {}), ...(s.experimental !== undefined ? { experimental: true } : {}), source: s.source })),
   components,
   commands: commandDocs,
   settings: SETTINGS.filter(s => !s.internal).map(s => ({ env: s.env, path: s.path, default: s.default, description: s.description, example: s.example, group: s.group })),
@@ -518,4 +533,4 @@ if (missing.length) {
 }
 if (problems.length) console.error(`${problems.join('\n')}\nRun \`pnpm docs:reference\`.`)
 if (check && (problems.length || missing.length)) process.exit(1)
-console.log(`${check ? 'Checked' : 'Wrote'} ${files.size} files in docs/reference (${allSymbols.length} symbols, ${components.length} components, ${commandDocs.length} commands, ${missing.length} undocumented).`)
+console.log(`${check ? 'Checked' : 'Wrote'} ${files.size} files in docs/reference (${publicNames.size} public names, ${experimentalNames.size} experimental, ${components.length} components, ${commandDocs.length} commands, ${missing.length} undocumented).`)

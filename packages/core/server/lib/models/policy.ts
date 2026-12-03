@@ -12,7 +12,10 @@ import { memberHasRole } from '../../../shared/organizations'
 import type { MaybePromise, NewRow, Row, WhereInput } from './types'
 import { getModelMeta } from './registry'
 
-/** The organization a request acts in: the session's active organization and the user's role there. */
+/**
+ * The organization a request acts in: the session's active organization and the user's role there.
+ * @experimental
+ */
 export interface ActorOrganization {
   /** The organization's id (`auth_organization.id`). */
   id: string
@@ -53,11 +56,11 @@ export interface PolicyContext<T extends PgTable> {
  * A row rule: `'authenticated'`, a permission (`'blog.change_any_post'`), a function of the
  * context, or a list (any one of them allows).
  */
-export type PolicyRule<T extends PgTable> =
-  | 'authenticated'
-  | KnitPermissionInput
-  | ((ctx: PolicyContext<T>) => MaybePromise<boolean>)
-  | readonly PolicyRule<T>[]
+export type PolicyRule<T extends PgTable>
+  = | 'authenticated'
+    | KnitPermissionInput
+    | ((ctx: PolicyContext<T>) => MaybePromise<boolean>)
+    | readonly PolicyRule<T>[]
 
 /** Row-level permissions for one model. */
 export interface ModelPolicy<T extends PgTable> {
@@ -87,7 +90,7 @@ export interface ModelPolicy<T extends PgTable> {
   assignOrganization?: keyof Row<T> & string
 }
 
-/** The policy context for `actor`, about `row` or `values`. */
+/** @internal The policy context for `actor`, about `row` or `values`. */
 export function policyContext<T extends PgTable>(actor: ModelActor, extra: { row?: Row<T>, values?: Partial<NewRow<T>> } = {}): PolicyContext<T> {
   return {
     user: actor.user,
@@ -112,7 +115,7 @@ export async function checkPolicyRule<T extends PgTable>(rule: PolicyRule<T> | u
   return ctx.can(rule as KnitPermissionInput)
 }
 
-/** True when the policy applies to `actor` (anyone but a superuser). */
+/** @internal True when the policy applies to `actor` (anyone but a superuser). */
 export function policyApplies(policy: ModelPolicy<PgTable> | undefined, actor: ModelActor | undefined): policy is ModelPolicy<PgTable> {
   return Boolean(policy && actor && !actor.access.isSuperuser)
 }
@@ -137,6 +140,7 @@ export function isRowOwner<T extends PgTable>(field: keyof Row<T> & string): (ct
  *   policy: { scope: inActiveOrganization('organizationId'), assignOrganization: 'organizationId' },
  * })
  * ```
+ * @experimental
  */
 export function inActiveOrganization<T extends PgTable>(field: keyof Row<T> & string): (ctx: PolicyContext<T>) => WhereInput<T> {
   return ctx => ({ [field]: ctx.organization?.id }) as WhereInput<T>
@@ -148,6 +152,7 @@ export function inActiveOrganization<T extends PgTable>(field: keyof Row<T> & st
  * ```ts
  * defineModelMeta(project, { policy: { delete: hasOrganizationRole('owner', 'admin') } })
  * ```
+ * @experimental
  */
 export function hasOrganizationRole<T extends PgTable>(...roles: string[]): (ctx: PolicyContext<T>) => boolean {
   return ctx => memberHasRole(ctx.organization?.role, ...roles)

@@ -12,7 +12,7 @@ import { getResource, getResources, registerResourceModules, type ResourceContex
 
 let loaded = false
 
-/** Every registered resource. */
+/** @internal Every registered resource. */
 export function useResourceRegistry(): ResourceDefinition[] {
   if (!loaded) {
     // `resourceModules` is used at runtime so production bundling keeps every resource file.

@@ -98,9 +98,7 @@ export function translateDbError(error: unknown, info: IntrospectedModel): never
   let current: unknown = error
   while (current && typeof current === 'object' && !seen.has(current)) {
     seen.add(current)
-    const { code, detail, column, constraint } = current as {
-      code?: string, detail?: string, column?: string, constraint?: string
-    }
+    const { code, detail, column, constraint } = current as { code?: string, detail?: string, column?: string, constraint?: string }
     if (code === '23505' || code === '23503' || code === '23502') {
       // Postgres reports the offending column in `column` (NOT NULL) or `detail` ("Key (slug)=(x) ...").
       const detailColumn = /Key \(([^)]+)\)/.exec(detail ?? '')?.[1]

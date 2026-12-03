@@ -33,7 +33,7 @@ export interface CacheSettings {
   maxEntries: number
 }
 
-/** Default for `maxEntries`. */
+/** @internal Default for `maxEntries`. */
 export const DEFAULT_CACHE_MAX_ENTRIES = 10_000
 /** How often the memory driver drops expired entries (ms). */
 const MEMORY_SWEEP_INTERVAL = 60_000
@@ -48,7 +48,7 @@ export function parseCacheDriver(value: unknown): CacheDriverName {
   return value === 'fs' || value === 'redis' ? value : 'memory'
 }
 
-/** Options for `boundedMemoryDriver()`. */
+/** @internal Options for `boundedMemoryDriver()`. */
 export interface BoundedMemoryOptions {
   /** Most entries kept; past it, the least recently used one is dropped. Default 10 000. */
   maxEntries?: number
@@ -73,6 +73,7 @@ function every(ms: number, fn: () => unknown): ReturnType<typeof setInterval> | 
 }
 
 /**
+ * @internal
  * An in-memory unstorage driver with a size bound and TTL: entries written with `{ ttl }`
  * (seconds) expire, expired entries are dropped on read and by a periodic sweep, and past
  * `maxEntries` the least recently used entry is evicted.
@@ -145,6 +146,7 @@ export function boundedMemoryDriver(options: BoundedMemoryOptions = {}): Driver 
 }
 
 /**
+ * @internal
  * Deletes the expired `useCache()` entries (key prefix `knit:`) a driver holds, reading the expiry
  * from each entry's envelope. Drivers without TTL support (fs) never expire unread keys on their own.
  * @returns How many entries were deleted.
@@ -194,7 +196,7 @@ function withSweep(driver: Driver, interval: number): Driver {
   }
 }
 
-/** Creates the unstorage driver for the configured backend. */
+/** @internal Creates the unstorage driver for the configured backend. */
 export async function createCacheDriver(settings: Pick<CacheSettings, 'driver' | 'base' | 'url'> & Partial<Pick<CacheSettings, 'maxEntries'>>): Promise<Driver> {
   switch (settings.driver) {
     case 'fs':
@@ -210,7 +212,7 @@ export async function createCacheDriver(settings: Pick<CacheSettings, 'driver' |
   }
 }
 
-/** Key prefix for entries written by `useCache()` / `cached()`. */
+/** @internal Key prefix for entries written by `useCache()` / `cached()`. */
 export const CACHE_PREFIX = 'knit'
 
 interface Envelope<T> {
@@ -319,7 +321,7 @@ export function createCache(storage: Storage, defaultTtl: number): KnitCache {
   }
 }
 
-/** Opens a standalone storage for the configured cache (used by `manage clearcache`). */
+/** @internal Opens a standalone storage for the configured cache (used by `manage clearcache`). */
 export async function openCacheStorage(settings: Pick<CacheSettings, 'driver' | 'base' | 'url'>): Promise<Storage> {
   return createStorage({ driver: await createCacheDriver(settings) })
 }

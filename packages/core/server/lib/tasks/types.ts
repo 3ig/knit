@@ -130,4 +130,3 @@ export type EnqueueArgs<P> = unknown extends P
 
 /** The outcome of a task known by name: `name` narrows `result` when `N` is a union. */
 export type TaskResultOf<N extends string = KnitTaskName> = N extends unknown ? TaskResultInfo<KnitTaskResult<N>, N> : never
-

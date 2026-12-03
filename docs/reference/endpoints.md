@@ -6,42 +6,6 @@ Custom API routes with a permission, validated input and an OpenAPI entry: `defi
 
 ## `@knit-framework/core/endpoints`
 
-### checkEndpointRule
-
-Evaluates an endpoint rule. Arrays are "any of". Unknown strings without a dot deny.
-
-```ts
-async function checkEndpointRule(rule: EndpointRule, ctx: EndpointAuthContext): Promise<boolean>;
-```
-
-`import { checkEndpointRule } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L121)
-
-### clearEndpoints
-
-Forgets every endpoint (tests).
-
-```ts
-function clearEndpoints(): void;
-```
-
-`import { clearEndpoints } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/registry.ts#L39)
-
-### defaultEndpointTag
-
-The first path segment after `/api`, capitalised (`/api/blog/x` → `Blog`); `API` when there is none.
-
-```ts
-function defaultEndpointTag(path: string): string;
-```
-
-`import { defaultEndpointTag } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/openapi.ts#L40)
-
 ### defineEndpoint
 
 A validated, permission-checked API route, with its schemas in the OpenAPI document.
@@ -86,18 +50,6 @@ export default defineEndpoint({
 ```
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L89)
-
-### describeEndpointRule
-
-Human description of an endpoint rule (`x-knit-permission`).
-
-```ts
-function describeEndpointRule(rule: EndpointRule): string;
-```
-
-`import { describeEndpointRule } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/openapi.ts#L6)
 
 ### EndpointAuthContext
 
@@ -188,30 +140,6 @@ type EndpointHandler<Output> = ((event: ResourceEvent) => Promise<Output>) & {
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L112)
 
-### EndpointModule
-
-A route file as the barrel lists it: its route and the imported module.
-
-```ts
-interface EndpointModule {
-    method: string;
-    path: string;
-    file?: string;
-    module: Record<string, unknown>;
-}
-```
-
-`import { EndpointModule } from '@knit-framework/core/endpoints'`
-
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `method` | `string` |  | HTTP method from the file name, or `ANY`. |
-| `path` | `string` |  | Route path with `:param` placeholders. |
-| `file?` | `string` |  | The file, relative to the project (for messages). |
-| `module` | `Record<string, unknown>` |  | The imported module; its default export is checked for `defineEndpoint()`. |
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/registry.ts#L6)
-
 ### EndpointObjectSchema
 
 A zod object schema, as `query` and `params` take.
@@ -223,18 +151,6 @@ type EndpointObjectSchema = z.ZodObject<z.ZodRawShape>;
 `import { EndpointObjectSchema } from '@knit-framework/core/endpoints'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L13)
-
-### endpointOf
-
-The endpoint definition carried by a module export, or `undefined` for anything else.
-
-```ts
-function endpointOf(value: unknown): EndpointDefinition | undefined;
-```
-
-`import { endpointOf } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L112)
 
 ### EndpointOptions
 
@@ -275,21 +191,6 @@ interface EndpointOptions<Body extends z.ZodType | undefined, Query extends Endp
 | `handler` | `( ctx: EndpointContext<SchemaOutput<Body, undefined>, SchemaOutput<Query, Record<string, unknown>>, SchemaOutput<Params, Record<string, string>>>, ) => MaybePromise<Response extends z.ZodType ? z.input<Response> : Result>` |  | Does the work. Return the response body (JSON), or throw an h3 error / `ValidationError`. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L62)
-
-### endpointPaths
-
-Paths and tags for the endpoints, in the shape of the resources' document.
-
-```ts
-function endpointPaths(endpoints: readonly EndpointRoute[]): {
-    paths: Record<string, Record<string, unknown>>;
-    tags: string[];
-};
-```
-
-`import { endpointPaths } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/openapi.ts#L68)
 
 ### EndpointPermissionError
 
@@ -396,18 +297,6 @@ type EndpointRule = ResourceLevel | KnitPermissionRule | ((ctx: EndpointAuthCont
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L52)
 
-### EndpointRunner
-
-Serves an endpoint inside the server: reads the request, calls `runEndpoint()`, sets the status.
-
-```ts
-type EndpointRunner = (definition: EndpointDefinition, event: ResourceEvent) => Promise<unknown>;
-```
-
-`import { EndpointRunner } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L47)
-
 ### getEndpoints
 
 Every registered endpoint, sorted by path then method.
@@ -419,43 +308,6 @@ function getEndpoints(): EndpointRoute[];
 `import { getEndpoints } from '@knit-framework/core/endpoints'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/registry.ts#L34)
-
-### openApiMethod
-
-The OpenAPI method for a route. Files without a method suffix answer every method; they are
-documented as `post` when they take a body, `get` otherwise.
-
-```ts
-function openApiMethod(route: EndpointRoute): string;
-```
-
-`import { openApiMethod } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/openapi.ts#L25)
-
-### openApiPath
-
-`/api/blog/posts/:slug` → `/api/blog/posts/{slug}` (catch-alls and optional segments too).
-
-```ts
-function openApiPath(path: string): string;
-```
-
-`import { openApiPath } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/openapi.ts#L13)
-
-### registerEndpointModules
-
-Registers every module whose default export is a `defineEndpoint()`; others are skipped. A later file for the same route wins.
-
-```ts
-function registerEndpointModules(modules: readonly EndpointModule[]): void;
-```
-
-`import { registerEndpointModules } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/registry.ts#L20)
 
 ### runEndpoint
 
@@ -491,18 +343,6 @@ type SchemaOutput<S, Fallback> = S extends z.ZodType ? z.output<S> : Fallback;
 `import { SchemaOutput } from '@knit-framework/core/endpoints'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/types.ts#L59)
-
-### setEndpointRunner
-
-Installs the request runner. The server does this at startup (`server/plugins/knit-endpoints.ts`).
-
-```ts
-function setEndpointRunner(next: EndpointRunner | undefined): void;
-```
-
-`import { setEndpointRunner } from '@knit-framework/core/endpoints'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/endpoints/define.ts#L52)
 
 ### z
 

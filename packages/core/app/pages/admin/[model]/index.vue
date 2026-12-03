@@ -397,14 +397,14 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
     accessorKey: field.key,
     header: () =>
       h(UButton, {
-        color: 'neutral',
-        variant: 'ghost',
-        size: 'sm',
-        label: field.label,
-        trailingIcon: sortIcon(field.key),
-        class: ['-mx-2.5 font-semibold', sort.value?.replace(/^-/, '') === field.key ? 'text-highlighted' : 'text-toned'],
+        'color': 'neutral',
+        'variant': 'ghost',
+        'size': 'sm',
+        'label': field.label,
+        'trailingIcon': sortIcon(field.key),
+        'class': ['-mx-2.5 font-semibold', sort.value?.replace(/^-/, '') === field.key ? 'text-highlighted' : 'text-toned'],
         'aria-label': t('knit.admin.list.sortBy', { field: field.label }),
-        onClick: () => toggleSort(field.key),
+        'onClick': () => toggleSort(field.key),
       }),
     cell: ({ row }) => {
       const value = row.original[field.key]
@@ -463,10 +463,10 @@ const columns = computed<TableColumn<AdminRow>[]>(() => {
     cell: ({ row }) =>
       h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
         h(UButton, {
-          icon: 'i-lucide-ellipsis-vertical',
-          color: 'neutral',
-          variant: 'ghost',
-          size: 'sm',
+          'icon': 'i-lucide-ellipsis-vertical',
+          'color': 'neutral',
+          'variant': 'ghost',
+          'size': 'sm',
           'aria-label': t('knit.admin.list.actionsFor', { name: rowLabel(row.original) }),
         })),
     meta: { class: { th: 'w-12', td: 'w-12 text-right' } },

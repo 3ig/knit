@@ -227,3 +227,30 @@ export interface UserAccessUpdate {
   /** Grants or removes the `admin` (superuser) role. Superusers only. */
   superuser?: boolean
 }
+
+/**
+ * Whether a `Cookie` header carries a BetterAuth session cookie. Without one nobody is signed in,
+ * so the session needs no lookup.
+ */
+export function hasSessionCookie(cookieHeader: string | null | undefined): boolean {
+  return Boolean(cookieHeader) && /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/.test(cookieHeader!)
+}
+
+const SESSION_CACHE_COOKIE = /^(?:__Secure-)?better-auth\.session_data(?:\.\d+)?$/
+
+/**
+ * @internal `Set-Cookie` values that drop the session cache cookies a request carried or its
+ * response sets (see `knit.auth.sessionCache`). Sent last on every write, so the user's next read
+ * asks the database and they always see what they just changed.
+ */
+export function sessionCacheExpiry(cookieHeader: string | null | undefined, responseCookies: readonly string[] = []): string[] {
+  const names = new Set<string>()
+  for (const part of (cookieHeader ?? '').split(';')) names.add(part.slice(0, Math.max(0, part.indexOf('='))).trim())
+  for (const cookie of responseCookies) {
+    const pair = cookie.split(';')[0] ?? ''
+    names.add(pair.slice(0, Math.max(0, pair.indexOf('='))).trim())
+  }
+  return [...names]
+    .filter(name => SESSION_CACHE_COOKIE.test(name))
+    .map(name => `${name}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax${name.startsWith('__Secure-') ? '; Secure' : ''}`)
+}

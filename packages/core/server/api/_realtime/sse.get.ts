@@ -29,6 +29,8 @@ export default defineEventHandler(async (event) => {
   const log = useRequestLogger(event)
   const broker = await getBroker()
 
+  // Assigned once, below; `end` and `send` close over it before it exists.
+  // eslint-disable-next-line prefer-const
   let stream: ReturnType<typeof createEventStream> | undefined
   let ended = false
   /** Tells the client why and ends the stream; the client reconnects (and is re-authorized). */

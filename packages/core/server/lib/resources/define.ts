@@ -57,7 +57,7 @@ export function defineResource<
   return { kind: 'knit-resource', table, slug, options: options as unknown as ResourceOptions<T, unknown> }
 }
 
-/** True if `value` is a resource returned by `defineResource()`. */
+/** @internal True if `value` is a resource returned by `defineResource()`. */
 export function isResource(value: unknown): value is ResourceDefinition {
   return !!value && typeof value === 'object' && (value as { kind?: unknown }).kind === 'knit-resource'
 }

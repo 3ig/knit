@@ -19,8 +19,6 @@ export default defineResource(comment, {
   readonlyFields: ['authorId', 'approved', 'createdAt', 'updatedAt'],
   labels: { body: 'Comment' },
   filterFields: ['postId', 'approved'],
-  searchFields: ['body'],
-  ordering: ['createdAt'],
   perPage: 50,
 
   permissions: {

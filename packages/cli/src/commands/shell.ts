@@ -32,8 +32,8 @@ export default defineCommand({
       'Examples:',
       '  await db.select().from(post).limit(5)',
       '  await db.query.post.findMany({ with: { category: true } })',
-      "  await db.execute(sql.raw('select now()'))",
-      "  await useModel(post).paginate({ where: { published: true } }, { page: 1, perPage: 10 })",
+      '  await db.execute(sql.raw(\'select now()\'))',
+      '  await useModel(post).paginate({ where: { published: true } }, { page: 1, perPage: 10 })',
     ].join('\n'))
 
     const server = repl.start({ prompt: 'knit> ', useGlobal: false })

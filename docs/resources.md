@@ -48,14 +48,14 @@ may export several). Knit discovers these files at build time, the same way it f
 | `fields` | all | Exposed fields, in order. The primary key is always included. |
 | `exclude` | none | Never exposed. |
 | `readonlyFields` | none | Exposed, never written from a request body (hooks may still set them). Generated columns and default-valued primary keys are always read-only. |
-| `searchFields` | none | ILIKE search for `?q=`. When the model has a [search vector](models.md#search) and the resource exposes every column the vector indexes, `?q=` also matches it, best matches first unless `?sort=` is given. A resource that leaves one of those columns out (`fields`, `exclude`) searches its `searchFields` alone, so a match never tells what a hidden field contains. |
+| `searchFields` | model `searchFields` | ILIKE search for `?q=`. When the model has a [search vector](models.md#search) and the resource exposes every column the vector indexes, `?q=` also matches it, best matches first unless `?sort=` is given. A resource that leaves one of those columns out (`fields`, `exclude`) searches its `searchFields` alone, so a match never tells what a hidden field contains. |
 | `filterFields` | none | `?<field>=value` exact match; `__gte`/`__lte` (dates), `__year`/`__month`/`__day`. Other params are ignored. |
 | `orderingFields` | every visible scalar field | Allowed in `?sort=`; anything else is a 400. |
 | `ordering` | model `ordering`, else `-<pk>` | Default sort. The primary key is always the tiebreaker. |
 | `perPage` / `maxPerPage` | model `perPage` or 20 / 100 | Page size and the largest honoured `?perPage=`. |
 | `displayField` | name/title/label/email/slug, else pk | Label of a row in `_choices`. |
 | `widgets`, `labels`, `help` | inferred | Form metadata overrides (same widgets as the admin). |
-| `permissions` | reads `'public'`, writes denied | See below. |
+| `permissions` | reads `'public'`, writes denied | See below. `pnpm manage check` warns when a resource leaves `list` or `retrieve` to the default, or is public without `fields` or `exclude`: say `'public'` and list the fields, so a column added later is not published by accident. |
 | `scope(ctx)` | all rows | Filter (`{ field: value }`, `sql`, or a callback) applied to list, retrieve, update and delete. Rows outside it are 404s. |
 | `beforeCreate(data, ctx)` / `beforeUpdate(data, ctx)` | none | Receive the writable fields from the body; return the data to write. Keys they add are written even if read-only. |
 | `prefetch(rows, ctx)` | none | Batch-load related data once per response. |

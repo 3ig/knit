@@ -1,6 +1,6 @@
 {
   "name": "knit-framework",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "private": true,
   "description": "The batteries-included full-stack framework for TypeScript, built on Nuxt.",
   "license": "MIT",
@@ -36,6 +36,7 @@
     "site:build": "pnpm --filter site generate",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.test.json",
     "check": "pnpm manage check",
+    "lint": "eslint . --ignore-pattern packages/create-knit/static/",
     "test": "pnpm manage test",
     "screenshots": "node scripts/screenshots.mjs",
     "docs:config": "tsx scripts/config-docs.mjs",

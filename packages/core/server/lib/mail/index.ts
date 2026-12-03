@@ -68,11 +68,11 @@ export interface SentMail {
  * One named mailer: `console` prints, `memory` appends to the outbox, `smtp` sends through a
  * connection URL, and `custom` hands each message to your `send` function (an HTTP email API, say).
  */
-export type MailerConfig =
-  | { backend: 'console' }
-  | { backend: 'memory' }
-  | { backend: 'smtp', url: string }
-  | { backend: 'custom', send: (message: SentMail) => Promise<void> }
+export type MailerConfig
+  = | { backend: 'console' }
+    | { backend: 'memory' }
+    | { backend: 'smtp', url: string }
+    | { backend: 'custom', send: (message: SentMail) => Promise<void> }
 
 /** The mailer backends: `console`, `memory`, `smtp` or `custom`. */
 export type MailBackend = MailerConfig['backend']
@@ -125,7 +125,7 @@ export function configureMail(settings: MailSettings): void {
   s.transports.clear()
 }
 
-/** The mail settings in effect in this process. */
+/** @internal The mail settings in effect in this process. */
 export function getMailSettings(): MailSettings {
   return state().settings
 }
@@ -140,7 +140,7 @@ export function clearOutbox(): void {
   state().outbox.length = 0
 }
 
-/** Flat mail config, as in `runtimeConfig.mail` or the `NUXT_MAIL_*` variables; see `mailSettingsFrom()`. */
+/** @internal Flat mail config, as in `runtimeConfig.mail` or the `NUXT_MAIL_*` variables; see `mailSettingsFrom()`. */
 export interface MailEnvConfig {
   /** `console` | `smtp` | `memory`. Empty: `smtp` when `url` is set, otherwise `console`. */
   mailer?: string
@@ -150,7 +150,7 @@ export interface MailEnvConfig {
   from?: string
 }
 
-/** Builds settings from flat config (`runtimeConfig.mail` or `NUXT_MAIL_*` env vars). */
+/** @internal Builds settings from flat config (`runtimeConfig.mail` or `NUXT_MAIL_*` env vars). */
 export function mailSettingsFrom(config: MailEnvConfig): MailSettings {
   const url = config.url?.trim() ?? ''
   const requested = (config.mailer?.trim() || (url ? 'smtp' : 'console')) as MailBackend

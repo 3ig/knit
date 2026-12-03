@@ -107,11 +107,11 @@ export default defineCommand({
     description: 'Upgrade Knit: bump the packages, run the codemods for breaking changes, update the template files Knit owns, generate the migration for Knit\'s tables, and list what is left to do by hand.',
   },
   args: {
-    version: { type: 'positional', required: false, description: 'Target version (default: the latest on npm)' },
+    'version': { type: 'positional', required: false, description: 'Target version (default: the latest on npm)' },
     'dry-run': { type: 'boolean', description: 'Change nothing; report what would happen', default: false },
-    from: { type: 'string', description: 'The version the project was on, when the packages were already bumped by hand (e.g. 0.4.1); default: package.json#knit.template, else the installed version' },
-    force: { type: 'boolean', description: 'Run even with uncommitted changes', default: false },
-    json: { type: 'boolean', description: 'Print JSON: { from, to, codemods, template, migration, manual }', default: false },
+    'from': { type: 'string', description: 'The version the project was on, when the packages were already bumped by hand (e.g. 0.4.1); default: package.json#knit.template, else the installed version' },
+    'force': { type: 'boolean', description: 'Run even with uncommitted changes', default: false },
+    'json': { type: 'boolean', description: 'Print JSON: { from, to, codemods, template, migration, manual }', default: false },
     'resume-from': { type: 'string', description: 'Internal: continue an upgrade from this version with the new CLI' },
   },
   async run({ args }) {

@@ -10,7 +10,7 @@ The helpers come from `@knit-framework/core/testing`:
 
 | Helper | What it does |
 | --- | --- |
-| `createTestDatabase({ schema })` | A fresh in-memory PGlite with your migrations applied. `reset()` truncates; `close()` disposes |
+| `createTestDatabase({ schema })` | A fresh database with your migrations applied: an in-memory PGlite, or a new database on a Postgres server when `KNIT_TEST_DATABASE_URL` is set ([below](#the-same-tests-on-postgres)). `reset()` truncates; `close()` disposes |
 | `defineFactory(table, n => defaults)` | Builds rows with defaults: `build()`, `create(db)`, `createMany(db, n)`, all typed against the table |
 | `createTestClient(baseURL)` | An HTTP client: `get/post/patch/delete` with a cookie jar, plus `signIn(email, password)` (`signIn(email, password, { totp })` for accounts with two-factor authentication) and `switchOrganization(id)` ([organizations](organizations.md#testing)) |
 | `totpCode(secret)` | The current authenticator code for a two-factor secret or `otpauth://` URI ([example](auth.md#testing)) |
@@ -112,6 +112,22 @@ describe('shop items API', () => {
 Signed out and denied is a 401; signed in and denied is a 403. The server runs once per file, so tests in a file share its data: order them, or give each its own rows. The generated `apps/web/test/e2e/smoke.test.ts` is the smallest example.
 
 CI (`.github/workflows/ci.yml`, also generated for new projects) runs typecheck, `check`, `makemigrations --check`, the tests and a production build on every push and PR; new projects also run `pnpm lint`.
+
+## The same tests on Postgres
+
+Tests use in-memory PGlite, which is Postgres compiled to WebAssembly: fast, and nothing to install. Before a
+release it is worth running them once on the server you deploy to. Set `KNIT_TEST_DATABASE_URL` to any
+database on that server and every `createTestDatabase()` creates a database of its own there
+(`knit_test_<pid>_<random>`), migrates it, and drops it in `close()`. The database the URL names is only
+used to connect; nothing is written to it. The user needs the `CREATEDB` right.
+
+```bash
+KNIT_TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm test
+```
+
+In GitHub Actions, add a `postgres` service to the job and the same variable; Knit's own CI does this
+(`.github/workflows/ci.yml`, the `postgres` job). End-to-end tests that boot the server still use what
+their `NUXT_KNIT_DATA_DIR` / `DATABASE_URL` say.
 
 ## See also
 

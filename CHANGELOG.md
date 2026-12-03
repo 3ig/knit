@@ -4,6 +4,27 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-03
+
+### Added
+
+- **Run your tests on real Postgres.** With `KNIT_TEST_DATABASE_URL` set, `createTestDatabase()` creates a database of its own on that server for each call and drops it on `close()`; without it, tests use in-memory PGlite as before (docs/testing.md#the-same-tests-on-postgres).
+- **`pnpm manage describe` and the `knit` MCP server know the newer features.** Each model lists its options (`ordering`, `searchFields`, soft delete, change history, search vector, which policy rules are set); the admin section lists custom pages and dashboard cards and shows the resolved labels, search fields and order; the settings include two-factor, organizations and the session cache.
+- docs/permissions.md opens with one table of the four places a permission is written (model permissions, admin switches, resource and endpoint rules, row policies) and which check to use in your own code. `AGENTS.md` and `llms.txt` cover soft delete, the session cache and what counts as public API.
+- `pnpm manage check` warns about a resource that is readable by everyone only because it sets no `list`/`retrieve` rule, or that is public without `fields` or `exclude` (every column, including ones added later, is then published). Write `'public'` and the fields to silence it.
+- Knit's own CI now runs the suite on Postgres 17 and on Node 22 (the oldest supported), lints the repository (`pnpm lint`), and drives a browser through the admin (sign-in, list, change form, trash) and the account pages, failing on any console error.
+
+### Changed
+
+- **Reading the session no longer costs three queries per request.** A visitor without a session cookie triggers no session lookup at all, on the server or in the browser (a page's `await fetchSession()` no longer repeats the request while hydrating). For signed-in users, pages and `GET` requests read the session from a signed cookie and remembered permissions for up to 60 seconds (`NUXT_KNIT_AUTH_SESSION_CACHE`; `0` turns it off). Writes, the admin API, `/api/_knit/*` and realtime checks always ask the database, and a user's own write drops their cache, so they see their changes at once. **Upgrade note:** a ban, a revoked session or changed permissions now reach a user's pages and `GET` requests within 60 seconds instead of at once (writes and the admin are still stopped at once); set `NUXT_KNIT_AUTH_SESSION_CACHE=0` to keep the old behaviour. See docs/auth.md#session-cache.
+- **Model settings are said once.** The admin now takes `label`/`labelPlural` and `ordering` from the model's `defineModelMeta` (`verboseName`, `verboseNamePlural`, `ordering`), as resources already did. `defineModelMeta` gains `searchFields`, the default for the admin search box and a resource's `?q=`. `registerAdminModel` and `defineResource` options still win, and both skip fields they hide. **Upgrade note:** an admin list of a model with `ordering` in its meta and none in `registerAdminModel` is now sorted by the model's order instead of newest first; set `ordering` in `registerAdminModel` to keep the old order.
+- **The public API is marked.** 146 exports that are Knit's own plumbing (config parsing, registries, check helpers, CSP builders and the like) are tagged `@internal` and left the API reference, which went from 698 names to 552. They can still be imported, so nothing breaks, but they may change without notice. 32 young APIs (admin pages, cards, panels and computed columns, change history, the search vector, organizations) are marked **Experimental** in the reference and in `knit_reference`: they may change in a minor release. The reference index now states the count and what public means (docs/upgrading.md#what-counts-as-public).
+
+### Fixed
+
+- **A migration merged late was skipped for good.** `migrate` (and the server's auto-migrate) treated every migration older than the newest applied one as applied, so a branch's migration merged after a newer one never ran, and the app then failed on a missing column. A migration is now pending until it is recorded itself; late ones are applied in journal order with a warning. **Upgrade note:** if a database has such a skipped migration, the next `migrate` applies it; if you had applied its SQL by hand, record it first (docs/cli.md#migrations).
+- `better-auth` and `@better-auth/passkey` are pinned to patch updates (`~1.7.29`): Knit owns the auth tables, so a BetterAuth minor that adds a column needs a Knit migration first. A new test compares core's auth tables with the schema BetterAuth and its plugins expect.
+
 ## [0.9.1] - 2026-12-03
 
 Security and bug fixes from a review of 0.8 and 0.9. Upgrade soon: refused auth routes could be bypassed.
@@ -387,7 +408,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/3ig/knit/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/3ig/knit/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/3ig/knit/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/3ig/knit/compare/v0.7.1...v0.8.0

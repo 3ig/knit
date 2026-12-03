@@ -41,6 +41,7 @@ function positiveInt(raw: string | undefined, name: string): number | undefined 
 }
 
 /**
+ * @internal
  * The rows a resource reads, as SQL: its own `scope(ctx)`, the model policy's scope and, for a
  * soft-delete model, only rows that are not in the trash (resources never show the trash).
  */
@@ -69,7 +70,7 @@ function objectsFor(ctx: ResourceContext): ModelService<PgTable> {
   return useModel(ctx.resource.table as PgTable, { db: ctx.db, actor: resourceActor(ctx) })
 }
 
-/** `?q=` search plus `?<field>[__lookup]=` filters (only `filterFields`). */
+/** @internal `?q=` search plus `?<field>[__lookup]=` filters (only `filterFields`). */
 export function resourceFilterWhere(info: ResourceInfo, query: ResourceQuery): SQL | undefined {
   const mapped: Record<string, unknown> = { q: query['q'] }
   for (const [key, value] of Object.entries(query)) {
@@ -79,6 +80,7 @@ export function resourceFilterWhere(info: ResourceInfo, query: ResourceQuery): S
 }
 
 /**
+ * @internal
  * `?sort=-createdAt,title` limited to `orderingFields`, else the default ordering; the primary key
  * breaks ties. A full-text `?q=` search without `?sort=` puts the best matches first.
  */
@@ -101,7 +103,7 @@ export function resourceOrderBy(info: ResourceInfo, sort: string | undefined, qu
   return [...(rank ? [rank] : []), ...order, asc(info.primaryColumn)]
 }
 
-/** Parses a path id into the primary key's type; malformed ids are 404s. */
+/** @internal Parses a path id into the primary key's type; malformed ids are 404s. */
 export function parseResourceId(info: ResourceInfo, raw: string): string | number {
   if (info.primaryColumn.dataType === 'number') {
     const id = Number(raw)
@@ -116,7 +118,7 @@ function pickVisible(info: ResourceInfo, row: AnyRow): SerializedRow {
   return Object.fromEntries(info.visibleKeys.map(k => [k, row[k]]))
 }
 
-/** Serializes rows: `prefetch` once, then `serialize` (or the visible fields) per row. */
+/** @internal Serializes rows: `prefetch` once, then `serialize` (or the visible fields) per row. */
 export async function serializeRows(ctx: ResourceContext, rows: Row<PgTable>[]): Promise<SerializedRow[]> {
   const info = resourceInfo(ctx.resource)
   const { prefetch, serialize } = ctx.resource.options

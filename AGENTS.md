@@ -29,6 +29,7 @@ Don't read files to find out what exists. Ask Knit:
 | A new app | `pnpm manage startapp <name>` → `layers/<name>/` with a model, admin, API, page, seed, command and test (adds it to `apps/web/nuxt.config.ts` `extends`) |
 | One more file in an app | `pnpm manage generate <resource\|task\|channel\|command\|test\|page> <app> <name> [--table <export>]`: start from the generated file instead of writing it from scratch |
 | Models | `layers/<app>/server/database/schema.ts` (tables named `<app>_<model>`, `relations()` next to them) |
+| Model options | `defineModelMeta(table, { verboseName, ordering, searchFields, softDelete, history, search, policy })` below the tables in `schema.ts`. Say them once: the admin and every resource use the names, order and search fields unless they set their own |
 | Admin | `layers/<app>/admin.ts` → `registerAdminModel(table, { listDisplay, searchFields, … })`; `registerAdminPage`, `registerDashboardCard`; your admin components in `layers/<app>/app/admin/*.vue` (widgets, computed columns, panels, cards) |
 | A public REST API + forms | `layers/<app>/server/resources/<name>.ts` → `export default defineResource(table, { permissions, … })`; `<KnitModelForm resource="…">` in pages |
 | Pages / components | `layers/<app>/app/pages/**`, `app/components/**` (Nuxt conventions) |
@@ -48,6 +49,10 @@ Don't edit `packages/core` or `packages/cli` to build an app. Never edit generat
 - **Cross-app references** import the table: `import { user } from '@knit-framework/core/schema'`.
 - **Permissions on the server:** `requirePermission(event, 'shop.change_product')`. In the UI, `useAuth().can(perm)` is display-only.
 - **Row-level rules** ("users change only their own rows") are a `policy` in the model's meta, not checks in each route. In your own routes, act as the user so it applies: `useModel(table).as(await requestActor(event))`; plain `useModel(table)` and `useDB()` skip it. See `docs/permissions.md`.
+- **Soft delete:** a model with `softDelete` in its meta keeps deleted rows in the table. `useModel`, the admin and resources skip them; a raw `useDB()` query does not, so add `notDeletedWhere(table)` to its `where` (`pnpm manage describe` shows which models: `soft delete (deletedAt)`).
+- **Sessions are cached for reads** (60 s, `NUXT_KNIT_AUTH_SESSION_CACHE`): `requireAuth`/`requirePermission` in a `GET` handler may see a session up to a minute old; writes, the admin API and anything after the user's own write are always fresh. See `docs/auth.md#session-cache` before relying on an instant ban in a `GET`.
+- **Which permission goes where** (model permissions, admin switches, resource and endpoint rules, row policies): the table at the top of `docs/permissions.md`.
+- **Public API only:** use what the API reference lists (`knit_reference`, `docs/reference/`). An export tagged `@internal` or missing from the reference is Knit's plumbing and may change in any release; one marked Experimental may change in a minor release.
 - **Custom JSON routes use `defineEndpoint`**, not a bare `defineEventHandler`: it requires a `permission`, validates `body`/`query`/`params` with zod (`z` comes from `@knit-framework/core/endpoints`; query and params arrive as strings, so `z.coerce`), answers with the same 422 `data.issues` as model validation, and lists the route in `/api/r/openapi.json`. Plain handlers are for non-JSON routes (downloads, redirects, raw-body webhooks). See `docs/endpoints.md`.
 - **Resources default to deny for writes.** List `fields` explicitly for public APIs. Server-set values (e.g. `authorId`) belong in `beforeCreate`.
 - **Files outside Nitro** (tasks, commands, seeds) don't get auto-imports: import from `@knit-framework/core/*` and use the `db`/`ctx.db` you are given.

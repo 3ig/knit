@@ -56,11 +56,11 @@ export interface ResourceContext<T extends PgTable = PgTable> {
  * - a function `(ctx) => boolean`; it sees `ctx.row` on retrieve/update/delete
  * - an array: allowed if **any** entry allows (use `allOf(...)` for "all of")
  */
-export type ResourceRule<T extends PgTable = PgTable> =
-  | ResourceLevel
-  | KnitPermissionRule
-  | ((ctx: ResourceContext<T>) => MaybePromise<boolean>)
-  | readonly ResourceRule<T>[]
+export type ResourceRule<T extends PgTable = PgTable>
+  = | ResourceLevel
+    | KnitPermissionRule
+    | ((ctx: ResourceContext<T>) => MaybePromise<boolean>)
+    | readonly ResourceRule<T>[]
 
 /** A rule per action. Actions left out use the defaults: reads `'public'`, writes denied. */
 export type ResourcePermissions<T extends PgTable = PgTable> = Partial<Record<ResourceAction, ResourceRule<T>>>
@@ -107,7 +107,7 @@ export interface ResourceOptions<
    * and default-valued primary keys are always read-only.
    */
   readonlyFields?: readonly FieldKey<T>[]
-  /** Matched with ILIKE by `?q=`. */
+  /** Matched with ILIKE by `?q=`. Defaults to the model's `searchFields` (`defineModelMeta`); `[]` turns the search off. */
   searchFields?: readonly FieldKey<T>[]
   /**
    * Filterable with `?<field>=value` (exact match), `__gte`/`__lte` (dates) and
@@ -184,13 +184,13 @@ export interface ResourceDefinition<
   Serialized = never,
 > {
   /** Brand that marks the object as a resource. */
-  readonly kind: 'knit-resource'
+  readonly 'kind': 'knit-resource'
   /** The Drizzle table the resource exposes. */
-  readonly table: T
+  readonly 'table': T
   /** URL segment under the resource prefix. */
-  readonly slug: Slug
+  readonly 'slug': Slug
   /** The options passed to `defineResource()`. */
-  readonly options: ResourceOptions<T, unknown>
+  readonly 'options': ResourceOptions<T, unknown>
   /** Type-only (never set): what `Knit.Resources` reads the filter fields and row shape from. */
   readonly '~types'?: KnitResourceTypeInfo<Filter, Serialized>
 }

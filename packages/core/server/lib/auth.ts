@@ -6,7 +6,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { admin, customSession, genericOAuth, organization as organizationPlugin, twoFactor as twoFactorPlugin } from 'better-auth/plugins'
 import { passkey as passkeyPlugin } from '@better-auth/passkey'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
-import { ADMIN_ROLE, STAFF_ROLE, hasRole } from '../../shared/auth'
+import { ADMIN_ROLE, STAFF_ROLE, hasRole, type AuthAccess } from '../../shared/auth'
 import { OIDC_PROVIDER_ID, SOCIAL_PROVIDERS, type SocialProviderId } from '../../shared/sign-in'
 import { account, invitation, member, organization, passkey, session, twoFactor, user, verification } from '../database/schema'
 import { invitationEmail, invitationEmailLocale, passwordResetEmail, verifyEmailEmail } from './mail/templates'
@@ -54,6 +54,12 @@ export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
    * is `owner`, invitations last 48 hours, 100 members at most.
    */
   organizations?: Partial<OrganizationSettings>
+  /**
+   * Seconds a session read may be answered from the signed `session_data` cookie and the cached
+   * permissions instead of the database (`knit.auth.sessionCache`). `0` asks the database every
+   * time. Reads with `disableCookieCache` always ask the database. Default: `0`.
+   */
+  sessionCache?: number
   /** Receives BetterAuth's log lines (default: BetterAuth's own console logger). */
   log?: (level: 'debug' | 'info' | 'warn' | 'error', message: string, ...args: unknown[]) => void
 }
@@ -104,6 +110,10 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
   })) as NonNullable<BetterAuthOptions['socialProviders']>
   const oidc = options.oidc?.discoveryUrl && options.oidc.clientId ? options.oidc : null
 
+  const sessionCache = Math.max(0, options.sessionCache ?? 0)
+  // The effective permissions of recently seen users, kept for as long as the cookie cache.
+  const accessCache = new Map<string, { key: string, access: AuthAccess, expires: number }>()
+
   const baseOptions = {
     appName: siteName,
     secret: options.secret,
@@ -148,6 +158,9 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
         '/organization/invite-member': { window: 60, max: 10 },
       },
     },
+    // A short-lived signed copy of the session in a cookie, so most reads make no query. A revoked
+    // session, a ban or a role change reaches cached reads within `sessionCache` seconds.
+    ...(sessionCache > 0 ? { session: { cookieCache: { enabled: true, maxAge: sessionCache } } } : {}),
     advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
     databaseHooks: {
       session: {
@@ -211,11 +224,23 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
     plugins: [
       ...baseOptions.plugins,
       // Exposes the effective permissions on every session as `access` (used by `can()`).
-      customSession(async ({ user, session }) => ({
-        user,
-        session,
-        access: await resolveAccess(options.db, user),
-      }), baseOptions),
+      customSession(async ({ user, session }, ctx) => {
+        const fresh = sessionCache <= 0 || Boolean((ctx as { query?: { disableCookieCache?: unknown } }).query?.disableCookieCache)
+        const key = `${user.role ?? ''}|${user.banned ? 1 : 0}`
+        const cached = fresh ? undefined : accessCache.get(user.id)
+        if (cached && cached.key === key && cached.expires > Date.now()) return { user, session, access: cached.access }
+        const access = await resolveAccess(options.db, user)
+        if (sessionCache > 0) {
+          // Bounded: drop what has expired once the map grows.
+          if (accessCache.size >= 5000) {
+            const now = Date.now()
+            for (const [id, entry] of accessCache) if (entry.expires <= now) accessCache.delete(id)
+            if (accessCache.size >= 5000) accessCache.clear()
+          }
+          accessCache.set(user.id, { key, access, expires: Date.now() + sessionCache * 1000 })
+        }
+        return { user, session, access }
+      }, baseOptions),
     ],
   })
 }

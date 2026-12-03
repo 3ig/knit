@@ -598,7 +598,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             <template #header>
               <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.admin.form.tools') }}</h2>
             </template>
-            <AdminObjectActions :actions="objectActions" :slug="slug" :id="id" @done="onObjectActionDone" />
+            <AdminObjectActions :id="id" :actions="objectActions" :slug="slug" @done="onObjectActionDone" />
           </UCard>
 
           <UCard v-if="!isNew && readonlyFields.length" :ui="{ header: 'py-3 sm:px-5', body: 'sm:p-5' }">

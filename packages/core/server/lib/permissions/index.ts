@@ -93,7 +93,7 @@ function customDefinition(app: string, model: string, label: string, custom: Adm
   }
 }
 
-/** Default (view/add/change/delete) plus custom permissions for each registered admin model. */
+/** @internal Default (view/add/change/delete) plus custom permissions for each registered admin model. */
 export function permissionDefinitions(models: readonly RegisteredAdminModel[]): PermissionDefinition[] {
   const definitions = new Map<string, PermissionDefinition>()
   for (const entry of models) {
@@ -154,7 +154,7 @@ export async function listPermissions<T extends Record<string, unknown>>(db: Db<
   }))
 }
 
-/** `<app>.<codename>` strings granted to a user directly or through any of their groups. */
+/** @internal `<app>.<codename>` strings granted to a user directly or through any of their groups. */
 export async function loadUserPermissions<T extends Record<string, unknown>>(db: Db<T>, userId: string): Promise<string[]> {
   const perm = sql<string>`${authPermission.app} || '.' || ${authPermission.codename}`
   const direct = db

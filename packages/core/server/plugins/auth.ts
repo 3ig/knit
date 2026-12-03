@@ -11,5 +11,4 @@ export default defineNitroPlugin(() => {
   usePermissionsSynced().catch((error: unknown) => {
     useLogger('auth').withError(error).warn('Could not sync permissions yet')
   })
-
 })

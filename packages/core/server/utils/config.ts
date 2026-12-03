@@ -19,7 +19,7 @@ export function useKnitConfig(): KnitConfig {
   return useKnitConfigResult().config
 }
 
-/** The parsed settings together with every problem found (errors and warnings). */
+/** @internal The parsed settings together with every problem found (errors and warnings). */
 export function useKnitConfigResult(): ParsedConfig {
   parsed ??= parseKnitConfig(useRuntimeConfig(), {
     // Production rules (the auth secret) apply to a running server, not to `nuxt dev` or prerendering.

@@ -36,11 +36,11 @@ export default defineCommand({
     description: 'Diff all layer schemas against existing migrations and generate new SQL (drizzle-kit generate).',
   },
   args: {
-    name: { type: 'string', description: 'Migration name, e.g. `add_post_tags`' },
-    empty: { type: 'boolean', description: 'Create an empty migration for custom SQL', default: false },
-    check: { type: 'boolean', description: 'Write nothing; exit 1 if the schema has changes without a migration (for CI)', default: false },
+    'name': { type: 'string', description: 'Migration name, e.g. `add_post_tags`' },
+    'empty': { type: 'boolean', description: 'Create an empty migration for custom SQL', default: false },
+    'check': { type: 'boolean', description: 'Write nothing; exit 1 if the schema has changes without a migration (for CI)', default: false },
     'dry-run': { type: 'boolean', description: 'Write nothing; print the SQL that would be generated', default: false },
-    json: { type: 'boolean', description: 'Print JSON: { created, sql }; --check: { changes, sql? }; --dry-run: { changes, files: [{ file, sql }] }', default: false },
+    'json': { type: 'boolean', description: 'Print JSON: { created, sql }; --check: { changes, sql? }; --dry-run: { changes, files: [{ file, sql }] }', default: false },
   },
   async run({ args }) {
     const project = await loadProject()

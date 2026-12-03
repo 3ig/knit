@@ -60,6 +60,33 @@ describe('migrations', () => {
     }
   })
 
+  it('applies a migration that arrives after a newer one was applied (a merged branch)', async () => {
+    const sqlOf: Record<string, string> = {
+      '0000_first': 'create table late_a (id int primary key)',
+      '0001_branch': 'create table late_b (id int primary key)',
+      '0002_main': 'create table late_c (id int primary key)',
+    }
+    const source = (tags: string[]): MigrationSource => ({
+      label: 'memory',
+      journal: async () => ({ entries: tags.map((tag, idx) => ({ idx, tag, when: 1000 + Number(tag.slice(0, 4)) })) }),
+      read: async tag => sqlOf[tag]!,
+    })
+    const db = createDatabase({ dataDir: 'memory://', schema })
+    try {
+      // main had 0000 and 0002; the branch's 0001 (older timestamp) is merged afterwards.
+      expect(await applyMigrations(db, source(['0000_first', '0002_main']))).toEqual(['0000_first', '0002_main'])
+      const merged = source(['0000_first', '0001_branch', '0002_main'])
+      expect((await migrationStatus(db, merged)).map(m => [m.name, m.applied])).toEqual([['0000_first', true], ['0001_branch', false], ['0002_main', true]])
+      expect(await applyMigrations(db, merged)).toEqual(['0001_branch'])
+      await db.execute(sql`select id from late_b`)
+      expect(await applyMigrations(db, merged)).toEqual([])
+      expect((await migrationStatus(db, merged)).every(m => m.applied)).toBe(true)
+    }
+    finally {
+      await closeDatabase(db)
+    }
+  })
+
   it('reports everything pending on an empty database', async () => {
     const empty = createDatabase({ dataDir: 'memory://', schema })
     const status = await migrationStatus(empty, join(import.meta.dirname, '../../../../apps/web/server/database/migrations'))

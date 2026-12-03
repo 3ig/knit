@@ -3,12 +3,13 @@
  * database, using the example blog's `comments` and `posts` resources.
  */
 import { eq } from 'drizzle-orm'
+import { integer, pgTable, text } from 'drizzle-orm/pg-core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import commentsResource from '../../../../layers/example-blog/server/resources/comments'
 import postsResource from '../../../../layers/example-blog/server/resources/posts'
 import { NO_ACCESS, type AuthAccess } from '../../shared/auth'
 import type { ResourceAction } from '../../shared/resources'
-import type { ModelDatabase } from '../../server/lib/models'
+import { defineModelMeta, type ModelDatabase } from '../../server/lib/models'
 import {
   allOf,
   buildOpenApiDocument,
@@ -21,6 +22,7 @@ import {
   listResource,
   registerResource,
   resourceChoices,
+  resourceDefaultProblems,
   resourceInfo,
   resourceSchema,
   retrieveResource,
@@ -140,6 +142,39 @@ describe('resource fields and discovery', () => {
     const barrel = renderResourcesBarrel(found)
     expect(barrel).toContain('export const resourceModules = {')
     expect(barrel).not.toMatch(/\bas const\b|: Record</)
+  })
+})
+
+describe('resourceDefaultProblems', () => {
+  const problems = (options: Record<string, unknown>) => resourceDefaultProblems({ slug: 'things', options } as never).map(p => p.message)
+
+  it('reports reads left public by default and every column exposed', () => {
+    expect(problems({})).toEqual([
+      'Resource "things" is readable by everyone because it sets no rule for list and retrieve',
+      'Resource "things" shows every column to everyone, including columns added later',
+    ])
+    expect(problems({ permissions: { list: 'public' }, fields: ['id'] })).toEqual(['Resource "things" is readable by everyone because it sets no rule for retrieve'])
+  })
+
+  it('is quiet when the resource says who reads it and what it shows', () => {
+    expect(problems({ permissions: { list: 'public', retrieve: 'public' }, fields: ['id', 'name'] })).toEqual([])
+    expect(problems({ permissions: { list: 'public', retrieve: 'public' }, exclude: ['secret'] })).toEqual([])
+    // Not public: every column is the signed-in user's business, no warning.
+    expect(problems({ permissions: { list: 'authenticated', retrieve: 'blog.view_post' } })).toEqual([])
+  })
+})
+
+describe('resource defaults from the model meta', () => {
+  it('uses the model search fields it shows, unless it sets its own', () => {
+    const gadget = pgTable('shop_res_gadget', { id: integer('id').primaryKey(), name: text('name').notNull(), note: text('note') })
+    defineModelMeta(gadget, { verboseName: 'gizmo', ordering: ['name'], searchFields: ['name', 'note'] })
+    const info = (options: { slug: string, exclude?: 'note'[], searchFields?: ('name' | 'note')[] }) => resourceInfo(defineResource(gadget, options) as unknown as ResourceDefinition)
+    const shown = info({ slug: 'gadgets-shown', exclude: ['note'] })
+    expect(shown.label).toBe('Gizmo')
+    expect(shown.ordering).toEqual(['name'])
+    expect(shown.searchFields).toEqual(['name'])
+    expect(info({ slug: 'gadgets-off', searchFields: [] }).searchFields).toEqual([])
+    expect(info({ slug: 'gadgets-own', searchFields: ['note'] }).searchFields).toEqual(['note'])
   })
 })
 

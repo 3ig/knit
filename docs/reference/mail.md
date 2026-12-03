@@ -86,18 +86,6 @@ function escapeMailHtml(value: string): string;
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L362)
 
-### getMailSettings
-
-The mail settings in effect in this process.
-
-```ts
-function getMailSettings(): MailSettings;
-```
-
-`import { getMailSettings } from '@knit-framework/core/mail'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L129)
-
 ### getOutbox
 
 Messages sent through `memory` mailers, oldest first.
@@ -133,28 +121,6 @@ type MailBackend = MailerConfig['backend'];
 `import { MailBackend } from '@knit-framework/core/mail'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L78)
-
-### MailEnvConfig
-
-Flat mail config, as in `runtimeConfig.mail` or the `NUXT_MAIL_*` variables; see `mailSettingsFrom()`.
-
-```ts
-interface MailEnvConfig {
-    mailer?: string;
-    url?: string;
-    from?: string;
-}
-```
-
-`import { MailEnvConfig } from '@knit-framework/core/mail'`
-
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `mailer?` | `string` |  | `console` \| `smtp` \| `memory`. Empty: `smtp` when `url` is set, otherwise `console`. |
-| `url?` | `string` |  | SMTP connection URL, e.g. `smtp://user:pass@smtp.example.com:587` or `smtps://…:465`. |
-| `from?` | `string` |  | Default sender. Empty: `DEFAULT_FROM`. |
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L144)
 
 ### MailerConfig
 
@@ -234,18 +200,6 @@ interface MailSettings {
 | `mailers` | `Record<string, MailerConfig> & { default: MailerConfig }` |  | Named mailers. `default` is used unless `sendMail(…, { using })` says otherwise. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L81)
-
-### mailSettingsFrom
-
-Builds settings from flat config (`runtimeConfig.mail` or `NUXT_MAIL_*` env vars).
-
-```ts
-function mailSettingsFrom(config: MailEnvConfig): MailSettings;
-```
-
-`import { mailSettingsFrom } from '@knit-framework/core/mail'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/index.ts#L154)
 
 ### MailTemplate
 

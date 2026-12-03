@@ -10,11 +10,11 @@
  *       (no `type` key) or a `RealtimeControlMessage` (has `type`).
  */
 
-/** Base path of the realtime endpoints. */
+/** @internal Base path of the realtime endpoints. */
 export const REALTIME_BASE = '/api/_realtime'
-/** The Server-Sent Events endpoint: `GET` with one `channel` query parameter per channel. */
+/** @internal The Server-Sent Events endpoint: `GET` with one `channel` query parameter per channel. */
 export const REALTIME_SSE_PATH = `${REALTIME_BASE}/sse`
-/** The WebSocket endpoint; subscriptions are sent as `RealtimeClientMessage` frames. */
+/** @internal The WebSocket endpoint; subscriptions are sent as `RealtimeClientMessage` frames. */
 export const REALTIME_WS_PATH = `${REALTIME_BASE}/ws`
 
 /** Channel names: 1–200 chars of letters, digits and `_ - . : @`; `:` separates segments. */
@@ -49,19 +49,19 @@ export interface RealtimeReady {
 }
 
 /** A WebSocket frame from the client: subscribe, unsubscribe or a heartbeat. */
-export type RealtimeClientMessage =
-  | { type: 'subscribe' | 'unsubscribe', channel: string }
-  | { type: 'ping' }
-  | { type: 'pong' }
+export type RealtimeClientMessage
+  = | { type: 'subscribe' | 'unsubscribe', channel: string }
+    | { type: 'ping' }
+    | { type: 'pong' }
 
 /** A WebSocket frame from the server that is not an envelope: subscription results, errors, heartbeats. */
-export type RealtimeControlMessage =
-  | { type: 'subscribed' | 'unsubscribed', channel: string }
-  | { type: 'error', channel?: string, status: 400 | 401 | 403, message: string }
-  | { type: 'ping' }
-  | { type: 'pong' }
+export type RealtimeControlMessage
+  = | { type: 'subscribed' | 'unsubscribed', channel: string }
+    | { type: 'error', channel?: string, status: 400 | 401 | 403, message: string }
+    | { type: 'ping' }
+    | { type: 'pong' }
   /** Messages may have been lost (the server's Postgres connection came back): refresh what you show. */
-  | { type: 'resync' }
+    | { type: 'resync' }
 
 /** How `useRealtime()` connects: Server-Sent Events (`sse`) or WebSocket (`ws`). */
 export type RealtimeTransport = 'sse' | 'ws'

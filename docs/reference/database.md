@@ -16,7 +16,7 @@ async function closeDatabase(db: KnitClient): Promise<void>;
 
 `import { closeDatabase } from '@knit-framework/core/db'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L269)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L270)
 
 ### createDatabase
 
@@ -56,7 +56,7 @@ finally {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L223)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L224)
 
 ### CreateDatabaseOptions
 
@@ -123,30 +123,6 @@ const DEFAULT_DATA_DIR: ".data/pglite"
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/kernel/constants.ts#L2)
 
-### describeDatabaseUrl
-
-Host/database part of a connection string with the password stripped, for log lines.
-
-```ts
-function describeDatabaseUrl(url: string): string;
-```
-
-`import { describeDatabaseUrl } from '@knit-framework/core/db'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L158)
-
-### isPostgresUrl
-
-True for `postgres://` / `postgresql://` URLs.
-
-```ts
-function isPostgresUrl(url: string | undefined): boolean;
-```
-
-`import { isPostgresUrl } from '@knit-framework/core/db'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L140)
-
 ### KnitClient
 
 Driver-specific handle, discriminated by `$backend`.
@@ -197,18 +173,6 @@ interface KnitQueryResult<TRow> {
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L47)
 
-### postgresClientConfig
-
-node-postgres settings for `url` with `options` applied.
-
-```ts
-function postgresClientConfig(url: string, options: PostgresOptions = {}): pg.ClientConfig;
-```
-
-`import { postgresClientConfig } from '@knit-framework/core/db'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L85)
-
 ### PostgresOptions
 
 Connection settings for Postgres (`runtimeConfig.knit.database`).
@@ -234,19 +198,6 @@ interface PostgresOptions {
 | `directUrl?` | `string` |  | A direct, non-pooled URL to the same database, for work that needs a session of its own (the migration lock). Set it when `url` goes through a transaction pooler. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L68)
-
-### resolveDatabaseUrl
-
-The Postgres URL to use, or `undefined` for PGlite. Reads `DATABASE_URL`; any other scheme
-is rejected loudly rather than silently falling back to PGlite.
-
-```ts
-function resolveDatabaseUrl(env: Record<string, string | undefined> = process.env): string | undefined;
-```
-
-`import { resolveDatabaseUrl } from '@knit-framework/core/db'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/db.ts#L148)
 
 ## `@knit-framework/core/migrations`
 
@@ -281,7 +232,7 @@ const applied = await applyMigrations(db, 'server/database/migrations')
 console.log(applied.length ? `Applied ${applied.join(', ')}` : 'No migrations to apply.')
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L165)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L179)
 
 ### directoryMigrations
 
@@ -293,7 +244,7 @@ function directoryMigrations(migrationsDir: string): MigrationSource;
 
 `import { directoryMigrations } from '@knit-framework/core/migrations'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L59)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L61)
 
 ### MigrationEntry
 
@@ -315,7 +266,7 @@ interface MigrationEntry {
 | `when` | `number` |  | Generation timestamp (ms), as recorded in the journal. |
 | `applied` | `boolean` |  | `true` when the database already has it. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L30)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L32)
 
 ### MigrationJournal
 
@@ -338,7 +289,7 @@ interface MigrationJournal {
 | --- | --- | --- | --- |
 | `entries` | `{ idx: number, when: number, tag: string, breakpoints?: boolean }[]` |  | One entry per migration; `tag` is the SQL file name without `.sql`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L40)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L42)
 
 ### MigrationsInput
 
@@ -350,7 +301,7 @@ type MigrationsInput = string | MigrationSource;
 
 `import { MigrationsInput } from '@knit-framework/core/migrations'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L56)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L58)
 
 ### MigrationSource
 
@@ -372,7 +323,7 @@ interface MigrationSource {
 | `journal` | `() => Promise<MigrationJournal | undefined>` |  | The journal, or `undefined` when there are no migrations yet. |
 | `read` | `(tag: string) => Promise<string>` |  | The SQL of one migration. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L46)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L48)
 
 ### migrationStatus
 
@@ -384,7 +335,7 @@ async function migrationStatus<T extends Record<string, unknown>>(db: KnitDataba
 
 `import { migrationStatus } from '@knit-framework/core/migrations'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L116)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L121)
 
 ### readMigrationSql
 
@@ -399,7 +350,7 @@ function readMigrationSql(migrationsDir: string, name: string): {
 
 `import { readMigrationSql } from '@knit-framework/core/migrations'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L82)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/migrations.ts#L84)
 
 ## `@knit-framework/core/schema`
 
@@ -625,6 +576,8 @@ const passkey: PgTable // auth_passkey: id, name, publicKey, userId, credentialI
 
 ### searchIndex
 
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
 A GIN index on a `searchVector()` column, for the table's extra config, so searches don't read
 every row. Named `<table>_<column>_idx`.
 
@@ -644,9 +597,11 @@ function searchIndex(column: PgColumn);
 export const post = pgTable('blog_post', { …, search: searchVector('search', { title: 'A' }) }, t => [searchIndex(t.search)])
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L103)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L111)
 
 ### searchVector
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 A generated `tsvector` column for full-text search, kept up to date by the database from the
 listed columns: `setweight(to_tsvector(language, coalesce(column, '')), weight)` for each, joined.
@@ -678,9 +633,11 @@ export const post = pgTable('blog_post', {
 defineModelMeta(post, { search: 'search' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L78)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L85)
 
 ### SearchVectorOptions
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 Options for `searchVector()`.
 
@@ -696,9 +653,11 @@ interface SearchVectorOptions {
 | --- | --- | --- | --- |
 | `language?` | `string` | `'english'` | The text-search configuration (`english`, `german`, `simple`, …): it decides stemming and stop words. Searches use the same one. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L17)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L23)
 
 ### SearchWeight
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 A search-vector field's weight: `A` counts most, `D` least.
 
@@ -708,7 +667,7 @@ type SearchWeight = 'A' | 'B' | 'C' | 'D';
 
 `import { SearchWeight } from '@knit-framework/core/schema'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L14)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L17)
 
 ### session
 
@@ -762,7 +721,7 @@ export const post = pgTable('blog_post', {
 defineModelMeta(post, { softDelete: 'deletedAt' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L56)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/columns.ts#L62)
 
 ### twoFactor
 

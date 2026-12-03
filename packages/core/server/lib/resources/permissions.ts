@@ -6,23 +6,48 @@ import type { PgTable } from 'drizzle-orm/pg-core'
 import { accessHasPerm, type AuthAccess } from '../../../shared/auth'
 import type { ResourceAction } from '../../../shared/resources'
 import { ModelError } from '../models'
-import type { ResourceContext, ResourceRule } from './types'
+import type { ResourceContext, ResourceDefinition, ResourceRule } from './types'
 
 const WRITE_ACTIONS = new Set<ResourceAction>(['create', 'update', 'delete'])
 const ROW_ACTIONS = new Set<ResourceAction>(['retrieve', 'update', 'delete'])
 
-/** Reads are public unless configured; writes are denied unless configured. */
+/** @internal Reads are public unless configured; writes are denied unless configured. */
 export function defaultRule(action: ResourceAction): ResourceRule | null {
   return WRITE_ACTIONS.has(action) ? null : 'public'
 }
 
-/** The configured rule for `action`, or its default (`null` = always denied). */
+/**
+ * @internal What a resource leaves to the defaults that is worth saying out loud: reads that are
+ * public because no rule was written, and every column exposed because neither `fields` nor
+ * `exclude` was. `pnpm manage check` reports them as warnings.
+ */
+export function resourceDefaultProblems(resource: Pick<ResourceDefinition, 'slug' | 'options'>): { message: string, hint: string }[] {
+  const { permissions, fields, exclude } = resource.options
+  const problems: { message: string, hint: string }[] = []
+  const implicit = (['list', 'retrieve'] as const).filter(action => permissions?.[action] === undefined)
+  if (implicit.length) {
+    problems.push({
+      message: `Resource "${resource.slug}" is readable by everyone because it sets no rule for ${implicit.join(' and ')}`,
+      hint: `Say so in permissions: { ${implicit.map(a => `${a}: 'public'`).join(', ')} }, or write the rule you mean ('authenticated', a permission name).`,
+    })
+  }
+  const anyoneReads = (['list', 'retrieve'] as const).some(action => (permissions?.[action] ?? 'public') === 'public')
+  if (anyoneReads && fields === undefined && exclude === undefined) {
+    problems.push({
+      message: `Resource "${resource.slug}" shows every column to everyone, including columns added later`,
+      hint: 'List what it should expose: fields: [\'id\', …] (or exclude: […]).',
+    })
+  }
+  return problems
+}
+
+/** @internal The configured rule for `action`, or its default (`null` = always denied). */
 export function ruleFor<T extends PgTable>(ctx: Pick<ResourceContext<T>, 'resource'>, action: ResourceAction): ResourceRule<T> | null {
   const configured = ctx.resource.options.permissions?.[action] as ResourceRule<T> | undefined
   return configured ?? (defaultRule(action) as ResourceRule<T> | null)
 }
 
-/** True if the rule (or any rule nested in it) is a function, i.e. may depend on `ctx.row`. */
+/** @internal True if the rule (or any rule nested in it) is a function, i.e. may depend on `ctx.row`. */
 export function ruleIsDynamic<T extends PgTable>(rule: ResourceRule<T> | null): boolean {
   if (rule === null) return false
   if (typeof rule === 'function') return true
@@ -44,6 +69,7 @@ export async function checkRule<T extends PgTable>(rule: ResourceRule<T> | null,
 }
 
 /**
+ * @internal
  * Evaluates a string rule (`'public'`, `'authenticated'`, `'staff'`, `'superuser'` or a
  * permission) for a user. Unknown strings without a dot deny. Shared with `defineEndpoint()`.
  */
@@ -146,6 +172,7 @@ export async function authorize(ctx: ResourceContext, label: string): Promise<vo
 }
 
 /**
+ * @internal
  * The current user's permissions for every action, evaluated without a row (for `_schema`).
  * A signed-in user gets `true` for retrieve/update/delete when a row-level rule might allow it.
  */

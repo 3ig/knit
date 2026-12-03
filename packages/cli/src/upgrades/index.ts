@@ -115,6 +115,15 @@ export const UPGRADE_STEPS: UpgradeStep[] = [
       'To open the Knit DevTools tab from another device or through a tunnel, list the host name in `NUXT_KNIT_DEV_ALLOWED_HOSTS` (and in `vite.server.allowedHosts`).',
     ],
   },
+  {
+    version: '0.10.0',
+    codemods: [],
+    manual: [
+      'Sessions are cached for 60 seconds: a ban, a revoked session or changed permissions reach a user\'s pages and `GET` requests within that time (writes and the admin API are stopped at once). Set `NUXT_KNIT_AUTH_SESSION_CACHE=0` to ask the database on every request, as before. A `GET` handler of yours that must never see a stale session can read it with `query: { disableCookieCache: true }` (docs/auth.md#session-cache).',
+      '`migrate` now applies a migration that is older than the newest applied one (a branch merged late); before, it was skipped for good. Run `pnpm manage showmigrations` after upgrading: anything listed as pending will run on the next `migrate`.',
+      'The admin now sorts a model by the `ordering` of its `defineModelMeta` when `registerAdminModel` sets none (it was newest first). To keep the old order, add `ordering: [\'-id\']` (your primary key) to `registerAdminModel`.',
+    ],
+  },
 ]
 
 /** `1.2.3` → [1, 2, 3]; anything after the patch number (`-beta.1`) is ignored. */

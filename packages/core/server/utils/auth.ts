@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import { accessCanEnterAdmin, accessHasPerm, accessHasPerms, NO_ACCESS, type AuthAccess, type KnitPermissionInput } from '../../shared/auth'
+import { accessCanEnterAdmin, accessHasPerm, accessHasPerms, hasSessionCookie, NO_ACCESS, type AuthAccess, type KnitPermissionInput } from '../../shared/auth'
 import { ADMIN_ROLE, createAuth, hasRole, type AuthSession } from '../lib/auth'
 import { userHasPerm, userHasPerms, type PermissionSubject } from '../lib/permissions'
 import { needsTwoFactorEnrolment } from '../../shared/sign-in'
@@ -33,6 +33,7 @@ export function useServerAuth(): ServerAuth {
       providers: config.knit.auth.providers,
       oidc: config.knit.auth.oidc,
       twoFactor: config.knit.auth.twoFactor,
+      sessionCache: config.knit.auth.sessionCache,
       organizations: config.knit.auth.organizations,
       siteName: config.betterAuth.appName,
       requireEmailVerification: config.betterAuth.requireEmailVerification,
@@ -58,7 +59,7 @@ export function useServerAuth(): ServerAuth {
 /** Returns the current session (or `null`), cached per request. Includes `access` (permissions). */
 export async function getAuthSession(event: H3Event): Promise<AuthSession | null> {
   if (event.context.authSession !== undefined) return event.context.authSession
-  const result = await useServerAuth().api.getSession({ headers: event.headers })
+  const result = await readSession(event)
   // Resolved with the session, so the model layer's request context (plain `useModel` writes,
   // signals, history) knows the organization without another await.
   event.context.authOrganization = await sessionOrganization(result ?? null)
@@ -69,6 +70,33 @@ export async function getAuthSession(event: H3Event): Promise<AuthSession | null
 }
 
 /**
+ * Reads may use the session cookie cache (`knit.auth.sessionCache`); writes and the admin and
+ * `_knit` APIs always ask the database, so a ban, a revoked session or a changed permission
+ * applies to them at once.
+ */
+function sessionMayBeCached(event: H3Event): boolean {
+  if (event.method !== 'GET' && event.method !== 'HEAD') return false
+  return !/^\/api\/_(?:admin|knit)(?:\/|$|\?)/.test(event.path)
+}
+
+async function readSession(event: H3Event): Promise<AuthSession | null> {
+  // No session cookie, nobody signed in: no lookup.
+  if (!hasSessionCookie(event.headers.get('cookie'))) return null
+  const { headers, response } = await useServerAuth().api.getSession({
+    headers: event.headers,
+    ...(sessionMayBeCached(event) ? {} : { query: { disableCookieCache: true } }),
+    returnHeaders: true,
+  })
+  // BetterAuth renews the session cookie and its cache through `Set-Cookie`; pass them on while
+  // the response can still take headers.
+  if (!event.node.res.headersSent) {
+    for (const cookie of headers.getSetCookie()) appendResponseHeader(event, 'set-cookie', cookie)
+  }
+  return response ?? null
+}
+
+/**
+ * @internal
  * The organization a session acts in: its active organization and the user's role there, or
  * `null` (organizations off, none active, banned user, or no longer a member).
  */
@@ -85,6 +113,7 @@ export async function sessionOrganization(session: AuthSession | null): Promise<
  * const org = await requestOrganization(event)
  * if (!org) throw createError({ statusCode: 400, statusMessage: 'Choose an organization first' })
  * ```
+ * @experimental
  */
 export async function requestOrganization(event: H3Event): Promise<ActorOrganization | null> {
   await getAuthSession(event)

@@ -8,6 +8,7 @@ import type {
 } from '#knit/admin-types'
 
 /**
+ * @internal
  * Message key for a free-text config value (a group name or fieldset title):
  * lowercase ASCII words joined by `_`, e.g. `"Example blog"` → `example_blog`.
  */

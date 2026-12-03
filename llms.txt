@@ -14,13 +14,13 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 
 - [Development environment](docs/development.md): Native Node, or Docker Compose with Postgres and Mailpit
 - [Getting started](docs/getting-started.md): Install, project layout, your first app end to end
-- [Models & data](docs/models.md): Tables, migrations, `useModel`, validators, `clean()`, signals, Postgres
+- [Models & data](docs/models.md): Tables, migrations, `useModel`, `defineModelMeta` (names, ordering, search fields), validators, `clean()`, signals, soft delete, change history, full-text search, Postgres
 - [Resources & forms](docs/resources.md): `defineResource` REST APIs, permissions, scoping, OpenAPI, `useResource`, `<KnitModelForm>`
 - [Custom endpoints](docs/endpoints.md): `defineEndpoint` routes with a permission, validated input and an entry in the OpenAPI document
 - [Rendering modes](docs/rendering.md): SSR by default; SPA per route, per path or per layer; prerender and caching
-- [Admin](docs/admin.md): `registerAdminModel` options, filters, actions, inlines, history, user tools, REST API
-- [Auth & permissions](docs/auth.md): Users, staff, superusers, groups, permissions, `/accounts/*` pages
-- [Row-level permissions](docs/permissions.md): `defineModelMeta(table, { policy })`, `useModel(table).as(actor)`, what the admin, resources and realtime apply
+- [Admin](docs/admin.md): `registerAdminModel` options, filters, actions, inlines, history, trash, custom pages, dashboard cards, panels, computed columns and widgets, user tools, REST API
+- [Auth & permissions](docs/auth.md): Users, staff, superusers, groups, permissions, `/accounts/*` pages, sign-in options, the session cache
+- [Row-level permissions](docs/permissions.md): which permission goes where (model permissions, admin switches, resource rules, policies), `defineModelMeta(table, { policy })`, `useModel(table).as(actor)`, what the admin, resources and realtime apply
 - [Organizations](docs/organizations.md): `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED`, invitations, roles, `inActiveOrganization` / `hasOrganizationRole` / `assignOrganization`, `useOrganization()`, `switchOrganization()` in tests
 - [Internationalization](docs/i18n.md): Translations, locales per layer, translating models, the language switcher
 - [Email](docs/email.md): `sendMail()`, mailers, templates, auth emails
@@ -32,13 +32,13 @@ Agents working in a Knit project: read AGENTS.md, and use the `knit` MCP server 
 - [Observability](docs/observability.md): OpenTelemetry traces (NUXT_KNIT_TELEMETRY_ENABLED), what each span contains, `withSpan`
 - [Logging](docs/logging.md): LogLayer: pretty dev output, JSON in production, request logs, redaction
 - [Security](docs/security.md): CSRF, security headers, CSP
-- [Testing](docs/testing.md): Test databases, factories, the HTTP client, `pnpm test`
+- [Testing](docs/testing.md): Test databases (PGlite, or Postgres with `KNIT_TEST_DATABASE_URL`), factories, the HTTP client, `pnpm test`
 - [Knit in Nuxt DevTools](docs/devtools.md): the dev-only Knit tab (models, routes, tasks, mail, realtime, errors, migrations), its actions and who may read it
 - [`manage` CLI](docs/cli.md): Every command, `startapp` and `generate`, JSON output for scripts and agents, seeds, custom commands
 - [Configuration](docs/configuration.md): Every environment variable and setting
 - [Deployment](docs/deployment/index.md): production checklist, what Knit needs from a host, and one page per host (Docker, VPS with systemd and Caddy, Fly.io, Railway, Render; Vercel and Netlify with limits; Cloudflare not supported)
 - [Postgres in production](docs/postgres.md): moving off PGlite, DATABASE_DIRECT_URL and poolers, zero-downtime migrations, backups, several instances
-- [Upgrading](docs/upgrading.md): updating the @knit-framework packages, migrating Knit's tables, removing the examples
+- [Upgrading](docs/upgrading.md): updating the @knit-framework packages, migrating Knit's tables, what counts as public API, removing the examples
 - [How Knit works](docs/architecture.md): Discovery, generated modules, request lifecycle
 - [Working with AI agents](docs/ai-agents.md): `AGENTS.md`, the `knit` MCP server (tools, resources, write tools), `describe`, `routes`, `openapi`, skills
 - [Troubleshooting](docs/troubleshooting.md): Common errors and fixes

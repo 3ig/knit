@@ -13,6 +13,7 @@ import type { FullOrganization, InvitationDetail, OrganizationRole, Organization
  * await refresh()
  * // <USelect :items="organizations" value-key="id" label-key="name" @update:model-value="setActive" />
  * ```
+ * @experimental
  */
 export function useOrganization() {
   const { client, session, fetchSession } = useAuth()

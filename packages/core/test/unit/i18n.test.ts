@@ -81,7 +81,10 @@ describe('every locale file compiles with vue-i18n', async () => {
   const dirs = [
     LOCALES_DIR,
     ...readdirSync(join(root, 'layers')).map(layer => join(root, 'layers', layer, 'i18n/locales')),
-  ].filter(dir => { try { return readdirSync(dir).length > 0 } catch { return false } })
+  ].filter((dir) => {
+    try { return readdirSync(dir).length > 0 }
+    catch { return false }
+  })
 
   for (const dir of dirs) {
     for (const file of readdirSync(dir).filter(f => f.endsWith('.json'))) {

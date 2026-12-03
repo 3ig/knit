@@ -3,7 +3,7 @@
  * serializers) with generated OpenAPI 3.1.
  */
 export { defineResource, isResource } from './define'
-export { allOf, anyOf, checkRule, defaultRule, describePermissions, isOwner, levelAllows, ResourcePermissionError, ResourceRequestError, ruleFor, ruleIsDynamic } from './permissions'
+export { allOf, anyOf, checkRule, defaultRule, describePermissions, isOwner, levelAllows, ResourcePermissionError, ResourceRequestError, resourceDefaultProblems, ruleFor, ruleIsDynamic } from './permissions'
 export { clearResources, findResourceForTable, getResource, getResources, registerResource, registerResourceModules } from './registry'
 export { resourceInfo, type ResourceInfo } from './introspect'
 export {

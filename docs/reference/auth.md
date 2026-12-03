@@ -28,7 +28,7 @@ type AuthSession = KnitAuth['$Infer']['Session'];
 
 `import { AuthSession } from '@knit-framework/core/auth'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L226)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L251)
 
 ### CLIENT_IP_HEADER
 
@@ -64,7 +64,7 @@ type KnitAuth = ReturnType<typeof createAuth<Record<string, unknown>>>;
 
 `import { KnitAuth } from '@knit-framework/core/auth'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L224)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L249)
 
 ### STAFF_ROLE
 
@@ -222,6 +222,19 @@ function hasRole(role: string | null | undefined, wanted: string): boolean;
 `import { hasRole } from '@knit-framework/core/auth/types'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L33)
+
+### hasSessionCookie
+
+Whether a `Cookie` header carries a BetterAuth session cookie. Without one nobody is signed in,
+so the session needs no lookup.
+
+```ts
+function hasSessionCookie(cookieHeader: string | null | undefined): boolean;
+```
+
+`import { hasSessionCookie } from '@knit-framework/core/auth/types'`
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/auth.ts#L235)
 
 ### KnitAppLabel
 
@@ -551,18 +564,6 @@ async function listPermissions<T extends Record<string, unknown>>(db: Db<T>): Pr
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L142)
 
-### loadUserPermissions
-
-`<app>.<codename>` strings granted to a user directly or through any of their groups.
-
-```ts
-async function loadUserPermissions<T extends Record<string, unknown>>(db: Db<T>, userId: string): Promise<string[]>;
-```
-
-`import { loadUserPermissions } from '@knit-framework/core/permissions'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L158)
-
 ### MODEL_ACTIONS
 
 The four permissions Knit creates for every registered admin model.
@@ -666,18 +667,6 @@ interface PermissionDefinition {
 | `name` | `string` |  | Human description, e.g. "Can change post". |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L61)
-
-### permissionDefinitions
-
-Default (view/add/change/delete) plus custom permissions for each registered admin model.
-
-```ts
-function permissionDefinitions(models: readonly RegisteredAdminModel[]): PermissionDefinition[];
-```
-
-`import { permissionDefinitions } from '@knit-framework/core/permissions'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/permissions/index.ts#L97)
 
 ### permissionIds
 

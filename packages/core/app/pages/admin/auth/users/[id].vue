@@ -159,7 +159,7 @@ function toggleGroup(groupId: number, on: boolean | 'indeterminate'): void {
                 variant="subtle"
               />
             </div>
-            <AdminObjectActions v-if="signInActions.length" :actions="signInActions" inline slug="users" :id="detail.user.id" @done="refresh" />
+            <AdminObjectActions v-if="signInActions.length" :id="detail.user.id" :actions="signInActions" inline slug="users" @done="refresh" />
           </section>
 
           <section v-if="detail.memberships.length" class="space-y-3" data-testid="memberships">

@@ -117,11 +117,16 @@ defineModelMeta(category, {
   verboseName: 'category',
   verboseNamePlural: 'categories',
   ordering: ['name'],
+  searchFields: ['name', 'slug'],
   validators: { slug: [slugValidator] },
 })
 
+defineModelMeta(tag, { ordering: ['name'], searchFields: ['name'] })
+
 defineModelMeta(post, {
   ordering: ['-createdAt'],
+  // What the admin search box and the posts API's `?q=` match when the search vector can't be used.
+  searchFields: ['title', 'slug', 'body'],
   // Deleting moves a post to the trash (restore it from the admin); every change is recorded, field by
   // field, in the change history; `useModel(post).search()` and `?q=` use the search vector.
   softDelete: 'deletedAt',
@@ -150,6 +155,7 @@ defineModelMeta(post, {
 
 defineModelMeta(comment, {
   ordering: ['createdAt'],
+  searchFields: ['body'],
   // Moderation, declared once: the comments API, the admin and the live comments channel all apply it.
   // Moderators (`blog.change_comment`) see every comment; signed-in users see approved comments and
   // their own pending ones; visitors see approved comments. Authors edit and delete their own.

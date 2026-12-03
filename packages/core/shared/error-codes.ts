@@ -18,19 +18,19 @@ export interface ErrorCodeInfo {
   retired?: true
 }
 
-export type ErrorArea =
-  | 'Settings'
-  | 'Project and schema'
-  | 'Database and migrations'
-  | 'Models'
-  | 'Admin'
-  | 'Resources'
-  | 'Realtime'
-  | 'Tasks'
-  | 'Mail, storage and cache'
-  | 'Auth and permissions'
-  | 'Command line'
-  | 'create-knit'
+export type ErrorArea
+  = | 'Settings'
+    | 'Project and schema'
+    | 'Database and migrations'
+    | 'Models'
+    | 'Admin'
+    | 'Resources'
+    | 'Realtime'
+    | 'Tasks'
+    | 'Mail, storage and cache'
+    | 'Auth and permissions'
+    | 'Command line'
+    | 'create-knit'
 
 export const ERROR_AREAS: readonly ErrorArea[] = [
   'Settings',

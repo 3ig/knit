@@ -35,6 +35,8 @@ pnpm manage …     # management commands (the `knit` command; `pnpm manage --ve
 | `pnpm manage removemigration [name] [--force]` | Delete the newest migration (SQL, snapshot, journal entry) if it isn't applied: the undo for `makemigrations`. Migrations only go forward once applied |
 | `pnpm manage inspectdb <layer> [--out dir]` | Introspect the database into Drizzle code (drizzle-kit pull), written to `<layer>/.inspectdb/` for you to review and move into `schema.ts` |
 
+**Two branches, two migrations.** A migration counts as applied when it is recorded itself, not when a newer one is. So when a branch whose migration is older is merged after a newer one was applied (to your database or to production), `migrate` still applies it, in journal order, and logs a warning naming it. Read that migration once: it was written against the schema before the newer one, and may need a follow-up (`makemigrations --check` says whether the schema and the migrations still agree). If you had already run its SQL by hand, record it instead of running it twice: `insert into drizzle.__drizzle_migrations (hash, created_at) values ('manual', <when>)`, with the migration's `when` from `showmigrations --json`.
+
 ## Data and users
 
 | Command | Description |

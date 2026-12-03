@@ -104,7 +104,6 @@ describe('Knit DevTools (dev server)', () => {
     expect(res.headers.getSetCookie().some(c => c.startsWith(`${DEVTOOLS_COOKIE}=`))).toBe(true)
   })
 
-
   it('does not hand the cookie to a cross-site load of the page', async () => {
     const res = await fetch(DEVTOOLS_PAGE_PATH, { headers: { 'sec-fetch-site': 'cross-site' } })
     expect(res.headers.getSetCookie().some(c => c.startsWith(`${DEVTOOLS_COOKIE}=`))).toBe(false)

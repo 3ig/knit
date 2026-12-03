@@ -30,4 +30,12 @@ Every public function, type, component, setting and command in Knit, generated f
 | [Configuration](configuration.md) | Every setting and its environment variable |
 | [Command line](cli.md) | Every `pnpm manage` command and its options |
 
+## How stable is it
+
+552 public names (functions, classes, types and constants; 32 of them experimental), 4 components and 28 commands. This page is the whole public API:
+
+- **Listed here** is public. It changes only with a changelog entry, and `pnpm manage upgrade` says what to do.
+- **Marked Experimental** is public but young (added in the last releases): it may change in a minor release.
+- **Not listed** is internal, even when it can be imported: exports tagged `@internal` and the `kernel` import paths are Knit's own plumbing and change without notice.
+
 Agents: the `knit` MCP server answers from the same data with `knit_reference` (`{ "symbol": "defineResource" }`).

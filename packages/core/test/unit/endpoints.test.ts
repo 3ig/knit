@@ -83,6 +83,7 @@ describe('defineEndpoint', () => {
         return null
       },
     })
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- only its type is checked
     const noBody = defineEndpoint({ permission: 'public', handler: ({ body }) => ({ ok: body === undefined }) })
     expectTypeOf<Awaited<ReturnType<typeof noBody>>>().toEqualTypeOf<{ ok: boolean }>()
     expectTypeOf<Awaited<ReturnType<typeof publish>>>().toEqualTypeOf<{ id: number, title: string, notify: boolean }>()
@@ -193,12 +194,12 @@ describe('OpenAPI', () => {
     const doc = buildOpenApiDocument([], { prefix: '/api/r', endpoints: [route('POST', '/api/blog/posts/:id/publish', publish)] })
     const op = doc.paths['/api/blog/posts/{id}/publish']!['post'] as Record<string, unknown>
     expect(op).toMatchObject({
-      tags: ['Blog'],
-      operationId: 'postBlogPostsByIdPublish',
-      summary: 'Publish a post',
+      'tags': ['Blog'],
+      'operationId': 'postBlogPostsByIdPublish',
+      'summary': 'Publish a post',
       'x-knit-permission': 'blog.change_post',
-      security: [{ cookieAuth: [] }],
-      requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['title'] } } } },
+      'security': [{ cookieAuth: [] }],
+      'requestBody': { required: true, content: { 'application/json': { schema: { type: 'object', required: ['title'] } } } },
     })
     expect(op['parameters']).toEqual([
       expect.objectContaining({ name: 'id', in: 'path', required: true }),

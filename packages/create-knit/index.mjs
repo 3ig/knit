@@ -61,7 +61,7 @@ function localPackages() {
   const dir = process.env.KNIT_CREATE_TARBALLS
   if (!dir) return undefined
   const files = readdirSync(dir)
-  const find = prefix => {
+  const find = (prefix) => {
     const file = files.find(f => f.startsWith(prefix) && f.endsWith('.tgz'))
     // internal: KNIT_CREATE_TARBALLS is only set by Knit's own tests
     if (!file) throw new Error(`KNIT_CREATE_TARBALLS: no ${prefix}*.tgz in ${dir}`)
@@ -91,15 +91,15 @@ function writeProject(target, name, examples) {
     packageManager: versions.packageManager,
     engines: { node: '>=22' },
     scripts: {
-      manage: 'knit',
-      dev: 'pnpm --filter web dev',
-      build: 'pnpm --filter web build',
+      'manage': 'knit',
+      'dev': 'pnpm --filter web dev',
+      'build': 'pnpm --filter web build',
       // The app (and every layer it extends), then tests and commands, which run outside Nuxt.
-      typecheck: 'pnpm -r typecheck && tsc -p tsconfig.test.json',
-      lint: 'eslint .',
-      check: 'knit check',
-      test: 'knit test',
-      services: 'docker compose up -d',
+      'typecheck': 'pnpm -r typecheck && tsc -p tsconfig.test.json',
+      'lint': 'eslint .',
+      'check': 'knit check',
+      'test': 'knit test',
+      'services': 'docker compose up -d',
       'services:down': 'docker compose down',
     },
     devDependencies: {
@@ -109,10 +109,10 @@ function writeProject(target, name, examples) {
       '@nuxt/test-utils': versions.testUtils,
       '@types/node': versions.typesNode,
       '@types/pg': versions.typesPg,
-      eslint: versions.eslint,
-      pg: versions.pg,
-      typescript: versions.typescript,
-      vitest: versions.vitest,
+      'eslint': versions.eslint,
+      'pg': versions.pg,
+      'typescript': versions.typescript,
+      'vitest': versions.vitest,
     },
     // Project settings, read by the `knit` CLI and the core layer.
     knit: { app: 'apps/web', layersDir: 'layers', migrationsDir: 'server/database/migrations', template: versions.knit },
@@ -126,8 +126,8 @@ function writeProject(target, name, examples) {
     'allowBuilds:',
     '  esbuild: true',
     '  vue-demi: true',
-    "  '@parcel/watcher': true",
-    "  '@tailwindcss/oxide': true",
+    '  \'@parcel/watcher\': true',
+    '  \'@tailwindcss/oxide\': true',
     '  unrs-resolver: true',
     '  # Pulled in by OpenTelemetry\'s exporter (docs/observability.md); its script only prints a notice.',
     '  protobufjs: false',
@@ -145,21 +145,21 @@ function writeProject(target, name, examples) {
     dependencies: {
       '@knit-framework/core': core,
       ...Object.fromEntries(exampleLayers.map(l => [l, 'workspace:*'])),
-      nuxt: versions.nuxt,
+      'nuxt': versions.nuxt,
     },
-    devDependencies: { '@nuxt/eslint': versions.nuxtEslint, eslint: versions.eslint, typescript: versions.typescript, 'vue-tsc': versions.vueTsc },
+    devDependencies: { '@nuxt/eslint': versions.nuxtEslint, 'eslint': versions.eslint, 'typescript': versions.typescript, 'vue-tsc': versions.vueTsc },
   }))
   writeFileSync(join(target, 'apps/web/nuxt.config.ts'), [
-    "import { fileURLToPath } from 'node:url'",
+    'import { fileURLToPath } from \'node:url\'',
     '',
     'export default defineNuxtConfig({',
     '  // Installed apps. `pnpm manage startapp <name>` adds new ones here.',
     `  extends: [${['@knit-framework/core', ...exampleLayers.map(l => `../../layers/${l}`)].map(e => `'${e}'`).join(', ')}],`,
-    "  modules: ['@nuxt/eslint'],",
-    "  compatibilityDate: '2026-11-01',",
+    '  modules: [\'@nuxt/eslint\'],',
+    '  compatibilityDate: \'2026-11-01\',',
     '  devtools: { enabled: true },',
     '  // `pnpm lint` runs from the workspace root (eslint.config.mjs there), so layers are linted too.',
-    "  eslint: { config: { rootDir: fileURLToPath(new URL('../..', import.meta.url)), autoInit: false } },",
+    '  eslint: { config: { rootDir: fileURLToPath(new URL(\'../..\', import.meta.url)), autoInit: false } },',
     '})',
     '',
   ].join('\n'))
@@ -173,7 +173,7 @@ function writeProject(target, name, examples) {
   writeFileSync(join(target, 'layers/.gitkeep'), '')
 
   writeFileSync(join(target, 'vitest.config.ts'), [
-    "import { defineConfig } from 'vitest/config'",
+    'import { defineConfig } from \'vitest/config\'',
     '',
     '// `pnpm test` (= `knit test`): unit tests of your apps, and e2e tests that build apps/web.',
     'export default defineConfig({',
@@ -181,8 +181,8 @@ function writeProject(target, name, examples) {
     '    // A project without tests yet is not a failure.',
     '    passWithNoTests: true,',
     '    projects: [',
-    "      { test: { name: 'unit', environment: 'node', include: ['layers/*/test/**/*.test.ts', 'apps/*/test/unit/**/*.test.ts'] } },",
-    "      { test: { name: 'e2e', environment: 'node', include: ['apps/*/test/e2e/**/*.test.ts'], testTimeout: 60_000, hookTimeout: 300_000, fileParallelism: false } },",
+    '      { test: { name: \'unit\', environment: \'node\', include: [\'layers/*/test/**/*.test.ts\', \'apps/*/test/unit/**/*.test.ts\'] } },',
+    '      { test: { name: \'e2e\', environment: \'node\', include: [\'apps/*/test/e2e/**/*.test.ts\'], testTimeout: 60_000, hookTimeout: 300_000, fileParallelism: false } },',
     '    ],',
     '  },',
     '})',

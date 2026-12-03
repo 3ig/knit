@@ -22,12 +22,12 @@ Field names are type-checked against the table, so an unknown field fails to com
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `slug` | The SQL table name | URL segment (`/admin/<slug>`). |
-| `label`, `labelPlural` | From the table name | Human names. |
+| `label`, `labelPlural` | Model `verboseName(Plural)`, else from the table name | Human names. |
 | `group` | The app label (the table-name prefix) | Sidebar section. |
 | `icon` | — | Iconify name, e.g. `i-lucide-file-text`. |
 | `listDisplay` | The first six fields | Columns in the list view: field names, and [computed columns](#computed-list-columns) `{ name, label?, value(row, ctx), component? }`. |
-| `searchFields` | — | Fields matched case-insensitively by the search box. |
-| `ordering` | — | Default sort, e.g. `['-createdAt']`. |
+| `searchFields` | Model `searchFields` | Fields matched case-insensitively by the search box. |
+| `ordering` | Model `ordering`, else newest first | Default sort, e.g. `['-createdAt']`. |
 | `readonlyFields` | — | Shown but never writable. Enforced on the server. |
 | `exclude` | — | Hidden from the list, forms and API. |
 | `displayField` | — | How a row is labelled, e.g. in foreign-key selects. |

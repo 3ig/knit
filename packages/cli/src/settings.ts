@@ -47,4 +47,3 @@ export function configWithEnv(runtimeConfig: Config): Config {
 export function projectSettings(runtimeConfig: Config, options: { production?: boolean } = {}): { config: KnitConfig, problems: ConfigProblem[] } {
   return parseKnitConfig(configWithEnv(runtimeConfig), { production: options.production ?? false, env: process.env })
 }
-

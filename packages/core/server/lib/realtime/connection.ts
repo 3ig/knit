@@ -24,12 +24,12 @@ import {
   type RealtimeMessage,
 } from './channels'
 
-/** Messages one connection may have waiting before it is closed. */
+/** @internal Messages one connection may have waiting before it is closed. */
 export const DEFAULT_MAX_QUEUE = 1000
-/** How often the session behind a connection is re-checked. */
+/** @internal How often the session behind a connection is re-checked. */
 export const DEFAULT_REVALIDATE_MS = 60_000
 
-/** A denied channel, as `onRevoked` receives it. */
+/** @internal A denied channel, as `onRevoked` receives it. */
 export type RevokedChannel = Extract<ChannelVerdict, { ok: false }>
 
 /** @internal What `new RealtimeConnection()` takes. */

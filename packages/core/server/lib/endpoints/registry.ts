@@ -2,7 +2,7 @@
 import { endpointOf } from './define'
 import type { EndpointRoute } from './types'
 
-/** A route file as the barrel lists it: its route and the imported module. */
+/** @internal A route file as the barrel lists it: its route and the imported module. */
 export interface EndpointModule {
   /** HTTP method from the file name, or `ANY`. */
   method: string
@@ -16,7 +16,7 @@ export interface EndpointModule {
 
 const endpoints = new Map<string, EndpointRoute>()
 
-/** Registers every module whose default export is a `defineEndpoint()`; others are skipped. A later file for the same route wins. */
+/** @internal Registers every module whose default export is a `defineEndpoint()`; others are skipped. A later file for the same route wins. */
 export function registerEndpointModules(modules: readonly EndpointModule[]): void {
   for (const entry of modules) {
     const definition = endpointOf(entry.module['default'])
@@ -35,7 +35,7 @@ export function getEndpoints(): EndpointRoute[] {
   return [...endpoints.values()].sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method))
 }
 
-/** Forgets every endpoint (tests). */
+/** @internal Forgets every endpoint (tests). */
 export function clearEndpoints(): void {
   endpoints.clear()
 }

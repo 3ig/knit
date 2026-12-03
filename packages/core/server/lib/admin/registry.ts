@@ -8,6 +8,7 @@ import type { AdminActionInput, AdminCardSize, AdminColor, AdminCustomWidget, Ad
 import { modelIdentity, type KnitPermissionInput } from '../../../shared/auth'
 import type { KnitAuth } from '../auth'
 import type { ModelActor, ModelService } from '../models'
+import { modelRegistry } from '../models/registry'
 import { getLogger } from '../logger'
 import { adminConfigProblems } from './checks'
 import { knitError } from '../../../shared/errors'
@@ -191,6 +192,7 @@ export interface AdminManyToMany<J extends PgTable = PgTable> {
 /**
  * What card loaders and computed columns receive: the signed-in admin, and database access that
  * respects their row-level policies (`objects`) or not (`db`).
+ * @experimental
  */
 export interface AdminRequestContext {
   /** The project's database (`useDB()`); row-level policies don't apply to it. */
@@ -206,6 +208,7 @@ export interface AdminRequestContext {
 /**
  * A list column computed on the server for each row of the page, e.g. a count from another table.
  * It can't be sorted, filtered or edited in place, and the export leaves it out.
+ * @experimental
  */
 export interface AdminComputedColumn<T extends PgTable = PgTable> {
   /** Column key (letters, digits and `_`); must not be a field of the table. */
@@ -261,10 +264,16 @@ export async function computeAdminColumns<R>(
   return results
 }
 
-/** A column of the list view: a field key, or a computed column. */
+/**
+ * A column of the list view: a field key, or a computed column.
+ * @experimental
+ */
 export type AdminListColumn<T extends PgTable> = AdminField<T> | AdminComputedColumn<T>
 
-/** A panel on the edit page, rendered by an `app/admin/` component with `row`, `meta` and `refresh` props. */
+/**
+ * A panel on the edit page, rendered by an `app/admin/` component with `row`, `meta` and `refresh` props.
+ * @experimental
+ */
 export interface AdminPanel {
   /** Component name without the `Admin` prefix: the file name in `app/admin/`. */
   component: string
@@ -293,9 +302,9 @@ export function manyToMany<J extends PgTable>(through: J, config: Omit<AdminMany
 export interface AdminModelConfig<T extends PgTable = PgTable> {
   /** URL segment, e.g. `/admin/<slug>`. Defaults to the SQL table name. */
   slug?: string
-  /** Singular human label. Defaults to a title-cased table name. */
+  /** Singular human label. Defaults to the model's `verboseName` (`defineModelMeta`), else a title-cased table name. */
   label?: string
-  /** Plural human label. Defaults to `label + "s"`. */
+  /** Plural human label. Defaults to the model's `verboseNamePlural`, else `label + "s"`. */
   labelPlural?: string
   /** Sidebar group. Defaults to the table-name prefix before `_`. */
   group?: string
@@ -304,9 +313,9 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
    * Defaults to the first six non-excluded fields.
    */
   listDisplay?: AdminListColumn<T>[]
-  /** Fields matched with ILIKE by the list view search box. */
+  /** Fields matched with ILIKE by the list view search box. Defaults to the model's `searchFields` (`defineModelMeta`). */
   searchFields?: AdminField<T>[]
-  /** Default ordering; prefix with `-` for descending. */
+  /** Default ordering; prefix with `-` for descending. Defaults to the model's `ordering`, else newest first. */
   ordering?: AdminOrdering<T>[]
   /** Shown but not editable in forms. */
   readonlyFields?: AdminField<T>[]
@@ -385,8 +394,8 @@ export interface RegisteredAdminModel<T extends PgTable = PgTable> {
   /** The Drizzle table. */
   table: T
   /** The registered config, with `label`, `labelPlural`, `group`, `perPage` and `icon` resolved. */
-  config: Required<Pick<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon'>> &
-    Omit<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon' | 'slug'>
+  config: Required<Pick<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon'>>
+    & Omit<AdminModelConfig<T>, 'label' | 'labelPlural' | 'group' | 'perPage' | 'icon' | 'slug'>
 }
 
 const REGISTRY_KEY = Symbol.for('knit.admin.registry')
@@ -413,21 +422,35 @@ export function buildAdminEntry<T extends PgTable>(table: T, config: AdminModelC
   const slug = config.slug ?? tableName
   // App label and model name, from the registered app labels (see `modelIdentity`).
   const { app, model } = modelIdentity(tableName)
-  const label = config.label ?? humanize(model)
+  // Names come from the admin config, else from the model's `defineModelMeta`, else from the table
+  // name. Read on use, not here: a layer may define the model's meta after registering it.
+  const label = (): string => {
+    const name = modelRegistry().metas.get(table)?.verboseName
+    return config.label ?? (name ? capitalize(name) : humanize(model))
+  }
+  const labelPlural = (): string => {
+    const plural = modelRegistry().metas.get(table)?.verboseNamePlural
+    return config.labelPlural ?? (plural ? capitalize(plural) : `${label()}s`)
+  }
 
   return {
     slug,
     tableName,
     table,
-    config: {
+    config: Object.defineProperties({
       ...config,
-      label,
-      labelPlural: config.labelPlural ?? `${label}s`,
       group: config.group ?? humanize(app),
       perPage: config.perPage ?? 25,
       icon: config.icon ?? 'i-lucide-table-2',
-    },
+    }, {
+      label: { get: label, enumerable: true },
+      labelPlural: { get: labelPlural, enumerable: true },
+    }) as RegisteredAdminModel<T>['config'],
   }
+}
+
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1)
 }
 
 /**
@@ -486,7 +509,10 @@ export function getAdminModel(slug: string): RegisteredAdminModel | undefined {
 
 // --- Custom pages and dashboard cards ---
 
-/** Options for `registerAdminPage`. */
+/**
+ * Options for `registerAdminPage`.
+ * @experimental
+ */
 export interface AdminPageConfig {
   /** Path under `/admin`: `'blog-insights'` for the page `app/pages/admin/blog-insights.vue`. */
   path: string
@@ -508,7 +534,10 @@ export interface AdminPageConfig {
   order?: number
 }
 
-/** A page in the admin registry. */
+/**
+ * A page in the admin registry.
+ * @experimental
+ */
 export interface RegisteredAdminPage extends AdminPageConfig {
   /** The normalised path (no leading `/` or `admin/`). */
   path: string
@@ -518,7 +547,10 @@ export interface RegisteredAdminPage extends AdminPageConfig {
   order: number
 }
 
-/** Options for `registerDashboardCard`. */
+/**
+ * Options for `registerDashboardCard`.
+ * @experimental
+ */
 export interface AdminDashboardCard<D = unknown> {
   /** Identifier (letters, digits, `_` and `-`): its data is served at `GET /api/_admin/_cards/<name>`. */
   name: string
@@ -547,7 +579,10 @@ export interface AdminDashboardCard<D = unknown> {
   data?: (context: AdminRequestContext) => D | Promise<D>
 }
 
-/** A dashboard card in the admin registry. */
+/**
+ * A dashboard card in the admin registry.
+ * @experimental
+ */
 export interface RegisteredDashboardCard extends AdminDashboardCard {
   /** The resolved size. */
   size: AdminCardSize
@@ -595,6 +630,7 @@ function normalizePagePath(path: string): string {
  * ```ts
  * registerAdminPage({ path: 'blog-insights', label: 'Insights', icon: 'i-lucide-chart-line', group: 'Blog', permission: 'blog.view_post' })
  * ```
+ * @experimental
  */
 export function registerAdminPage(config: AdminPageConfig): RegisteredAdminPage {
   const path = normalizePagePath(config.path)
@@ -606,7 +642,10 @@ export function registerAdminPage(config: AdminPageConfig): RegisteredAdminPage 
   return entry
 }
 
-/** Every registered admin page, by `order`, then registration order. */
+/**
+ * Every registered admin page, by `order`, then registration order.
+ * @experimental
+ */
 export function getAdminPages(): RegisteredAdminPage[] {
   return byOrder([...pageRegistry().values()])
 }
@@ -629,6 +668,7 @@ export function getAdminPages(): RegisteredAdminPage[] {
  *   data: async ({ objects }) => ({ posts: await objects(post).count() }),
  * })
  * ```
+ * @experimental
  */
 export function registerDashboardCard<D>(card: AdminDashboardCard<D>): RegisteredDashboardCard {
   if (!/^[\w-]+$/.test(card.name)) {
@@ -639,12 +679,18 @@ export function registerDashboardCard<D>(card: AdminDashboardCard<D>): Registere
   return entry
 }
 
-/** Every registered dashboard card, in display order. */
+/**
+ * Every registered dashboard card, in display order.
+ * @experimental
+ */
 export function getDashboardCards(): RegisteredDashboardCard[] {
   return byOrder([...cardRegistry().values()])
 }
 
-/** The dashboard card with this name, or `undefined`. */
+/**
+ * The dashboard card with this name, or `undefined`.
+ * @experimental
+ */
 export function getDashboardCard(name: string): RegisteredDashboardCard | undefined {
   return cardRegistry().get(name)
 }

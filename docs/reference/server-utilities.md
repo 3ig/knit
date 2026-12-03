@@ -31,7 +31,7 @@ function useAdminDB(): AdminDatabase;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L126)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L124)
 
 ## auth
 
@@ -45,7 +45,7 @@ async function getAuthAccess(event: H3Event): Promise<AuthAccess>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L95)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L124)
 
 ### getAuthSession
 
@@ -57,7 +57,7 @@ async function getAuthSession(event: H3Event): Promise<AuthSession | null>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L59)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L60)
 
 ### hasPerm
 
@@ -81,7 +81,7 @@ if (await hasPerm(session, 'blog.change_post')) { … }
 if (await hasPerm(session, 'blog.change_post')) { … }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L186)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L215)
 
 ### hasPerms
 
@@ -93,9 +93,11 @@ async function hasPerms(target: PermissionTarget | null | undefined, perms: read
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L193)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L222)
 
 ### requestOrganization
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 The request's active organization and the signed-in user's role in it, or `null`. Cached per
 request (resolved together with the session).
@@ -120,7 +122,7 @@ const org = await requestOrganization(event)
 if (!org) throw createError({ statusCode: 400, statusMessage: 'Choose an organization first' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L89)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L118)
 
 ### requireAdmin
 
@@ -132,7 +134,7 @@ async function requireAdmin(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L108)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L137)
 
 ### requireAdminAccess
 
@@ -146,7 +148,7 @@ async function requireAdminAccess(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L131)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L160)
 
 ### requireAdminPermission
 
@@ -158,7 +160,7 @@ async function requireAdminPermission(event: H3Event, perm: KnitPermissionInput 
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L171)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L200)
 
 ### requireAuth
 
@@ -170,7 +172,7 @@ async function requireAuth(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L100)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L129)
 
 ### requirePermission
 
@@ -210,7 +212,7 @@ export default defineEventHandler(async (event) => {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L161)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L190)
 
 ### requireStaff
 
@@ -222,7 +224,7 @@ async function requireStaff(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L120)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L149)
 
 ### requireSuperuser
 
@@ -234,20 +236,7 @@ function requireSuperuser(event: H3Event): Promise<AuthSession>
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L117)
-
-### sessionOrganization
-
-The organization a session acts in: its active organization and the user's role there, or
-`null` (organizations off, none active, banned user, or no longer a member).
-
-```ts
-async function sessionOrganization(session: AuthSession | null): Promise<ActorOrganization | null>;
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L75)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L146)
 
 ### useServerAuth
 
@@ -274,20 +263,7 @@ function cached<T>(key: string, fn: () => T | Promise<T>, options?: CacheSetOpti
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/cache.ts#L50)
-
-### mountKnitCache
-
-Mounts the configured driver (`runtimeConfig.knit.cache`: memory | fs | redis) at Nitro's
-`cache` storage, which Nitro's own `cachedFunction`/`defineCachedEventHandler` also use.
-
-```ts
-function mountKnitCache(): Promise<void>;
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/cache.ts#L9)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/cache.ts#L51)
 
 ### useCache
 
@@ -299,7 +275,7 @@ function useCache(): KnitCache;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/cache.ts#L26)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/cache.ts#L27)
 
 ## config
 
@@ -336,18 +312,6 @@ const from = config.mail.from
 ```
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/config.ts#L18)
-
-### useKnitConfigResult
-
-The parsed settings together with every problem found (errors and warnings).
-
-```ts
-function useKnitConfigResult(): ParsedConfig;
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/config.ts#L23)
 
 ## db
 
@@ -541,7 +505,7 @@ function getModelMeta<T extends PgTable>(table: T): ResolvedModelMeta<T>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L86)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/models/registry.ts#L93)
 
 ### MultipleObjectsReturnedError
 
@@ -757,18 +721,6 @@ Auto-imported in server code (`server/**`). Tasks, channels and resources import
 
 ## permissions
 
-### adminActionForRequest
-
-Which model permission an `/api/_admin/<model>/…` request needs, by HTTP method.
-
-```ts
-function adminActionForRequest(method: string, subpath: string): ModelAction;
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L51)
-
 ### assertCanGrantPermissions
 
 Anti-escalation for the permission pages: a non-superuser may only grant permissions they
@@ -780,7 +732,7 @@ async function assertCanGrantPermissions(access: AuthAccess, ids: readonly numbe
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L70)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L71)
 
 ### effectiveAdminPermissions
 
@@ -793,7 +745,7 @@ function effectiveAdminPermissions(access: AuthAccess, model: RegisteredAdminMod
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L29)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L30)
 
 ### getAdminModelAccess
 
@@ -805,99 +757,7 @@ async function getAdminModelAccess(event: H3Event, model: RegisteredAdminModel):
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L46)
-
-### parseAdminPath
-
-Splits an `/api/_admin/<slug>/<rest>` path; `slug` is empty for the admin index.
-
-```ts
-function parseAdminPath(path: string): {
-    slug: string;
-    subpath: string;
-};
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L88)
-
-### parseGroupId
-
-Parses a positive integer route param (group ids), or throws 400.
-
-```ts
-function parseGroupId(raw: string | undefined): number;
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L81)
-
-### toAdminPermissions
-
-The admin UI's `{ create, update, delete }` flags for an effective access.
-
-```ts
-function toAdminPermissions(access: AdminModelAccess): AdminPermissions;
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L41)
-
-### usePermissionsSynced
-
-Resolves once `auth_permission` holds the permissions of every registered admin model
-(started at boot by the auth plugin).
-
-```ts
-function usePermissionsSynced(): Promise<void>;
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L13)
-
-## ready
-
-### knitToggle
-
-A `dev | always | never` setting (validated by shared/config-schema.ts): `dev` means only under `nuxt dev`.
-
-```ts
-function knitToggle(mode: 'dev' | 'always' | 'never'): boolean;
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/ready.ts#L6)
-
-### useKnitReady
-
-Resolves once the database is usable. In dev, applies pending migrations first, so a fresh
-clone works with just `pnpm dev` (configure with NUXT_KNIT_AUTO_MIGRATE=dev|always|never).
-
-```ts
-function useKnitReady(): Promise<void>;
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/ready.ts#L16)
-
-### useMigrationSource
-
-Where the server reads migrations: the copy bundled into the build (Nitro server assets; read
-live from the folder under `nuxt dev`), or `NUXT_KNIT_MIGRATIONS_DIR` when set.
-
-```ts
-function useMigrationSource(): MigrationSource;
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/ready.ts#L34)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L47)
 
 ## realtime
 
@@ -946,7 +806,7 @@ export const inbox = defineChannel('inbox:{userId}', {
 export const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L149)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L150)
 
 ### getRealtimeSession
 
@@ -984,19 +844,7 @@ await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 await publish(`comments:post:${post.id}`, 'created', { id: comment.id })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L410)
-
-### useRealtimeChannels
-
-Every declared channel (each layer's `server/channels/*.ts`).
-
-```ts
-function useRealtimeChannels(): ChannelDefinition[];
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/realtime.ts#L21)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L411)
 
 ### useRealtimeSettings
 
@@ -1047,18 +895,6 @@ function resourcePrefix(): string;
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/resources.ts#L32)
-
-### useResourceRegistry
-
-Every registered resource.
-
-```ts
-function useResourceRegistry(): ResourceDefinition[];
-```
-
-Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/resources.ts#L16)
 
 ## security
 

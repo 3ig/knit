@@ -181,9 +181,15 @@ The first-run path for a fresh clone must stay **`pnpm install && pnpm dev`, the
 - **Error hints** live in `server/lib/logger/hints.ts` (logged by `plugins/0.logger.ts` and the `manage` error wrapper). When a newcomer-facing error is cryptic, add a pattern there instead of documenting the workaround.
 - **Admin option checks** (`server/lib/admin/checks.ts`) run in `registerAdminModel()` (warning) and `manage check` (error). A new admin option that names fields must be added to its lists.
 
+- **Guides live in `docs/` at the repository root.** `packages/core/docs/` is a git-ignored copy made for publishing (`scripts/copy-docs.mjs`): an edit there is lost, and its `reference.json` is stale.
+- **Every export is public unless tagged.** A new export of an import path shows up in the API reference and counts as public API. Tag plumbing `@internal` (it leaves the reference), and a young API `@experimental` (it stays, marked). `pnpm docs:reference` prints the public count; a jump in it needs a reason.
+- **Session reads may be cached** (`knit.auth.sessionCache`, the BetterAuth cookie cache plus the access cache in `createAuth`). `getAuthSession` asks the database for writes and for `/api/_admin` and `/api/_knit`; `server/plugins/knit-session-cache.ts` drops the cache cookie after every write, because BetterAuth renews it on some routes with the session as it was before the write (`organization/create`). A new place that must not see a stale session passes `query: { disableCookieCache: true }`.
+- **Migrations are applied by their own timestamp**, not "newer than the last applied" as drizzle's migrator does (`server/lib/migrations.ts`), so a migration merged late still runs.
+- **Run the suite on Postgres before a release** when the change touches SQL: `KNIT_TEST_DATABASE_URL=postgres://… pnpm test` (CI does, in the `postgres` job). A test must not depend on which of several concurrent requests wins.
+
 ## Verifying a change
 
-1. `pnpm typecheck` and `pnpm test` pass. New behaviour gets a test:
+1. `pnpm typecheck`, `pnpm lint` and `pnpm test` pass. New behaviour gets a test:
    - Framework internals: `packages/core/test/unit/*.test.ts` (use the real schemas from `test/unit/fixtures.ts`).
    - HTTP behaviour: `packages/core/test/e2e/*.test.ts` (`createTestClient`).
    - App features: `layers/<app>/test/*.test.ts`.

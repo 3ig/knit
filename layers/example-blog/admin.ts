@@ -3,14 +3,11 @@ import { manyToMany, registerAdminModel, registerAdminPage, registerDashboardCar
 import { useModel, type ModelDatabase } from '@knit-framework/core/models'
 import { category, comment, post, postTag, tag } from './server/database/schema'
 
+// Labels, the default order and the search fields come from each model's defineModelMeta (schema.ts).
 registerAdminModel(category, {
   icon: 'i-lucide-folder',
-  label: 'Category',
-  labelPlural: 'Categories',
   listDisplay: ['name', 'slug', 'createdAt'],
   listEditable: ['slug'],
-  searchFields: ['name', 'slug'],
-  ordering: ['name'],
   displayField: 'name',
   readonlyFields: ['createdAt'],
   prepopulatedFields: { slug: 'name' },
@@ -53,8 +50,6 @@ registerAdminModel(post, {
   listEditable: ['published'],
   listFilter: ['published', 'categoryId', 'authorId', 'publishedAt'],
   dateHierarchy: 'publishedAt',
-  searchFields: ['title', 'slug', 'body'],
-  ordering: ['-createdAt'],
   displayField: 'title',
   readonlyFields: ['createdAt', 'updatedAt'],
   prepopulatedFields: { slug: 'title' },
@@ -107,8 +102,6 @@ registerAdminModel(post, {
 registerAdminModel(tag, {
   icon: 'i-lucide-tag',
   listDisplay: ['name'],
-  searchFields: ['name'],
-  ordering: ['name'],
   displayField: 'name',
 })
 
@@ -117,7 +110,7 @@ registerAdminModel(comment, {
   listDisplay: ['body', 'postId', 'authorId', 'approved', 'createdAt'],
   listFilter: ['approved', 'postId', 'createdAt'],
   listEditable: ['approved'],
-  searchFields: ['body'],
+  // Newest first here; the model's own order (oldest first) is for reading a thread.
   ordering: ['-createdAt'],
   displayField: 'body',
   readonlyFields: ['createdAt', 'updatedAt'],

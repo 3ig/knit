@@ -29,7 +29,7 @@ export async function insertTask(db: QueueDatabase, input: InsertTaskInput): Pro
   return row!
 }
 
-/** How long a claimed task's lease lasts by default, in seconds (the worker renews it while the task runs). */
+/** @internal How long a claimed task's lease lasts by default, in seconds (the worker renews it while the task runs). */
 export const DEFAULT_LEASE_SECONDS = 120
 
 /** `now() + n seconds`, on the database clock (so hosts with skewed clocks agree). */
@@ -190,6 +190,7 @@ export function trackLocalWorker(workerId: string): () => void {
 }
 
 /**
+ * @internal
  * Releases tasks interrupted by a dead worker, and only those:
  * - tasks whose lease (`locked_until`) has expired: their worker, on any host, stopped renewing it;
  * - tasks claimed by a process on this host that no longer runs (`alive` says so), or by an earlier
@@ -229,6 +230,7 @@ export async function requeueInterruptedTasks(
 }
 
 /**
+ * @internal
  * Puts every running task (or those started before `startedBefore`) back in the queue, whoever runs
  * them, without counting the attempt. Use only when no other worker can be running; workers use
  * `requeueInterruptedTasks`.

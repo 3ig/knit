@@ -74,7 +74,7 @@ export function sequenceResetSql(table: PgTable): ReturnType<typeof sql.raw> | u
   if (column.dataType !== 'number' && column.dataType !== 'bigint') return undefined
   const name = qualifiedName(table)
   const col = `"${column.name.replace(/"/g, '""')}"`
-  const literal = (value: string): string => `'${value.replace(/'/g, "''")}'`
+  const literal = (value: string): string => `'${value.replace(/'/g, '\'\'')}'`
   // setval() is strict: for a non-serial column pg_get_serial_sequence() is NULL and nothing happens.
   return sql.raw(
     `select setval(pg_get_serial_sequence(${literal(name)}, ${literal(column.name)}), `

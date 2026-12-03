@@ -217,7 +217,8 @@ describe('the worker', () => {
     expect(deferred.runAt.getTime()).toBeGreaterThan(Date.now() + 50_000)
 
     // An hour later, still unknown: failed for good.
-    await t.db.update(knitTask).set({ runAt: new Date(), createdAt: new Date(Date.now() - 3_700_000) }).where(eq(knitTask.id, row.id))
+    // Due a second ago, not "now": a database server's clock may be a little behind this process's.
+    await t.db.update(knitTask).set({ runAt: new Date(Date.now() - 1000), createdAt: new Date(Date.now() - 3_700_000) }).where(eq(knitTask.id, row.id))
     expect((await burst()).failed).toBe(1)
     const failed = await rowOf(row.id)
     expect(failed.status).toBe('failed')

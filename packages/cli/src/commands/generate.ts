@@ -66,7 +66,7 @@ function organizationFieldOf(table: PgTable): string | undefined {
 }
 
 /** `generate policy <app> <model>`: appends a commented policy to the app's schema.ts. */
-async function generatePolicy(project: Project, layerDir: string, app: string, model: string, args: { 'dry-run': boolean, json: boolean, organization: boolean }): Promise<void> {
+async function generatePolicy(project: Project, layerDir: string, app: string, model: string, args: { 'dry-run': boolean, 'json': boolean, 'organization': boolean }): Promise<void> {
   const loaded = await loadSchemaTable(layerDir, app, model)
   const source = readFileSync(loaded.schemaPath, 'utf8')
   const ownerField = ownerFieldOf(loaded.table)
@@ -148,14 +148,14 @@ export default defineCommand({
     description: `Add one file to an existing app: ${GENERATE_KINDS.join(', ')}.`,
   },
   args: {
-    kind: { type: 'positional', description: `What to create: ${GENERATE_KINDS.join(' | ')}`, required: true },
-    app: { type: 'positional', description: 'The app (a folder in the layers directory), e.g. `shop`', required: true },
-    name: { type: 'positional', description: 'File name without extension, e.g. `order-items` (for policy: the model, e.g. `shopItem`)', required: true },
-    table: { type: 'string', description: `For ${TABLE_KINDS.join(', ')}: the model's export name in the app's schema, e.g. \`shopItem\` (default: the app's only model)` },
-    resource: { type: 'string', description: 'For page with --table: slug of the resource to read (default: the app\'s resource for that table)' },
-    organization: { type: 'boolean', description: 'For policy: scope the rows to the active organization (inActiveOrganization + assignOrganization on the model\'s organizationId column)', default: false },
+    'kind': { type: 'positional', description: `What to create: ${GENERATE_KINDS.join(' | ')}`, required: true },
+    'app': { type: 'positional', description: 'The app (a folder in the layers directory), e.g. `shop`', required: true },
+    'name': { type: 'positional', description: 'File name without extension, e.g. `order-items` (for policy: the model, e.g. `shopItem`)', required: true },
+    'table': { type: 'string', description: `For ${TABLE_KINDS.join(', ')}: the model's export name in the app's schema, e.g. \`shopItem\` (default: the app's only model)` },
+    'resource': { type: 'string', description: 'For page with --table: slug of the resource to read (default: the app\'s resource for that table)' },
+    'organization': { type: 'boolean', description: 'For policy: scope the rows to the active organization (inActiveOrganization + assignOrganization on the model\'s organizationId column)', default: false },
     'dry-run': { type: 'boolean', description: 'Write nothing; print the file and its contents', default: false },
-    json: { type: 'boolean', description: 'Print `{ kind, app, files }` as JSON (with --dry-run: `{ kind, app, files, contents }`)', default: false },
+    'json': { type: 'boolean', description: 'Print `{ kind, app, files }` as JSON (with --dry-run: `{ kind, app, files, contents }`)', default: false },
   },
   async run({ args }) {
     const kind = parseKind(args.kind)
@@ -169,7 +169,7 @@ export default defineCommand({
     if (!app) throw knitError('KNIT_E2001', `Invalid app name "${args.app}".`)
     if (kind === 'policy') {
       if (args.table !== undefined || args.resource !== undefined) throw knitError('KNIT_E2001', '`generate policy <app> <model>` takes the model as its name (its export, e.g. `shopItem`, or `item`), not --table or --resource.')
-      await generatePolicy(project, join(project.layersDir, args.app), args.app, args.name, { 'dry-run': args['dry-run'], json: args.json, organization: args.organization })
+      await generatePolicy(project, join(project.layersDir, args.app), args.app, args.name, { 'dry-run': args['dry-run'], 'json': args.json, 'organization': args.organization })
       return
     }
     if (args.organization) throw knitError('KNIT_E2001', '--organization goes with `generate policy <app> <model>`.')

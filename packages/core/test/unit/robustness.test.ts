@@ -177,7 +177,8 @@ describe('first-admin setup', () => {
     }
     const results = await Promise.all(['a1', 'a2', 'a3'].map(id => createFirstAdmin(t.db, create(id))))
     expect(created).toBe(1)
-    expect(results.filter(Boolean)).toEqual(['a1'])
+    // Which request wins depends on the backend (PGlite queues them in order; Postgres hands the lock to any).
+    expect(results.filter(Boolean)).toHaveLength(1)
     expect(await createFirstAdmin(t.db, create('a4'))).toBeNull()
   })
 })

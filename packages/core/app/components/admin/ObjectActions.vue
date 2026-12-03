@@ -136,19 +136,19 @@ async function run(action: AdminObjectActionMeta): Promise<void> {
             <UTextarea
               v-else-if="field.type === 'textarea'"
               :model-value="String(input[field.key] ?? '')"
-              @update:model-value="input[field.key] = $event"
               v-bind="placeholderProps(field)"
               :rows="3"
               autoresize
               class="w-full"
+              @update:model-value="input[field.key] = $event"
             />
             <UInput
               v-else
               :model-value="String(input[field.key] ?? '')"
-              @update:model-value="input[field.key] = $event"
               :type="field.type === 'datetime' ? 'datetime-local' : field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text'"
               v-bind="{ ...placeholderProps(field), ...(field.type === 'password' ? { autocomplete: 'new-password' } : {}) }"
               class="w-full"
+              @update:model-value="input[field.key] = $event"
             />
           </UFormField>
           <button type="submit" class="hidden" aria-hidden="true" tabindex="-1" />

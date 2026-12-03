@@ -6,23 +6,6 @@ Channels, publishing, model broadcasts and the broker. For concepts and examples
 
 ## `@knit-framework/core/realtime`
 
-### authorizeChannel
-
-Decides whether `session` may subscribe to `name`. Unknown and invalid names are denied; a
-denied signed-out visitor gets 401 (sign in might help), a signed-in user 403. A rule that throws
-denies, unless `options.rethrow` is set: a re-check of an open subscription then tells "could not
-be decided" from "no longer allowed".
-
-```ts
-async function authorizeChannel(name: string, session: AuthSession | null, event: ChannelEvent, channels?: readonly ChannelDefinition[], organization: ActorOrganization | null = null, options: {
-    rethrow?: boolean;
-} = {}): Promise<ChannelVerdict>;
-```
-
-`import { authorizeChannel } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L286)
-
 ### broadcastModel
 
 Connects signal receivers that broadcast the table's writes. Returns a disconnect function.
@@ -125,7 +108,7 @@ interface ChannelDefinition<Name extends string = string> {
 | `pattern` | `ChannelPattern` |  | The compiled pattern. |
 | `options` | `ChannelOptions` |  | The options passed to `defineChannel()`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L125)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L126)
 
 ### ChannelEvent
 
@@ -148,22 +131,6 @@ interface ChannelEvent {
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L67)
 
-### ChannelFilterResult
-
-Per-subscriber delivery decision: `true` delivers the message, `false`/`null`/`undefined` drops
-it, and an object delivers a replacement (e.g. a redacted payload or a different event name).
-
-```ts
-type ChannelFilterResult = boolean | null | undefined | {
-    event?: string;
-    data?: unknown;
-};
-```
-
-`import { ChannelFilterResult } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L109)
-
 ### ChannelOptions
 
 What `defineChannel()` takes besides the name.
@@ -184,7 +151,7 @@ interface ChannelOptions<Params = Record<string, string>> {
 | `filter?` | `(message: RealtimeMessage, ctx: ChannelContext<Params>) => MaybePromise<ChannelFilterResult>` |  | Runs for every message and subscriber; use it to hide data some subscribers may not see. |
 | `description?` | `string` |  | Shown in logs and docs. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L112)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L113)
 
 ### ChannelPattern
 
@@ -240,130 +207,6 @@ type ChannelRule<Params = Record<string, string>> = ResourceLevel | KnitPermissi
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L99)
 
-### ChannelVerdict
-
-What `authorizeChannel()` resolves with: the definition and context, or an HTTP status and message.
-
-```ts
-type ChannelVerdict = {
-    ok: true;
-    definition: ChannelDefinition;
-    ctx: ChannelContext;
-} | {
-    ok: false;
-    status: 400 | 401 | 403;
-    message: string;
-};
-```
-
-`import { ChannelVerdict } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L276)
-
-### checkChannelRule
-
-Evaluates one rule. Arrays are "any of"; unknown strings without a dot deny.
-
-```ts
-async function checkChannelRule(rule: ChannelRule, ctx: ChannelContext): Promise<boolean>;
-```
-
-`import { checkChannelRule } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L252)
-
-### clearChannels
-
-Empties the registry (tests).
-
-```ts
-function clearChannels(): void;
-```
-
-`import { clearChannels } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L202)
-
-### closeRealtime
-
-Closes and forgets the process broker (server shutdown, tests).
-
-```ts
-async function closeRealtime(): Promise<void>;
-```
-
-`import { closeRealtime } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L388)
-
-### configureRealtime
-
-Replaces the process broker (closing the previous one). The server calls it at startup from
-`runtimeConfig`; other processes get a broker configured from the environment on first use, so
-call it yourself only to use different settings, e.g. in a test.
-
-```ts
-async function configureRealtime(settings: Partial<RealtimeSettings> = {}): Promise<RealtimeBroker>;
-```
-
-`import { configureRealtime } from '@knit-framework/core/realtime'`
-
-**Example**
-
-```ts
-await configureRealtime({ backend: 'memory', history: 0 })
-```
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L361)
-
-### createChannelContext
-
-Builds the context for a subscription. Banned users are treated as signed out.
-
-```ts
-function createChannelContext(channel: string, params: Record<string, string>, session: AuthSession | null, event: ChannelEvent, organization: ActorOrganization | null = null): ChannelContext;
-```
-
-`import { createChannelContext } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L230)
-
-### DEFAULT_MAX_QUEUE
-
-Messages one connection may have waiting before it is closed.
-
-```ts
-const DEFAULT_MAX_QUEUE: 1000
-```
-
-`import { DEFAULT_MAX_QUEUE } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L28)
-
-### DEFAULT_REALTIME_SETTINGS
-
-The settings used for anything `configureRealtime()` is not given.
-
-```ts
-const DEFAULT_REALTIME_SETTINGS: RealtimeSettings
-```
-
-`import { DEFAULT_REALTIME_SETTINGS } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L78)
-
-### DEFAULT_REVALIDATE_MS
-
-How often the session behind a connection is re-checked.
-
-```ts
-const DEFAULT_REVALIDATE_MS: 60000
-```
-
-`import { DEFAULT_REVALIDATE_MS } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L30)
-
 ### defineChannel
 
 Declares a channel (or a family of channels, with `*` / `{param}` segments). Export it.
@@ -386,19 +229,7 @@ export const inbox = defineChannel('inbox:{userId}', {
 export const moderation = defineChannel('moderation', { authorize: 'blog.change_comment' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L149)
-
-### filterForSubscriber
-
-Applies the channel's `filter` for one subscriber: the message to send, or `null` to skip it.
-
-```ts
-async function filterForSubscriber(definition: ChannelDefinition, message: RealtimeMessage, ctx: ChannelContext): Promise<RealtimeMessage | null>;
-```
-
-`import { filterForSubscriber } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L312)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L150)
 
 ### getBroker
 
@@ -410,7 +241,7 @@ async function getBroker(): Promise<RealtimeBroker>;
 
 `import { getBroker } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L380)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L381)
 
 ### getChannels
 
@@ -422,20 +253,7 @@ function getChannels(): ChannelDefinition[];
 
 `import { getChannels } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L197)
-
-### isTrustedOrigin
-
-True when a handshake with this `Origin` may proceed. No `Origin` (curl, server-to-server
-clients) carries no ambient browser credentials and is allowed, like the CSRF guard does.
-
-```ts
-function isTrustedOrigin(origin: string | null | undefined, requestOrigin: string, trustedOrigins: readonly string[]): boolean;
-```
-
-`import { isTrustedOrigin } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/origin.ts#L13)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L198)
 
 ### KnitChannelInput
 
@@ -546,43 +364,7 @@ await publish('site:announcements', 'posted', { title: 'Maintenance at 22:00' })
 await publish(`comments:post:${post.id}`, 'created', { id: comment.id })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L410)
-
-### REALTIME_BASE
-
-Base path of the realtime endpoints.
-
-```ts
-const REALTIME_BASE: "/api/_realtime"
-```
-
-`import { REALTIME_BASE } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L14)
-
-### REALTIME_SSE_PATH
-
-The Server-Sent Events endpoint: `GET` with one `channel` query parameter per channel.
-
-```ts
-const REALTIME_SSE_PATH: "/api/_realtime/sse"
-```
-
-`import { REALTIME_SSE_PATH } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L16)
-
-### REALTIME_WS_PATH
-
-The WebSocket endpoint; subscriptions are sent as `RealtimeClientMessage` frames.
-
-```ts
-const REALTIME_WS_PATH: "/api/_realtime/ws"
-```
-
-`import { REALTIME_WS_PATH } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L18)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/broker.ts#L411)
 
 ### RealtimeBackend
 
@@ -781,53 +563,6 @@ type RealtimeTransport = 'sse' | 'ws';
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L67)
 
-### resolveChannel
-
-The declared channel `name` belongs to: an exact declaration wins, then the pattern with the
-most literal segments, then the first registered. `null` when nothing matches.
-
-```ts
-function resolveChannel(name: string, channels: readonly ChannelDefinition[] = getChannels()): ResolvedChannel | null;
-```
-
-`import { resolveChannel } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L218)
-
-### ResolvedChannel
-
-A concrete channel name matched to its declaration, as `resolveChannel()` returns it.
-
-```ts
-interface ResolvedChannel {
-    definition: ChannelDefinition;
-    params: Record<string, string>;
-}
-```
-
-`import { ResolvedChannel } from '@knit-framework/core/realtime'`
-
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `definition` | `ChannelDefinition` |  | The matching declaration. |
-| `params` | `Record<string, string>` |  | Values of the pattern's `{name}` segments. |
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L207)
-
-### RevokedChannel
-
-A denied channel, as `onRevoked` receives it.
-
-```ts
-type RevokedChannel = Extract<ChannelVerdict, {
-    ok: false;
-}>;
-```
-
-`import { RevokedChannel } from '@knit-framework/core/realtime'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L33)
-
 ## `@knit-framework/core/realtime/types`
 
 ### CHANNEL_NAME_RE
@@ -878,42 +613,6 @@ type ModelEvent = (typeof MODEL_EVENTS)[number];
 `import { ModelEvent } from '@knit-framework/core/realtime/types'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L75)
-
-### REALTIME_BASE
-
-Base path of the realtime endpoints.
-
-```ts
-const REALTIME_BASE: "/api/_realtime"
-```
-
-`import { REALTIME_BASE } from '@knit-framework/core/realtime/types'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L14)
-
-### REALTIME_SSE_PATH
-
-The Server-Sent Events endpoint: `GET` with one `channel` query parameter per channel.
-
-```ts
-const REALTIME_SSE_PATH: "/api/_realtime/sse"
-```
-
-`import { REALTIME_SSE_PATH } from '@knit-framework/core/realtime/types'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L16)
-
-### REALTIME_WS_PATH
-
-The WebSocket endpoint; subscriptions are sent as `RealtimeClientMessage` frames.
-
-```ts
-const REALTIME_WS_PATH: "/api/_realtime/ws"
-```
-
-`import { REALTIME_WS_PATH } from '@knit-framework/core/realtime/types'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/realtime.ts#L18)
 
 ### RealtimeClientMessage
 

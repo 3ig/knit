@@ -14,16 +14,17 @@ import { formatLogArgs, getLogger } from '../logger'
 const taskInfoLog = (...a: unknown[]): void => getLogger('tasks').info(formatLogArgs(a))
 const taskErrorLog = (...a: unknown[]): void => getLogger('tasks').error(formatLogArgs(a))
 
-/** A cron scheduler made by `createScheduler()`. Call `tick()` about once a minute. */
+/** @internal A cron scheduler made by `createScheduler()`. Call `tick()` about once a minute. */
 export interface Scheduler {
   /** Enqueues every scheduled task with a run due in (lastTick, now]; returns their names. */
   tick: (now?: Date) => Promise<string[]>
 }
 
-/** Decides whether this process enqueues one scheduled run (see `claimScheduledRun`). */
+/** @internal Decides whether this process enqueues one scheduled run (see `claimScheduledRun`). */
 export type ScheduleClaim = (name: string, runAt: Date) => Promise<boolean>
 
 /**
+ * @internal
  * This process's worker id, `host:pid:random`: recorded in `locked_by` on claimed tasks and in
  * `claimed_by` on scheduled runs. The random part tells a restarted process that got the same pid
  * (pid 1 in a container) from the one that died.
@@ -82,6 +83,7 @@ async function claimAndEnqueue(task: AnyTask, runAt: Date): Promise<boolean> {
 }
 
 /**
+ * @internal
  * Cron scheduler over the registered tasks. Runs missed while the process was down are skipped.
  * Each due run is claimed first, so it is enqueued once in total: by default in the database, in
  * the same transaction as the enqueue; with a custom `claim`, by that function, before enqueueing.
@@ -218,7 +220,7 @@ export interface WorkerStats {
 /** Seconds an unknown task waits before a worker tries it again. */
 const UNKNOWN_TASK_RETRY_SECONDS = 60
 
-/** Whether a process on this host still runs (`EPERM`: it runs, as another user). */
+/** @internal Whether a process on this host still runs (`EPERM`: it runs, as another user). */
 export function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0)

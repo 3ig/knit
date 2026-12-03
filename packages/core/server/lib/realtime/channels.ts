@@ -96,13 +96,14 @@ export interface ChannelContext<Params = Record<string, string>> {
  * `'public' | 'authenticated' | 'staff' | 'superuser' | '<app>.<perm>' | (ctx) => boolean`,
  * or an array (allowed if any entry allows).
  */
-export type ChannelRule<Params = Record<string, string>> =
-  | ResourceLevel
-  | KnitPermissionRule
-  | ((ctx: ChannelContext<Params>) => MaybePromise<boolean>)
-  | readonly ChannelRule<Params>[]
+export type ChannelRule<Params = Record<string, string>>
+  = | ResourceLevel
+    | KnitPermissionRule
+    | ((ctx: ChannelContext<Params>) => MaybePromise<boolean>)
+    | readonly ChannelRule<Params>[]
 
 /**
+ * @internal
  * Per-subscriber delivery decision: `true` delivers the message, `false`/`null`/`undefined` drops
  * it, and an object delivers a replacement (e.g. a redacted payload or a different event name).
  */
@@ -198,12 +199,12 @@ export function getChannels(): ChannelDefinition[] {
   return [...registry().values()]
 }
 
-/** Empties the registry (tests). */
+/** @internal Empties the registry (tests). */
 export function clearChannels(): void {
   registry().clear()
 }
 
-/** A concrete channel name matched to its declaration, as `resolveChannel()` returns it. */
+/** @internal A concrete channel name matched to its declaration, as `resolveChannel()` returns it. */
 export interface ResolvedChannel {
   /** The matching declaration. */
   definition: ChannelDefinition
@@ -212,6 +213,7 @@ export interface ResolvedChannel {
 }
 
 /**
+ * @internal
  * The declared channel `name` belongs to: an exact declaration wins, then the pattern with the
  * most literal segments, then the first registered. `null` when nothing matches.
  */
@@ -226,7 +228,7 @@ export function resolveChannel(name: string, channels: readonly ChannelDefinitio
   return best
 }
 
-/** Builds the context for a subscription. Banned users are treated as signed out. */
+/** @internal Builds the context for a subscription. Banned users are treated as signed out. */
 export function createChannelContext(
   channel: string,
   params: Record<string, string>,
@@ -248,7 +250,7 @@ export function createChannelContext(
   }
 }
 
-/** Evaluates one rule. Arrays are "any of"; unknown strings without a dot deny. */
+/** @internal Evaluates one rule. Arrays are "any of"; unknown strings without a dot deny. */
 export async function checkChannelRule(rule: ChannelRule, ctx: ChannelContext): Promise<boolean> {
   if (typeof rule === 'function') return Boolean(await rule(ctx))
   if (Array.isArray(rule)) {
@@ -272,12 +274,13 @@ export async function checkChannelRule(rule: ChannelRule, ctx: ChannelContext): 
   }
 }
 
-/** What `authorizeChannel()` resolves with: the definition and context, or an HTTP status and message. */
-export type ChannelVerdict =
-  | { ok: true, definition: ChannelDefinition, ctx: ChannelContext }
-  | { ok: false, status: 400 | 401 | 403, message: string }
+/** @internal What `authorizeChannel()` resolves with: the definition and context, or an HTTP status and message. */
+export type ChannelVerdict
+  = | { ok: true, definition: ChannelDefinition, ctx: ChannelContext }
+    | { ok: false, status: 400 | 401 | 403, message: string }
 
 /**
+ * @internal
  * Decides whether `session` may subscribe to `name`. Unknown and invalid names are denied; a
  * denied signed-out visitor gets 401 (sign in might help), a signed-in user 403. A rule that throws
  * denies, unless `options.rethrow` is set: a re-check of an open subscription then tells "could not
@@ -294,7 +297,7 @@ export async function authorizeChannel(
   const resolved = resolveChannel(name, channels)
   if (!resolved) return { ok: false, status: 403, message: `Unknown channel "${name.slice(0, 200)}"` }
   const ctx = createChannelContext(name, resolved.params, session, event, organization)
-  let allowed = false
+  let allowed: boolean
   try {
     allowed = await checkChannelRule(resolved.definition.options.authorize ?? 'authenticated', ctx)
   }
@@ -308,7 +311,7 @@ export async function authorizeChannel(
     : { ok: false, status: 401, message: 'Authentication required' }
 }
 
-/** Applies the channel's `filter` for one subscriber: the message to send, or `null` to skip it. */
+/** @internal Applies the channel's `filter` for one subscriber: the message to send, or `null` to skip it. */
 export async function filterForSubscriber(
   definition: ChannelDefinition,
   message: RealtimeMessage,

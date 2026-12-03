@@ -1,5 +1,6 @@
 /**
- * Test databases. Each call gets a fresh in-memory PGlite with the project's migrations applied.
+ * Test databases. Each call gets a fresh database with the project's migrations applied: an
+ * in-memory PGlite, or, with `KNIT_TEST_DATABASE_URL`, a new database on that Postgres server.
  */
 import { getTableName, is, sql } from 'drizzle-orm'
 import { PgTable } from 'drizzle-orm/pg-core'
@@ -8,6 +9,8 @@ import { closeDatabase, createDatabase, type KnitDatabase } from '../server/lib/
 import { applyMigrations } from '../server/lib/migrations'
 import { resolve } from 'pathe'
 import { knitError } from '../shared/errors'
+import { randomBytes } from 'node:crypto'
+import pg from 'pg'
 
 /** A test database returned by `createTestDatabase()`. */
 export interface TestDatabase<TSchema extends Record<string, unknown>> {
@@ -36,8 +39,32 @@ function defaultMigrationsDir(cwd: string): string {
 }
 
 /**
- * Opens a fresh in-memory PGlite database and applies the project's migrations. Run
- * `pnpm manage makemigrations` after a schema change before testing it.
+ * With `KNIT_TEST_DATABASE_URL`, creates a database of its own on that server (and returns how to
+ * drop it), so tests never share rows and never touch the database the URL names.
+ */
+async function createServerDatabase(serverUrl: string): Promise<{ url: string, drop: () => Promise<void> }> {
+  const name = `knit_test_${process.pid}_${randomBytes(6).toString('hex')}`
+  const admin = async (statement: string): Promise<void> => {
+    const client = new pg.Client({ connectionString: serverUrl })
+    await client.connect()
+    try {
+      await client.query(statement)
+    }
+    finally {
+      await client.end()
+    }
+  }
+  await admin(`create database "${name}"`)
+  const url = new URL(serverUrl)
+  url.pathname = `/${name}`
+  return { url: url.toString(), drop: () => admin(`drop database if exists "${name}" with (force)`) }
+}
+
+/**
+ * Opens a fresh database and applies the project's migrations: an in-memory PGlite, or, when
+ * `KNIT_TEST_DATABASE_URL` is set (`postgres://user:password@localhost:5432/postgres`), a new
+ * database on that server, dropped by `close()`. Use the second in CI to run the same tests on the
+ * Postgres you deploy to. Run `pnpm manage makemigrations` after a schema change before testing it.
  * @example
  * ```ts
  * const schema = { ...coreSchema, ...blogSchema }
@@ -50,8 +77,19 @@ function defaultMigrationsDir(cwd: string): string {
 export async function createTestDatabase<TSchema extends Record<string, unknown>>(
   options: CreateTestDatabaseOptions<TSchema>,
 ): Promise<TestDatabase<TSchema>> {
-  const db = createDatabase({ dataDir: 'memory://', schema: options.schema })
-  await applyMigrations(db, options.migrationsDir ?? defaultMigrationsDir(options.cwd ?? process.cwd()))
+  const serverUrl = process.env.KNIT_TEST_DATABASE_URL
+  const server = serverUrl ? await createServerDatabase(serverUrl) : undefined
+  let db: KnitDatabase<TSchema>
+  try {
+    db = server
+      ? createDatabase({ dataDir: 'memory://', url: server.url, schema: options.schema, postgres: { poolMax: 4 } })
+      : createDatabase({ dataDir: 'memory://', schema: options.schema })
+    await applyMigrations(db, options.migrationsDir ?? defaultMigrationsDir(options.cwd ?? process.cwd()))
+  }
+  catch (error) {
+    await server?.drop().catch(() => {})
+    throw error
+  }
 
   const tableNames = Object.values(options.schema)
     .filter((v): v is PgTable => is(v, PgTable))
@@ -64,6 +102,7 @@ export async function createTestDatabase<TSchema extends Record<string, unknown>
     },
     async close() {
       await closeDatabase(db)
+      await server?.drop()
     },
   }
 }

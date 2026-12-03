@@ -22,10 +22,10 @@ export type PrimaryKeyValue = string | number | bigint
  * Filter: an SQL expression, a callback receiving the table's columns, or a
  * `{ field: value }` object (`null` -> IS NULL, array -> IN (…)), combined with AND.
  */
-export type WhereInput<T extends PgTable> =
-  | SQL
-  | ((columns: T['_']['columns']) => SQL | undefined)
-  | { [K in FieldKey<T>]?: Row<T>[K] | null | readonly NonNullable<Row<T>[K]>[] }
+export type WhereInput<T extends PgTable>
+  = | SQL
+    | ((columns: T['_']['columns']) => SQL | undefined)
+    | { [K in FieldKey<T>]?: Row<T>[K] | null | readonly NonNullable<Row<T>[K]>[] }
 
 /** `'title'` ascending, `'-createdAt'` descending, or any SQL order expression. */
 export type OrderInput<T extends PgTable> = FieldKey<T> | `-${FieldKey<T>}` | SQL
@@ -111,12 +111,20 @@ export interface CleanContext<T extends PgTable> {
  * size, field validators and a model-wide `clean()` hook.
  */
 export interface ModelMeta<T extends PgTable> {
-  /** Human-readable singular name. Default: the table name without its app prefix (`blog_post` -> `post`). */
+  /**
+   * Human-readable singular name, also the label in the admin and resources.
+   * Default: the table name without its app prefix (`blog_post` -> `post`).
+   */
   verboseName?: string
   /** Human-readable plural name. Default: `verboseName + 's'`. */
   verboseNamePlural?: string
-  /** Default order for `find`/`paginate`, e.g. `['-createdAt']`. */
+  /** Default order for `find`/`paginate`, the admin list and resources, e.g. `['-createdAt']`. */
   ordering?: readonly (FieldKey<T> | `-${FieldKey<T>}`)[]
+  /**
+   * Text fields the admin search box and a resource's `?q=` match. The admin and resources use the
+   * ones they show; their own `searchFields` replaces the list (`[]` turns the search off).
+   */
+  searchFields?: readonly FieldKey<T>[]
   /** Default page size for `paginate`. */
   perPage?: number
   /** Per-field validators, run on create (every listed field) and update (changed fields). */
@@ -228,7 +236,9 @@ export interface DeleteArgs<T extends PgTable> {
 export interface SignalArgsMap<T extends PgTable> {
   /** Arguments of `preSave` receivers. */
   preSave: PreSaveArgs<T>
-  /** Arguments of `postSave` receivers. */
+  /**
+   * Arguments of `postSave` receivers.
+   */
   postSave: PostSaveArgs<T>
   /** Arguments of `preDelete` receivers. */
   preDelete: DeleteArgs<T>
@@ -236,10 +246,16 @@ export interface SignalArgsMap<T extends PgTable> {
   postDelete: DeleteArgs<T>
 }
 
-/** What a change-history entry records: `create`, `update`, `delete`, `soft_delete` or `restore`. */
+/**
+ * What a change-history entry records: `create`, `update`, `delete`, `soft_delete` or `restore`.
+ * @experimental
+ */
 export type HistoryAction = 'create' | 'update' | 'delete' | 'soft_delete' | 'restore'
 
-/** One change-history entry, as `useModel(table).history(id)` returns it. */
+/**
+ * One change-history entry, as `useModel(table).history(id)` returns it.
+ * @experimental
+ */
 export interface HistoryEntry {
   /** Entry id. */
   id: number

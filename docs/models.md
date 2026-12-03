@@ -15,6 +15,7 @@ defineModelMeta(product, {
   verboseName: 'product',            // default: table name without the app prefix
   verboseNamePlural: 'products',
   ordering: ['-createdAt'],          // default order for find() / paginate()
+  searchFields: ['name', 'sku'],     // what the admin search box and a resource's ?q= match
   validators: {
     slug: [v => (v !== undefined && !/^[a-z0-9-]+$/.test(v) ? 'Lowercase letters, digits and hyphens.' : undefined)],
   },
@@ -28,6 +29,11 @@ signals.postSave.connect(product, async ({ instance, created, db }) => {
   // runs inside the write's transaction: use `db`, and throw to roll the write back
 })
 ```
+
+The names, `ordering` and `searchFields` are the defaults everywhere the model shows up: `useModel`, the
+[admin](admin.md) and every [resource](resources.md). Say them once here; `registerAdminModel` and
+`defineResource` take the same options when one place needs something different (`searchFields: []` turns
+its search off). The admin and resources skip fields they hide.
 
 ```ts
 // any server route: useModel, signals and ValidationError are auto-imported

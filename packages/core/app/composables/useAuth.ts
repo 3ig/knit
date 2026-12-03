@@ -5,11 +5,13 @@ import {
   accessCanEnterAdmin,
   accessHasPerm,
   accessHasPerms,
+  hasSessionCookie,
   NO_ACCESS,
   type AuthAccess,
   type KnitPermissionInput,
 } from '#knit/auth-types'
 import type { KnitAuth } from '../../server/lib/auth'
+import { appendResponseHeader } from 'h3'
 import { DEFAULT_SIGN_IN_OPTIONS, type SignInOptions } from '../../shared/sign-in'
 
 function makeClient(baseURL: string, headers?: Record<string, string>) {
@@ -78,6 +80,8 @@ export function useAuth() {
   // During SSR, read the session in-process (cookies forwarded) instead of an HTTP round trip
   // to our own server through BetterAuth's client.
   const requestFetch = import.meta.server ? useRequestFetch() : undefined
+  const ssrEvent = import.meta.server ? useRequestEvent() : undefined
+  const nuxtApp = useNuxtApp()
 
   const session = useState<SessionData['session'] | null>('knit:auth:session', () => null)
   const user = useState<SessionData['user'] | null>('knit:auth:user', () => null)
@@ -110,10 +114,28 @@ export function useAuth() {
     access.value = NO_ACCESS
   }
 
+  /** During SSR: nobody is signed in without a session cookie, so only a request with one asks. */
+  async function serverSession(fetcher: NonNullable<typeof requestFetch>): Promise<SessionData | null> {
+    if (!import.meta.server || !hasSessionCookie(headers?.cookie)) return null
+    const response = await fetcher.raw<SessionData | null>('/api/auth/get-session').catch(() => null)
+    // The renewed session cookies reach the browser with the page.
+    if (response && ssrEvent && !ssrEvent.node.res.headersSent) {
+      // Not twice: a server middleware of this request may have read the session and set them already.
+      const sent = new Set([ssrEvent.node.res.getHeader('set-cookie') ?? []].flat().map(c => String(c).split('=')[0]))
+      for (const cookie of response.headers.getSetCookie()) {
+        if (!sent.has(cookie.split('=')[0])) appendResponseHeader(ssrEvent, 'set-cookie', cookie)
+      }
+    }
+    return response?._data ?? null
+  }
+
   async function fetchSession(): Promise<SessionData | null> {
-    const data = requestFetch
-      ? await requestFetch<SessionData | null>('/api/auth/get-session').catch(() => null)
-      : (await client.getSession()).data
+    // While the page hydrates, the session the server rendered with is already here: a page's
+    // `await fetchSession()` makes no second request in the browser.
+    if (import.meta.client && ready.value && nuxtApp.isHydrating) {
+      return (session.value && user.value ? { session: session.value, user: user.value, access: access.value } : null) as SessionData | null
+    }
+    const data = requestFetch ? await serverSession(requestFetch) : (await client.getSession()).data
     session.value = data?.session ?? null
     user.value = data?.user ?? null
     access.value = data?.access ?? NO_ACCESS

@@ -1,7 +1,7 @@
 // Assembles `template/` from the Knit repository (run by `prepack`), so `pnpm create knit` always
 // scaffolds exactly what the repo ships: the web app, agent files, Docker setup and, optionally,
 // the example apps. Monorepo-only details (packages/*, workspace links, docs paths) are rewritten.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 

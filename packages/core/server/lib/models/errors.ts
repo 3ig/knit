@@ -17,10 +17,10 @@ export interface FieldIssue {
  * What `new ValidationError(…)` accepts: a message (row-level error), a list of issues, or a
  * `{ field: message | messages }` record.
  */
-export type ValidationErrorInput =
-  | string
-  | readonly FieldIssue[]
-  | Readonly<Record<string, string | readonly string[]>>
+export type ValidationErrorInput
+  = | string
+    | readonly FieldIssue[]
+    | Readonly<Record<string, string | readonly string[]>>
 
 /**
  * Base class for model errors. h3 recognises errors by the static `__h3_error__` flag (without
@@ -134,10 +134,10 @@ export class MultipleObjectsReturnedError extends ModelError {
 }
 
 const CONSTRAINT_MESSAGES: Record<string, string> = {
-  '23505': 'Must be unique; this value is already in use.',
-  '23503': 'References a record that does not exist (or is still referenced).',
-  '23502': 'This field is required.',
-  '23514': 'Violates a check constraint.',
+  23505: 'Must be unique; this value is already in use.',
+  23503: 'References a record that does not exist (or is still referenced).',
+  23502: 'This field is required.',
+  23514: 'Violates a check constraint.',
 }
 
 /**
@@ -151,9 +151,7 @@ export function constraintToValidationError(error: unknown, table: PgTable): Val
   let current: unknown = error
   while (current && typeof current === 'object' && !seen.has(current)) {
     seen.add(current)
-    const { code, detail, column, constraint } = current as {
-      code?: string, detail?: string, column?: string, constraint?: string
-    }
+    const { code, detail, column, constraint } = current as { code?: string, detail?: string, column?: string, constraint?: string }
     const message = code ? CONSTRAINT_MESSAGES[code] : undefined
     if (message) {
       // Postgres names the column in `column` (NOT NULL) or in `detail` ("Key (slug)=(x) …").

@@ -67,42 +67,6 @@ const providers = useSignInButtons(options, () => '/dashboard')
 
 ## useAdmin
 
-### adminErrorMessage
-
-Human error for a failed admin API call, by HTTP status, in the active language.
-
-```ts
-function adminErrorMessage(statusCode: number | undefined, notFound: string): string;
-```
-
-Auto-imported in Vue components and pages.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L122)
-
-### adminSlugify
-
-Slugifies a string: lowercase ASCII, hyphen-separated.
-
-```ts
-function adminSlugify(value: string): string;
-```
-
-Auto-imported in Vue components and pages.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L112)
-
-### refreshAdminIndex
-
-Re-fetch sidebar counts after a write.
-
-```ts
-function refreshAdminIndex(): Promise<void>;
-```
-
-Auto-imported in Vue components and pages.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L107)
-
 ### useAdminConfig
 
 Admin branding and theme from `app.config.ts` (`knit.admin`), with defaults.
@@ -130,6 +94,8 @@ Auto-imported in Vue components and pages.
 [Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L46)
 
 ### useAdminPage
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
 
 For a custom admin page (`registerAdminPage`): sets the browser title and returns the page's
 entry and breadcrumbs (Admin › group › page) from the admin index. `title` overrides the
@@ -173,22 +139,9 @@ const { title, breadcrumbs } = useAdminPage()
 </template>
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L79)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdmin.ts#L80)
 
 ## useAdminI18n
-
-### adminI18nKey
-
-Message key for a free-text config value (a group name or fieldset title):
-lowercase ASCII words joined by `_`, e.g. `"Example blog"` → `example_blog`.
-
-```ts
-function adminI18nKey(value: string): string;
-```
-
-Auto-imported in Vue components and pages.
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L14)
 
 ### useAdminI18n
 
@@ -215,7 +168,7 @@ function useAdminI18n();
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L65)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAdminI18n.ts#L66)
 
 ## useAuth
 
@@ -261,7 +214,7 @@ if (result.error) toast.add({ title: result.error.message, color: 'error' })
 const mayPublish = computed(() => can('blog.publish_post'))
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L72)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L74)
 
 ### useSignInOptions
 
@@ -288,7 +241,7 @@ const { data: options } = await useSignInOptions()
 const { signInWith } = useAuth()
 // <UButton v-for="p in options.providers" :label="p.label"
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L300)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L322)
 
 ## useFlash
 
@@ -325,6 +278,8 @@ Auto-imported in Vue components and pages.
 
 ### useOrganization
 
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
 Organizations of the signed-in user: the active one, the list, and the actions (switch, create,
 invite, change roles, remove, leave, delete, accept or decline an invitation). A thin layer over
 BetterAuth's organization client (`useAuth().client.organization`): actions return its
@@ -352,7 +307,7 @@ const { organizations, activeOrganization, refresh, setActive } = useOrganizatio
 await refresh()
 // <USelect :items="organizations" value-key="id" label-key="name"
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useOrganization.ts#L17)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useOrganization.ts#L18)
 
 ## useRealtime
 

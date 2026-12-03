@@ -11,11 +11,11 @@ function escape(value: unknown): string {
 }
 
 interface OperationLike {
-  summary?: string
-  description?: string
-  tags?: string[]
+  'summary'?: string
+  'description'?: string
+  'tags'?: string[]
   'x-knit-permission'?: string
-  parameters?: { name: string, in: string, description?: string }[]
+  'parameters'?: { name: string, in: string, description?: string }[]
 }
 
 /** @internal Renders the `<prefix>/docs` HTML page from an OpenAPI document. */

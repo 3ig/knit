@@ -1,8 +1,9 @@
 /**
  * Migration status + application, shared by Nitro (auto-migrate on start), the `manage` CLI and
  * the test helpers. Uses the same bookkeeping table and rules as `drizzle-kit migrate`
- * (`drizzle.__drizzle_migrations`; a migration is pending when its journal timestamp is newer than
- * the last applied one). Works on both backends (PGlite and node-postgres).
+ * (`drizzle.__drizzle_migrations`), with one difference: a migration is pending when its own
+ * journal timestamp is not recorded, so a migration older than the newest applied one (a merged
+ * branch) is applied too instead of being skipped for good. Works on both backends (PGlite and node-postgres).
  *
  * Migrations come from a folder on disk (CLI, tests) or from any other `MigrationSource`: the
  * server reads them from its bundled assets, so a built `.output` doesn't need the source tree.
@@ -17,6 +18,7 @@ import pg from 'pg'
 import { drizzle as drizzleNodePg } from 'drizzle-orm/node-postgres'
 import type { KnitDatabase } from './db'
 import { knitError } from '../../shared/errors'
+import { getLogger } from './logger'
 
 /** @internal Name of the migrations bookkeeping table (drizzle-kit's). */
 export const MIGRATIONS_TABLE = '__drizzle_migrations'
@@ -101,15 +103,18 @@ interface Executor {
 
 const migrationsTable = sql`${sql.identifier(MIGRATIONS_SCHEMA)}.${sql.identifier(MIGRATIONS_TABLE)}`
 
-/** Timestamp of the last applied migration, or -Infinity when none (or no bookkeeping table yet). */
-async function lastAppliedAt(db: Executor): Promise<number> {
+/**
+ * The journal timestamps of the applied migrations (empty when none, or no bookkeeping table yet).
+ * A migration is applied when its own timestamp is recorded, not when a newer one is: a migration
+ * from a branch merged after a newer one was applied is still pending.
+ */
+async function appliedTimestamps(db: Executor): Promise<Set<number>> {
   const { rows: exists } = await db.execute(
     sql`select to_regclass(${`${MIGRATIONS_SCHEMA}.${MIGRATIONS_TABLE}`}) as table`,
   )
-  if (!(exists[0] as { table: string | null } | undefined)?.table) return Number.NEGATIVE_INFINITY
-  const { rows } = await db.execute(sql`select max(created_at) as last from ${migrationsTable}`)
-  const last = (rows[0] as { last: string | number | null } | undefined)?.last
-  return last === null || last === undefined ? Number.NEGATIVE_INFINITY : Number(last)
+  if (!(exists[0] as { table: string | null } | undefined)?.table) return new Set()
+  const { rows } = await db.execute(sql`select created_at from ${migrationsTable}`)
+  return new Set((rows as { created_at: string | number | null }[]).filter(r => r.created_at !== null).map(r => Number(r.created_at)))
 }
 
 /** Every migration in the source, marked applied/pending. */
@@ -119,17 +124,26 @@ export async function migrationStatus<T extends Record<string, unknown>>(
 ): Promise<MigrationEntry[]> {
   const journal = await toSource(migrations).journal()
   if (!journal) return []
-  const last = await lastAppliedAt(db as unknown as Executor)
-  return journal.entries.map(e => ({ name: e.tag, when: e.when, applied: e.when <= last }))
+  const applied = await appliedTimestamps(db as unknown as Executor)
+  return journal.entries.map(e => ({ name: e.tag, when: e.when, applied: applied.has(e.when) }))
 }
 
-/** The same algorithm as drizzle's migrator: pending migrations run in one transaction. */
+/**
+ * Pending migrations run in journal order, in one transaction. Unlike drizzle's migrator, which
+ * skips everything older than the newest applied migration, each migration is looked up by its own
+ * timestamp, so one that arrives late (a merged branch) is applied too, with a warning.
+ */
 async function migrateWith(db: Executor, source: MigrationSource, journal: MigrationJournal): Promise<string[]> {
   await db.execute(sql`create schema if not exists ${sql.identifier(MIGRATIONS_SCHEMA)}`)
   await db.execute(sql`create table if not exists ${migrationsTable} (id serial primary key, hash text not null, created_at bigint)`)
-  const last = await lastAppliedAt(db)
-  const pending = journal.entries.filter(e => e.when > last)
+  const applied = await appliedTimestamps(db)
+  const pending = journal.entries.filter(e => !applied.has(e.when))
   if (!pending.length) return []
+  const newest = Math.max(Number.NEGATIVE_INFINITY, ...applied)
+  const late = pending.filter(e => e.when < newest)
+  if (late.length) {
+    getLogger('db').warn(`Applying ${late.length} migration(s) older than the newest applied one (${late.map(e => e.tag).join(', ')}): they were added after it, by a merged branch for example. They run now, in journal order; check that they still fit the schema.`)
+  }
   const files = await Promise.all(pending.map(async (entry) => {
     try {
       return { entry, text: await source.read(entry.tag) }
@@ -170,8 +184,8 @@ export async function applyMigrations<T extends Record<string, unknown>>(
   const journal = await source.journal()
   if (!journal?.entries.length) return []
   // Cheap check first: nothing to do means no lock and no DDL.
-  const last = await lastAppliedAt(db as unknown as Executor)
-  if (journal.entries.every(e => e.when <= last)) return []
+  const applied = await appliedTimestamps(db as unknown as Executor)
+  if (journal.entries.every(e => applied.has(e.when))) return []
 
   if (db.$backend === 'pglite') return migrateWith(db as unknown as Executor, source, journal)
 

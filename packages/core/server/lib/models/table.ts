@@ -13,7 +13,7 @@ export interface PrimaryKey {
 
 const pkCache = new WeakMap<PgTable, PrimaryKey>()
 
-/** The table's single-column primary key (Knit requires exactly one, like the admin). */
+/** @internal The table's single-column primary key (Knit requires exactly one, like the admin). */
 export function primaryKeyOf(table: PgTable): PrimaryKey {
   const cached = pkCache.get(table)
   if (cached) return cached
@@ -28,7 +28,7 @@ export function primaryKeyOf(table: PgTable): PrimaryKey {
   return pk
 }
 
-/** JS key -> column for every column of the table. */
+/** @internal JS key -> column for every column of the table. */
 export function columnsOf(table: PgTable): Record<string, PgColumn> {
   return getTableColumns(table) as Record<string, PgColumn>
 }
@@ -46,14 +46,14 @@ export function columnKeyForName(table: PgTable, name: string, options: { partia
     .sort(([, a], [, b]) => b.name.length - a.name.length)[0]?.[0]
 }
 
-/** Every Drizzle pg table in a (merged) schema module, keyed by export name. */
+/** @internal Every Drizzle pg table in a (merged) schema module, keyed by export name. */
 export function tablesOf(schema: Record<string, unknown>): Record<string, PgTable> {
   return Object.fromEntries(
     Object.entries(schema).filter((entry): entry is [string, PgTable] => is(entry[1], PgTable)),
   )
 }
 
-/** `blog_post` -> `post`, `auth_user` -> `user`, `item` -> `item`. */
+/** @internal `blog_post` -> `post`, `auth_user` -> `user`, `item` -> `item`. */
 export function modelNameOf(table: PgTable): string {
   const name = getTableName(table)
   const index = name.indexOf('_')
@@ -61,6 +61,7 @@ export function modelNameOf(table: PgTable): string {
 }
 
 /**
+ * @internal
  * Orders tables so that referenced tables come before the tables referencing them
  * (self-references are ignored). Used by `loaddata`, `dumpdata` and `flush`.
  */

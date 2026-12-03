@@ -4,6 +4,28 @@ Model permissions answer "may this user change posts?". Row-level permissions an
 
 In Knit you declare those rules once, next to the model, and every part of Knit that reads or writes the model respects them: the admin, resources (your REST APIs), realtime broadcasts, and your own code when it acts as a user.
 
+## Which permission goes where
+
+Four places take something called a permission. They answer different questions, and each only narrows what the one before it allows:
+
+| You write | In | It decides | Values |
+| --- | --- | --- | --- |
+| **Model permissions** | nothing: Knit creates them for every table (`customPermissions` in `registerAdminModel` adds more) | Who may view, add, change or delete a model **in the admin**; also the names every other rule can use | `<app>.<view\|add\|change\|delete>_<model>`, given to users and groups at `/admin/auth` |
+| **Admin switches** | `registerAdminModel(table, { permissions })` | Whether the admin offers an action **at all**, superusers included | `{ create, update, delete }` booleans |
+| **Resource and endpoint rules** | `defineResource(table, { permissions })`, `defineEndpoint({ permission })` | Who may call each action of **your API** | `'public'`, `'authenticated'`, `'staff'`, `'superuser'`, a permission name, a function, or `allOf`/`anyOf`/`isOwner` ([Resources](resources.md#permissions)) |
+| **Policy rules** | `defineModelMeta(table, { policy })` | **Which rows** a user who passed the rules above may see, change or delete | `scope`, `view`, `change`, `delete`, `create`, `assignOwner`, `assignOrganization` (this page) |
+
+And the check to use in your own server code:
+
+| You want to know | Use |
+| --- | --- |
+| May this request do something, by permission name? | `await requirePermission(event, 'blog.publish_post')` (403 otherwise), or `hasPerm(session, …)` for a yes or no |
+| Is someone signed in, staff, a superuser? | `requireAuth(event)`, `requireStaff(event)`, `requireSuperuser(event)` |
+| May this user touch **this row**? | `useModel(table).as(await requestActor(event))`, then read or write through it |
+| Should the button show? | `useAuth().can('blog.publish_post')` in the page: display only, the server still checks |
+
+A resource never needs these: it applies its own rules and the model's policy. A `defineEndpoint` route gets its `permission` checked before the handler runs.
+
 ## Declare a policy
 
 A policy goes in the model's meta, at the bottom of the layer's `server/database/schema.ts`. `pnpm manage generate policy <app> <model>` writes a starting one there (owners change their own rows, when the model has a column pointing at the users table):

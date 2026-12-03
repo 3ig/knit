@@ -13,7 +13,7 @@ import { currentTraceCarrier, withSpan } from '../telemetry'
 const taskInfoLog = (...a: unknown[]): void => getLogger('tasks').info(formatLogArgs(a))
 const taskErrorLog = (...a: unknown[]): void => getLogger('tasks').error(formatLogArgs(a))
 
-/** What `configureTasks()` takes. */
+/** @internal What `configureTasks()` takes. */
 export interface TaskRuntimeOptions {
   /** `immediate` or `database`. */
   backend: TaskBackend

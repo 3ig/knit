@@ -57,7 +57,10 @@ export interface UseModelOptions {
   deleted?: DeletedMode
 }
 
-/** Options for `search()`. */
+/**
+ * Options for `search()`.
+ * @experimental
+ */
 export interface SearchOptions<T extends PgTable> {
   /** More conditions, ANDed with the search. */
   where?: WhereInput<T>
@@ -75,7 +78,10 @@ export interface SearchOptions<T extends PgTable> {
   headline?: FieldKey<T> | { field: FieldKey<T>, options?: string }
 }
 
-/** A row returned by `search()`: the row, its `rank` (higher is better) and, when asked for, a `headline`. */
+/**
+ * A row returned by `search()`: the row, its `rank` (higher is better) and, when asked for, a `headline`.
+ * @experimental
+ */
 export type SearchResult<T extends PgTable> = Row<T> & { rank: number, headline?: string }
 
 /**

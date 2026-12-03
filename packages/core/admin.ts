@@ -340,4 +340,3 @@ registerAdminModel(knitTask, {
     },
   ],
 })
-

@@ -25,7 +25,7 @@ permissions: {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L76)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L102)
 
 ### anyOf
 
@@ -45,7 +45,7 @@ permissions: {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L94)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L120)
 
 ### buildOpenApiDocument
 
@@ -57,7 +57,7 @@ function buildOpenApiDocument(resources: readonly ResourceDefinition[], options:
 
 `import { buildOpenApiDocument } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L152)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L151)
 
 ### checkRule
 
@@ -69,19 +69,7 @@ async function checkRule<T extends PgTable>(rule: ResourceRule<T> | null, ctx: R
 
 `import { checkRule } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L34)
-
-### clearResources
-
-Empties the registry (tests).
-
-```ts
-function clearResources(): void;
-```
-
-`import { clearResources } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/registry.ts#L61)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L59)
 
 ### createResource
 
@@ -93,19 +81,7 @@ async function createResource(ctx: ResourceContext, body: unknown): Promise<Seri
 
 `import { createResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L213)
-
-### defaultRule
-
-Reads are public unless configured; writes are denied unless configured.
-
-```ts
-function defaultRule(action: ResourceAction): ResourceRule | null;
-```
-
-`import { defaultRule } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L15)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L215)
 
 ### defineResource
 
@@ -160,44 +136,7 @@ async function deleteResource(ctx: ResourceContext, rawId: string): Promise<void
 
 `import { deleteResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L236)
-
-### describePermissions
-
-The current user's permissions for every action, evaluated without a row (for `_schema`).
-A signed-in user gets `true` for retrieve/update/delete when a row-level rule might allow it.
-
-```ts
-async function describePermissions(ctx: ResourceContext): Promise<Record<ResourceAction, boolean>>;
-```
-
-`import { describePermissions } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L152)
-
-### describeRule
-
-Human description of a permission rule for docs (`x-knit-permission`).
-
-```ts
-function describeRule(rule: ResourceRule | null): string;
-```
-
-`import { describeRule } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L90)
-
-### findResourceForTable
-
-The first resource exposing `table` (used for foreign-key `_choices`).
-
-```ts
-function findResourceForTable(table: PgTable): ResourceDefinition | undefined;
-```
-
-`import { findResourceForTable } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/registry.ts#L55)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L238)
 
 ### getResource
 
@@ -209,7 +148,7 @@ function getResource(slug: string): ResourceDefinition | undefined;
 
 `import { getResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/registry.ts#L45)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/registry.ts#L46)
 
 ### getResources
 
@@ -221,7 +160,7 @@ function getResources(): ResourceDefinition[];
 
 `import { getResources } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/registry.ts#L50)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/registry.ts#L51)
 
 ### isOwner
 
@@ -247,19 +186,7 @@ permissions: {
 }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L110)
-
-### isResource
-
-True if `value` is a resource returned by `defineResource()`.
-
-```ts
-function isResource(value: unknown): value is ResourceDefinition;
-```
-
-`import { isResource } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/define.ts#L61)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L136)
 
 ### JsonSchema
 
@@ -313,22 +240,6 @@ type KnitResourceSlugInput = (string & KnitResourceSlug) | (string & NonNullable
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/shared/knit-types.ts#L337)
 
-### levelAllows
-
-Evaluates a string rule (`'public'`, `'authenticated'`, `'staff'`, `'superuser'` or a
-permission) for a user. Unknown strings without a dot deny. Shared with `defineEndpoint()`.
-
-```ts
-function levelAllows(rule: string, who: {
-    user: unknown;
-    access: AuthAccess;
-}): boolean;
-```
-
-`import { levelAllows } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L50)
-
 ### listResource
 
 `GET <prefix>/<slug>`
@@ -339,7 +250,7 @@ async function listResource(ctx: ResourceContext, query: ResourceQuery): Promise
 
 `import { listResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L140)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L142)
 
 ### OpenApiDocument
 
@@ -380,7 +291,7 @@ interface OpenApiDocument {
 | `paths` | `Record<string, Record<string, unknown>>` |  | Operations by path and HTTP method. |
 | `components` | `{ schemas: Record<string, JsonSchema> securitySchemes: Record<string, JsonSchema> responses: Record<string, JsonSchema> }` |  | Shared schemas (`<Label>`, `<Label>Create`, `<Label>Update`, `<Label>Page`), security schemes and error responses. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L25)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L24)
 
 ### OpenApiOptions
 
@@ -408,19 +319,7 @@ interface OpenApiOptions {
 | `serverUrl?` | `string` |  | Absolute base URL for `servers` (omitted when empty: paths are then relative to the host). |
 | `endpoints?` | `readonly EndpointRoute[]` |  | Custom routes declared with `defineEndpoint()`, documented next to the resources. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L45)
-
-### parseResourceId
-
-Parses a path id into the primary key's type; malformed ids are 404s.
-
-```ts
-function parseResourceId(info: ResourceInfo, raw: string): string | number;
-```
-
-`import { parseResourceId } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L105)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/openapi.ts#L44)
 
 ### registerResource
 
@@ -433,32 +332,6 @@ function registerResource<T extends PgTable>(resource: ResourceDefinition<T>): v
 `import { registerResource } from '@knit-framework/core/resources'`
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/registry.ts#L18)
-
-### registerResourceModules
-
-Registers every resource exported by the given modules (the generated `#knit/resources`
-barrel). Returns the number of resources found.
-
-```ts
-function registerResourceModules(modules: Record<string, Record<string, unknown>>): number;
-```
-
-`import { registerResourceModules } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/registry.ts#L30)
-
-### resolveScope
-
-The rows a resource reads, as SQL: its own `scope(ctx)`, the model policy's scope and, for a
-soft-delete model, only rows that are not in the trash (resources never show the trash).
-
-```ts
-async function resolveScope(ctx: ResourceContext): Promise<SQL | undefined>;
-```
-
-`import { resolveScope } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L47)
 
 ### ResourceAction
 
@@ -483,7 +356,7 @@ async function resourceChoices(ctx: ResourceContext, field: string, query: Resou
 
 `import { resourceChoices } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L291)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L293)
 
 ### ResourceContext
 
@@ -527,22 +400,15 @@ A resource returned by `defineResource()`; export it from `<layer>/server/resour
 
 ```ts
 interface ResourceDefinition<T extends PgTable = PgTable, Slug extends string = string, Filter extends string = string, Serialized = never> {
-    readonly kind: 'knit-resource';
-    readonly table: T;
-    readonly slug: Slug;
-    readonly options: ResourceOptions<T, unknown>;
+    readonly 'kind': 'knit-resource';
+    readonly 'table': T;
+    readonly 'slug': Slug;
+    readonly 'options': ResourceOptions<T, unknown>;
     readonly '~types'?: KnitResourceTypeInfo<Filter, Serialized>;
 }
 ```
 
 `import { ResourceDefinition } from '@knit-framework/core/resources'`
-
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `kind` | `'knit-resource'` |  | Brand that marks the object as a resource. |
-| `table` | `T` |  | The Drizzle table the resource exposes. |
-| `slug` | `Slug` |  | URL segment under the resource prefix. |
-| `options` | `ResourceOptions<T, unknown>` |  | The options passed to `defineResource()`. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L180)
 
@@ -567,18 +433,6 @@ interface ResourceEvent {
 | `headers` | `Headers` |  | Request headers. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L21)
-
-### resourceFilterWhere
-
-`?q=` search plus `?<field>[__lookup]=` filters (only `filterFields`).
-
-```ts
-function resourceFilterWhere(info: ResourceInfo, query: ResourceQuery): SQL | undefined;
-```
-
-`import { resourceFilterWhere } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L73)
 
 ### ResourceLevel
 
@@ -634,7 +488,7 @@ interface ResourceOptions<T extends PgTable, P = undefined, Slug extends string 
 | `fields?` | `readonly FieldKey<T>[]` | `every field` | Only these fields are exposed, in this order. The primary key is always included. |
 | `exclude?` | `readonly FieldKey<T>[]` |  | Never exposed. |
 | `readonlyFields?` | `readonly FieldKey<T>[]` |  | Exposed but never written from request bodies; hooks may still set them. Generated columns and default-valued primary keys are always read-only. |
-| `searchFields?` | `readonly FieldKey<T>[]` |  | Matched with ILIKE by `?q=`. |
+| `searchFields?` | `readonly FieldKey<T>[]` |  | Matched with ILIKE by `?q=`. Defaults to the model's `searchFields` (`defineModelMeta`); `[]` turns the search off. |
 | `filterFields?` | `readonly Filter[]` |  | Filterable with `?<field>=value` (exact match), `__gte`/`__lte` (dates) and `__year`/`__month`/`__day`. Other query parameters are ignored. Also limits the `filters` keys of `useResource('<slug>').list()`. |
 | `orderingFields?` | `readonly FieldKey<T>[]` | `every visible scalar field` | Fields allowed in `?sort=`; anything else is a 400. |
 | `ordering?` | `readonly (FieldKey<T> | '-${FieldKey<T>}')[]` | `the model's 'ordering', else the primary key descending` | Default order. The primary key is always the tiebreaker. |
@@ -653,19 +507,6 @@ interface ResourceOptions<T extends PgTable, P = undefined, Slug extends string 
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L75)
 
-### resourceOrderBy
-
-`?sort=-createdAt,title` limited to `orderingFields`, else the default ordering; the primary key
-breaks ties. A full-text `?q=` search without `?sort=` puts the best matches first.
-
-```ts
-function resourceOrderBy(info: ResourceInfo, sort: string | undefined, query: ResourceQuery = {}): SQL[];
-```
-
-`import { resourceOrderBy } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L85)
-
 ### ResourcePermissionError
 
 401 / 403 from a resource endpoint (an h3 error by duck typing, like the model errors).
@@ -680,7 +521,7 @@ class ResourcePermissionError extends ModelError {
 
 `import { ResourcePermissionError } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L118)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L144)
 
 ### ResourcePermissions
 
@@ -719,7 +560,7 @@ class ResourceRequestError extends ModelError {
 
 `import { ResourceRequestError } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L131)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L157)
 
 ### ResourceRule
 
@@ -747,7 +588,7 @@ async function resourceSchema(ctx: ResourceContext, prefix: string): Promise<Res
 
 `import { resourceSchema } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L256)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L258)
 
 ### ResourceUser
 
@@ -771,31 +612,7 @@ async function retrieveResource(ctx: ResourceContext, rawId: string): Promise<Se
 
 `import { retrieveResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L195)
-
-### ruleFor
-
-The configured rule for `action`, or its default (`null` = always denied).
-
-```ts
-function ruleFor<T extends PgTable>(ctx: Pick<ResourceContext<T>, 'resource'>, action: ResourceAction): ResourceRule<T> | null;
-```
-
-`import { ruleFor } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L20)
-
-### ruleIsDynamic
-
-True if the rule (or any rule nested in it) is a function, i.e. may depend on `ctx.row`.
-
-```ts
-function ruleIsDynamic<T extends PgTable>(rule: ResourceRule<T> | null): boolean;
-```
-
-`import { ruleIsDynamic } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/permissions.ts#L26)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L197)
 
 ### SerializedRow
 
@@ -809,18 +626,6 @@ type SerializedRow = Record<string, unknown>;
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/types.ts#L69)
 
-### serializeRows
-
-Serializes rows: `prefetch` once, then `serialize` (or the visible fields) per row.
-
-```ts
-async function serializeRows(ctx: ResourceContext, rows: Row<PgTable>[]): Promise<SerializedRow[]>;
-```
-
-`import { serializeRows } from '@knit-framework/core/resources'`
-
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L120)
-
 ### updateResource
 
 `PATCH <prefix>/<slug>/<id>`: partial update through `useModel`.
@@ -831,7 +636,7 @@ async function updateResource(ctx: ResourceContext, rawId: string, body: unknown
 
 `import { updateResource } from '@knit-framework/core/resources'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L224)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/resources/service.ts#L226)
 
 ## `@knit-framework/core/resources/types`
 
