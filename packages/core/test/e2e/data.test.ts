@@ -111,6 +111,64 @@ describe('soft delete, history and search (example blog posts)', () => {
     expect(purged.status).toBe(200)
     expect(purged.data.deleted).toBe(1)
     expect((await list('?deleted=only')).data.items.map(r => r['id'])).not.toContain(id)
+
+    // Deleting for good erases the field values the change history held: what is left says that the
+    // post was deleted, by whom and when. Posts have no row-level scope, so staff still read it.
+    for (const client of [admin, editor]) {
+      const history = await client.get<AdminLogResponse>(`/api/_admin/blog_post/${id}/history`)
+      expect(history.status).toBe(200)
+      expect(history.data.entries.some(e => e.actionFlag === 'delete' && e.changeMessage?.permanent)).toBe(true)
+      expect(history.data.entries.filter(e => e.changes && Object.keys(e.changes).length)).toEqual([])
+    }
+    const raw = await admin.get<AdminListResponse>(`/api/_admin/history?f.table=blog_post&f.objectId=${id}&q=${id}`)
+    expect(raw.data.items.filter(r => r['table'] === 'blog_post' && r['objectId'] === String(id)).map(r => [r['action'], r['changes']])).toEqual([['delete', {}]])
+  })
+
+  it('the history of a deleted row is "not found" for staff whom a row-level policy limits to some rows', async () => {
+    // A staff member who may view comments, but is no moderator: the comment policy's scope shows
+    // them approved comments and their own.
+    const viewer = createTestClient(base)
+    expect((await viewer.post('/api/auth/sign-up/email', { name: 'Vic', email: 'vic@example.com', password: 'viewer-password-1' })).status).toBe(200)
+    const [vic] = (await admin.get<{ id: string }[]>('/api/_knit/auth/users?q=vic@example.com')).data
+    const [root] = (await admin.get<{ id: string }[]>('/api/_knit/auth/users?q=root@example.com')).data
+    const perms = (await admin.get<{ id: number, perm: string }[]>('/api/_knit/auth/permissions')).data
+    const group = await admin.post<{ id: number }>('/api/_knit/auth/groups', { name: 'Comment viewers' })
+    await admin.put(`/api/_knit/auth/groups/${group.data.id}`, { permissionIds: perms.filter(p => p.perm === 'blog.view_comment').map(p => p.id) })
+    await admin.put(`/api/_knit/auth/users/${vic!.id}`, { staff: true, groupIds: [group.data.id] })
+    await viewer.signIn('vic@example.com', 'viewer-password-1')
+
+    const postId = await create('Discussed', 'discussed', 'A post with a comment.')
+    const pending = await admin.post<{ id: number }>('/api/_admin/blog_comment', { postId, authorId: root!.id, body: 'A pending remark, not for everyone', approved: false })
+    expect(pending.status).toBe(201)
+    const history = `/api/_admin/blog_comment/${pending.data.id}/history`
+    // The viewer may open the comments admin, but this comment is outside their scope…
+    expect((await viewer.get('/api/_admin/blog_comment')).status).toBe(200)
+    expect((await viewer.get(history)).status).toBe(404)
+    expect((await admin.delete(`/api/_admin/blog_comment/${pending.data.id}`)).status).toBe(200)
+    // …and it stays out of reach once it is deleted: its history names it.
+    const refused = await viewer.get(history)
+    expect(refused.status).toBe(404)
+    expect(JSON.stringify(refused.data)).not.toContain('pending remark')
+    // A superuser still reads the history of a deleted row.
+    const full = await admin.get<AdminLogResponse>(history)
+    expect(full.status).toBe(200)
+    expect(full.data.entries.some(e => e.actionFlag === 'delete')).toBe(true)
+  })
+
+  it('a write made while impersonating is recorded as the admin\'s', async () => {
+    const id = await create('Edited for someone', 'edited-for-someone', 'The body.')
+    const [eve] = (await admin.get<{ id: string }[]>('/api/_knit/auth/users?q=eve@example.com')).data
+    const acting = createTestClient(base)
+    await acting.signIn('root@example.com', 'correct-horse-battery')
+    expect((await acting.post(`/api/_admin/users/${eve!.id}/_object_actions/impersonate`, { input: {} })).status).toBe(200)
+    // The session is now Eve's (her permissions and policies apply).
+    expect((await acting.get<{ user: { email: string } }>('/api/auth/get-session')).data.user.email).toBe('eve@example.com')
+    expect((await acting.patch(`/api/r/posts/${id}`, { title: 'Edited while impersonating' })).status).toBe(200)
+
+    const history = await admin.get<AdminLogResponse>(`/api/_admin/blog_post/${id}/history`)
+    const viaApi = history.data.entries.find(e => e.source === 'history')!
+    expect(viaApi.changes).toEqual({ title: ['Edited for someone', 'Edited while impersonating'] })
+    expect(viaApi.userLabel).toBe('Root')
   })
 
   it('a non-soft-delete model has no trash', async () => {

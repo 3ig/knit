@@ -6,11 +6,10 @@
  * - `POST /api/_knit/dev/run-task` `{ name, payload? }`: enqueues a task through `enqueue()`.
  * - `POST /api/_knit/dev/migrate`: applies pending migrations.
  *
- * Callers need the dev token: the `x-knit-dev-token` header (the dev bridge), or the cookie the
- * page sets plus `Sec-Fetch-Site: same-origin` (see `devRequestAllowed`). Anything else gets 403.
+ * Callers need the dev bridge token in the `x-knit-dev-token` header, or the page's own token in the
+ * cookie the page load sets, plus `Sec-Fetch-Site: same-origin` and a local or allowed `Host` (see
+ * `devRequestAllowed`). Anything else gets 403.
  */
-import { sql, type SQL } from 'drizzle-orm'
-import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
 import { knitSchema } from '#knit/schema'
 import { devRoutes } from '#knit/dev-routes'
 import { endpointModules } from '#knit/endpoints'
@@ -19,6 +18,7 @@ import { DEVTOOLS_COOKIE, DEVTOOLS_ROUTES, type DevMigrateResult, type DevOvervi
 import { getAdminModels } from '../lib/admin'
 import { recentItems } from '../lib/dev/recent'
 import { buildDevOverview, devRequestAllowed } from '../lib/dev/overview'
+import { devRowCounts, type DevRowCounts, type RowCountDatabase } from '../lib/dev/row-counts'
 import { getEndpoints, registerEndpointModules, type EndpointModule } from '../lib/endpoints'
 import { applyMigrations, migrationStatus } from '../lib/migrations'
 import { tablesOf } from '../lib/models/table'
@@ -26,32 +26,6 @@ import { getBroker } from '../lib/realtime'
 import { enqueue, getTask, listTasks, queueStats, type QueueDatabase } from '../lib/tasks'
 
 let endpointsLoaded = false
-
-function qualified(table: PgTable): { label: string, ref: SQL, regclass: string } {
-  const { name, schema } = getTableConfig(table)
-  const quote = (id: string): string => `"${id.replace(/"/g, '""')}"`
-  return {
-    label: name,
-    ref: schema ? sql`${sql.identifier(schema)}.${sql.identifier(name)}` : sql`${sql.identifier(name)}`,
-    regclass: schema ? `${quote(schema)}.${quote(name)}` : quote(name),
-  }
-}
-
-/** Row count per table name, in two queries; tables that don't exist yet are left out. */
-async function rowCounts(tables: readonly PgTable[]): Promise<Map<string, number | null>> {
-  const counts = new Map<string, number | null>()
-  if (!tables.length) return counts
-  const db = useDB()
-  const refs = tables.map(qualified)
-  const exists = sql.join(refs.map((r, i) => sql`to_regclass(${r.regclass}::text) is not null as ${sql.identifier(`e${i}`)}`), sql`, `)
-  const { rows: [existing] } = await db.execute<Record<string, boolean>>(sql`select ${exists}`)
-  const present = refs.filter((_r, i) => existing?.[`e${i}`] === true)
-  if (!present.length) return counts
-  const columns = sql.join(present.map((r, i) => sql`(select count(*)::int from ${r.ref}) as ${sql.identifier(`c${i}`)}`), sql`, `)
-  const { rows } = await db.execute<Record<string, number>>(sql`select ${columns}`)
-  present.forEach((r, i) => counts.set(r.label, Number(rows[0]?.[`c${i}`] ?? 0)))
-  return counts
-}
 
 function errorMessage(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? ''
@@ -65,8 +39,8 @@ async function overview(): Promise<DevOverview> {
     endpointsLoaded = true
   }
   const backend = useKnitConfig().knit.tasks.backend
-  const [counts, queue, migrations, broker] = await Promise.all([
-    rowCounts(tables).catch(() => new Map<string, number | null>()),
+  const [rows, queue, migrations, broker] = await Promise.all([
+    devRowCounts(db as unknown as RowCountDatabase, tables).catch((): DevRowCounts => ({ counts: new Map(), approximate: new Set() })),
     backend === 'database' ? queueStats(db as unknown as QueueDatabase).catch(() => undefined) : Promise.resolve(undefined),
     migrationStatus(db, useMigrationSource()).catch((error: unknown) => ({ error: errorMessage(error) })),
     getBroker(),
@@ -74,7 +48,8 @@ async function overview(): Promise<DevOverview> {
   return buildDevOverview({
     tables,
     adminModels: getAdminModels(),
-    rowCounts: counts,
+    rowCounts: rows.counts,
+    approximateCounts: rows.approximate,
     routes: devRoutes as DevRoutesManifest,
     resources: useResourceRegistry(),
     resourcePrefix: resourcePrefix(),
@@ -106,12 +81,19 @@ async function runTask(body: unknown): Promise<DevRunTaskResult> {
 }
 
 export default defineEventHandler(async (event): Promise<DevOverview | DevRunTaskResult | DevMigrateResult> => {
+  const config = useKnitConfig().knit
   const allowed = devRequestAllowed({
     headerToken: getRequestHeader(event, DEV_BRIDGE_TOKEN_HEADER),
     cookieToken: getCookie(event, DEVTOOLS_COOKIE),
     fetchSite: getRequestHeader(event, 'sec-fetch-site'),
-  }, String(useRuntimeConfig().knit.devToken ?? ''))
-  if (!allowed) throw createError({ statusCode: 403, statusMessage: 'Dev tools: open the Knit tab in Nuxt DevTools, or send the dev bridge token' })
+    host: getRequestHeader(event, 'host'),
+  }, { devToken: config.devToken, cookieToken: config.devToolsToken, allowedHosts: config.dev.allowedHosts })
+  if (!allowed) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: 'Dev tools: open the Knit tab in Nuxt DevTools on localhost (or a host in NUXT_KNIT_DEV_ALLOWED_HOSTS), or send the dev bridge token',
+    })
+  }
 
   setResponseHeader(event, 'cache-control', 'no-store')
   const path = event.path.split('?')[0]

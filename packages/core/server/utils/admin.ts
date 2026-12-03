@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import { and, getTableColumns, getTableName, inArray, type SQL } from 'drizzle-orm'
+import { and, eq, getTableColumns, getTableName, inArray, type SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { AdminRow, AdminRowAccess, AdminValidationIssue } from '../../shared/admin'
 import { buildScopeWhere, filterViewRule, getModelMeta, notDeletedWhere, PermissionDeniedError, policyApplies, policyContext, useModel as createModelService, type DeletedMode, type ModelDatabase, type ModelService, type WhereInput } from '../lib/models'
@@ -13,9 +13,10 @@ import {
   type AdminRequestContext,
   type RegisteredAdminModel,
 } from '../lib/admin'
-import { introspectModel, type IntrospectedModel } from '../lib/admin/introspect'
+import { introspectModel, relationTargetKey, type IntrospectedModel } from '../lib/admin/introspect'
 import type { RelatedPlan } from '../lib/admin/related'
 import { adminModelAccess } from '../../shared/auth'
+import { ORGANIZATION_TABLES } from '../../shared/organizations'
 import { effectiveAdminPermissions } from './permissions'
 import { getAuthAccess } from './auth'
 
@@ -25,11 +26,20 @@ export interface ResolvedAdminModel {
   info: IntrospectedModel
 }
 
-/** @internal Resolves `/api/_admin/[model]` to a registered model, or throws 404. */
+/**
+ * @internal False for a model the admin doesn't serve right now: organizations, members and
+ * invitations while organizations are off (`NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED`). Such a model is
+ * a 404 everywhere in the admin, like one that isn't registered.
+ */
+export function adminModelEnabled(model: Pick<RegisteredAdminModel, 'tableName'>): boolean {
+  return !ORGANIZATION_TABLES.has(model.tableName) || useKnitConfig().knit.auth.organizations.enabled
+}
+
+/** @internal Resolves `/api/_admin/[model]` to a registered model the admin serves, or throws 404. */
 export function resolveAdminModel(event: H3Event): ResolvedAdminModel {
   const slug = getRouterParam(event, 'model') ?? ''
   const model = getAdminModel(slug)
-  if (!model) throw createError({ statusCode: 404, statusMessage: `Unknown admin model "${slug}"` })
+  if (!model || !adminModelEnabled(model)) throw createError({ statusCode: 404, statusMessage: `Unknown admin model "${slug}"` })
   return { model, info: introspectModel(model) }
 }
 
@@ -201,12 +211,15 @@ export async function adminScope(event: H3Event, table: PgTable, options: { dele
 /**
  * @internal Per-row `{ change, delete }` for `rows` (by primary key), when a policy applies to the
  * user; `undefined` otherwise. Rules see the full stored rows, not the admin's trimmed columns.
+ * Pass `deleted: 'only'` for rows read from the trash.
  */
-export async function adminRowAccess(event: H3Event, table: PgTable, primaryKey: string, rows: readonly AdminRow[]): Promise<Record<string, AdminRowAccess> | undefined> {
+export async function adminRowAccess(event: H3Event, table: PgTable, primaryKey: string, rows: readonly AdminRow[], options: { deleted?: DeletedMode } = {}): Promise<Record<string, AdminRowAccess> | undefined> {
   const actor = await requestActor(event)
   if (!policyApplies(getModelMeta(table).policy, actor) || !rows.length) return undefined
-  const objects = createModelService(table, { db: useDB(), actor })
-  const full = await createModelService(table, { db: useDB() }).find({ where: { [primaryKey]: rows.map(r => r[primaryKey]) } as WhereInput<PgTable> })
+  // `deleted`: the trash mode the rows were read with, so rows in the trash get their entries too.
+  const deleted = options.deleted ?? 'exclude'
+  const objects = createModelService(table, { db: useDB(), actor, deleted })
+  const full = await createModelService(table, { db: useDB(), deleted }).find({ where: { [primaryKey]: rows.map(r => r[primaryKey]) } as WhereInput<PgTable> })
   const access: Record<string, AdminRowAccess> = {}
   for (const row of full) {
     access[String((row as Record<string, unknown>)[primaryKey])] = { change: await objects.can('change', row), delete: await objects.can('delete', row) }
@@ -235,29 +248,88 @@ export async function assertAdminRowAllowed(event: H3Event, table: PgTable, prim
   if (action !== 'view' && !(await objects.can(action, full))) throw new PermissionDeniedError(getModelMeta(table).verboseName, action)
 }
 
+/** @internal What the user may do with the rows of an inline's child model (its own permissions). */
+export async function adminInlineAccess(event: H3Event, inline: { table: PgTable }): Promise<ReturnType<typeof adminModelAccess>> {
+  const access = await getAuthAccess(event)
+  const registered = getAdminModels().find(model => model.table === inline.table)
+  if (registered && !adminModelEnabled(registered)) return { view: false, add: false, change: false, delete: false }
+  return registered ? effectiveAdminPermissions(access, registered) : adminModelAccess(access, getTableName(inline.table))
+}
+
+/**
+ * @internal Of the rows of `target` whose `key` column (default: the primary key) is one of `values`,
+ * those the user may see, as `{ value, label }` (the display field): none without the model's view
+ * permission, and otherwise only rows within the policy's scope and `view` rule that are not in the trash.
+ */
+export async function adminVisibleTargets(event: H3Event, target: RegisteredAdminModel, values: readonly unknown[], key?: string): Promise<{ value: string | number, label: string }[]> {
+  if (!values.length || !adminModelEnabled(target)) return []
+  if (!effectiveAdminPermissions(await getAuthAccess(event), target).view) return []
+  const info = introspectModel(target)
+  const columnKey = key ?? info.meta.primaryKey
+  const valueColumn = getTableColumns(target.table)[columnKey]
+  const labelColumn = info.columns[info.meta.displayField]
+  if (!valueColumn) return []
+  const rows = await useDB()
+    .select({ value: valueColumn, label: labelColumn ?? valueColumn })
+    .from(target.table)
+    .where(and(inArray(valueColumn, [...values]), await adminScope(event, target.table)))
+  const visible = await adminViewableRows(event, target.table, rows as Record<string, unknown>[], { rowKey: 'value', column: columnKey })
+  return visible.map(row => ({ value: row['value'] as string | number, label: String(row['label'] ?? row['value']) }))
+}
+
+/**
+ * @internal Display labels for the relation fields `fieldKeys` of `rows`, as `{ field: { id: label } }`.
+ * Only for target rows the user may see (`adminVisibleTargets`): any other id has no label, so the
+ * list shows the raw id instead of, say, an author's email to staff who may not view users.
+ */
+export async function adminRelationLabels(event: H3Event, model: RegisteredAdminModel, info: IntrospectedModel, rows: readonly AdminRow[], fieldKeys: readonly string[]): Promise<Record<string, Record<string, string>>> {
+  const labels: Record<string, Record<string, string>> = {}
+  for (const field of info.meta.fields) {
+    if (!field.relation?.model || !fieldKeys.includes(field.key)) continue
+    const target = getAdminModel(field.relation.model)
+    const targetKey = relationTargetKey(model.table, field.key)
+    if (!target || !targetKey) continue
+    const ids = [...new Set(rows.map(row => row[field.key]).filter(v => v !== null && v !== undefined))]
+    const visible = await adminVisibleTargets(event, target, ids, targetKey.key)
+    if (visible.length) labels[field.key] = Object.fromEntries(visible.map(row => [String(row.value), row.label]))
+  }
+  return labels
+}
+
 /**
  * @internal Before saving a parent's inline rows and many-to-many selections: inline rows need the
  * child model's own permissions (add, change, delete, as on its own form), and a selection may only
- * name target rows the user may see. Row-level policies are applied by the writes themselves.
+ * add target rows the user may see. Row-level policies are applied by the writes themselves.
+ *
+ * Only ids that are not linked yet are checked. A link that exists and whose target the user can't
+ * see (out of the policy's scope, in the trash, or a model they may not view) was never on their
+ * form: it is recorded in the plan's `hidden` and `applyRelated` keeps it, whatever the payload says.
+ * `parentId`: the parent row, or `undefined` before it is created (every id is new then).
  */
-export async function assertAdminRelatedAllowed(event: H3Event, plan: RelatedPlan): Promise<void> {
-  const access = await getAuthAccess(event)
+export async function assertAdminRelatedAllowed(event: H3Event, plan: RelatedPlan, parentId?: string | number): Promise<void> {
   for (const { inline, inserts, updates, deleted } of plan.inlines) {
-    const registered = getAdminModels().find(model => model.table === inline.table)
-    const granted = registered ? effectiveAdminPermissions(access, registered) : adminModelAccess(access, getTableName(inline.table))
+    const granted = await adminInlineAccess(event, inline)
     const label = inline.info.meta.labelPlural.toLowerCase()
     if (inserts.length && !granted.add) throw createError({ statusCode: 403, statusMessage: `You may not add ${label}.` })
     if (updates.length && !granted.change) throw createError({ statusCode: 403, statusMessage: `You may not change ${label}.` })
     if (deleted.length && !granted.delete) throw createError({ statusCode: 403, statusMessage: `You may not delete ${label}.` })
   }
-  for (const { m2m, ids } of plan.manyToMany) {
-    if (!effectiveAdminPermissions(access, m2m.target).view) throw createError({ statusCode: 403, statusMessage: `You may not view ${m2m.meta.label.toLowerCase()}.` })
-    if (!ids.length) continue
-    const target = introspectModel(m2m.target)
-    const scope = await adminScope(event, m2m.target.table)
-    const where = scope ? and(inArray(target.primaryColumn, ids), scope) : inArray(target.primaryColumn, ids)
-    const found = await useDB().select({ id: target.primaryColumn }).from(m2m.target.table).where(where)
-    if (found.length !== ids.length) throw adminValidationError([{ path: `manyToMany.${m2m.meta.name}`, message: 'Contains an item that does not exist or that you may not see.' }])
+  const access = await getAuthAccess(event)
+  for (const step of plan.manyToMany) {
+    const { m2m, ids } = step
+    const current = parentId === undefined
+      ? []
+      : (await useDB().select({ value: m2m.targetColumn }).from(m2m.through).where(eq(m2m.sourceColumn, parentId))).map(row => row.value as string | number)
+    const linked = new Set(current.map(String))
+    const added = ids.filter(id => !linked.has(String(id)))
+    if (added.length && !(adminModelEnabled(m2m.target) && effectiveAdminPermissions(access, m2m.target).view)) {
+      throw createError({ statusCode: 403, statusMessage: `You may not view ${m2m.meta.label.toLowerCase()}.` })
+    }
+    const visible = new Set((await adminVisibleTargets(event, m2m.target, [...current, ...added])).map(row => String(row.value)))
+    if (added.some(id => !visible.has(String(id)))) {
+      throw adminValidationError([{ path: `manyToMany.${m2m.meta.name}`, message: 'Contains an item that does not exist or that you may not see.' }])
+    }
+    step.hidden = current.filter(id => !visible.has(String(id)))
   }
 }
 

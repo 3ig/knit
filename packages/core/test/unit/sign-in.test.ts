@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { enabledSignInMethods, parseKnitConfig, runtimeConfigDefaults } from '../../shared/config-schema'
-import { needsTwoFactorEnrolment } from '../../shared/sign-in'
-import { refusedAuthRoute, signInCspSources, signInOptionsFrom } from '../../server/lib/sign-in'
+import { needsTwoFactorEnrolment, safeRedirectPath } from '../../shared/sign-in'
+import { authRoutePath, isRefusedAdminRoute, refusedAuthRoute, routeNamesProvider, signInCspSources, signInOptionsFrom } from '../../server/lib/sign-in'
 import { totpCode } from '../../testing/client'
 
 /** `runtimeConfigDefaults()` with `knit.auth` overrides, the way Nuxt hands it to the server. */
@@ -68,11 +68,17 @@ describe('sign-in settings', () => {
 
   it('check the organization settings', () => {
     const organizations = (values: Record<string, unknown>) => withAuth({ organizations: { ...runtimeConfigDefaults().knit.auth.organizations, ...values } })
-    const { config, problems } = parse(organizations({ enabled: 'true', allowUserToCreate: 'false', creatorRole: 'ADMIN', invitationExpiresIn: '3600', membershipLimit: '5' }))
+    const { config, problems } = parse(organizations({ enabled: 'true', allowUserToCreate: 'false', creatorRole: 'OWNER', invitationExpiresIn: '3600', membershipLimit: '5' }))
     expect(problems).toEqual([])
-    expect(config.knit.auth.organizations).toEqual({ enabled: true, allowUserToCreate: false, creatorRole: 'admin', invitationExpiresIn: 3600, membershipLimit: 5 })
+    expect(config.knit.auth.organizations).toEqual({ enabled: true, allowUserToCreate: false, creatorRole: 'owner', invitationExpiresIn: 3600, membershipLimit: 5 })
     expect(signInOptionsFrom(config).organizations).toBe(true)
     expect(errors(organizations({ creatorRole: 'member' }))[0]).toMatchObject({ code: 'KNIT_E1001', env: 'NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE' })
+    // `admin` was a choice in 0.8.0: refused with the reason, and the creator stays owner.
+    const refused = parse(organizations({ creatorRole: 'admin' }))
+    expect(refused.problems.filter(p => p.level === 'error')).toHaveLength(1)
+    expect(refused.problems[0]).toMatchObject({ code: 'KNIT_E1001', env: 'NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE' })
+    expect(refused.problems[0]?.message).toMatch(/must be owner: with `admin` the creator could not delete the organization/)
+    expect(refused.config.knit.auth.organizations.creatorRole).toBe('owner')
     expect(errors(organizations({ invitationExpiresIn: '10' }))[0]?.env).toBe('NUXT_KNIT_AUTH_ORGANIZATIONS_INVITATION_EXPIRES_IN')
     expect(errors(organizations({ membershipLimit: '0' }))[0]?.env).toBe('NUXT_KNIT_AUTH_ORGANIZATIONS_MEMBERSHIP_LIMIT')
     expect(errors(organizations({ enabled: 'perhaps' }))[0]?.env).toBe('NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED')
@@ -91,6 +97,44 @@ describe('sign-in routes and headers', () => {
     expect(refusedAuthRoute('/organization/create', options)).toMatch(/Organizations are turned off/)
     expect(refusedAuthRoute('/organization/accept-invitation', options)).toMatch(/NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED/)
     expect(refusedAuthRoute('/organization/create', { ...options, organizations: true })).toBeNull()
+  })
+
+  it('match the path BetterAuth routes, and refuse a path that parsing would rewrite', () => {
+    expect(authRoutePath('/api/auth/organization/create')).toBe('/organization/create')
+    expect(authRoutePath('/api/auth/organization/list?x=/./')).toBe('/organization/list')
+    expect(authRoutePath('/api/auth/reset-password/tok_en-1~2')).toBe('/reset-password/tok_en-1~2')
+    expect(authRoutePath('/api/auth')).toBe('')
+    for (const path of [
+      '/api/auth/./organization/create',
+      '/api/auth/x/../organization/create',
+      '/api/auth/%2e/admin/list-users',
+      '/api/auth/x/%2E%2e/admin/list-users',
+      '/api/auth//admin/list-users',
+      '/api/auth/\\admin/list-users',
+      '/api/auth/admin\\list-users',
+      '/api/auth/admin/list-users/.',
+      '/api/auth/ad%6din/list-users',
+      '/api/auth/admin%2Flist-users',
+      '/api/auth/admin/%zz',
+      '/api/auth/admin/list\tusers',
+      '//api/auth/admin/list-users',
+      '/api/other/../auth/admin/list-users',
+      '/api/authx/admin/list-users',
+      'api/auth/admin/list-users',
+    ]) expect(authRoutePath(path), path).toBeNull()
+  })
+
+  it('refuse a route however its case or trailing slash is written', () => {
+    expect(refusedAuthRoute('/Organization/create', options)).toMatch(/Organizations are turned off/)
+    expect(refusedAuthRoute('/organization', options)).toMatch(/Organizations are turned off/)
+    expect(refusedAuthRoute('/two-factor/enable/', options)).toMatch(/turned off/)
+    expect(refusedAuthRoute('/PASSKEY/verify-registration', options)).toMatch(/Passkeys are turned off/)
+    expect(routeNamesProvider('/sign-in/social/')).toBe(true)
+    expect(isRefusedAdminRoute('/admin/list-users')).toBe(true)
+    expect(isRefusedAdminRoute('/Admin/set-role/')).toBe(true)
+    expect(isRefusedAdminRoute('/admin')).toBe(true)
+    expect(isRefusedAdminRoute('/admin/stop-impersonating')).toBe(false)
+    expect(isRefusedAdminRoute('/administrators')).toBe(false)
   })
 
   it('let the rest through, including the code step of users who enrolled earlier', () => {
@@ -138,5 +182,18 @@ describe('auth route guards', () => {
     expect(clientIp('6.6.6.6, 203.0.113.7', '10.0.0.2', true)).toBe('203.0.113.7')
     expect(clientIp('6.6.6.6, 203.0.113.7', '10.0.0.2', false)).toBe('10.0.0.2')
     expect(clientIp(undefined, '10.0.0.2', true)).toBe('10.0.0.2')
+  })
+})
+
+describe('safeRedirectPath (accountsSafeRedirect)', () => {
+  it('keeps a path on this site', () => {
+    expect(safeRedirectPath('/admin/posts?page=2#top', '/fallback')).toBe('/admin/posts?page=2#top')
+    expect(safeRedirectPath('/', '/fallback')).toBe('/')
+  })
+
+  it('refuses anything a browser would take to another site', () => {
+    for (const target of ['https://evil.example', '//evil.example', '/\\evil.example', '/\\/evil.example', '/ok\\..\\..//evil.example', '\\\\evil.example', 'evil', '', undefined, ['/a'], 3]) {
+      expect(safeRedirectPath(target, '/fallback'), String(target)).toBe('/fallback')
+    }
   })
 })

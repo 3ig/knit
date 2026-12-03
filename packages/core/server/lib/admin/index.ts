@@ -37,9 +37,12 @@ export {
 } from './registry'
 export { logAdminEntries, type AdminLogInput } from './log'
 export {
+  adminComponentClashes,
   adminComponentReferences,
   adminConfigProblems,
   adminPageProblems,
   missingAdminComponents,
+  reservedAdminComponentReferences,
+  type AdminComponentFile,
   type AdminComponentReference,
 } from './checks'

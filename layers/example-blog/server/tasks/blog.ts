@@ -5,7 +5,7 @@
  *   enqueue('blog.word-count', { postId: 1 })            // from any server route
  *   pnpm manage runtask blog.word-count --payload '{"postId":1}'
  */
-import { count, eq } from 'drizzle-orm'
+import { and, count, eq } from 'drizzle-orm'
 import { notDeletedWhere } from '@knit-framework/core/models'
 import { defineTask } from '@knit-framework/core/tasks'
 import { post } from '../database/schema'
@@ -21,7 +21,7 @@ export const wordCount = defineTask({
     const [row] = await ctx.db
       .select({ title: post.title, body: post.body })
       .from(post)
-      .where(eq(post.id, payload.postId))
+      .where(and(eq(post.id, payload.postId), notDeletedWhere(post)))
     if (!row) throw new Error(`Post ${payload.postId} does not exist.`)
     const words = row.body.trim().split(/\s+/).filter(Boolean).length
     ctx.log(`"${row.title}" has ${words} word(s)`)

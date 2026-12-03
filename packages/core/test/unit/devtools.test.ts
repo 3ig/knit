@@ -5,12 +5,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'pathe'
-import { getTableColumns } from 'drizzle-orm'
-import { afterAll, describe, expect, it } from 'vitest'
-import { blogSchema, coreSchema } from './fixtures'
+import { getTableColumns, sql } from 'drizzle-orm'
+import { integer, PgDialect, pgTable } from 'drizzle-orm/pg-core'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { blogSchema, coreSchema, schema } from './fixtures'
+import { createTestDatabase, type TestDatabase } from '../../testing'
 import { buildDevRoutesManifest, flattenPages, layerOfFile, renderDevRoutesModule } from '../../kernel/devtools'
 import { registerAdminModel, type RegisteredAdminModel } from '../../server/lib/admin'
-import { buildDevOverview, describeChannelRule, devRequestAllowed, type DevOverviewInput } from '../../server/lib/dev/overview'
+import { buildDevOverview, describeChannelRule, devCookieVerdict, devHostKind, devRequestAllowed, hostnameOf, isLoopbackAddress, type DevOverviewInput } from '../../server/lib/dev/overview'
+import { devRowCounts, EXACT_COUNT_BELOW, needsExactCount, type RowCountDatabase } from '../../server/lib/dev/row-counts'
 import { defineEndpoint, endpointOf, type EndpointRoute } from '../../server/lib/endpoints'
 import { DEFAULT_REALTIME_SETTINGS, defineChannel, MemoryBackend, RealtimeBroker } from '../../server/lib/realtime'
 import { defineResource, type ResourceDefinition } from '../../server/lib/resources'
@@ -18,28 +21,152 @@ import { defineTask } from '../../server/lib/tasks'
 
 describe('devRequestAllowed', () => {
   const token = 'a'.repeat(48)
-  const none = { headerToken: undefined, cookieToken: undefined, fetchSite: undefined }
+  const cookie = 'c'.repeat(48)
+  const secrets = { devToken: token, cookieToken: cookie, allowedHosts: [] as string[] }
+  const none = { headerToken: undefined, cookieToken: undefined, fetchSite: undefined, host: 'localhost:3000' }
 
-  it('accepts the token header from a non-browser client or a same-origin page', () => {
-    expect(devRequestAllowed({ ...none, headerToken: token }, token)).toBe(true)
-    expect(devRequestAllowed({ ...none, headerToken: token, fetchSite: 'same-origin' }, token)).toBe(true)
+  it('accepts the bridge token header from a non-browser client or a same-origin page', () => {
+    expect(devRequestAllowed({ ...none, headerToken: token }, secrets)).toBe(true)
+    expect(devRequestAllowed({ ...none, headerToken: token, fetchSite: 'same-origin' }, secrets)).toBe(true)
+    // The bridge (manage, the MCP server) is not a page: its Host is not checked.
+    expect(devRequestAllowed({ ...none, headerToken: token, host: 'box.internal:3000' }, secrets)).toBe(true)
   })
 
   it('accepts the cookie only on a same-origin browser request', () => {
-    expect(devRequestAllowed({ ...none, cookieToken: token, fetchSite: 'same-origin' }, token)).toBe(true)
-    expect(devRequestAllowed({ ...none, cookieToken: token }, token)).toBe(false)
-    expect(devRequestAllowed({ ...none, cookieToken: token, fetchSite: 'same-site' }, token)).toBe(false)
-    expect(devRequestAllowed({ ...none, cookieToken: token, fetchSite: 'none' }, token)).toBe(false)
+    expect(devRequestAllowed({ ...none, cookieToken: cookie, fetchSite: 'same-origin' }, secrets)).toBe(true)
+    expect(devRequestAllowed({ ...none, cookieToken: cookie }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...none, cookieToken: cookie, fetchSite: 'same-site' }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...none, cookieToken: cookie, fetchSite: 'none' }, secrets)).toBe(false)
+  })
+
+  it('keeps the two tokens apart: the cookie value is not a bridge token, and the bridge token is not a cookie', () => {
+    expect(devRequestAllowed({ ...none, headerToken: cookie }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...none, headerToken: cookie, fetchSite: 'same-origin' }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...none, cookieToken: token, fetchSite: 'same-origin' }, secrets)).toBe(false)
+  })
+
+  it('refuses the cookie under a host name that is neither local nor allowed (DNS rebinding)', () => {
+    const request = { ...none, cookieToken: cookie, fetchSite: 'same-origin' }
+    expect(devRequestAllowed({ ...request, host: 'attacker.example:3000' }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...request, host: '192.168.1.20:3000' }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...request, host: undefined }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...request, host: '127.0.0.1:3000' }, secrets)).toBe(true)
+    expect(devRequestAllowed({ ...request, host: '[::1]:3000' }, secrets)).toBe(true)
+    expect(devRequestAllowed({ ...request, host: 'app.localhost' }, secrets)).toBe(true)
+    expect(devRequestAllowed({ ...request, host: 'myapp.test:3000' }, { ...secrets, allowedHosts: ['myapp.test'] })).toBe(true)
   })
 
   it('refuses cross-site requests, wrong tokens and no credentials', () => {
-    expect(devRequestAllowed({ ...none, headerToken: token, fetchSite: 'cross-site' }, token)).toBe(false)
-    expect(devRequestAllowed({ ...none, cookieToken: token, fetchSite: 'cross-site' }, token)).toBe(false)
-    expect(devRequestAllowed({ ...none, headerToken: 'b'.repeat(48) }, token)).toBe(false)
-    expect(devRequestAllowed({ ...none, cookieToken: 'short', fetchSite: 'same-origin' }, token)).toBe(false)
-    expect(devRequestAllowed({ ...none, fetchSite: 'same-origin' }, token)).toBe(false)
-    // No dev token (a production build): nothing matches, not even an empty header.
-    expect(devRequestAllowed({ ...none, headerToken: '' }, '')).toBe(false)
+    expect(devRequestAllowed({ ...none, headerToken: token, fetchSite: 'cross-site' }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...none, cookieToken: cookie, fetchSite: 'cross-site' }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...none, headerToken: 'b'.repeat(48) }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...none, cookieToken: 'short', fetchSite: 'same-origin' }, secrets)).toBe(false)
+    expect(devRequestAllowed({ ...none, fetchSite: 'same-origin' }, secrets)).toBe(false)
+    // No tokens (a production build): nothing matches, not even an empty header or cookie.
+    const off = { devToken: '', cookieToken: '', allowedHosts: [] }
+    expect(devRequestAllowed({ ...none, headerToken: '' }, off)).toBe(false)
+    expect(devRequestAllowed({ ...none, cookieToken: '', fetchSite: 'same-origin' }, off)).toBe(false)
+  })
+})
+
+describe('devCookieVerdict', () => {
+  const local = { host: 'localhost:3000', remoteAddress: '127.0.0.1', fetchSite: 'none' }
+
+  it('gives the cookie to a load from this machine under a local host name', () => {
+    expect(devCookieVerdict(local, [])).toBe('ok')
+    expect(devCookieVerdict({ ...local, fetchSite: 'same-origin' }, [])).toBe('ok')
+    expect(devCookieVerdict({ ...local, fetchSite: undefined }, [])).toBe('ok')
+    expect(devCookieVerdict({ ...local, host: '127.0.0.1:3000', remoteAddress: '::ffff:127.0.0.1' }, [])).toBe('ok')
+    expect(devCookieVerdict({ ...local, host: '[::1]:3000', remoteAddress: '::1' }, [])).toBe('ok')
+    expect(devCookieVerdict({ ...local, host: 'Shop.LocalHost:3000' }, [])).toBe('ok')
+  })
+
+  it('refuses another machine, even when it names a local host or sends no Sec-Fetch-Site', () => {
+    expect(devCookieVerdict({ ...local, remoteAddress: '192.168.1.20' }, [])).toBe('remote')
+    expect(devCookieVerdict({ ...local, remoteAddress: '192.168.1.20', fetchSite: undefined }, [])).toBe('remote')
+    expect(devCookieVerdict({ ...local, remoteAddress: undefined }, [])).toBe('remote')
+    expect(devCookieVerdict({ ...local, remoteAddress: '' }, [])).toBe('remote')
+  })
+
+  it('refuses a host name that is neither local nor allowed, and cross-site loads', () => {
+    expect(devCookieVerdict({ ...local, host: 'attacker.example' }, [])).toBe('host')
+    expect(devCookieVerdict({ ...local, host: '192.168.1.20:3000' }, [])).toBe('host')
+    expect(devCookieVerdict({ ...local, host: 'localhost.attacker.example' }, [])).toBe('host')
+    expect(devCookieVerdict({ ...local, host: 'localhost:3000@attacker.example' }, [])).toBe('host')
+    expect(devCookieVerdict({ ...local, host: undefined }, [])).toBe('host')
+    expect(devCookieVerdict({ ...local, fetchSite: 'cross-site' }, [])).toBe('cross-site')
+    expect(devCookieVerdict({ ...local, fetchSite: 'same-site' }, [])).toBe('cross-site')
+  })
+
+  it('gives the cookie under an allowed host from any address', () => {
+    expect(devCookieVerdict({ ...local, host: 'myapp.test:3000', remoteAddress: '10.0.0.7' }, ['myapp.test'])).toBe('ok')
+    expect(devCookieVerdict({ ...local, host: 'a.tunnel.example.dev', remoteAddress: '10.0.0.7' }, ['.tunnel.example.dev'])).toBe('ok')
+    expect(devCookieVerdict({ ...local, host: 'tunnel.example.dev', remoteAddress: '10.0.0.7' }, ['.tunnel.example.dev'])).toBe('ok')
+    expect(devCookieVerdict({ ...local, host: 'eviltunnel.example.dev', remoteAddress: '10.0.0.7' }, ['.tunnel.example.dev'])).toBe('host')
+    expect(devCookieVerdict({ ...local, host: 'sub.myapp.test', remoteAddress: '10.0.0.7' }, ['myapp.test'])).toBe('host')
+  })
+
+  it('reads host names and loopback addresses', () => {
+    expect(hostnameOf('LocalHost:3000')).toBe('localhost')
+    expect(hostnameOf('[::1]:3000')).toBe('[::1]')
+    expect(hostnameOf('a b')).toBeNull()
+    expect(hostnameOf(undefined)).toBeNull()
+    expect(devHostKind('127.0.0.1', [])).toBe('local')
+    expect(devHostKind('myapp.test', ['MyApp.test'])).toBe('allowed')
+    expect(isLoopbackAddress('127.8.9.1')).toBe(true)
+    expect(isLoopbackAddress('::1')).toBe(true)
+    expect(isLoopbackAddress('10.0.0.1')).toBe(false)
+    expect(isLoopbackAddress(undefined)).toBe(false)
+  })
+})
+
+describe('devRowCounts', () => {
+  let t: TestDatabase<typeof schema>
+  beforeAll(async () => {
+    t = await createTestDatabase({ schema })
+  })
+  afterAll(() => t.close())
+
+  it('counts a table exactly while it is small or has no estimate', () => {
+    expect(needsExactCount(-1)).toBe(true)
+    expect(needsExactCount(0)).toBe(true)
+    expect(needsExactCount(EXACT_COUNT_BELOW - 1)).toBe(true)
+    expect(needsExactCount(null)).toBe(true)
+    expect(needsExactCount(Number.NaN)).toBe(true)
+    expect(needsExactCount(EXACT_COUNT_BELOW)).toBe(false)
+  })
+
+  it('uses the database estimate for a large table instead of counting its rows', async () => {
+    const db = t.db as unknown as RowCountDatabase
+    await t.db.execute(sql`insert into auth_group (name) values ('editors'), ('authors')`)
+    const before = await devRowCounts(db, [coreSchema.authGroup, blogSchema.post])
+    expect(before.counts.get('auth_group')).toBe(2)
+    expect(before.counts.get('blog_post')).toBe(0)
+    expect(before.approximate.size).toBe(0)
+
+    // What ANALYZE would record for a table of 250,000 rows.
+    await t.db.execute(sql`update pg_class set reltuples = 250000 where oid = 'auth_group'::regclass`)
+    const queries: string[] = []
+    const spy: RowCountDatabase = {
+      execute: (query) => {
+        queries.push(new PgDialect().sqlToQuery(query).sql)
+        return db.execute(query)
+      },
+    }
+    const after = await devRowCounts(spy, [coreSchema.authGroup, blogSchema.post])
+    expect(after.counts.get('auth_group')).toBe(250_000)
+    expect([...after.approximate]).toEqual(['auth_group'])
+    expect(after.counts.get('blog_post')).toBe(0)
+    // The large table is never scanned.
+    expect(queries.filter(q => q.includes('count(*)')).join('\n')).not.toContain('"auth_group"')
+    expect(queries.filter(q => q.includes('count(*)')).join('\n')).toContain('"blog_post"')
+  })
+
+  it('leaves out a table that does not exist yet', async () => {
+    const missing = pgTable('not_migrated_yet', { id: integer('id').primaryKey() })
+    const { counts } = await devRowCounts(t.db as unknown as RowCountDatabase, [missing, blogSchema.post])
+    expect(counts.has('not_migrated_yet')).toBe(false)
+    expect(counts.get('blog_post')).toBe(0)
   })
 })
 
@@ -57,6 +184,7 @@ describe('buildDevOverview', () => {
       tables: [coreSchema.user, blogSchema.post, blogSchema.comment],
       adminModels: [post],
       rowCounts: new Map([['blog_post', 3], ['auth_user', 1]]),
+      approximateCounts: new Set(['blog_post']),
       routes: {
         pages: [{ path: '/blog', file: 'layers/blog/app/pages/blog/index.vue', layer: 'example-blog' }],
         handlers: [
@@ -90,9 +218,9 @@ describe('buildDevOverview', () => {
     expect(generatedAt).toBe('2026-01-02T00:00:00.000Z')
     expect(models.map(m => m.table)).toEqual(['auth_user', 'blog_comment', 'blog_post'])
     const blogPost = models.find(m => m.table === 'blog_post')!
-    expect(blogPost).toMatchObject({ adminSlug: post.slug, policy: true, softDelete: 'deletedAt', history: true, search: 'search', rows: 3 })
+    expect(blogPost).toMatchObject({ adminSlug: post.slug, policy: true, softDelete: 'deletedAt', history: true, search: 'search', rows: 3, rowsApproximate: true })
     expect(blogPost.fields).toBe(Object.keys(getTableColumns(blogSchema.post)).length)
-    expect(models.find(m => m.table === 'auth_user')).toMatchObject({ adminSlug: null, policy: false, softDelete: null, history: false, search: null, rows: 1 })
+    expect(models.find(m => m.table === 'auth_user')).toMatchObject({ adminSlug: null, policy: false, softDelete: null, history: false, search: null, rows: 1, rowsApproximate: false })
     // Not counted (no table yet): null, not 0.
     expect(models.find(m => m.table === 'blog_comment')!.rows).toBeNull()
   })

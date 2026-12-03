@@ -1,7 +1,9 @@
 /**
  * End-to-end: admin extension points over HTTP, with the example blog's registrations: custom pages
- * in `GET /api/_admin` (filtered by permission), dashboard cards and their data endpoint, and
- * computed list columns.
+ * in `GET /api/_admin` (filtered by permission) and the pages themselves, dashboard cards and their
+ * data endpoint, and computed list columns. Also what the admin shows of *other* models on a model's
+ * pages (relation labels, inline rows, selections), the trash's per-row access, and the organization
+ * models while organizations are off.
  */
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
@@ -121,5 +123,108 @@ describe('admin extension points', () => {
   it('protects the custom page\'s data like its link', async () => {
     expect((await writer.get('/api/blog/insights')).status).toBe(200)
     expect((await moderator.get('/api/blog/insights')).status).toBe(403)
+  })
+
+  it('refuses a registered page to users without its permission, with a 403', async () => {
+    // Mo has no `blog.view_post` (Insights) and no `auth.view_group` (Permissions).
+    expect((await moderator.get('/admin/blog-insights')).status).toBe(403)
+    expect((await moderator.get('/admin/auth')).status).toBe(403)
+    expect((await moderator.get('/admin/auth/groups')).status).toBe(403)
+    expect((await writer.get('/admin/blog-insights')).status).toBe(200)
+    expect((await admin.get('/admin/auth')).status).toBe(200)
+    // Other admin pages are untouched.
+    expect((await moderator.get('/admin')).status).toBe(200)
+    expect((await moderator.get('/admin/blog_comment')).status).toBe(200)
+    // The index tells the route middleware which registered pages are refused.
+    expect((await moderator.get<AdminIndexResponse>('/api/_admin')).data.deniedPages).toEqual(expect.arrayContaining(['auth', 'blog-insights']))
+    expect((await admin.get<AdminIndexResponse>('/api/_admin')).data.deniedPages).toBeUndefined()
+  })
+
+  it('labels related rows in a list only for users who may see them', async () => {
+    const [root] = (await admin.get<{ id: string }[]>('/api/_knit/auth/users?q=root@example.com')).data
+    // A superuser sees the author's display field (the email) and the post's title.
+    const full = (await admin.get<AdminListResponse>('/api/_admin/blog_comment')).data
+    expect(full.labels['authorId']).toEqual({ [root!.id]: 'root@example.com' })
+    expect(full.labels['postId']).toEqual({ [String(postId)]: 'Counted' })
+
+    // Wren may view comments and posts, not users: the author cell stays the raw id.
+    const list = (await writer.get<AdminListResponse>('/api/_admin/blog_comment')).data
+    expect(list.items.length).toBeGreaterThan(0)
+    expect(list.items.every(item => item['authorId'] === root!.id)).toBe(true)
+    expect(list.labels['authorId']).toBeUndefined()
+    expect(JSON.stringify(list.labels)).not.toContain('root@example.com')
+    expect(list.labels['postId']).toEqual({ [String(postId)]: 'Counted' })
+    // Mo may view comments only: no post titles either.
+    expect((await moderator.get<AdminListResponse>('/api/_admin/blog_comment')).data.labels).toEqual({})
+
+    // A post in the trash is gone for labels, like everywhere else.
+    expect((await admin.delete(`/api/_admin/blog_post/${postId}`)).status).toBe(200)
+    expect((await writer.get<AdminListResponse>('/api/_admin/blog_comment')).data.labels['postId']).toBeUndefined()
+    expect((await admin.post('/api/_admin/blog_post/_restore', { ids: [postId] })).status).toBe(200)
+  })
+
+  it('shows inline rows and selections on a form only for models the user may view', async () => {
+    type Form = { inlines: Record<string, { title: string }[]>, manyToMany: Record<string, number[]> }
+    const category = (await admin.post<{ id: number }>('/api/_admin/blog_category', { name: 'News', slug: 'news' })).data
+    const tag = (await admin.post<{ id: number }>('/api/_admin/blog_tag', { name: 'fresh' })).data
+    expect((await admin.patch(`/api/_admin/blog_post/${postId}`, { categoryId: category.id })).status).toBe(200)
+    const postMeta = (await admin.get<{ manyToMany: { name: string }[] }>('/api/_admin/blog_post/_meta')).data
+    const relation = postMeta.manyToMany[0]!.name
+    expect((await admin.put(`/api/_admin/blog_post/${postId}/_related`, { manyToMany: { [relation]: [tag.id] } })).status).toBe(200)
+    const inline = (await admin.get<{ inlines: { name: string }[] }>('/api/_admin/blog_category/_meta')).data.inlines[0]!.name
+
+    // The category form lists its posts for someone who may view posts…
+    const both = await staff('Cat', 'cat@example.com', ['blog.view_category', 'blog.change_category', 'blog.view_post', 'blog.change_post', 'blog.change_any_post'])
+    expect((await both.get<Form>(`/api/_admin/blog_category/${category.id}/_form`)).data.inlines[inline]?.map(p => p.title)).toEqual(['Counted'])
+    // …and leaves the inline out for someone who may not.
+    const categoriesOnly = await staff('Kit', 'kit@example.com', ['blog.view_category', 'blog.change_category'])
+    const form = (await categoriesOnly.get<Form>(`/api/_admin/blog_category/${category.id}/_form`)).data
+    expect(form.inlines).toEqual({})
+    expect(JSON.stringify(form)).not.toContain('Counted')
+
+    // The post form's tags: Cat may not view tags, so the selection is left out, and saving the
+    // form without it leaves the post's tags alone. Picking a tag is refused.
+    const postForm = (await both.get<Form>(`/api/_admin/blog_post/${postId}/_form`)).data
+    expect(postForm.manyToMany).toEqual({})
+    expect((await both.post(`/api/_admin/blog_post/_validate_related?id=${postId}`, { manyToMany: {} })).status).toBe(204)
+    expect((await both.put(`/api/_admin/blog_post/${postId}/_related`, { manyToMany: {} })).status).toBe(200)
+    expect((await both.post(`/api/_admin/blog_post/_validate_related?id=${postId}`, { manyToMany: { [relation]: [tag.id] } })).status).toBe(204)
+    const other = (await admin.post<{ id: number }>('/api/_admin/blog_tag', { name: 'other' })).data
+    expect((await both.post(`/api/_admin/blog_post/_validate_related?id=${postId}`, { manyToMany: { [relation]: [tag.id, other.id] } })).status).toBe(403)
+    expect((await both.put(`/api/_admin/blog_post/${postId}/_related`, { manyToMany: { [relation]: [other.id] } })).status).toBe(403)
+    expect((await admin.get<Form>(`/api/_admin/blog_post/${postId}/_form`)).data.manyToMany[relation]).toEqual([tag.id])
+  })
+
+  it('tells the trash which rows the policy lets the user restore or delete for good', async () => {
+    type Access = Record<string, { change: boolean, delete: boolean }>
+    const editing = ['blog.view_post', 'blog.add_post', 'blog.change_post', 'blog.delete_post']
+    const ed = await staff('Ed', 'ed@example.com', editing)
+    const flo = await staff('Flo', 'flo@example.com', editing)
+    const mine = (await ed.post<{ id: number }>('/api/_admin/blog_post', { title: 'Ed writes', slug: 'ed-writes' })).data
+    expect((await ed.delete(`/api/_admin/blog_post/${mine.id}`)).status).toBe(200)
+
+    // The blog's policy: editors change and delete their own posts. In the trash too.
+    const own = (await ed.get<AdminListResponse & { access?: Access }>('/api/_admin/blog_post?deleted=only')).data
+    expect(own.items.map(p => p['id'])).toEqual([mine.id])
+    expect(own.access?.[String(mine.id)]).toEqual({ change: true, delete: true })
+    const others = (await flo.get<AdminListResponse & { access?: Access }>('/api/_admin/blog_post?deleted=only')).data
+    expect(others.access?.[String(mine.id)]).toEqual({ change: false, delete: false })
+    // What the server would answer.
+    expect((await flo.post('/api/_admin/blog_post/_restore', { ids: [mine.id] })).status).toBe(403)
+  })
+
+  it('serves no organization model while organizations are off', async () => {
+    for (const slug of ['organizations', 'members', 'invitations']) {
+      expect((await admin.get(`/api/_admin/${slug}`)).status, slug).toBe(404)
+      expect((await admin.get(`/api/_admin/${slug}/_meta`)).status, slug).toBe(404)
+      expect((await admin.get(`/api/_admin/${slug}/_choices`)).status, slug).toBe(404)
+      expect((await admin.post(`/api/_admin/${slug}`, { name: 'Acme', slug: 'acme' })).status, slug).toBe(404)
+      // Not a 403 either: for staff the model does not exist.
+      expect((await writer.get(`/api/_admin/${slug}`)).status, slug).toBe(404)
+      expect((await admin.get(`/admin/${slug}`)).status, slug).toBe(404)
+    }
+    const index = (await admin.get<AdminIndexResponse>('/api/_admin')).data
+    expect(index.groups.flatMap(g => g.models.map(m => m.slug))).not.toEqual(expect.arrayContaining(['organizations']))
+    expect((await admin.get('/api/_admin/users')).status).toBe(200)
   })
 })

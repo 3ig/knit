@@ -132,6 +132,17 @@ function withRoleWord(p: InvitationEmailProps): InvitationEmailProps {
   return { ...p, role: p.role.split(',').map(r => words[r.trim()] ?? r.trim()).join(', ') }
 }
 
+/** A cookie value, percent-decoded; as sent when it is not valid percent-encoding (`%E0`). */
+function decodedOrRaw(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined
+  try {
+    return decodeURIComponent(value)
+  }
+  catch {
+    return value
+  }
+}
+
 /**
  * Picks the invitation email's language from a `Cookie` header (`knit_locale`) and an
  * `Accept-Language` header; English when neither names `de` or `es`.
@@ -142,7 +153,7 @@ export function invitationEmailLocale(cookie: string | null | undefined, acceptL
     return base === 'en' || base === 'de' || base === 'es' ? base : undefined
   }
   const fromCookie = /(?:^|;\s*)knit_locale=([^;]+)/.exec(cookie ?? '')?.[1]
-  const chosen = known(fromCookie ? decodeURIComponent(fromCookie) : undefined)
+  const chosen = known(decodedOrRaw(fromCookie))
   if (chosen) return chosen
   for (const part of (acceptLanguage ?? '').split(',')) {
     const found = known(part.split(';')[0])

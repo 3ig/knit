@@ -23,6 +23,7 @@ import {
   type EndpointRoute,
 } from '../../server/lib/endpoints'
 import { buildOpenApiDocument } from '../../server/lib/resources'
+import { checkCsrf } from '../../server/lib/security'
 import { renderResourceDocs } from '../../server/lib/resources/docs'
 import { apiRoute, declaresEndpoint, discoverLayerEndpoints, renderEndpointsBarrel } from '../../kernel/endpoints'
 
@@ -151,6 +152,35 @@ describe('runEndpoint', () => {
     expect(await runEndpoint(owner, request({ session: session('u1') }))).toEqual({ actor: 'u1', canPublish: false })
     expect(await runEndpoint(owner, request({ session: session('s', { isStaff: true }) }))).toEqual({ actor: 's', canPublish: false })
     await expect(runEndpoint(owner, request({ session: session('u2') }))).rejects.toMatchObject({ statusCode: 403 })
+  })
+})
+
+describe('CSRF check for endpoints', () => {
+  const request = (path: string, headers: Record<string, string>, endpoint?: boolean) => ({
+    method: 'POST',
+    path,
+    header: (name: string) => headers[name],
+    requestOrigin: 'https://app.example.com',
+    ...(endpoint === undefined ? {} : { endpoint }),
+  })
+  const crossSite = { 'cookie': 'session=1', 'origin': 'https://evil.example', 'sec-fetch-site': 'cross-site' }
+  const options = { trustedOrigins: ['https://admin.example.com'], exempt: ['/hooks/'] }
+
+  it('applies to an endpoint mounted outside /api/ (a file under server/routes/)', () => {
+    expect(checkCsrf(request('/blog/publish', crossSite, true), options)).toMatchObject({ ok: false })
+    expect(checkCsrf(request('/blog/publish', { cookie: 'session=1', origin: 'https://evil.example' }, true), options)).toMatchObject({ ok: false })
+    // A page route or a plain handler outside /api/ is not checked, as before.
+    expect(checkCsrf(request('/blog/publish', crossSite), options)).toEqual({ ok: true })
+    expect(checkCsrf(request('/api/blog/publish', crossSite), options)).toMatchObject({ ok: false })
+  })
+
+  it('keeps the exemptions: safe methods, no cookie, same origin, trusted origins, exempt prefixes', () => {
+    expect(checkCsrf({ ...request('/blog/publish', crossSite, true), method: 'GET' }, options)).toEqual({ ok: true })
+    expect(checkCsrf(request('/blog/publish', { 'origin': 'https://evil.example', 'sec-fetch-site': 'cross-site' }, true), options)).toEqual({ ok: true })
+    expect(checkCsrf(request('/blog/publish', { 'cookie': 'session=1', 'sec-fetch-site': 'same-origin' }, true), options)).toEqual({ ok: true })
+    expect(checkCsrf(request('/blog/publish', { ...crossSite, origin: 'https://admin.example.com' }, true), options)).toEqual({ ok: true })
+    expect(checkCsrf(request('/hooks/stripe', crossSite, true), options)).toEqual({ ok: true })
+    expect(checkCsrf(request('/api/auth/sign-out', crossSite, true), options)).toEqual({ ok: true })
   })
 })
 

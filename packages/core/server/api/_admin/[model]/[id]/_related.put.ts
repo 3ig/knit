@@ -6,6 +6,9 @@ import { applyRelated, planRelated, relatedPayloadSchema } from '../../../../lib
 /**
  * Saves inline child rows and many-to-many selections for one parent row, after the parent itself.
  * Body: `AdminRelatedPayload`. Validation errors are 422 with paths like `inlines.<name>.<row>.<field>`.
+ * The form checks the same payload with `POST …/_validate_related` before it saves the parent, so a
+ * refusal here (a race, or a caller that skipped the check) means the parent is saved and its
+ * related rows are not: nothing of the payload is applied (one transaction).
  */
 export default defineEventHandler(async (event): Promise<{ saved: true }> => {
   const { model, info } = resolveAdminModel(event)
@@ -24,7 +27,8 @@ export default defineEventHandler(async (event): Promise<{ saved: true }> => {
   const { issues, plan } = planRelated(info, body.data)
   if (issues.length) throw adminValidationError(issues)
   // Each inline child is a row of its own model: its permissions apply here, its row-level policy in the writes.
-  await assertAdminRelatedAllowed(event, plan)
+  // Selections: only newly added targets must be visible; links the user can't see are kept.
+  await assertAdminRelatedAllowed(event, plan, id)
 
   let changeMessage
   try {

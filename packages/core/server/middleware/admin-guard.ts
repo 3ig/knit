@@ -11,10 +11,15 @@ export default defineEventHandler(async (event) => {
 
   const { slug, subpath } = parseAdminPath(event.path)
   const model = slug ? getAdminModel(slug) : undefined
-  if (!model) return // the index (filtered per user), or an unknown model (404 from the handler)
+  // The index (filtered per user), or a model the admin doesn't serve: unknown, or an organization
+  // model while organizations are off (404 from the handler).
+  if (!model || !adminModelEnabled(model)) return
 
   const action = adminActionForRequest(event.method, subpath)
-  if (!effectiveAdminPermissions(session.access, model)[action]) {
+  const granted = effectiveAdminPermissions(session.access, model)
+  // Checking a form's related rows writes nothing, and the add form does it as well as the change form.
+  if (subpath === '_validate_related' && (granted.add || granted.change)) return
+  if (!granted[action]) {
     throw createError({
       statusCode: 403,
       statusMessage: `You do not have permission to ${action} ${model.config.labelPlural.toLowerCase()}`,

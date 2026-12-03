@@ -431,7 +431,7 @@ await invitationEmail.send('grace@example.com', { name: 'grace@example.com', inv
 await invitationEmail.send('grace@example.com', { name: 'grace@example.com', inviter: 'Ada', organization: 'Acme', role: 'member', url, siteName: 'Knit', locale: 'de' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L160)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L171)
 
 ### invitationEmailLocale
 
@@ -444,7 +444,7 @@ function invitationEmailLocale(cookie: string | null | undefined, acceptLanguage
 
 `import { invitationEmailLocale } from '@knit-framework/core/mail/templates'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L139)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L150)
 
 ### InvitationEmailLocale
 
@@ -516,7 +516,7 @@ const testEmail: MailTemplate<{ siteName: string; mailer: string; }>
 
 `import { testEmail } from '@knit-framework/core/mail/templates'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L176)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L187)
 
 ### verifyEmailEmail
 

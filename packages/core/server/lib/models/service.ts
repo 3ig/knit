@@ -68,7 +68,9 @@ export interface SearchOptions<T extends PgTable> {
   limit?: number
   /**
    * Add a `headline` to each row: an excerpt of this field with the matching words in `<b>…</b>`.
-   * Pass `{ field, options }` for `ts_headline` options, e.g. `'MaxWords=20, MinWords=10'`.
+   * The field's text is HTML-escaped before it is highlighted, so the only markup in the result is
+   * the highlighting: it is safe for `v-html`. Pass `{ field, options }` for `ts_headline` options,
+   * e.g. `'MaxWords=20, MinWords=10'` (markers you set with `StartSel`/`StopSel` are output as given).
    */
   headline?: FieldKey<T> | { field: FieldKey<T>, options?: string }
 }
@@ -141,7 +143,11 @@ export interface ModelService<T extends PgTable> {
    * ```
    */
   create(data: NewRow<T>, options?: WriteOptions): Promise<Row<T>>
-  /** Like `create`, for untrusted payloads (request bodies, fixtures): strings are coerced. */
+  /**
+   * Like `create`, for untrusted payloads (request bodies, fixtures): strings are coerced. Neither
+   * accepts a value for the `softDelete` field (a `ValidationError`): rows reach the trash through
+   * `delete()` only.
+   */
   createFromInput(input: unknown, options?: WriteOptions): Promise<Row<T>>
   /**
    * Validates and updates the given fields of one row, locking it for the transaction. Field
@@ -154,7 +160,10 @@ export interface ModelService<T extends PgTable> {
    * ```
    */
   update(id: PrimaryKeyValue, data: Partial<NewRow<T>>, options?: WriteOptions): Promise<Row<T>>
-  /** Like `update`, for untrusted payloads. An empty payload is a `ValidationError`. */
+  /**
+   * Like `update`, for untrusted payloads. An empty payload is a `ValidationError`, as is a value
+   * for the `softDelete` field (use `delete()` and `restore()`).
+   */
   updateFromInput(id: PrimaryKeyValue, input: unknown, options?: WriteOptions): Promise<Row<T>>
   /**
    * Deletes one row and returns it. Throws `DoesNotExistError`. With `softDelete`, moves the row to
@@ -186,7 +195,9 @@ export interface ModelService<T extends PgTable> {
   /**
    * Removes a row for good, in the trash or not (delete signals get `soft: false`). Acting as
    * someone, they need the `<app>.hard_delete_<model>` permission (superusers have it) and the
-   * policy's `delete` rule. Throws `KNIT_E1306` without `softDelete`.
+   * policy's `delete` rule. With `history`, the row's earlier entries are deleted too and the
+   * delete is recorded without field values (`history: { purgeOnHardDelete: false }` keeps the
+   * entries). Throws `KNIT_E1306` without `softDelete`.
    */
   hardDelete(id: PrimaryKeyValue): Promise<Row<T>>
   /**
@@ -232,6 +243,11 @@ function sameValue(a: unknown, b: unknown): boolean {
     return JSON.stringify(a) === JSON.stringify(b)
   }
   return Object.is(a, b)
+}
+
+/** `text`, HTML-escaped in SQL (`&`, `<`, `>`, `"`). */
+function escapeHtmlSql(text: SQL): SQL {
+  return sql`replace(replace(replace(replace(${text}, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;')`
 }
 
 /**
@@ -331,6 +347,15 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     if (!column || !info) throw knitError('KNIT_E1307', `[knit:models] search(): ${name} has no search vector. Add a searchVector() field and \`search: '<field>'\` to defineModelMeta(${getTableName(table)}, …).`)
     return { column, language: info.language }
   }
+  /**
+   * The trash stamp is set by `delete()` and cleared by `restore()`, which check the policy's rules
+   * and fire the signals (and the history). A write that carries a value for it would skip all of
+   * that, so it is refused; `null` (what a live row already holds) is let through.
+   */
+  const refuseTrashStamp = (data: AnyRow): void => {
+    if (!softDelete || data[softDelete.key] === null || data[softDelete.key] === undefined) return
+    throw new ValidationError([{ path: softDelete.key, message: 'This field is set by deleting and restoring; it cannot be written.' }])
+  }
   const tsQuery = (language: string, q: string): SQL => sql`websearch_to_tsquery(${language}::regconfig, ${q})`
   const searchParts = (q: string | undefined): { where: SQL, rank: SQL } | undefined => {
     const text = q?.trim()
@@ -379,13 +404,16 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     return (limit === undefined ? query : query.limit(limit)) as Promise<AnyRow[]>
   }
 
-  const find = async (query: FindOptions<T> = {}): Promise<Row<T>[]> => {
+  const find = async (query: FindOptions<T> = {}, stable = false): Promise<Row<T>[]> => {
     const search = searchParts(query.search)
     let builder = db.select().from(t).where(await scoped(and(buildWhere(table, query.where), search?.where))).$dynamic()
     const order = [
       ...(search && query.orderBy === undefined ? [desc(search.rank)] : []),
       ...buildOrderBy(table, query.orderBy, meta),
     ]
+    // Many rows share a rank (or an ordering value): the primary key settles ties, so a search and
+    // the pages of `paginate()` come back in the same order every time.
+    if (search || stable) order.push(asc(pkColumn))
     if (order.length) builder = builder.orderBy(...order)
     if (query.limit !== undefined) builder = builder.limit(query.limit)
     if (query.offset) builder = builder.offset(query.offset)
@@ -422,7 +450,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     if (values[field] !== (actor?.organization?.id ?? undefined)) throw new PermissionDeniedError(name, action)
   }
 
-  const insert = (values: unknown, fields?: readonly string[]): Promise<Row<T>> => {
+  const insert = async (values: unknown, fields?: readonly string[]): Promise<Row<T>> => {
     // The active organization fills an empty `assignOrganization` field before validation, so a
     // required column is satisfied (and again after it, when `fields` leaves the field out).
     const orgField = rawMeta.policy?.assignOrganization
@@ -433,6 +461,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
       : values
     // Typed callers are validated too.
     const data = parseWrite(t, 'insert', input, fields)
+    refuseTrashStamp(data)
     return run(async (tx) => {
       const issues = await runFieldValidators(rawMeta, data, Object.keys(rawMeta.validators ?? {}), { db: tx })
       if (issues.length) throw new ValidationError(issues)
@@ -455,8 +484,9 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
     })
   }
 
-  const change = (id: PrimaryKeyValue, values: unknown, fromInput: boolean, fields?: readonly string[]): Promise<Row<T>> => {
+  const change = async (id: PrimaryKeyValue, values: unknown, fromInput: boolean, fields?: readonly string[]): Promise<Row<T>> => {
     const data = parseWrite(t, 'update', values, fields)
+    refuseTrashStamp(data)
     if (fromInput && Object.keys(data).length === 0) {
       throw new ValidationError([{ path: '', message: 'No editable fields were provided.' }])
     }
@@ -528,8 +558,8 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
       return row
     },
 
-    find,
-    filter: find,
+    find: query => find(query),
+    filter: query => find(query),
     count,
 
     async exists(where) {
@@ -544,7 +574,7 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
       const page = Math.max(Math.trunc(options.page ?? 1), 1)
       const [total, items] = await Promise.all([
         count(query.where, query.search),
-        find({ ...query, limit: perPage, offset: (page - 1) * perPage }),
+        find({ ...query, limit: perPage, offset: (page - 1) * perPage }, true),
       ])
       return { items, total, page, perPage, pages: Math.max(1, Math.ceil(total / perPage)) }
     },
@@ -637,7 +667,9 @@ export function useModel<T extends PgTable>(table: T, options: UseModelOptions =
         ...getTableColumns(t),
         rank: sql<number>`${parts.rank}`.mapWith(Number),
         ...(headlineColumn
-          ? { headline: sql<string>`ts_headline(${language}::regconfig, coalesce(${headlineColumn}::text, ''), ${query}${headline?.options ? sql`, ${headline.options}` : sql``})` }
+          // The text is HTML-escaped first (entities are single tokens to the text-search parser), so
+          // the highlighting markers are the only markup in the result.
+          ? { headline: sql<string>`ts_headline(${language}::regconfig, ${escapeHtmlSql(sql`coalesce(${headlineColumn}::text, '')`)}, ${query}${headline?.options ? sql`, ${headline.options}` : sql``})` }
           : {}),
       }
       const rows = await db.select(selection as never).from(t)

@@ -28,22 +28,71 @@ const TWO_FACTOR_OTP_ROUTES = new Set(['/two-factor/send-otp', '/two-factor/veri
 /** Routes whose body names a provider. */
 const PROVIDER_ROUTES = new Set(['/sign-in/social', '/link-social'])
 
+/** True when `route` is `prefix` or a path below it. */
+function below(route: string, prefix: string): boolean {
+  return route === prefix || route.startsWith(`${prefix}/`)
+}
+
 /** True when `route` (a path below `/api/auth`) names a provider in its body and must be checked with `refusedAuthRoute`. */
 export function routeNamesProvider(route: string): boolean {
-  return PROVIDER_ROUTES.has(route)
+  return PROVIDER_ROUTES.has(comparable(route))
+}
+
+/**
+ * The path below `basePath` exactly as BetterAuth will route it, or `null` when the request must be
+ * refused (404) because its path is not written in plain form.
+ *
+ * BetterAuth routes the path of a parsed URL, in which `.` and `..` segments (also written `%2e`),
+ * backslashes and control characters are already resolved, while the server matched the path as it
+ * was sent. A refusal decided on the sent path would then miss `/api/auth/./admin/list-users`. So the
+ * path is parsed the same way here, and anything that parsing changes is refused, together with
+ * empty segments and percent-encoded characters that are legal in a path without encoding (which
+ * could spell a refused route another way).
+ * @param rawPath The request path as sent, with or without its query string.
+ * @param basePath Where BetterAuth is mounted.
+ * @example
+ * authRoutePath('/api/auth/organization/create?x=1') // '/organization/create'
+ * authRoutePath('/api/auth/./organization/create')   // null
+ */
+export function authRoutePath(rawPath: string, basePath = '/api/auth'): string | null {
+  const raw = rawPath.split(/[?#]/)[0] ?? ''
+  if (!raw.startsWith('/') || raw.startsWith('//')) return null
+  let pathname: string
+  try {
+    pathname = new URL(`http://knit.invalid${raw}`).pathname
+  }
+  catch {
+    return null
+  }
+  if (pathname !== raw || pathname.includes('//')) return null
+  if (pathname !== basePath && !pathname.startsWith(`${basePath}/`)) return null
+  // A malformed escape, or an encoded letter, digit, dot or slash: none has a reason to be in an auth route.
+  if (/%(?![0-9a-f]{2})/i.test(pathname)) return null
+  const plain = pathname.replace(/%[0-9a-f]{2}/gi, (escape) => {
+    const char = String.fromCharCode(Number.parseInt(escape.slice(1), 16))
+    return /[\w\-.~/\\]/.test(char) ? char : escape
+  })
+  if (plain !== pathname) return null
+  return pathname.slice(basePath.length)
+}
+
+/** `route` as the refusals compare it: lower-cased, without trailing slashes. */
+function comparable(route: string): string {
+  return route.toLowerCase().replace(/\/+$/, '')
 }
 
 /**
  * Why a BetterAuth route is refused because its feature is turned off, or `null` when it may run.
- * @param route The path below `/api/auth`, e.g. `/two-factor/enable`.
+ * @param path The path below `/api/auth` (from `authRoutePath()`), e.g. `/two-factor/enable`.
  * @param options The site's sign-in options.
  * @param provider The `provider` of a `/sign-in/social` or `/link-social` request.
  */
-export function refusedAuthRoute(route: string, options: SignInOptions, provider?: unknown): string | null {
+export function refusedAuthRoute(path: string, options: SignInOptions, provider?: unknown): string | null {
+  const route = comparable(path)
   if (TWO_FACTOR_OTP_ROUTES.has(route)) return 'Email one-time codes are not enabled.'
   if (options.twoFactor === 'off' && TWO_FACTOR_ENROL_ROUTES.has(route)) return 'Two-factor authentication is turned off (NUXT_KNIT_AUTH_TWO_FACTOR=off).'
-  if (!options.passkeys && route.startsWith('/passkey/')) return 'Passkeys are turned off (NUXT_KNIT_AUTH_PASSKEYS=false).'
-  if (!options.organizations && route.startsWith('/organization/')) return 'Organizations are turned off (NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=false).'
+  if (!options.passkeys && below(route, '/passkey')) return 'Passkeys are turned off (NUXT_KNIT_AUTH_PASSKEYS=false).'
+  if (!options.organizations && below(route, '/organization')) return 'Organizations are turned off (NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=false).'
   if (PROVIDER_ROUTES.has(route) && !enabledProviderIds(options).includes(String(provider ?? ''))) {
     return `Sign-in with "${String(provider ?? '')}" is not enabled.`
   }
@@ -65,8 +114,9 @@ export function signInCspSources(config: KnitConfig): string {
  * them server-side (`auth.api.*`) from the admin's actions. Only stopping an impersonation, which the
  * impersonated session does from the site's banner, stays open.
  */
-export function isRefusedAdminRoute(route: string): boolean {
-  return route.startsWith('/admin/') && route !== '/admin/stop-impersonating'
+export function isRefusedAdminRoute(path: string): boolean {
+  const route = comparable(path)
+  return below(route, '/admin') && route !== '/admin/stop-impersonating'
 }
 
 /**

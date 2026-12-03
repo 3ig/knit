@@ -11,6 +11,12 @@ export interface ModelRequestContext {
   actor: ModelActor | null
   /** The request's id (`x-request-id`). */
   requestId: string | null
+  /**
+   * The id of the admin who is impersonating `actor` in this request, when the session is an
+   * impersonation. Change history then names the admin as the writer and keeps `actor` as the
+   * impersonated user.
+   */
+  impersonatedBy?: string | null
 }
 
 const KEY = Symbol.for('knit.models.requestContext')

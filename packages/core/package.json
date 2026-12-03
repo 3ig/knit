@@ -1,6 +1,6 @@
 {
   "name": "@knit-framework/core",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Knit, the batteries-included full-stack framework for TypeScript: the core layer (models, admin, auth, REST resources, tasks, realtime) on Nuxt.",
   "license": "MIT",
   "repository": {

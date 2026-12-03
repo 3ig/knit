@@ -48,7 +48,7 @@ may export several). Knit discovers these files at build time, the same way it f
 | `fields` | all | Exposed fields, in order. The primary key is always included. |
 | `exclude` | none | Never exposed. |
 | `readonlyFields` | none | Exposed, never written from a request body (hooks may still set them). Generated columns and default-valued primary keys are always read-only. |
-| `searchFields` | none | ILIKE search for `?q=`. When the model has a [search vector](models.md#search), `?q=` also matches it, best matches first unless `?sort=` is given. The vector may cover fields the resource doesn't list, so a match can hint at their content. |
+| `searchFields` | none | ILIKE search for `?q=`. When the model has a [search vector](models.md#search) and the resource exposes every column the vector indexes, `?q=` also matches it, best matches first unless `?sort=` is given. A resource that leaves one of those columns out (`fields`, `exclude`) searches its `searchFields` alone, so a match never tells what a hidden field contains. |
 | `filterFields` | none | `?<field>=value` exact match; `__gte`/`__lte` (dates), `__year`/`__month`/`__day`. Other params are ignored. |
 | `orderingFields` | every visible scalar field | Allowed in `?sort=`; anything else is a 400. |
 | `ordering` | model `ordering`, else `-<pk>` | Default sort. The primary key is always the tiebreaker. |

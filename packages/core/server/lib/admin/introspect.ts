@@ -248,6 +248,7 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
   const widgets = (config.widgets ?? {}) as Partial<Record<string, AdminWidget | AdminCustomWidget>>
   const help = (config.help ?? {}) as Partial<Record<string, string>>
   const prepopulated = (config.prepopulatedFields ?? {}) as Partial<Record<string, string>>
+  const choices = (config.choices ?? {}) as Partial<Record<string, readonly string[]>>
 
   const rawId = new Set<string>(config.rawIdFields ?? [])
   // `fields`: listed fields first, in that order, then the rest in table order.
@@ -269,11 +270,14 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     const configured = widgets[key]
     const custom = typeof configured === 'object' && configured !== null && typeof configured.component === 'string' ? configured : undefined
     const builtin = typeof configured === 'string' ? configured : undefined
+    // `choices`: the values a text field offers, shown as a select (like an enum column's).
+    const offered = Array.isArray(choices[key]) && choices[key].length && !relation ? choices[key].map(String) : undefined
+    const enumValues = offered ?? (column.enumValues?.length ? [...column.enumValues] : undefined)
     fields.push({
       key,
       column: column.name,
       label: humanize(key.replace(/Id$/, '') || key),
-      widget: builtin ?? (relation && rawId.has(key) ? 'rawId' : inferWidget(key, column, Boolean(relation))),
+      widget: builtin ?? (relation && rawId.has(key) ? 'rawId' : offered ? 'select' : inferWidget(key, column, Boolean(relation))),
       component: custom ? componentRef(custom.component, custom.props) : undefined,
       cellComponent: custom && custom.cell !== false ? componentRef(custom.cell ?? custom.component, custom.props) : undefined,
       required: column.notNull && !column.hasDefault && !isReadonly,
@@ -281,7 +285,7 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
       readonly: isReadonly,
       primary: column.primary,
       maxLength: columnLength(column),
-      enumValues: column.enumValues?.length ? [...column.enumValues] : undefined,
+      enumValues,
       relation,
       help: help[key],
       prepopulateFrom: prepopulated[key] && prepopulated[key] in allColumns ? prepopulated[key] : undefined,

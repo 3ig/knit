@@ -4,6 +4,42 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-03
+
+Security and bug fixes from a review of 0.8 and 0.9. Upgrade soon: refused auth routes could be bypassed.
+
+### Security
+
+- **Refused auth routes could be reached with dot segments.** `/api/auth/./organization/create` created an organization while organizations were off, and `/api/auth/./admin/list-users` reached BetterAuth's admin routes, which Knit refuses since 0.7.1 (so staff two-factor and the admin history could be skipped by a superuser session). The same went for passkey and two-factor routes while those are off. Auth paths with `.` or `..` segments, `//`, a backslash or a needlessly percent-encoded character now answer 404. **Upgrade soon.**
+- **The change history of a permanently deleted row ignored the row-level policy.** Any staff who could view the model could read it, with the field values, even for rows outside their scope. The admin's History page now answers 404 for a deleted row when the model's policy (`scope` or `view`) limits the user.
+- **History and search no longer reveal hidden fields.** The admin's History page leaves out fields the model's admin registration excludes, and "History entries" hides such models' raw entries from staff. Secret-looking keys inside JSON values are redacted. The admin search and resources use the search vector only when every column it indexes is shown; otherwise `?q=` searches `searchFields`.
+- **`hardDelete()` now removes the row's history**, and records the delete without field values, so "Delete permanently" erases the data. Keep the old entries with `history: { purgeOnHardDelete: false }`; `purgeHistory(db, table, id)` does the same for models without soft delete.
+- The `softDelete` field can't be written through `create()`, `update()` or the `…FromInput()` forms (422), which skipped the `delete` rule, signals and history.
+- **Admin:** lists showed related rows' display field (an author's email) to staff who may not view that model; such cells now show the id. Change forms left out inline rows and many-to-many selections the user may not see. `registerAdminPage({ permission })` now answers 403 for the page itself, not only hides the link. The organization admin pages answer 404 while organizations are off.
+- **DevTools (dev only):** the Knit tab's cookie contained the dev bridge token and was given to any client that could reach the dev server (`--host`, Docker, a tunnel), which opened the mail outbox with its password-reset links. The cookie now holds a separate token that works only as the cookie, is set only for requests from this machine to `localhost`, and is refused under other host names (DNS rebinding). `NUXT_KNIT_DEV_ALLOWED_HOSTS` lists more hosts.
+- `defineEndpoint()` routes under `server/routes/` get the CSRF check (only `/api/` paths did); `assertCsrf(event, { endpoint: true })` does it for plain handlers there.
+- `search()` headlines are HTML-escaped: only the `<b>` highlighting is markup.
+- **Organizations:** `NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE=admin` is refused (its admins could make owners, and the creator couldn't delete the organization); invitations are limited to 10 per minute per client; `?redirect=` targets with a backslash are refused.
+
+### Fixed
+
+- Saving an admin form whose many-to-many selection included a row the user can't see (in the trash, another organization's) failed after the row itself was saved, and could drop the link. Hidden links are kept, only newly added ones are checked, and the form checks its related rows before saving.
+- Admin edits can no longer leave an organization without an owner or store an unknown role: a member's role is a select, demoting or deleting the last owner is refused, and an invitation's email, role and organization can't be changed.
+- A dashboard card, panel, widget or list-cell component that throws shows a small error in its place instead of taking the page down. Computed list columns run eight rows at a time. `pnpm manage check` reports an `app/admin/` component named like one of the admin's own as an error. The trash no longer offers Restore and Delete permanently for rows the policy refuses.
+- A history entry for an actor that isn't a user row (a service actor) no longer rolls the write back. Writes made while impersonating are recorded as the admin's, with `impersonatedUserId`.
+- `find({ search })` and `paginate()` break ties by primary key, so pages are stable.
+- Realtime re-checks read the active organization once per check, and a throwing `authorize` rule no longer stops the other channels from being re-checked. Sending an invitation no longer fails on a malformed `knit_locale` cookie.
+- The DevTools tab shows Postgres' estimate (`~`) for large tables instead of counting every row every two seconds, and polls only while shown.
+- The example blog's Insights page, word-count task and comment form skip posts in the trash.
+
+### Added
+
+- Admin option `choices: { field: [...] }` turns a text field into a select.
+
+### Changed
+
+- **Upgrade note:** remove `NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE=admin` from your environment (the server won't start with it); an organization created under it has no owner, so promote one of its admins in the admin as a superuser. `hardDelete()` now deletes the row's history. A resource that hides a column its search vector indexes falls back to `searchFields` for `?q=`. To open the DevTools tab from another device or a tunnel, list the host in `NUXT_KNIT_DEV_ALLOWED_HOSTS`.
+
 ## [0.9.0] - 2026-12-02
 
 Organizations and a Knit tab in Nuxt DevTools.
@@ -351,7 +387,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/3ig/knit/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/3ig/knit/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/3ig/knit/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/3ig/knit/compare/v0.7.0...v0.7.1

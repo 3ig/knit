@@ -279,7 +279,9 @@ export type ChannelVerdict =
 
 /**
  * Decides whether `session` may subscribe to `name`. Unknown and invalid names are denied; a
- * denied signed-out visitor gets 401 (sign in might help), a signed-in user 403.
+ * denied signed-out visitor gets 401 (sign in might help), a signed-in user 403. A rule that throws
+ * denies, unless `options.rethrow` is set: a re-check of an open subscription then tells "could not
+ * be decided" from "no longer allowed".
  */
 export async function authorizeChannel(
   name: string,
@@ -287,6 +289,7 @@ export async function authorizeChannel(
   event: ChannelEvent,
   channels?: readonly ChannelDefinition[],
   organization: ActorOrganization | null = null,
+  options: { rethrow?: boolean } = {},
 ): Promise<ChannelVerdict> {
   const resolved = resolveChannel(name, channels)
   if (!resolved) return { ok: false, status: 403, message: `Unknown channel "${name.slice(0, 200)}"` }
@@ -295,7 +298,8 @@ export async function authorizeChannel(
   try {
     allowed = await checkChannelRule(resolved.definition.options.authorize ?? 'authenticated', ctx)
   }
-  catch {
+  catch (error) {
+    if (options.rethrow) throw error
     allowed = false
   }
   if (allowed) return { ok: true, definition: resolved.definition, ctx }

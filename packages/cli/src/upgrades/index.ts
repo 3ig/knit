@@ -105,6 +105,16 @@ export const UPGRADE_STEPS: UpgradeStep[] = [
       'Knit has new `auth_organization`, `auth_member` and `auth_invitation` tables and an `auth_session.active_organization_id` column (organizations): the upgrade generated their migration; apply it with `pnpm manage migrate`. Organizations stay off until you set `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED=true`.',
     ],
   },
+  {
+    version: '0.9.1',
+    codemods: [],
+    manual: [
+      'Remove `NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE=admin` from your environment files and hosting settings: the server no longer starts with it. An organization created under it has no owner; as a superuser, make one of its admins an owner in the admin.',
+      '`hardDelete()` now deletes the row\'s change history too. To keep it, set `history: { purgeOnHardDelete: false }` on the model.',
+      'A resource or admin registration that hides a column its search vector indexes now searches `searchFields` for `?q=` instead of the vector.',
+      'To open the Knit DevTools tab from another device or through a tunnel, list the host name in `NUXT_KNIT_DEV_ALLOWED_HOSTS` (and in `vite.server.allowedHosts`).',
+    ],
+  },
 ]
 
 /** `1.2.3` → [1, 2, 3]; anything after the patch number (`-beta.1`) is ignored. */

@@ -3,6 +3,7 @@ import type { BreadcrumbItem } from '@nuxt/ui'
 import type {
   AdminFieldMeta,
   AdminFormContext,
+  AdminIndexResponse,
   AdminInlineFormRow,
   AdminInlineRow,
   AdminModelMeta,
@@ -66,9 +67,17 @@ const state = reactive<Record<string, unknown>>(adminInitialState(rawMeta.value,
 const inlineRows = reactive<Record<string, AdminInlineFormRow[]>>({})
 const m2m = reactive<Record<string, (string | number)[]>>({})
 
+// Inline rows and selections are rows of other models: the form shows only those of models the
+// user may view (the ones in the admin index); the server leaves the others untouched.
+// The layout has loaded the index under this key already.
+const adminIndex = useNuxtData<AdminIndexResponse>('knit-admin-index')
+const mayViewModel = (model: string): boolean => !adminIndex.data.value || adminIndex.data.value.groups.some(g => g.models.some(m => m.slug === model))
+const inlines = computed(() => (meta.value?.inlines ?? []).filter(inline => inline.model === null || mayViewModel(inline.model)))
+const relations = computed(() => (meta.value?.manyToMany ?? []).filter(relation => mayViewModel(relation.target)))
+
 let rowCounter = 0
 function initRelated(ctx: AdminFormContext | null | undefined): void {
-  for (const inline of meta.value?.inlines ?? []) {
+  for (const inline of inlines.value) {
     const existing = (ctx?.inlines[inline.name] ?? []).map(row => ({
       key: `pk-${String(row[inline.primaryKey])}`,
       pk: row[inline.primaryKey] as string | number,
@@ -82,7 +91,7 @@ function initRelated(ctx: AdminFormContext | null | undefined): void {
     }))
     inlineRows[inline.name] = [...existing, ...extra]
   }
-  for (const relation of meta.value?.manyToMany ?? []) {
+  for (const relation of relations.value) {
     m2m[relation.name] = [...(ctx?.manyToMany[relation.name] ?? [])]
   }
 }
@@ -135,7 +144,7 @@ for (const field of editableFields.value) {
 }
 
 // ── Related payload (inlines + many-to-many) ────────────────────────────────────────────────
-const hasRelated = computed(() => Boolean(meta.value?.inlines.length || meta.value?.manyToMany.length))
+const hasRelated = computed(() => Boolean(inlines.value.length || relations.value.length))
 
 /** Payload plus, per inline, the UI index of each sent row (server issues use the sent index). */
 function buildRelated(): { payload: AdminRelatedPayload, indexMap: Record<string, number[]>, issues: AdminValidationIssue[] } {
@@ -143,7 +152,7 @@ function buildRelated(): { payload: AdminRelatedPayload, indexMap: Record<string
   const indexMap: Record<string, number[]> = {}
   const issues: AdminValidationIssue[] = []
   if (!meta.value) return { payload, indexMap, issues }
-  for (const inline of meta.value.inlines) {
+  for (const inline of inlines.value) {
     const rows = inlineRows[inline.name] ?? []
     const sent: { rows: AdminInlineRow[], deleted: (string | number)[] } = { rows: [], deleted: [] }
     indexMap[inline.name] = []
@@ -159,7 +168,7 @@ function buildRelated(): { payload: AdminRelatedPayload, indexMap: Record<string
     })
     payload.inlines![inline.name] = sent
   }
-  for (const relation of meta.value.manyToMany) payload.manyToMany![relation.name] = [...(m2m[relation.name] ?? [])]
+  for (const relation of relations.value) payload.manyToMany![relation.name] = [...(m2m[relation.name] ?? [])]
   return { payload, indexMap, issues }
 }
 
@@ -218,10 +227,15 @@ async function save(): Promise<void> {
 
   saving.value = true
   try {
-    // Validate child rows first so a bad inline never leaves a half-saved form.
-    if (related && meta.value.inlines.length) {
+    // Check child rows and selections first (validation, permissions, targets the user may pick),
+    // so a refused related save never leaves a half-saved form.
+    if (related) {
       try {
-        await $fetch(`/api/_admin/${slug.value}/_validate_related`, { method: 'POST', body: related.payload })
+        await $fetch(`/api/_admin/${slug.value}/_validate_related`, {
+          method: 'POST',
+          body: related.payload,
+          ...(isNew.value ? {} : { query: { id: id.value } }),
+        })
       }
       catch (error) {
         const parsed = adminParseError(error)
@@ -251,8 +265,9 @@ async function save(): Promise<void> {
           await navigateTo(`/admin/${slug.value}/${savedId}`, { replace: true })
           return
         }
+        // The row itself is saved by now (the check above passed, then this was refused): say so.
         showIssues(remapIssues(parsed.issues, related.indexMap))
-        formError.value = parsed.issues.length ? t('knit.admin.form.correctErrors') : parsed.message
+        formError.value = `${t('knit.admin.form.savedRelatedFailed', params.value)}: ${parsed.issues.length ? t('knit.admin.form.correctErrors') : parsed.message}`
         return
       }
     }
@@ -481,12 +496,12 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             <p class="text-sm text-muted">{{ t('knit.admin.form.noEditableFields') }}</p>
           </UCard>
 
-          <UCard v-if="meta?.manyToMany.length" :ui="{ header: 'py-3 sm:px-6', body: 'space-y-6 sm:p-6' }">
+          <UCard v-if="relations.length" :ui="{ header: 'py-3 sm:px-6', body: 'space-y-6 sm:p-6' }">
             <template #header>
               <h2 class="text-sm font-semibold text-highlighted">{{ t('knit.admin.form.relations') }}</h2>
             </template>
             <UFormField
-              v-for="relation in meta.manyToMany"
+              v-for="relation in relations"
               :key="relation.name"
               :name="`manyToMany.${relation.name}`"
               :label="relation.label"
@@ -497,7 +512,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           </UCard>
 
           <AdminInlineTable
-            v-for="inline in meta?.inlines ?? []"
+            v-for="inline in inlines"
             :key="inline.name"
             v-model="inlineRows[inline.name]!"
             :inline="inline"

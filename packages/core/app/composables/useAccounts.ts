@@ -1,5 +1,5 @@
 import type { ButtonProps } from '@nuxt/ui'
-import type { SignInOptions } from '../../shared/sign-in'
+import { safeRedirectPath, type SignInOptions } from '../../shared/sign-in'
 
 /** Site account settings from `app.config.ts` (`knit.accounts`), with defaults. */
 export function useAccountsConfig() {
@@ -12,9 +12,9 @@ export function useAccountsConfig() {
   }))
 }
 
-/** A same-site `?redirect=` target, or the fallback (prevents open redirects). */
+/** A same-site `?redirect=` target, or the fallback (prevents open redirects; a target with a backslash is refused too). */
 export function accountsSafeRedirect(value: unknown, fallback: string): string {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : fallback
+  return safeRedirectPath(value, fallback)
 }
 
 /**

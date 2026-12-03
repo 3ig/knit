@@ -9,15 +9,19 @@ Channels, publishing, model broadcasts and the broker. For concepts and examples
 ### authorizeChannel
 
 Decides whether `session` may subscribe to `name`. Unknown and invalid names are denied; a
-denied signed-out visitor gets 401 (sign in might help), a signed-in user 403.
+denied signed-out visitor gets 401 (sign in might help), a signed-in user 403. A rule that throws
+denies, unless `options.rethrow` is set: a re-check of an open subscription then tells "could not
+be decided" from "no longer allowed".
 
 ```ts
-async function authorizeChannel(name: string, session: AuthSession | null, event: ChannelEvent, channels?: readonly ChannelDefinition[], organization: ActorOrganization | null = null): Promise<ChannelVerdict>;
+async function authorizeChannel(name: string, session: AuthSession | null, event: ChannelEvent, channels?: readonly ChannelDefinition[], organization: ActorOrganization | null = null, options: {
+    rethrow?: boolean;
+} = {}): Promise<ChannelVerdict>;
 ```
 
 `import { authorizeChannel } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L284)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L286)
 
 ### broadcastModel
 
@@ -334,7 +338,7 @@ const DEFAULT_MAX_QUEUE: 1000
 
 `import { DEFAULT_MAX_QUEUE } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L27)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L28)
 
 ### DEFAULT_REALTIME_SETTINGS
 
@@ -358,7 +362,7 @@ const DEFAULT_REVALIDATE_MS: 60000
 
 `import { DEFAULT_REVALIDATE_MS } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L29)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L30)
 
 ### defineChannel
 
@@ -394,7 +398,7 @@ async function filterForSubscriber(definition: ChannelDefinition, message: Realt
 
 `import { filterForSubscriber } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L308)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/channels.ts#L312)
 
 ### getBroker
 
@@ -822,7 +826,7 @@ type RevokedChannel = Extract<ChannelVerdict, {
 
 `import { RevokedChannel } from '@knit-framework/core/realtime'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L32)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/realtime/connection.ts#L33)
 
 ## `@knit-framework/core/realtime/types`
 

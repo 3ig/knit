@@ -3,9 +3,11 @@
  */
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { adminLogEntry, user } from '../../database/schema'
-import type { HistoryEntry } from '../models'
+import type { PgTable } from 'drizzle-orm/pg-core'
+import { getModelMeta, historyFieldKeys, policyApplies, type HistoryEntry, type ModelActor } from '../models'
 import type { AdminActionFlag, AdminChangeMessage, AdminLogEntry } from '../../../shared/admin'
-import { getAdminModel, type AdminDatabase } from './registry'
+import { introspectModel } from './introspect'
+import { getAdminModel, type AdminDatabase, type RegisteredAdminModel } from './registry'
 import { getLogger } from '../logger'
 
 /** One history entry to write with `logAdminEntries`. */
@@ -90,9 +92,38 @@ const HISTORY_FLAGS: Record<HistoryEntry['action'], AdminActionFlag> = {
 /** How close (ms) a model-history entry and an admin entry must be to describe the same write. */
 const SAME_WRITE_MS = 15_000
 
-/** Whether an admin entry and a history entry can be the same write: same user and kind, and fields that agree. */
+/**
+ * Whether the change history of a row that no longer exists must be withheld from `actor`: the
+ * model has a row-level policy that applies to them (not a superuser) and limits which rows they
+ * see (`scope` or `view`). Nothing is left to check the row against, and the entries describe it, so
+ * the answer is "not found". Models without such a policy, and superusers, keep reading it.
+ */
+export function deletedRowHistoryHidden(table: PgTable, actor: ModelActor): boolean {
+  const policy = getModelMeta(table).policy
+  return policyApplies(policy, actor) && Boolean(policy.scope || policy.view)
+}
+
+/**
+ * Whether the admin shows every field the model's change history can hold a value for. False when
+ * the registration hides one (`exclude`): the model's raw history entries then name a field the
+ * admin keeps from its users.
+ */
+export function adminShowsHistoryFields(model: RegisteredAdminModel): boolean {
+  const shown = introspectModel(model).columns
+  return historyFieldKeys(model.table).every(key => key in shown)
+}
+
+/** `changes` without the fields the admin does not show for the model (`fields`: the ones it does). */
+export function visibleHistoryChanges(changes: HistoryEntry['changes'], fields: ReadonlySet<string>): HistoryEntry['changes'] {
+  return Object.fromEntries(Object.entries(changes).filter(([key]) => fields.has(key)))
+}
+
+/**
+ * Whether an admin entry and a history entry can be the same write: same user and kind, and fields
+ * that agree. While impersonating, the admin's entry names the user acted as and history the admin.
+ */
 function describesSameWrite(entry: AdminLogEntry, item: HistoryEntry): boolean {
-  if (entry.userId !== item.userId) return false
+  if (entry.userId !== item.userId && (!item.impersonatedUserId || entry.userId !== item.impersonatedUserId)) return false
   const flag = HISTORY_FLAGS[item.action]
   const m = entry.changeMessage
   if (item.action === 'restore') return entry.actionFlag === 'change' && Boolean(m?.restored)
@@ -111,17 +142,25 @@ function describesSameWrite(entry: AdminLogEntry, item: HistoryEntry): boolean {
  * describes the same write as an admin entry (same user and kind, written within seconds) adds its
  * field-level `changes` to that entry; the others (writes made outside the admin: tasks, the API,
  * your own routes) become entries of their own (`source: 'history'`).
+ *
+ * `context.fields` are the fields the admin shows for the model (the keys of the introspected
+ * model's `columns`): changes to any other field (`exclude`d in the registration) are left out, so
+ * the history page shows no more than the change form does. A write made while impersonating is
+ * shown as the admin's (the real writer).
  */
 export async function mergeModelHistory(
   db: AdminDatabase,
   entries: AdminLogEntry[],
   history: readonly HistoryEntry[],
-  context: { model: string, modelLabel: string, objectRepr: string },
+  context: { model: string, modelLabel: string, objectRepr: string, fields: readonly string[] },
 ): Promise<AdminLogEntry[]> {
   if (!history.length) return entries
+  const fields = new Set(context.fields)
   const merged = entries.map(entry => ({ ...entry }))
   const claimed = new Set<number>()
   const own: HistoryEntry[] = []
+  /** Admin entries written while impersonating, and the admin who really wrote them. */
+  const impersonated = new Map<AdminLogEntry, string>()
   for (const item of history) {
     const time = item.time.getTime()
     let best: AdminLogEntry | undefined
@@ -133,16 +172,22 @@ export async function mergeModelHistory(
     }
     if (best) {
       claimed.add(best.id)
-      best.changes = item.changes
+      best.changes = visibleHistoryChanges(item.changes, fields)
+      if (item.impersonatedUserId && item.userId && best.userId !== item.userId) impersonated.set(best, item.userId)
     }
     else {
       own.push(item)
     }
   }
-  const userIds = [...new Set(own.map(item => item.userId).filter((id): id is string => Boolean(id)))]
+  const userIds = [...new Set([...own.map(item => item.userId), ...impersonated.values()].filter((id): id is string => Boolean(id)))]
   const users = userIds.length ? await db.select({ id: user.id, name: user.name, email: user.email }).from(user).where(inArray(user.id, userIds)) : []
   const labels = new Map(users.map(u => [u.id, u.name || u.email]))
+  for (const [entry, userId] of impersonated) {
+    entry.userId = userId
+    entry.userLabel = labels.get(userId) ?? null
+  }
   for (const item of own) {
+    const changes = visibleHistoryChanges(item.changes, fields)
     merged.push({
       id: item.id,
       actionTime: item.time.toISOString(),
@@ -154,11 +199,11 @@ export async function mergeModelHistory(
       objectRepr: context.objectRepr,
       actionFlag: HISTORY_FLAGS[item.action],
       changeMessage: {
-        fields: Object.keys(item.changes),
+        fields: Object.keys(changes),
         ...(item.action === 'restore' ? { restored: true as const } : {}),
         ...(item.action === 'soft_delete' ? { trashed: true as const } : {}),
       },
-      changes: item.changes,
+      changes,
       source: 'history',
     })
   }

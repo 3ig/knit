@@ -1,10 +1,11 @@
-import { and, count, eq, inArray } from 'drizzle-orm'
-import type { PgColumn } from 'drizzle-orm/pg-core'
+import { and, count, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AdminListResponse, AdminRow } from '../../../../shared/admin'
-import { getAdminModel } from '../../../lib/admin'
 import { adminDateHierarchy, buildAdminOrderBy, buildAdminWhere } from '../../../lib/admin/filters'
-import { introspectModel, relationTargetKey } from '../../../lib/admin/introspect'
+import { computeAdminColumns } from '../../../lib/admin/registry'
+
+/** How many rows' computed columns are worked out at once (a page has up to 500 rows). */
+const COMPUTED_CONCURRENCY = 8
 
 const querySchema = z.looseObject({
   page: z.coerce.number().int().min(1).default(1),
@@ -49,24 +50,9 @@ export default defineEventHandler(async (event): Promise<AdminListResponse> => {
     .limit(perPage)
     .offset((query.page - 1) * perPage)) as AdminRow[], { rowKey: meta.primaryKey, column: meta.primaryKey })
 
-  // Resolve display labels for relation columns shown in the list (avoids N+1 in the UI).
-  const labels: AdminListResponse['labels'] = {}
-  for (const field of meta.fields) {
-    if (!field.relation?.model || !meta.listDisplay.includes(field.key)) continue
-    const target = getAdminModel(field.relation.model)
-    const targetKey = relationTargetKey(model.table, field.key)
-    if (!target || !targetKey) continue
-    const ids = [...new Set(items.map(i => i[field.key]).filter(v => v !== null && v !== undefined))]
-    if (!ids.length) continue
-    const targetInfo = introspectModel(target)
-    const valueCol = targetInfo.columns[targetKey.key] as PgColumn
-    const labelCol = targetInfo.columns[targetInfo.meta.displayField] as PgColumn
-    const rows = await db
-      .select({ value: valueCol, label: labelCol })
-      .from(target.table)
-      .where(inArray(valueCol, ids))
-    labels[field.key] = Object.fromEntries(rows.map(r => [String(r.value), String(r.label)]))
-  }
+  // Display labels for relation columns shown in the list (avoids N+1 in the UI), only for target
+  // rows the user may see; other cells show the raw id.
+  const labels: AdminListResponse['labels'] = await adminRelationLabels(event, model, info, items, meta.listDisplay)
 
   const siteUrls: Record<string, string> = {}
   const viewOnSite = model.config.viewOnSite
@@ -81,19 +67,15 @@ export default defineEventHandler(async (event): Promise<AdminListResponse> => {
   const computed: AdminListResponse['computed'] = {}
   if (info.computedColumns.length && items.length) {
     const context = await adminRequestContext(event)
-    await Promise.all(items.map(async (item) => {
-      const values: Record<string, unknown> = {}
-      for (const column of info.computedColumns) {
-        try {
-          values[column.name] = toJsonValue(await column.value(item, context))
-        }
-        catch (error) {
-          values[column.name] = null
-          useLogger('admin').withError(error).error(`Computed column "${column.name}" of "${meta.slug}" failed for ${String(item[meta.primaryKey])}`)
-        }
-      }
-      computed[String(item[meta.primaryKey])] = values
-    }))
+    const logger = useLogger('admin')
+    const values = await computeAdminColumns(info.computedColumns, items, context, {
+      concurrency: COMPUTED_CONCURRENCY,
+      convert: toJsonValue,
+      onError: (error, column, item) => logger.withError(error).error(`Computed column "${column.name}" of "${meta.slug}" failed for ${String(item[meta.primaryKey])}`),
+    })
+    items.forEach((item, index) => {
+      computed[String(item[meta.primaryKey])] = values[index] ?? {}
+    })
   }
 
   return {
@@ -105,6 +87,6 @@ export default defineEventHandler(async (event): Promise<AdminListResponse> => {
     dateHierarchy: await adminDateHierarchy(db, model, info, query, scope),
     siteUrls,
     computed,
-    ...await adminRowAccess(event, model.table, meta.primaryKey, items).then(access => (access ? { access } : {})),
+    ...await adminRowAccess(event, model.table, meta.primaryKey, items, { deleted }).then(access => (access ? { access } : {})),
   }
 })

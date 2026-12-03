@@ -23,7 +23,7 @@ All in group **Sign-in** of [Configuration](configuration.md):
 | --- | --- | --- |
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED` | `false` | Turns organizations on. |
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_ALLOW_USER_TO_CREATE` | `true` | Every signed-in user may create organizations. With `false`, only superusers can (from the admin, or with `auth.api.createOrganization` on the server). |
-| `NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE` | `owner` | The creator's role in a new organization: `owner` or `admin`. |
+| `NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE` | `owner` | The creator's role in a new organization. Only `owner` is accepted. `admin` was a choice in 0.8.0 and is now a configuration error: the creator could not delete the organization, and its admins could make members owners. |
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_INVITATION_EXPIRES_IN` | `172800` (48 hours) | How long an invitation link works, in seconds. |
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_MEMBERSHIP_LIMIT` | `100` | The most members one organization may have. |
 
@@ -118,7 +118,7 @@ export default defineEventHandler(async (event) => {
 
 The column is required, so typed code passes `organizationId` itself (`assignOrganization` fills it for forms, resources and the admin, which leave it empty). The organization is also `ctx.organization` in [`defineEndpoint`](endpoints.md) handlers (and on `ctx.actor`), in resource contexts and in realtime channel rules (`ChannelContext.organization`).
 
-The active organization is checked against the membership on every request: a member who was removed keeps the organization on their session, but `ctx.organization` is `null` and the scope matches nothing.
+The active organization is checked against the membership on every request: a member who was removed keeps the organization on their session, but `ctx.organization` is `null` and the scope matches nothing. An open realtime connection (SSE or WebSocket) is not a new request: it re-reads the session and the membership about once a minute, so realtime access to the organization's channels and rows ends within about a minute of losing the membership.
 
 ## Roles
 
@@ -138,7 +138,7 @@ Organization roles are separate from Knit's permissions: being an organization's
 
 Inviting someone (from `/accounts/organizations/<id>`, or `POST /api/auth/organization/invite-member`) creates an invitation and emails a link to `<site>/accounts/invitations/<id>`. Set `NUXT_BETTER_AUTH_URL` in production so the link has your public address. The email is written in English, German or Spanish, after the inviter's language (the `knit_locale` cookie, then `Accept-Language`). The template is `invitationEmail` from `@knit-framework/core/mail/templates`; see [Email](email.md) for the mailers.
 
-Only the invited address can see and accept the invitation: the person signs in, or signs up, with that email. Accepting makes the organization active. Inviting the same address again replaces the pending invitation.
+Only the invited address can see and accept the invitation: the person signs in, or signs up, with that email. Accepting makes the organization active. Inviting the same address again replaces the pending invitation. Invitations are rate limited with the other auth routes (`NUXT_BETTER_AUTH_RATE_LIMIT`): 10 per minute from one client, since each one sends an email.
 
 ## Admin
 

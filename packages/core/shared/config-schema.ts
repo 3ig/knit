@@ -19,14 +19,17 @@ export type SettingKind =
   | { type: 'string' }
   | { type: 'boolean' }
   | { type: 'integer', min?: number, max?: number }
-  /** One of `choices`. `aliases` map other spellings to a choice; matching ignores case unless `caseSensitive`. */
-  | { type: 'enum', choices: readonly string[], aliases?: Readonly<Record<string, string>>, caseSensitive?: boolean }
+  /**
+   * One of `choices`. `aliases` map other spellings to a choice; matching ignores case unless
+   * `caseSensitive`. `refused` lists values that used to be choices, each with why it no longer is.
+   */
+  | { type: 'enum', choices: readonly string[], aliases?: Readonly<Record<string, string>>, caseSensitive?: boolean, refused?: Readonly<Record<string, string>> }
   /** `dev` (only under `nuxt dev`), `always` or `never`. */
   | { type: 'toggle' }
   /** An absolute URL whose scheme is one of `protocols` (without the colon). */
   | { type: 'url', protocols: readonly string[] }
   /** Comma- or space-separated values; `item` checks each one. */
-  | { type: 'list', item?: 'origin' | 'path' | 'mime' }
+  | { type: 'list', item?: 'origin' | 'path' | 'mime' | 'host' }
 
 /** One setting: where it lives, its environment variable, how it is checked, its default and docs. */
 export interface SettingSpec {
@@ -93,9 +96,11 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.history.keepDays', group: 'Database', kind: { type: 'integer', min: 0 }, default: 0, description: 'Days to keep model change history (`knit_history`, for models with `history` in their meta); a daily task deletes older entries. 0 keeps it forever.', example: '365' }),
   spec({ path: 'knit.rootDir', group: 'Database', kind: string, default: '', internal: true, description: 'The app folder at build time (set by Knit under `nuxt dev`).' }),
   spec({ path: 'knit.devToken', group: 'Database', kind: string, default: '', internal: true, secret: true, description: 'Token for the dev bridge (set by Knit under `nuxt dev`).' }),
+  spec({ path: 'knit.devToolsToken', group: 'Database', kind: string, default: '', internal: true, secret: true, description: 'Token in the Knit DevTools page\'s cookie (set by Knit under `nuxt dev`); not valid as the dev bridge token.' }),
 
   // --- Site ---
   spec({ path: 'knit.siteUrl', group: 'Site', kind: { type: 'url', protocols: ['http', 'https'] }, default: '', description: 'Public base URL for sitemaps and feeds. Empty: `NUXT_BETTER_AUTH_URL`, then the request.', example: 'https://example.com' }),
+  spec({ path: 'knit.dev.allowedHosts', group: 'Site', kind: { type: 'list', item: 'host' }, default: '', description: 'Development only: more host names the Knit DevTools page works under, comma-separated (a tunnel, a dev container, a name on your network); a leading dot also covers subdomains. Empty: only `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`, from this machine. A listed host gets the page from any address, so list only names you control.', example: 'myapp.test,.tunnel.example.dev' }),
 
   // --- Auth ---
   spec({ path: 'betterAuth.secret', group: 'Auth', kind: string, default: '', secret: true, description: 'Signs sessions and tokens. Required in production: at least 32 random characters (`openssl rand -base64 32`).', example: '$(openssl rand -base64 32)' }),
@@ -115,7 +120,7 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'knit.auth.passkeys', group: 'Sign-in', kind: boolean, default: true, description: 'Let users register passkeys (WebAuthn) and sign in with them. The relying party is the host of `NUXT_KNIT_SITE_URL` or `NUXT_BETTER_AUTH_URL` (the request\'s host in development).', example: 'false' }),
   spec({ path: 'knit.auth.organizations.enabled', group: 'Sign-in', kind: boolean, default: false, description: 'Organizations: users create organizations, invite members by email and switch the active one; policies can scope rows to it (docs/organizations.md). Off: the `/api/auth/organization/*` routes answer 404 and the pages are hidden.', example: 'true' }),
   spec({ path: 'knit.auth.organizations.allowUserToCreate', group: 'Sign-in', kind: boolean, default: true, description: 'Let every signed-in user create organizations. Off: only superusers can (from the admin or the server).', example: 'false' }),
-  spec({ path: 'knit.auth.organizations.creatorRole', group: 'Sign-in', kind: { type: 'enum', choices: ['owner', 'admin'] }, default: 'owner', description: 'The role the creator of an organization gets: `owner` or `admin`.', example: 'admin' }),
+  spec({ path: 'knit.auth.organizations.creatorRole', group: 'Sign-in', kind: { type: 'enum', choices: ['owner'], refused: { admin: 'must be owner: with `admin` the creator could not delete the organization, and its admins could make members owners' } }, default: 'owner', description: 'The role the creator of an organization gets. Only `owner` is accepted; the setting remains so that existing env files keep working.', example: 'owner' }),
   spec({ path: 'knit.auth.organizations.invitationExpiresIn', group: 'Sign-in', kind: { type: 'integer', min: 60 }, default: 172800, description: 'How long an invitation link works, in seconds.', example: '604800' }),
   spec({ path: 'knit.auth.organizations.membershipLimit', group: 'Sign-in', kind: { type: 'integer', min: 1 }, default: 100, description: 'The most members one organization may have.', example: '500' }),
 
@@ -125,7 +130,7 @@ export const SETTINGS: readonly SettingSpec[] = [
   spec({ path: 'mail.from', group: 'Email', kind: string, default: 'Knit <webmaster@localhost>', description: 'Default sender.', example: 'Acme <hello@example.com>' }),
 
   // --- Security ---
-  spec({ path: 'knit.security.csrf', group: 'Security', kind: boolean, default: true, description: 'Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to /api/**.', example: 'true' }),
+  spec({ path: 'knit.security.csrf', group: 'Security', kind: boolean, default: true, description: 'Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to /api/** and to `defineEndpoint()` routes outside it.', example: 'true' }),
   spec({ path: 'knit.security.trustedOrigins', group: 'Security', kind: { type: 'list', item: 'origin' }, default: '', description: 'More origins allowed to send state-changing requests, comma-separated.', example: 'https://app.example.com,https://admin.example.com' }),
   spec({ path: 'knit.security.csrfExempt', group: 'Security', kind: { type: 'list', item: 'path' }, default: '', description: 'Path prefixes the CSRF check skips (webhooks), comma-separated.', example: '/api/webhooks/' }),
   spec({ path: 'knit.security.csp', group: 'Security', kind: boolean, default: true, description: 'Send a Content-Security-Policy with per-request nonces.', example: 'true' }),
@@ -204,6 +209,10 @@ export function runtimeConfigDefaults() {
       dataDir: knit('dataDir') as string,
       rootDir: knit('rootDir') as string,
       devToken: knit('devToken') as string,
+      devToolsToken: knit('devToolsToken') as string,
+      dev: {
+        allowedHosts: knit('dev.allowedHosts') as string,
+      },
       migrationsDir: knit('migrationsDir') as string,
       database: {
         poolMax: knit('database.poolMax') as number,
@@ -331,6 +340,10 @@ export interface KnitConfig {
     dataDir: string
     rootDir: string
     devToken: string
+    /** The token in the Knit DevTools page's cookie (dev only). */
+    devToolsToken: string
+    /** Development server settings (`knit.dev.*`). */
+    dev: { allowedHosts: string[] }
     migrationsDir: string
     autoMigrate: Toggle
     allowSetup: Toggle
@@ -345,7 +358,7 @@ export interface KnitConfig {
       twoFactor: TwoFactorMode
       passkeys: boolean
       /** Organizations (`knit.auth.organizations.*`). */
-      organizations: { enabled: boolean, allowUserToCreate: boolean, creatorRole: 'owner' | 'admin', invitationExpiresIn: number, membershipLimit: number }
+      organizations: { enabled: boolean, allowUserToCreate: boolean, creatorRole: 'owner', invitationExpiresIn: number, membershipLimit: number }
     }
     telemetry: { enabled: boolean, serviceName: string }
     security: {
@@ -490,6 +503,8 @@ function parseValue(raw: unknown, s: SettingSpec): { value: unknown } | { error:
       if (match !== undefined) return { value: match }
       const alias = kind.aliases?.[key]
       if (alias) return { value: alias }
+      const refused = kind.refused?.[key]
+      if (refused) return { error: refused }
       return { error: `must be ${describeKind(kind)}` }
     }
     case 'toggle': {
@@ -527,6 +542,7 @@ function parseValue(raw: unknown, s: SettingSpec): { value: unknown } | { error:
           }
         }
         if (kind.item === 'path' && !item.startsWith('/')) return { error: `has "${item}", which is not a path starting with /` }
+        if (kind.item === 'host' && !/^\.?[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i.test(item)) return { error: `has "${item}", which is not a host name like myapp.test (no scheme, port or path)` }
         if (kind.item === 'mime' && !/^[\w.+-]+\/(?:\*|[\w.+-]+)$/.test(item)) return { error: `has "${item}", which is not a MIME type like image/png or image/*` }
       }
       return { value: items }

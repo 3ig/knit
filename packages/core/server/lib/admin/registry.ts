@@ -221,6 +221,46 @@ export interface AdminComputedColumn<T extends PgTable = PgTable> {
   component?: string
 }
 
+/**
+ * @internal Works out the computed columns of `rows`, at most `concurrency` rows at a time (a page
+ * can hold 500 rows, and each value may query the database). Returns one `{ name: value }` object
+ * per row, in order. A column that throws gets `null` and is reported to `onError`; `convert` runs
+ * on each value (and counts as part of the column).
+ */
+export async function computeAdminColumns<R>(
+  columns: readonly { name: string, value: (row: R, context: AdminRequestContext) => unknown }[],
+  rows: readonly R[],
+  context: AdminRequestContext,
+  options: {
+    concurrency?: number
+    convert?: (value: unknown) => unknown
+    onError?: (error: unknown, column: { name: string }, row: R) => void
+  } = {},
+): Promise<Record<string, unknown>[]> {
+  const results: Record<string, unknown>[] = rows.map(() => ({}))
+  const convert = options.convert ?? ((value: unknown) => value)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < rows.length) {
+      const index = next++
+      const row = rows[index] as R
+      const values = results[index]!
+      for (const column of columns) {
+        try {
+          values[column.name] = convert(await column.value(row, context))
+        }
+        catch (error) {
+          values[column.name] = null
+          options.onError?.(error, column, row)
+        }
+      }
+    }
+  }
+  const workers = Math.max(1, Math.min(Math.floor(options.concurrency ?? 8), rows.length))
+  await Promise.all(Array.from({ length: workers }, worker))
+  return results
+}
+
 /** A column of the list view: a field key, or a computed column. */
 export type AdminListColumn<T extends PgTable> = AdminField<T> | AdminComputedColumn<T>
 
@@ -294,6 +334,12 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
    * @example { body: 'textarea', color: { component: 'ColorPicker' } }
    */
   widgets?: Partial<Record<AdminField<T>, AdminWidget | AdminCustomWidget>>
+  /**
+   * The values a text field offers: it becomes a select in forms, the list and its filter. The
+   * admin only offers them; to refuse any other value, add a validator in `defineModelMeta`.
+   * @example { role: ['owner', 'admin', 'member'] }
+   */
+  choices?: Partial<Record<AdminField<T>, readonly string[]>>
   /** Disable create/update/delete for this model. All default to `true`. */
   permissions?: Partial<AdminPermissions>
   /**

@@ -5,10 +5,12 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'pathe'
+import { eq } from 'drizzle-orm'
 import { boolean, pgTable, serial, text, varchar } from 'drizzle-orm/pg-core'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { adminComponentNameFromFile, componentsAdminDirNames, discoverAdminComponents, type LayerLike } from '../../kernel/discover'
 import {
+  adminComponentClashes,
   adminComponentReferences,
   adminConfigProblems,
   adminPageProblems,
@@ -20,10 +22,20 @@ import {
   registerAdminModel,
   registerAdminPage,
   registerDashboardCard,
+  reservedAdminComponentReferences,
   type AdminModelConfig,
+  type AdminRequestContext,
 } from '../../server/lib/admin'
-import { introspectModel } from '../../server/lib/admin/introspect'
+import { introspectModel, type ManyToManyRuntime } from '../../server/lib/admin/introspect'
+import { computeAdminColumns } from '../../server/lib/admin/registry'
+import { applyRelated } from '../../server/lib/admin/related'
+import { invitation, member, organization, user } from '../../server/database/schema'
+import { setModelDatabase, useModel, ValidationError } from '../../server/lib/models'
+import { LastOwnerError, organizationRoleProblem } from '../../server/lib/organizations'
 import { adminComponentName } from '../../shared/admin'
+import { createTestDatabase, type TestDatabase } from '../../testing'
+import '../../admin'
+import { blogSchema, schema } from './fixtures'
 
 const widget = pgTable('ext_widget', {
   id: serial('id').primaryKey(),
@@ -221,5 +233,189 @@ describe('app/admin component discovery', () => {
     const found = discoverAdminComponents([core, blog, blog])
     expect(found.map(c => [c.layer, c.name]).sort()).toEqual([['blog', 'AdminCardsTop'], ['blog', 'AdminCellValue'], ['blog', 'AdminStatsCard']])
     expect(componentsAdminDirNames([core, blog])).toEqual(['AdminCellValue'])
+  })
+})
+
+describe('admin components that clash with the admin\'s own', () => {
+  const taken = ['AdminExtension', 'AdminNavbar', 'AdminCellValue']
+
+  it('reports an app/admin/ file registered under the name of one of the admin\'s components', () => {
+    const problems = adminComponentClashes([
+      { name: 'AdminStatsCard', path: 'layers/blog/app/admin/StatsCard.vue' },
+      { name: 'AdminNavbar', path: 'layers/blog/app/admin/Navbar.vue' },
+      { name: 'AdminExtension', path: 'layers/blog/app/admin/Extension.vue' },
+    ], taken)
+    expect(problems).toEqual([
+      expect.stringMatching(/^layers\/blog\/app\/admin\/Navbar\.vue is registered as <AdminNavbar>, the name of one of the admin's own components \(app\/components\/admin\/Navbar\.vue\)/),
+      expect.stringMatching(/^layers\/blog\/app\/admin\/Extension\.vue is registered as <AdminExtension>/),
+    ])
+  })
+
+  it('reports a widget, column, panel or card component named Extension (or after another admin component)', () => {
+    registerAdminModel(widget, { ...extConfig, widgets: { color: { component: 'Extension', cell: false } }, panels: [{ component: 'AdminExtension' }, { component: 'Navbar' }, { component: 'WidgetPreview' }] })
+    const refs = adminComponentReferences([getAdminModel('ext-widgets')!], [registerDashboardCard({ name: 'ext-self', component: 'Extension' })])
+    // `Extension` is reported even when the list of taken names is not known.
+    expect(reservedAdminComponentReferences(refs, [])).toEqual([
+      expect.stringMatching(/^Admin "ext-widgets" widgets\.color: component "Extension" is <AdminExtension>, the component that renders extensions \(it would render itself\)/),
+      expect.stringMatching(/^Admin "ext-widgets" panels\[0\]: component "AdminExtension" is <AdminExtension>/),
+      expect.stringMatching(/^Dashboard card "ext-self": component "Extension" is <AdminExtension>/),
+    ])
+    expect(reservedAdminComponentReferences(refs, taken)).toContainEqual(expect.stringMatching(/^Admin "ext-widgets" panels\[1\]: component "Navbar" is <AdminNavbar>, one of the admin's own components/))
+    registerAdminModel(widget, extConfig)
+  })
+})
+
+describe('choices', () => {
+  it('turns a text field into a select with the given values, in forms and filters', () => {
+    registerAdminModel(widget, { slug: 'ext-choices', choices: { color: ['red', 'green'] }, listFilter: ['color'] })
+    const { meta } = introspectModel(getAdminModel('ext-choices')!)
+    expect(meta.fields.find(f => f.key === 'color')).toMatchObject({ widget: 'select', enumValues: ['red', 'green'] })
+    expect(meta.fields.find(f => f.key === 'name')).toMatchObject({ widget: 'text', enumValues: undefined })
+    expect(meta.listFilter[0]).toMatchObject({ field: 'color', type: 'choices', options: [{ value: 'red', label: 'red' }, { value: 'green', label: 'green' }] })
+  })
+
+  it('is checked like the other field options', () => {
+    expect(adminConfigProblems(widget, { choices: { in_stock: ['a'], color: [] } as never })).toEqual([
+      'choices: unknown field "in_stock"',
+      'choices.color: must be a non-empty list of strings, e.g. [\'draft\', \'published\']',
+    ])
+  })
+})
+
+describe('computeAdminColumns', () => {
+  const context = {} as AdminRequestContext
+
+  it('works on at most `concurrency` rows at a time, and keeps the rows\' order', async () => {
+    let running = 0
+    let peak = 0
+    const rows = Array.from({ length: 60 }, (_, id) => ({ id }))
+    const values = await computeAdminColumns([{
+      name: 'double',
+      async value(row: { id: number }) {
+        peak = Math.max(peak, ++running)
+        await new Promise(resolve => setTimeout(resolve, 1))
+        running--
+        return row.id * 2
+      },
+    }], rows, context, { concurrency: 8 })
+    expect(peak).toBe(8)
+    expect(values).toEqual(rows.map(row => ({ double: row.id * 2 })))
+  })
+
+  it('gives a failing column null, reports it, and goes on', async () => {
+    const failed: string[] = []
+    const values = await computeAdminColumns([
+      { name: 'boom', value: (row: { id: number }) => { if (row.id === 1) throw new Error('no'); return 'ok' } },
+      { name: 'big', value: (row: { id: number }) => BigInt(row.id) },
+    ], [{ id: 1 }, { id: 2 }], context, { convert: value => (typeof value === 'bigint' ? Number(value) : value), onError: (_error, column, row) => failed.push(`${column.name}:${row.id}`) })
+    expect(values).toEqual([{ boom: null, big: 1 }, { boom: 'ok', big: 2 }])
+    expect(failed).toEqual(['boom:1'])
+    expect(await computeAdminColumns([{ name: 'x', value: () => 1 }], [], context)).toEqual([])
+  })
+})
+
+describe('with a database', () => {
+  let t: TestDatabase<typeof schema>
+  const { post, tag, postTag } = blogSchema
+
+  beforeAll(async () => {
+    t = await createTestDatabase({ schema })
+    setModelDatabase(t.db)
+    for (const id of ['ada', 'bob', 'cy']) await t.db.insert(user).values({ id, name: id, email: `${id}@example.com` })
+  })
+  afterAll(async () => {
+    await t.close()
+  })
+
+  describe('applyRelated: many-to-many selections', () => {
+    const m2m = {
+      meta: { name: 'blog_post_tag', label: 'Tags', target: 'blog_tag', help: undefined },
+      through: postTag,
+      sourceColumn: postTag.postId,
+      targetColumn: postTag.tagId,
+      sourceKey: 'postId',
+      targetKey: 'tagId',
+    } as unknown as ManyToManyRuntime
+    const actor = { user: { id: 'ada' }, access: { isSuperuser: true, isStaff: true, permissions: [] } }
+    const linked = async (postId: number): Promise<number[]> =>
+      (await t.db.select({ id: postTag.tagId }).from(postTag).where(eq(postTag.postId, postId))).map(r => r.id).sort((a, b) => a - b)
+
+    it('keeps links the user can\'t see, and writes only what changed', async () => {
+      const [row] = await t.db.insert(post).values({ title: 'Tagged post', slug: 'tagged-post', body: 'Body.' }).returning()
+      const tags = await t.db.insert(tag).values([{ name: 'one' }, { name: 'two' }, { name: 'hidden' }, { name: 'three' }]).returning()
+      const [one, two, hidden, three] = tags.map(r => r.id) as [number, number, number, number]
+      await t.db.insert(postTag).values([one, two, hidden].map(tagId => ({ postId: row!.id, tagId })))
+
+      // The form listed `one` and `two`; the user unticked `two` and picked `three`. `hidden` was never shown.
+      const message = await applyRelated(t.db as never, row!.id, { inlines: [], manyToMany: [{ m2m, ids: [one, three], hidden: [hidden] }] }, actor)
+      expect(message).toEqual({ manyToMany: ['Tags'] })
+      expect(await linked(row!.id)).toEqual([one, hidden, three].sort((a, b) => a - b))
+
+      // The same selection again changes nothing; an empty one removes only what the user saw.
+      expect(await applyRelated(t.db as never, row!.id, { inlines: [], manyToMany: [{ m2m, ids: [one, three], hidden: [hidden] }] }, actor)).toBeUndefined()
+      await applyRelated(t.db as never, row!.id, { inlines: [], manyToMany: [{ m2m, ids: [], hidden: [hidden] }] }, actor)
+      expect(await linked(row!.id)).toEqual([hidden])
+      // Without hidden links the selection is the whole truth.
+      await applyRelated(t.db as never, row!.id, { inlines: [], manyToMany: [{ m2m, ids: [two] }] }, actor)
+      expect(await linked(row!.id)).toEqual([two])
+    })
+  })
+
+  describe('organization members and invitations (core\'s admin registrations)', () => {
+    const members = () => useModel(member)
+
+    beforeAll(async () => {
+      await t.db.insert(organization).values({ id: 'acme', name: 'Acme', slug: 'acme' })
+      await t.db.insert(member).values([
+        { id: 'm-ada', organizationId: 'acme', userId: 'ada', role: 'owner' },
+        { id: 'm-bob', organizationId: 'acme', userId: 'bob', role: 'member' },
+      ])
+    })
+
+    it('offers the three roles as a select, on the member form and the organization\'s inline', () => {
+      const role = introspectModel(getAdminModel('members')!).meta.fields.find(f => f.key === 'role')!
+      expect(role).toMatchObject({ widget: 'select', enumValues: ['owner', 'admin', 'member'] })
+      const inline = introspectModel(getAdminModel('organizations')!).related().inlines[0]!
+      expect(inline.meta.fields.find(f => f.key === 'role')).toMatchObject({ widget: 'select', enumValues: ['owner', 'admin', 'member'] })
+    })
+
+    it('accepts only the roles as they are stored', async () => {
+      expect(organizationRoleProblem('owner')).toBeUndefined()
+      expect(organizationRoleProblem('owner,admin')).toBeUndefined()
+      for (const bad of ['Owner', 'ADMIN', 'boss', '', 'owner,', null]) expect(organizationRoleProblem(bad), String(bad)).toMatch(/owner, admin or member/)
+      await expect(members().update('m-bob', { role: 'Admin' })).rejects.toBeInstanceOf(ValidationError)
+      await expect(members().create({ organizationId: 'acme', userId: 'cy', role: 'superuser' })).rejects.toMatchObject({ issues: [{ path: 'role' }] })
+      expect((await members().update('m-bob', { role: 'admin' })).role).toBe('admin')
+    })
+
+    it('refuses to demote, move or delete an organization\'s last owner', async () => {
+      await expect(members().update('m-ada', { role: 'member' })).rejects.toMatchObject({ issues: [{ path: 'role', message: expect.stringMatching(/only owner/) }] })
+      await t.db.insert(organization).values({ id: 'other', name: 'Other', slug: 'other' })
+      await expect(members().update('m-ada', { organizationId: 'other' })).rejects.toBeInstanceOf(ValidationError)
+      await expect(members().delete('m-ada')).rejects.toBeInstanceOf(LastOwnerError)
+      await expect(members().delete('m-ada')).rejects.toMatchObject({ statusCode: 409 })
+      expect((await members().get('m-ada')).role).toBe('owner')
+
+      // With a second owner, the first may step down and leave.
+      await members().update('m-bob', { role: 'owner' })
+      expect((await members().update('m-ada', { role: 'member' })).role).toBe('member')
+      await members().delete('m-ada')
+      await expect(members().delete('m-bob')).rejects.toBeInstanceOf(LastOwnerError)
+    })
+
+    it('fixes an invitation\'s email, role and organization, and lets the status only be canceled', async () => {
+      const fields = introspectModel(getAdminModel('invitations')!).meta.fields
+      expect(fields.filter(f => f.readonly).map(f => f.key)).toEqual(expect.arrayContaining(['email', 'role', 'organizationId']))
+      expect(fields.find(f => f.key === 'status')).toMatchObject({ widget: 'select', readonly: false })
+
+      await t.db.insert(invitation).values({ id: 'inv', organizationId: 'acme', email: 'cy@example.com', role: 'member', inviterId: 'bob', expiresAt: new Date(Date.now() + 60_000) })
+      const invitations = useModel(invitation)
+      await expect(invitations.update('inv', { email: 'eve@example.com' })).rejects.toMatchObject({ issues: [{ path: 'email' }] })
+      await expect(invitations.update('inv', { role: 'owner' })).rejects.toMatchObject({ issues: [{ path: 'role' }] })
+      await expect(invitations.update('inv', { status: 'accepted' })).rejects.toMatchObject({ issues: [{ path: 'status' }] })
+      expect((await invitations.update('inv', { expiresAt: new Date(Date.now() + 120_000) })).status).toBe('pending')
+      expect((await invitations.update('inv', { status: 'canceled' })).status).toBe('canceled')
+      await expect(invitations.update('inv', { status: 'pending' })).rejects.toMatchObject({ issues: [{ path: 'status' }] })
+    })
   })
 })

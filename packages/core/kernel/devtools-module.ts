@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { addServerHandler, addTemplate, createResolver, defineNuxtModule, extendPages, updateTemplates } from '@nuxt/kit'
-import { DEVTOOLS_PAGE_PATH, DEVTOOLS_ROUTES, type DevRoutesManifest } from '../shared/devtools'
+import { DEV_PEER_HEADER, DEVTOOLS_PAGE_PATH, DEVTOOLS_ROUTES, type DevRoutesManifest } from '../shared/devtools'
 import { buildDevRoutesManifest, renderDevRoutesModule, type HandlerLike, type PageLike } from './devtools'
 
 const ROUTES_FILENAME = 'knit/dev-routes.ts'
@@ -52,6 +52,16 @@ export default defineNuxtModule({
     // mounted on the page's route: Nitro strips a middleware's route from `event.path`.
     addServerHandler({ middleware: true, handler: resolveCore('../server/handlers/dev-tools-cookie.ts') })
     for (const route of Object.values(DEVTOOLS_ROUTES)) addServerHandler({ route, handler: resolveCore('../server/handlers/dev-tools.ts') })
+
+    // The worker that renders the page sits behind the dev server's proxy and sees no socket
+    // address, and the proxy keeps a client-sent `X-Forwarded-For`. So the listening server stamps
+    // every request with the address it really came from, replacing whatever the client sent; the
+    // cookie middleware trusts only this header.
+    nuxt.hook('listen', (server) => {
+      server.prependListener('request', (req) => {
+        req.headers[DEV_PEER_HEADER] = req.socket.remoteAddress ?? ''
+      })
+    })
 
     // Module handlers are known once Nitro exists; regenerate the manifest with them.
     nuxt.hook('nitro:init', async (instance) => {

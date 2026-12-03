@@ -29,7 +29,13 @@ interface InlinePlan {
 
 interface ManyToManyPlan {
   m2m: ManyToManyRuntime
+  /** The selection as sent: the target ids the form shows as selected. */
   ids: (string | number)[]
+  /**
+   * Linked target ids the user can't see (out of their scope, in the trash, a model they may not
+   * view), so their form never listed them: these links are kept whatever `ids` says.
+   */
+  hidden?: (string | number)[]
 }
 
 export interface RelatedPlan {
@@ -99,7 +105,9 @@ function rowError(error: unknown, inline: InlineRuntime, index: number): unknown
 /**
  * Applies a plan in one transaction. Each inline row is written through its own model's service
  * acting as `actor`, so the child model's validators, `clean()`, signals, `assignOwner` and row-level
- * policy apply as they do on its own form. Returns a change message (or `undefined` when nothing changed).
+ * policy apply as they do on its own form. A many-to-many selection adds and removes only the links
+ * that differ, and never one listed in the plan's `hidden`. Returns a change message (or `undefined`
+ * when nothing changed).
  */
 export async function applyRelated(db: AdminDatabase, parentId: string | number, plan: RelatedPlan, actor: ModelActor): Promise<AdminChangeMessage | undefined> {
   const message: AdminChangeMessage = {}
@@ -150,14 +158,18 @@ export async function applyRelated(db: AdminDatabase, parentId: string | number,
       }
     }
 
-    for (const { m2m, ids } of plan.manyToMany) {
+    for (const { m2m, ids, hidden } of plan.manyToMany) {
       const current = await tx.select({ value: m2m.targetColumn }).from(m2m.through).where(eq(m2m.sourceColumn, parentId))
       const before = new Set(current.map(r => String(r.value)))
+      const kept = new Set((hidden ?? []).map(String))
       const after = new Set(ids.map(String))
-      if (before.size === after.size && [...after].every(v => before.has(v))) continue
-      await tx.delete(m2m.through).where(eq(m2m.sourceColumn, parentId))
-      if (ids.length) {
-        await tx.insert(m2m.through).values(ids.map(id => ({ [m2m.sourceKey]: parentId, [m2m.targetKey]: id })))
+      // Only the difference is written: links the user can't see stay as they are.
+      const removed = current.map(r => r.value as string | number).filter(id => !after.has(String(id)) && !kept.has(String(id)))
+      const added = ids.filter(id => !before.has(String(id)))
+      if (!removed.length && !added.length) continue
+      if (removed.length) await tx.delete(m2m.through).where(and(eq(m2m.sourceColumn, parentId), inArray(m2m.targetColumn, removed)))
+      if (added.length) {
+        await tx.insert(m2m.through).values(added.map(id => ({ [m2m.sourceKey]: parentId, [m2m.targetKey]: id })))
       }
       message.manyToMany = [...(message.manyToMany ?? []), m2m.meta.label]
     }

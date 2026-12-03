@@ -19,7 +19,7 @@ function assertAdminPermission(info: IntrospectedModel, action: 'view' | 'add' |
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L54)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L64)
 
 ### useAdminDB
 
@@ -31,7 +31,7 @@ function useAdminDB(): AdminDatabase;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L116)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/admin.ts#L126)
 
 ## auth
 
@@ -1062,6 +1062,48 @@ Auto-imported in server code (`server/**`). Tasks, channels and resources import
 
 ## security
 
+### assertCsrf
+
+Knit's origin-based CSRF check for one request: throws 403 for a cross-site, cookie-authenticated
+POST, PUT, PATCH or DELETE. The security middleware runs it for `/api/**`, and `defineEndpoint()`
+routes run it wherever they are mounted (`endpoint: true`). Does nothing when
+`NUXT_KNIT_SECURITY_CSRF` is off; `NUXT_KNIT_SECURITY_CSRF_EXEMPT` prefixes are skipped.
+
+```ts
+function assertCsrf(event: H3Event, options: {
+    endpoint?: boolean;
+} = {}): void;
+```
+
+Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `event` | `H3Event<globalThis.EventHandlerRequest>` | The request. |
+| `options` | `{ endpoint?: boolean; }` | `endpoint: true` checks the request whatever its path. |
+
+**Example**
+
+```ts
+// server/routes/hooks/rebuild.post.ts: a plain handler outside /api/ that changes state
+export default defineEventHandler((event) => {
+  assertCsrf(event, { endpoint: true })
+  // …
+})
+```
+
+**Example**
+
+```ts
+// server/routes/hooks/rebuild.post.ts: a plain handler outside /api/ that changes state
+export default defineEventHandler((event) => {
+  assertCsrf(event, { endpoint: true })
+  // …
+})
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/security.ts#L41)
+
 ### getPublicRequestURL
 
 The request URL as the client sees it (honours X-Forwarded-* only with `trustProxy`).
@@ -1108,7 +1150,7 @@ function useCspNonce(event: H3Event): string;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/security.ts#L28)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/security.ts#L60)
 
 ### useSecuritySettings
 

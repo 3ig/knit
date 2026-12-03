@@ -18,13 +18,13 @@ function buildCsp(ctx: CspContext): string;
 
 `import { buildCsp } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L192)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L198)
 
 ### checkCsrf
 
 Origin-based CSRF protection (an Origin / Sec-Fetch-Site check, which replaces CSRF tokens):
-- safe methods, non-`/api/` paths, BetterAuth's `/api/auth/` (it has its own origin check)
-  and exempt prefixes pass;
+- safe methods, paths outside `/api/` that are not a `defineEndpoint()` route, BetterAuth's
+  `/api/auth/` (it has its own origin check) and exempt prefixes pass;
 - requests without cookies carry no ambient credentials, so they pass;
 - `Sec-Fetch-Site: same-origin | none` passes; `cross-site`/`same-site` must come from a trusted origin;
 - without Fetch Metadata, an `Origin` header must match the request origin or a trusted origin;
@@ -36,7 +36,7 @@ function checkCsrf(req: CsrfRequest, options: CsrfOptions): CsrfVerdict;
 
 `import { checkCsrf } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L128)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L134)
 
 ### CspContext
 
@@ -62,7 +62,7 @@ interface CspContext {
 | `frameOptions` | `string` |  | The `X-Frame-Options` setting; `DENY` maps to `frame-ancestors 'none'`, anything else to `'self'`. |
 | `extra` | `string` |  | Extra directives merged into the defaults (`SecuritySettings.cspExtra`). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L162)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L168)
 
 ### CsrfOptions
 
@@ -82,7 +82,7 @@ interface CsrfOptions {
 | `trustedOrigins` | `readonly string[]` |  | Origins besides the request's own that may send state-changing requests. |
 | `exempt` | `readonly string[]` |  | Path prefixes that skip the check. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L109)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L115)
 
 ### CsrfRequest
 
@@ -94,6 +94,7 @@ interface CsrfRequest {
     path: string;
     header: (name: string) => string | undefined;
     requestOrigin: string;
+    endpoint?: boolean;
 }
 ```
 
@@ -105,8 +106,9 @@ interface CsrfRequest {
 | `path` | `string` |  | Request path. |
 | `header` | `(name: string) => string | undefined` |  | Lower-cased header lookup. |
 | `requestOrigin` | `string` |  | Origin of the request as the server sees it, e.g. `http://localhost:3000`. |
+| `endpoint?` | `boolean` |  | The request runs a `defineEndpoint()` handler: it is checked wherever the route is mounted (a file under `server/routes/` has no `/api/` prefix). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L97)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L98)
 
 ### CsrfVerdict
 
@@ -123,7 +125,7 @@ type CsrfVerdict = {
 
 `import { CsrfVerdict } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L117)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L123)
 
 ### effectiveFrameOptions
 
@@ -135,7 +137,7 @@ function effectiveFrameOptions(settings: SecuritySettings, dev: boolean): string
 
 `import { effectiveFrameOptions } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L253)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L259)
 
 ### generateNonce
 
@@ -147,7 +149,7 @@ function generateNonce(): string;
 
 `import { generateNonce } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L153)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L159)
 
 ### HeaderContext
 
@@ -167,7 +169,7 @@ interface HeaderContext {
 | `dev` | `boolean` |  | Development mode: no HSTS, and `DENY` framing relaxed to `SAMEORIGIN`. |
 | `https` | `boolean` |  | The request came over HTTPS (HSTS is only sent then). |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L228)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L234)
 
 ### injectNonce
 
@@ -179,7 +181,7 @@ function injectNonce(html: string, nonce: string): string;
 
 `import { injectNonce } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L220)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L226)
 
 ### parseCspDirectives
 
@@ -191,7 +193,7 @@ function parseCspDirectives(value: string): Map<string, string[]>;
 
 `import { parseCspDirectives } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L176)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L182)
 
 ### parseList
 
@@ -203,7 +205,7 @@ function parseList(value: string | readonly string[] | undefined | null): string
 
 `import { parseList } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L67)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L68)
 
 ### securityHeaders
 
@@ -215,7 +217,7 @@ function securityHeaders(settings: SecuritySettings, ctx: HeaderContext): Record
 
 `import { securityHeaders } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L236)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L242)
 
 ### SecuritySettings
 
@@ -243,7 +245,7 @@ interface SecuritySettings {
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `csrf` | `boolean` | `true` | Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to `/api/**`. |
+| `csrf` | `boolean` | `true` | Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to `/api/**` and to every `defineEndpoint()` route, wherever it is mounted. |
 | `trustedOrigins` | `string[]` |  | More origins allowed to send state-changing requests, e.g. `https://admin.example.com`. |
 | `csrfExempt` | `string[]` |  | Path prefixes the CSRF check skips (webhooks), e.g. `/api/webhooks/`. |
 | `csp` | `boolean` | `true` | Send a Content-Security-Policy with per-request nonces. |
@@ -269,7 +271,7 @@ function toBool(value: unknown, fallback: boolean): boolean;
 
 `import { toBool } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L86)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L87)
 
 ### toOrigin
 
@@ -281,7 +283,7 @@ function toOrigin(value: string | undefined | null): string | null;
 
 `import { toOrigin } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L74)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L75)
 
 ### UNSAFE_METHODS
 
@@ -293,7 +295,7 @@ const UNSAFE_METHODS: ReadonlySet<string>
 
 `import { UNSAFE_METHODS } from '@knit-framework/core/security'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L94)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/security/index.ts#L95)
 
 ## See also
 

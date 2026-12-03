@@ -38,6 +38,65 @@ export function devTokenMatches(given: string | undefined, expected: string): bo
   return timingSafeEqual(Buffer.from(given), Buffer.from(expected))
 }
 
+/** The host name of a `Host` header (`LocalHost:3000` → `localhost`, `[::1]:3000` → `[::1]`), or `null` when it is not one. */
+export function hostnameOf(hostHeader: string | undefined): string | null {
+  const host = hostHeader?.trim().toLowerCase() ?? ''
+  const match = /^([a-z0-9._-]+|\[[0-9a-f:.]+\])(?::\d+)?$/.exec(host)
+  return match?.[1] ?? null
+}
+
+/** True for a loopback socket address: `127.0.0.0/8`, `::1` and their IPv4-mapped forms. */
+export function isLoopbackAddress(address: string | undefined): boolean {
+  if (!address) return false
+  const plain = address.toLowerCase().replace(/^::ffff:/, '')
+  return plain === '::1' || /^127(?:\.\d{1,3}){3}$/.test(plain)
+}
+
+/**
+ * Where a request to the dev server was addressed, by its `Host` header:
+ * `local` (`localhost`, `*.localhost`, `127.0.0.1`, `[::1]`), `allowed` (listed in
+ * `knit.dev.allowedHosts`; an entry starting with a dot also covers subdomains) or `other`.
+ * A page on another site that points its own name at this machine (DNS rebinding) is `other`.
+ */
+export function devHostKind(hostHeader: string | undefined, allowedHosts: readonly string[]): 'local' | 'allowed' | 'other' {
+  const hostname = hostnameOf(hostHeader)
+  if (!hostname) return 'other'
+  if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(hostname)) return 'local'
+  const listed = allowedHosts.some((entry) => {
+    const allowed = entry.trim().toLowerCase()
+    if (!allowed) return false
+    return allowed.startsWith('.') ? hostname === allowed.slice(1) || hostname.endsWith(allowed) : hostname === allowed
+  })
+  return listed ? 'allowed' : 'other'
+}
+
+/** What `devCookieVerdict()` looks at when the DevTools page is loaded. */
+export interface DevPageRequest {
+  /** The `Host` header. */
+  host: string | undefined
+  /** The address the request came from (the socket's, not a client-sent header). */
+  remoteAddress: string | undefined
+  /** The browser's `Sec-Fetch-Site` header. */
+  fetchSite: string | undefined
+}
+
+/** Whether a load of the DevTools page gets the cookie, or why not. */
+export type DevCookieVerdict = 'ok' | 'cross-site' | 'host' | 'remote'
+
+/**
+ * Decides whether a load of the DevTools page gets the cookie that lets it read the dev routes:
+ * only a navigation or same-origin load, addressed to a local host name from this machine, or to a
+ * host listed in `knit.dev.allowedHosts` (from anywhere: listing it is the developer's choice).
+ */
+export function devCookieVerdict(request: DevPageRequest, allowedHosts: readonly string[]): DevCookieVerdict {
+  const site = request.fetchSite?.toLowerCase()
+  if (site !== undefined && site !== 'same-origin' && site !== 'none') return 'cross-site'
+  const kind = devHostKind(request.host, allowedHosts)
+  if (kind === 'other') return 'host'
+  if (kind === 'local' && !isLoopbackAddress(request.remoteAddress)) return 'remote'
+  return 'ok'
+}
+
 /** What `devRequestAllowed()` looks at. */
 export interface DevRequestCredentials {
   /** The `x-knit-dev-token` header (the dev bridge: `manage`, the `knit` MCP server). */
@@ -46,17 +105,32 @@ export interface DevRequestCredentials {
   cookieToken: string | undefined
   /** The browser's `Sec-Fetch-Site` header; non-browser clients send none. */
   fetchSite: string | undefined
+  /** The `Host` header; checked for cookie requests. */
+  host: string | undefined
+}
+
+/** What `devRequestAllowed()` checks against. */
+export interface DevRequestSecrets {
+  /** The dev bridge token (`knit.devToken`): valid only as the header. */
+  devToken: string
+  /** The DevTools page's token (`knit.devToolsToken`): valid only as the cookie. */
+  cookieToken: string
+  /** `knit.dev.allowedHosts`. */
+  allowedHosts: readonly string[]
 }
 
 /**
- * True when the request may use the DevTools routes: the token header from a non-browser client
- * (or a same-origin page), or the cookie on a same-origin browser request. Anything a cross-site
- * page could send is refused.
+ * True when the request may use the DevTools routes: the dev bridge token in the header from a
+ * non-browser client (or a same-origin page), or the page's own token in the cookie on a same-origin
+ * browser request addressed to a local or allowed host. The two tokens are different values and
+ * neither works in the other's place, so the cookie never gives a client the bridge token. Anything
+ * a cross-site page could send, or a page reaching this machine under its own host name, is refused.
  */
-export function devRequestAllowed(credentials: DevRequestCredentials, devToken: string): boolean {
+export function devRequestAllowed(credentials: DevRequestCredentials, secrets: DevRequestSecrets): boolean {
   const site = credentials.fetchSite?.toLowerCase()
-  if (devTokenMatches(credentials.headerToken, devToken)) return site === undefined || site === 'same-origin'
-  return site === 'same-origin' && devTokenMatches(credentials.cookieToken, devToken)
+  if (devTokenMatches(credentials.headerToken, secrets.devToken)) return site === undefined || site === 'same-origin'
+  if (site !== 'same-origin' || !devTokenMatches(credentials.cookieToken, secrets.cookieToken)) return false
+  return devHostKind(credentials.host, secrets.allowedHosts) !== 'other'
 }
 
 /** Everything the overview is built from. */
@@ -66,6 +140,8 @@ export interface DevOverviewInput {
   adminModels: readonly RegisteredAdminModel[]
   /** Row count per table name; missing or `null` when the table could not be counted. */
   rowCounts: ReadonlyMap<string, number | null>
+  /** Tables whose row count is the database's estimate. Default: none. */
+  approximateCounts?: ReadonlySet<string>
   routes: DevRoutesManifest
   resources: readonly ResourceDefinition[]
   /** The resources' URL prefix (`/api/r`). */
@@ -113,6 +189,7 @@ function models(input: DevOverviewInput): DevModelInfo[] {
         history: Boolean(meta.history),
         search: meta.search === undefined ? null : String(meta.search),
         rows: input.rowCounts.get(name) ?? null,
+        rowsApproximate: input.approximateCounts?.has(name) ?? false,
       }
     })
     .sort((a, b) => a.table.localeCompare(b.table))

@@ -1,10 +1,13 @@
 import { CLIENT_IP_HEADER } from '../../lib/auth'
-import { clientIp, isRefusedAdminRoute, refusedAuthRoute, routeNamesProvider, signInOptionsFrom } from '../../lib/sign-in'
+import { authRoutePath, clientIp, isRefusedAdminRoute, refusedAuthRoute, routeNamesProvider, signInOptionsFrom } from '../../lib/sign-in'
 
 export default defineEventHandler(async (event) => {
   // Every BetterAuth plugin is always registered (so session types don't depend on settings);
   // the routes of a sign-in feature that is turned off answer 404 here.
-  const route = event.path.replace(/^\/api\/auth/, '').split('?')[0] ?? ''
+  // Matched on the path BetterAuth will route. A path that parsing rewrites (`/api/auth/./admin/…`,
+  // `%2e`, a doubled slash) is refused outright, so no spelling of a refused route gets past.
+  const route = authRoutePath(event.node.req.originalUrl || event.node.req.url || event.path)
+  if (route === null || route !== authRoutePath(event.path)) throw createError({ statusCode: 404, statusMessage: 'Not found' })
   const options = signInOptionsFrom(useKnitConfig())
   const provider = routeNamesProvider(route) && event.method === 'POST'
     ? ((await readBody<{ provider?: unknown } | null>(event).catch(() => null))?.provider)

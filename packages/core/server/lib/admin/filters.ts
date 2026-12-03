@@ -6,6 +6,7 @@
 import { and, asc, count, desc, eq, gte, ilike, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import type { AdminDateHierarchy, AdminDateLevel } from '../../../shared/admin'
+import { searchVectorInfo } from '../models/columns'
 import type { IntrospectedModel } from './introspect'
 import type { AdminDatabase, RegisteredAdminModel } from './registry'
 
@@ -103,24 +104,39 @@ function searchText(query: AdminListQuery): string {
   return typeof rawQ === 'string' ? rawQ.trim().slice(0, 200) : ''
 }
 
-/** The model's search vector matched against `q` and its rank, when the model has one. */
+/**
+ * The model's search vector, when a `?q=` search here may use it: every column the vector indexes
+ * must be one of the fields this admin model (or resource) shows. A vector that also indexes a
+ * hidden field would tell, match by match, what that field contains; the search then falls back to
+ * the `searchFields`.
+ */
+export function searchableVector(info: IntrospectedModel): IntrospectedModel['fullText'] {
+  if (!info.fullText) return undefined
+  const indexed = Object.keys(searchVectorInfo(info.fullText.column)?.weights ?? {})
+  const shown = new Set(Object.values(info.columns).map(column => column.name))
+  return indexed.length > 0 && indexed.every(name => shown.has(name)) ? info.fullText : undefined
+}
+
+/** The model's search vector matched against `q` and its rank, when the model has one it may search with. */
 function fullTextParts(info: IntrospectedModel, q: string): { match: SQL, rank: SQL } | undefined {
-  if (!q || !info.fullText) return undefined
-  const { column, language } = info.fullText
+  const fullText = q ? searchableVector(info) : undefined
+  if (!fullText) return undefined
+  const { column, language } = fullText
   const tsQuery = sql`websearch_to_tsquery(${language}::regconfig, ${q})`
   return { match: sql`${column} @@ ${tsQuery}`, rank: sql`ts_rank_cd(${column}, ${tsQuery})` }
 }
 
 /**
  * Combined WHERE for search + filters + date hierarchy. The search matches the model's full-text
- * vector when it has one (whole words, stemmed), or any `searchFields` value containing the text.
+ * vector when it has one that indexes only shown fields (whole words, stemmed), or any
+ * `searchFields` value containing the text.
  */
 export function buildAdminWhere(info: IntrospectedModel, query: AdminListQuery, options: AdminWhereOptions = {}): SQL | undefined {
   const { meta, columns } = info
   const conditions: SQL[] = []
 
   const q = searchText(query)
-  if (q && (meta.searchFields.length || info.fullText)) {
+  if (q && (meta.searchFields.length || searchableVector(info))) {
     const pattern = `%${escapeLike(q)}%`
     const search = or(
       fullTextParts(info, q)?.match,

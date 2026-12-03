@@ -62,8 +62,11 @@ export interface CreateAuthOptions<TSchema extends Record<string, unknown>> {
 export interface OrganizationSettings {
   /** Every signed-in user may create organizations; otherwise only superusers. */
   allowUserToCreate: boolean
-  /** The creator's role in a new organization. */
-  creatorRole: 'owner' | 'admin'
+  /**
+   * The creator's role in a new organization. Always `owner`: BetterAuth lets only an owner delete
+   * the organization, and without one its admins could promote members to owner.
+   */
+  creatorRole: 'owner'
   /** How long an invitation works, in seconds. */
   invitationExpiresIn: number
   /** The most members an organization may have. */
@@ -141,6 +144,8 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
       customRules: {
         '/request-password-reset': { window: 60, max: 3 },
         '/send-verification-email': { window: 60, max: 3 },
+        // Each invitation sends an email to an address the inviter chose.
+        '/organization/invite-member': { window: 60, max: 10 },
       },
     },
     advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
@@ -166,7 +171,7 @@ export function createAuth<TSchema extends Record<string, unknown>>(options: Cre
       organizationPlugin({
         // Superusers may always create organizations; others when the setting allows it.
         allowUserToCreateOrganization: user => (options.organizations?.allowUserToCreate ?? true) || hasRole((user as { role?: string | null }).role ?? null, ADMIN_ROLE),
-        creatorRole: options.organizations?.creatorRole ?? 'owner',
+        creatorRole: 'owner',
         invitationExpiresIn: options.organizations?.invitationExpiresIn ?? 60 * 60 * 48,
         membershipLimit: options.organizations?.membershipLimit ?? 100,
         // A second invitation to the same address replaces the first instead of failing.

@@ -59,3 +59,13 @@ export const DEFAULT_SIGN_IN_OPTIONS: SignInOptions = { providers: [], oidc: nul
 export function needsTwoFactorEnrolment(mode: TwoFactorMode, user: { twoFactorEnabled?: boolean | null | undefined } | null | undefined, isStaff: boolean): boolean {
   return mode === 'staff' && isStaff && !user?.twoFactorEnabled
 }
+
+/**
+ * A same-site redirect target, or the fallback (prevents open redirects). A target must start with
+ * one `/` and contain no backslash: browsers read `\\` as `/`, so `/\\evil.example` leaves the site.
+ * @param value The requested target, e.g. a `?redirect=` query value.
+ * @param fallback Where to go when the target is not a path on this site.
+ */
+export function safeRedirectPath(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : fallback
+}

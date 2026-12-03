@@ -8,7 +8,7 @@ Vue composables available in every component and page without an import. For con
 
 ### accountsSafeRedirect
 
-A same-site `?redirect=` target, or the fallback (prevents open redirects).
+A same-site `?redirect=` target, or the fallback (prevents open redirects; a target with a backslash is refused too).
 
 ```ts
 function accountsSafeRedirect(value: unknown, fallback: string): string;

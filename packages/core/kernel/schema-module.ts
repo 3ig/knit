@@ -191,6 +191,9 @@ export default defineNuxtModule<KnitSchemaModuleOptions>({
     // Dev bridge (shared/dev-bridge.ts): `manage` commands reach this dev server while it holds PGlite.
     const devToken = nuxt.options.dev ? randomBytes(24).toString('hex') : ''
     knit.devToken = devToken
+    // The Knit DevTools page's cookie carries its own token: a client that reads the cookie does not
+    // get the bridge token (server/lib/dev/overview.ts `devRequestAllowed`).
+    knit.devToolsToken = nuxt.options.dev ? randomBytes(24).toString('hex') : ''
     let bridgeFile: string | undefined
     if (nuxt.options.dev) {
       addServerHandler({ route: DEV_BRIDGE_ROUTE, handler: resolveCore('../server/handlers/dev-migrations.ts') })

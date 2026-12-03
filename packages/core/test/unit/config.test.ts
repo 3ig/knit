@@ -86,6 +86,17 @@ describe('config schema', () => {
     expect(config.knit.security.trustedOrigins).toEqual(['https://a.example.com', 'https://b.example.com'])
   })
 
+  it('reads the dev server\'s allowed hosts as host names', () => {
+    expect(parseKnitConfig(runtimeConfigDefaults(), dev).config.knit.dev.allowedHosts).toEqual([])
+    expect(envName('knit.dev.allowedHosts')).toBe('NUXT_KNIT_DEV_ALLOWED_HOSTS')
+    const { config, problems } = parseKnitConfig(withOverrides({ 'knit.dev.allowedHosts': 'myapp.test, .tunnel.example.dev' }), dev)
+    expect(problems).toEqual([])
+    expect(config.knit.dev.allowedHosts).toEqual(['myapp.test', '.tunnel.example.dev'])
+    for (const bad of ['https://myapp.test', 'myapp.test:3000', 'myapp.test/path', '*.example.dev']) {
+      expect(errors(withOverrides({ 'knit.dev.allowedHosts': bad }))[0]?.env, bad).toBe('NUXT_KNIT_DEV_ALLOWED_HOSTS')
+    }
+  })
+
   it('checks settings that only work together', () => {
     expect(errors(withOverrides({ 'mail.mailer': 'smtp' }))[0]?.env).toBe('NUXT_MAIL_URL')
     expect(errors(withOverrides({ 'knit.cache.driver': 'redis' }))[0]?.env).toBe('NUXT_KNIT_CACHE_URL')

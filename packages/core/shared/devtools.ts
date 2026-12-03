@@ -18,8 +18,29 @@ export const DEVTOOLS_ROUTES = {
   migrate: '/api/_knit/dev/migrate',
 } as const
 
-/** httpOnly, SameSite=Strict cookie holding the dev token, set when the page loads. */
+/**
+ * httpOnly, SameSite=Strict cookie holding the page's own token (`knit.devToolsToken`, not the dev
+ * bridge token), set when the page is loaded from this machine or an allowed host.
+ */
 export const DEVTOOLS_COOKIE = 'knit_devtools'
+
+/**
+ * Request header the dev server sets, on every request it accepts, to the address of the socket the
+ * request arrived on (kernel/devtools-module.ts). A client-sent value is always replaced, so the
+ * server worker, which sits behind the dev server's proxy and has no socket address of its own, can
+ * tell a request from this machine from one that only claims to be (`X-Forwarded-For` is kept as sent).
+ */
+export const DEV_PEER_HEADER = 'x-knit-dev-peer'
+
+/**
+ * Whether the page load got the cookie: `ok`, or why not: `cross-site` (framed or linked from another
+ * site), `host` (the host name is neither local nor in `NUXT_KNIT_DEV_ALLOWED_HOSTS`) or `remote`
+ * (a local host name, but the request came from another machine).
+ */
+export type DevToolsAccess = 'ok' | 'cross-site' | 'host' | 'remote'
+
+/** Where the cookie middleware leaves its `DevToolsAccess` for the page (`event.context`). */
+export const DEVTOOLS_ACCESS_CONTEXT = 'knitDevToolsAccess'
 
 /** A page, as Nuxt resolved it at build time. */
 export interface DevPageRoute {
@@ -63,6 +84,8 @@ export interface DevModelInfo {
   search: string | null
   /** `null` when the table could not be counted (not migrated yet). */
   rows: number | null
+  /** `rows` is the database's estimate (large tables are not counted row by row). */
+  rowsApproximate: boolean
 }
 
 /** A server route, with the permission of its `defineEndpoint()` if it has one. */

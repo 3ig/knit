@@ -1,7 +1,10 @@
 import { eq, inArray } from 'drizzle-orm'
 import { ADMIN_ROLE, adminModelAccess, hasRole } from './shared/auth'
 import { AdminActionError, getAdminModels, registerAdminModel, registerAdminPage, tabularInline } from './server/lib/admin'
-import { defineModelMeta, getModelMeta, policyApplies } from './server/lib/models'
+import { adminShowsHistoryFields } from './server/lib/admin/log'
+import { defineModelMeta, getModelMeta, policyApplies, signals } from './server/lib/models'
+import { assertNotLastOwner, cleanOrganizationInvitation, cleanOrganizationMember } from './server/lib/organizations'
+import { ORGANIZATION_ROLES } from './shared/organizations'
 import { adminLogEntry, authGroup, invitation, knitHistory, knitTask, member, organization, passkey, session, twoFactor, user } from './server/database/schema'
 
 // Only superusers manage superusers. Staff who may change users (`auth.change_user`) can't edit a
@@ -29,11 +32,16 @@ defineModelMeta(adminLogEntry, {
 
 // The model change history carries field values: staff see entries only for the tables of models they
 // may view and that have no row-level policy for them (those show on each object's history page).
+// The admin has no hook to trim a row's `changes` as it is read, so the raw entries of a model whose
+// registration hides a recorded field (`exclude`) are also kept to superusers: staff read that
+// model's history on each object's history page, which leaves the hidden fields out.
 defineModelMeta(knitHistory, {
   policy: {
     scope: ctx => ({
       table: getAdminModels()
-        .filter(model => adminModelAccess(ctx.access, model.tableName).view && !policyApplies(getModelMeta(model.table).policy, { user: ctx.user, access: ctx.access }))
+        .filter(model => adminModelAccess(ctx.access, model.tableName).view
+          && !policyApplies(getModelMeta(model.table).policy, { user: ctx.user, access: ctx.access })
+          && adminShowsHistoryFields(model))
         .map(model => model.tableName),
     }),
   },
@@ -250,6 +258,17 @@ registerAdminModel(organization, {
   ],
 })
 
+// The sign-in library reads these rows as they are stored, so the admin keeps what it relies on:
+// a member's role is one of its roles (compared as stored: `Owner` is not `owner`), and an
+// organization keeps an owner. The rules are on the model, so they hold on the members' own form
+// and on the inline of the organization's form alike.
+defineModelMeta(member, { clean: cleanOrganizationMember })
+// Connected once per process (this file is evaluated again on a dev reload).
+const lastOwnerGuard = Symbol.for('knit.admin.lastOwnerGuard')
+const guards = globalThis as { [lastOwnerGuard]?: () => void }
+guards[lastOwnerGuard]?.()
+guards[lastOwnerGuard] = signals.preDelete.connect(member, ({ instance, db }) => assertNotLastOwner(instance, db))
+
 registerAdminModel(member, {
   slug: 'members',
   icon: 'i-lucide-contact',
@@ -260,8 +279,13 @@ registerAdminModel(member, {
   ordering: ['-createdAt'],
   readonlyFields: ['id', 'createdAt'],
   listFilter: ['role', 'organizationId'],
-  help: { role: '`owner`, `admin` or `member`; comma-separated for several.' },
+  choices: { role: ORGANIZATION_ROLES },
+  help: { role: 'Owners may delete the organization; owners and admins manage its members and invitations. An organization always keeps one owner.' },
 })
+
+// An invitation says who was invited, where and as what: those are fixed once it is sent, and the
+// only status set by hand is `canceled` (the invited user accepts or rejects, which creates the membership).
+defineModelMeta(invitation, { clean: cleanOrganizationInvitation })
 
 registerAdminModel(invitation, {
   slug: 'invitations',
@@ -272,10 +296,11 @@ registerAdminModel(invitation, {
   searchFields: ['email'],
   ordering: ['-createdAt'],
   displayField: 'email',
-  readonlyFields: ['id', 'createdAt'],
+  readonlyFields: ['id', 'organizationId', 'email', 'role', 'createdAt'],
   listFilter: ['status', 'role', 'organizationId', 'expiresAt'],
   dateHierarchy: 'createdAt',
-  help: { status: '`pending`, `accepted`, `rejected` or `canceled`.' },
+  choices: { status: ['pending', 'accepted', 'rejected', 'canceled'] },
+  help: { status: 'Set it to `canceled` to withdraw the invitation; the invited user accepts or rejects it themselves.' },
   // Invitations are sent from the organization's page, which emails the link.
   permissions: { create: false },
 })

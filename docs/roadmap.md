@@ -9,7 +9,7 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
 | **A full tutorial.** Build the example blog step by step: models, admin, a public API, forms, permissions, a background task, live comments, tests, deployment. | The guides are reference material. A tutorial is how most people decide whether a framework fits them. | M |
-| **A cookbook.** Short, tested recipes: soft delete, slugs, image thumbnails, CSV import, webhooks, multi-step forms, a JSON API for a mobile app. | Recipes are the most searched-for kind of documentation, and the easiest for agents to apply. | M |
+| **A cookbook.** Short, tested recipes: slugs, image thumbnails, CSV import, webhooks, multi-step forms, a JSON API for a mobile app. | Recipes are the most searched-for kind of documentation, and the easiest for agents to apply. | M |
 
 ## Catch mistakes earlier
 
@@ -27,14 +27,21 @@ Nothing here is a promise or a date. Sizes are rough: **S** is days, **M** is a 
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **Multi-tenancy.** One deployment, many isolated customers, by row or by schema. | Common for SaaS; hard to retrofit. | L |
+| **API tokens.** Keys for scripts, mobile apps and other servers to call resources and endpoints, with their own permissions and an admin screen to revoke them. | Today the APIs only accept a browser session. | M |
+| **Rate limiting for APIs.** Limits for resources, endpoints and uploads, with a store shared between instances. | Only sign-in is limited today, and only per process. | M |
+| **Account deletion and data export.** A user can delete their account or download their data; history and logs are anonymised. | Privacy laws require it, and it touches every table that points at a user. | M |
+| **Queued email.** Emails sent from a background task, with retries. | An SMTP hiccup shouldn't fail the request that triggered the email. | S |
+| **Cursor pagination.** Lists that don't count every row, for large tables and infinite scroll. | `count(*)` on every list request gets slow at millions of rows. | M |
+| **Multi-tenancy.** One deployment, many isolated customers, by schema or by database, beyond what organizations and row-level policies give today. | Common for SaaS; hard to retrofit. | L |
 
 ## Ecosystem and stability
 
 | Proposal | Why it matters | Size |
 | --- | --- | --- |
-| **Publishable apps.** Document and test the path for sharing an app (a layer) on npm, with a small directory of community apps. | A framework's value compounds when apps can be reused across projects. | M |
-| **Stability policy and 1.0.** What counts as public API, how deprecations work, how long versions are supported. | Teams adopt frameworks they can plan around. | S |
+| **Migrations owned by their layer.** Knit ships the migrations for its own tables, data migrations included, and a layer can ship its own. | Today every project generates the SQL for Knit's tables itself, and a published app can't bring its tables along. | L |
+| **Publishable apps.** Document and test the path for sharing an app (a layer) on npm, with a small directory of community apps. Needs layer-owned migrations first. | A framework's value compounds when apps can be reused across projects. | M |
+| **Ready for Nuxt 5 and Drizzle 1.0.** Stop relying on internals of Nuxt, h3 and drizzle-kit that the next major versions remove. | Upgrading Knit should not have to wait for Knit to catch up. | L |
+| **Stability policy and 1.0.** What counts as public API, how deprecations work, how long versions are supported. Comes after the public API is trimmed and marked, and after real projects have used it. | Teams adopt frameworks they can plan around. | S |
 | **Benchmarks.** Cold start, requests per second for a resource endpoint, admin list time at 1M rows, build time, published and tracked per release. | Performance claims should be measured, and regressions noticed. | M |
 
 ## See also

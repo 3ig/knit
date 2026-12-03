@@ -220,6 +220,7 @@
         "details": "Details",
         "correctErrors": "Please correct the errors below.",
         "createdRelatedFailed": "{model} created, but related rows were not saved",
+        "savedRelatedFailed": "{model} saved, but its related rows were not",
         "created": "{model} created",
         "saved": "{model} saved",
         "deleted": "{model} deleted",
@@ -310,7 +311,9 @@
       },
       "extension": {
         "missing": "No component {name}",
-        "missingHint": "Create {file} in a layer, or fix the component name in admin.ts."
+        "missingHint": "Create {file} in a layer, or fix the component name in admin.ts.",
+        "failed": "{name} failed to render",
+        "unavailable": "This part of the page could not be shown."
       }
     },
     "setup": {
@@ -860,7 +863,7 @@
           "createdAt": "Joined at"
         },
         "help": {
-          "role": "`owner`, `admin` or `member`; comma-separated for several."
+          "role": "Owners may delete the organization; owners and admins manage its members and invitations. An organization always keeps one owner."
         }
       },
       "invitations": {
@@ -877,7 +880,7 @@
           "createdAt": "Created at"
         },
         "help": {
-          "status": "`pending`, `accepted`, `rejected` or `canceled`."
+          "status": "Set it to `canceled` to withdraw the invitation; the invited user accepts or rejects it themselves."
         }
       }
     },

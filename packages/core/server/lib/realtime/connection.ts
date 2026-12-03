@@ -5,9 +5,10 @@
  * - Messages are filtered and sent one at a time, in order (channel `filter`s may be async). When
  *   more than `maxQueue` are waiting, the subscriber is too slow: `onOverflow` ends the connection
  *   and the client reconnects (and replays with `Last-Event-ID` or refreshes).
- * - `revalidate()` re-reads the session and re-runs every channel's `authorize` rule. A channel the
- *   subscriber may no longer read is dropped (`onRevoked`) and nothing more is delivered on it, not
- *   even messages already queued. The transports call `tick()` on each heartbeat, which revalidates
+ * - `revalidate()` re-reads the session and its active organization (once), then re-runs every
+ *   channel's `authorize` rule. A channel the subscriber may no longer read is dropped (`onRevoked`)
+ *   and nothing more is delivered on it, not even messages already queued. A rule that throws is
+ *   reported (`onError`) and leaves that one channel as it was until the next check. The transports call `tick()` on each heartbeat, which revalidates
  *   once `revalidateMs` has passed.
  */
 import type { AuthSession } from '../auth'
@@ -51,7 +52,7 @@ export interface RealtimeConnectionOptions {
   onOverflow: () => void
   /** The broker may have missed messages (a lost Postgres connection came back). */
   onResync?: () => void
-  /** A channel filter or a session re-read failed. */
+  /** A channel filter, a session or organization re-read, or a channel's `authorize` rule during a re-check failed. */
   onError?: (error: unknown, context: string) => void
   /**
    * How many messages may wait to be sent before the subscriber counts as too slow and the
@@ -121,8 +122,17 @@ export class RealtimeConnection {
 
   /** Decides whether the current session may subscribe to `channel`. */
   async authorize(channel: string): Promise<ChannelVerdict> {
-    const organization = this.session && this.options.readOrganization ? await this.options.readOrganization(this.session) : null
-    return authorizeChannel(channel, this.session, this.options.event, this.options.channels(), organization)
+    return this.authorizeWith(channel, await this.readOrganization())
+  }
+
+  /** The current session's active organization (`null` when signed out or none is read). */
+  private async readOrganization(): Promise<ActorOrganization | null> {
+    return this.session && this.options.readOrganization ? await this.options.readOrganization(this.session) : null
+  }
+
+  /** `rethrow`: a rule that throws is an error for the caller instead of a denial. */
+  private authorizeWith(channel: string, organization: ActorOrganization | null, rethrow = false): Promise<ChannelVerdict> {
+    return authorizeChannel(channel, this.session, this.options.event, this.options.channels(), organization, { rethrow })
   }
 
   /** Starts delivering `channel` (authorized by the caller) through the queue. */
@@ -223,9 +233,30 @@ export class RealtimeConnection {
       return
     }
     if (this.closed) return
+    // The organization is the same for every channel: read once per check, not once per channel.
+    let organization: ActorOrganization | null
+    try {
+      organization = session && this.options.readOrganization ? await this.options.readOrganization(session) : null
+    }
+    catch (error) {
+      // Like an unreachable auth store: nothing changes until the next check.
+      this.options.onError?.(error, 'organization re-check')
+      return
+    }
+    if (this.closed) return
     this.session = session
     for (const [channel, sub] of [...this.subs]) {
-      const verdict = await this.authorize(channel)
+      let verdict: ChannelVerdict
+      try {
+        verdict = await this.authorizeWith(channel, organization, true)
+      }
+      catch (error) {
+        // The rule could not be evaluated: this channel keeps its previous verdict until the next
+        // check, and the others are still checked.
+        this.options.onError?.(error, `authorize on "${channel}"`)
+        if (this.closed) return
+        continue
+      }
       if (this.closed) return
       if (this.subs.get(channel) !== sub) continue
       if (verdict.ok) {

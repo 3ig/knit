@@ -33,6 +33,7 @@ Field names are type-checked against the table, so an unknown field fails to com
 | `displayField` | — | How a row is labelled, e.g. in foreign-key selects. |
 | `perPage` | `25` | Page size. |
 | `widgets` | Inferred from the column | Override the inferred widget per field: a built-in name (`'textarea'`, `'json'`…) or [your own component](#custom-field-widgets) `{ component, props?, cell? }`. |
+| `choices` | — | The values a text field offers, e.g. `{ status: ['draft', 'published'] }`: the field becomes a select in forms, the list and its filter. The admin only offers them; add a validator in `defineModelMeta` to refuse other values. |
 | `help` | — | Help text under each form field. |
 | `prepopulatedFields` | — | Slug autofill, e.g. `{ slug: 'title' }`. |
 | `permissions` | All `true` | `{ create, update, delete }`. Turns an action off for everyone, superusers included. |
@@ -44,8 +45,8 @@ Field names are type-checked against the table, so an unknown field fails to com
 | `listEditable` | — | Boolean, text, number and enum columns edited in place in the list. Each change is saved immediately (`PATCH`). The first column stays a link. |
 | `actions` | — | `[{ name, label, icon?, confirm?, color?, handler({ ids, db, user }) => ({ message?, params? }) }]`: bulk actions in the list's **Actions** menu. `params` fill the toast's translation ([Translations](i18n.md)). Throw `AdminActionError` to show a message. |
 | `objectActions` | — | Buttons on the change form for one row: `{ name, label, icon?, color?, confirm?, inputs?, visible?(row), handler({ id, row, db, user, input, auth, headers, responseHeaders }) => ({ message?, params?, redirect? }) }`. `inputs` are asked for in a modal. |
-| `inlines` | — | `[tabularInline(childTable, { fkField, fields?, extra?, label? })]`: child rows edited on the parent's change form (add, edit, delete), validated before and saved after the parent. |
-| `manyToMany` | — | `[manyToMany(joinTable, { sourceField, targetField, target, label?, help? })]`: a searchable multi-select on the change form. `target` must be registered. |
+| `inlines` | — | `[tabularInline(childTable, { fkField, fields?, extra?, label? })]`: child rows edited on the parent's change form (add, edit, delete), validated before and saved after the parent. They are rows of the child model: its permissions and row-level policy apply, and the inline is hidden from users who may not view it. |
+| `manyToMany` | — | `[manyToMany(joinTable, { sourceField, targetField, target, label?, help? })]`: a searchable multi-select on the change form. `target` must be registered. It offers and lists only the target rows the user may see; see [Rows of other models](#rows-of-other-models). |
 | `viewOnSite` | — | `(row) => url \| null`: adds **View on site** to the change form and the row menu. |
 | `rawIdFields` | — | Foreign keys edited as a plain id input with a lookup popover and the current row's label. |
 | `autocompleteFields` | Every foreign key | Foreign keys with a searchable select. This is already the default for every foreign key. |
@@ -79,7 +80,9 @@ registerAdminModel(category, {
 
 ## Extending the admin
 
-Beyond options, the admin renders your own Vue components and pages. Put components in a layer's `app/admin/` folder: each file is registered globally with the `Admin` prefix, so `layers/blog/app/admin/WordCountCard.vue` becomes `<AdminWordCountCard>`, and subfolders prefix the name (`app/admin/cards/Top.vue` → `AdminCardsTop`). In `admin.ts` you name them without the prefix: `component: 'WordCountCard'`. A name that no layer provides shows a placeholder in development, and `pnpm manage check` reports it ([KNIT_E1406](errors/KNIT_E1406.md)). Don't reuse the names of Knit's own admin components (`CellValue`, `Navbar`, `Logo`…); `check` warns about that too. A new `app/admin/` folder needs a `pnpm dev` restart; new files in it are picked up live.
+Beyond options, the admin renders your own Vue components and pages. Put components in a layer's `app/admin/` folder: each file is registered globally with the `Admin` prefix, so `layers/blog/app/admin/WordCountCard.vue` becomes `<AdminWordCountCard>`, and subfolders prefix the name (`app/admin/cards/Top.vue` → `AdminCardsTop`). In `admin.ts` you name them without the prefix: `component: 'WordCountCard'`. A name that no layer provides shows a placeholder in development, and `pnpm manage check` reports it ([KNIT_E1406](errors/KNIT_E1406.md)). Don't reuse the names of Knit's own admin components (`CellValue`, `Navbar`, `Logo`, `Extension`…): a file with such a name would replace Knit's component on every admin page, and `component: 'Extension'` would make the component that renders extensions render itself. `check` reports both as errors.
+
+A component that throws (while it is set up, rendered, or in one of its event handlers) doesn't take the page down: the admin shows a small error in its place, with the component's name and the message in development and a neutral line in production, on the server-rendered page and in the browser alike. A new `app/admin/` folder needs a `pnpm dev` restart; new files in it are picked up live.
 
 The example blog (`layers/example-blog/admin.ts`) uses every recipe below.
 
@@ -108,7 +111,7 @@ const { data } = await useFetch('/api/blog/insights')
 </template>
 ```
 
-`group` is a sidebar group: the group of your models (the app label, humanized: `Blog`), or a new name. `permission` only hides the link, so check it in the page's endpoints too: `await requirePermission(event, 'blog.view_post')`. `GET /api/_admin` returns the pages each user may see under `groups[].pages`. The label is translated by `knit.adminPages.<path key>` (`blog-insights` → `blog_insights`) when the locale has it. Core's **Permissions** link under Authentication is such a page (`path: 'auth'`).
+`group` is a sidebar group: the group of your models (the app label, humanized: `Blog`), or a new name. `permission` hides the link and refuses the page itself (a **403** for `/admin/<path>` and everything under it) to users who lack it. That protects the page, not what it loads: check the permission in the page's endpoints too, `await requirePermission(event, 'blog.view_post')`. `GET /api/_admin` returns the pages each user may see under `groups[].pages` (and the paths refused to them under `deniedPages`). The label is translated by `knit.adminPages.<path key>` (`blog-insights` → `blog_insights`) when the locale has it. Core's **Permissions** link under Authentication is such a page (`path: 'auth'`).
 
 ### Dashboard cards
 
@@ -181,6 +184,8 @@ registerAdminModel(post, {
 
 `value(row, ctx)` runs for each row of the page after it is loaded (`row` has the admin's fields; excluded ones are absent), with the same context as card loaders. Return JSON. The list response carries the values in `computed: { [id]: { [name]: value } }`; a component gets `value`, `row` and `column`. A value function that throws logs an error and shows an empty cell. Computed columns can't be sorted, filtered, searched or edited in place: `pnpm manage check` refuses their names in `ordering`, `listFilter`, `searchFields` and `listEditable`. The CSV/JSON export contains stored fields only, so it doesn't run the value functions for up to 50,000 rows. Each value function runs once per row, so keep it to one or two queries. The header is translated by `knit.models.<slug>.columns.<name>`.
 
+A page of the list has up to 500 rows; their values are worked out eight rows at a time, so a column that queries the database doesn't open hundreds of queries at once.
+
 ### Edit-page panels
 
 Show something next to (or under) the form of an existing row:
@@ -197,9 +202,19 @@ The component gets `row` (the stored row), `meta` (the model's metadata) and `re
 
 A model's [row-level policy](permissions.md) narrows what the admin shows and allows: lists, counts and exports only include rows in its `scope`, and the edit and delete buttons, inline editing, actions and inlines follow its `change` and `delete` rules for each row. Staff with `blog.change_post` but not `blog.change_any_post` see every post and can edit only their own, with the example blog's policy.
 
+### Rows of other models
+
+A list, a form and a save also touch rows of *other* models, and each of those is treated as on its own pages: the user needs that model's view permission, and its policy's `scope` and `view` rule and its trash apply.
+
+- **Relation columns in a list** show the related row's label (its `displayField`) only when the user may see that row; otherwise the cell shows the raw id. Staff who may view posts but not users see author ids, not emails.
+- **Inline rows** on a form are those of the child model the user may see; an inline of a model they may not view is hidden.
+- **Many-to-many selections** list and offer the target rows the user may see. A link to a row they can't see (another organization's, one in the trash) is not on their form and stays as it is when they save; only links they add are checked, and adding one they can't see is refused with a 422 on the field.
+
+The form checks its inline rows and selections (`POST …/_validate_related`) before it saves the row, so a refusal leaves nothing half-saved. If the related save is still refused afterwards (the data changed in between), the form says that the row was saved and its related rows were not.
+
 ## Trash
 
-For a model with [soft delete](models.md#soft-delete), **Delete** moves rows to the trash (the confirmation says they can be restored). The list's **Trash** switch (`?deleted=only`) shows them, with the time each was deleted: **Restore** takes rows back (needs `change`, and the policy's `change` rule), and **Delete permanently** removes them for good after a confirmation (needs `delete` plus `<app>.hard_delete_<model>`, a permission Knit creates for every soft-delete model; superusers have it). Rows in the trash have no change form; their **History** stays available.
+For a model with [soft delete](models.md#soft-delete), **Delete** moves rows to the trash (the confirmation says they can be restored). The list's **Trash** switch (`?deleted=only`) shows them, with the time each was deleted: **Restore** takes rows back (needs `change`, and the policy's `change` rule), and **Delete permanently** removes them for good after a confirmation (needs `delete` plus `<app>.hard_delete_<model>`, a permission Knit creates for every soft-delete model; superusers have it). Both buttons follow the row-level policy for each row in the trash, as the edit and delete buttons do in the list. Rows in the trash have no change form; their **History** stays available.
 
 ## History
 
@@ -210,6 +225,16 @@ For models with [change history](models.md#change-history), the **History** page
 ## Users
 
 The users change form has buttons backed by BetterAuth's admin plugin: **Set password** (`setUserPassword`), **Ban** with a reason and an optional expiry, **Unban**, **Sign out everywhere** (`revokeUserSessions`) and **Impersonate** (`impersonateUser`). While impersonating, core's default layout and the admin login page show a banner with **Stop impersonating**. If your app overrides `layouts/default.vue`, render `<AdminImpersonationBanner />` in it.
+
+## Organizations
+
+With [organizations](organizations.md) on, **Organizations**, **Members** and **Invitations** appear under Authentication; while they are off, the three models are not served at all (`/admin/members` and `/api/_admin/members` answer **404**). Members and invitations are normally managed by an organization's owners on its own page; the admin keeps what sign-in relies on when you edit them here:
+
+- A member's **role** is a select of `owner`, `admin` and `member`, stored exactly so (`Owner` is refused: roles are compared as stored).
+- An organization keeps an owner: demoting, moving or deleting its only owner is refused, on the member's form and on the members inline of the organization's form. Make another member an owner first (and save), or delete the organization.
+- An invitation's **email**, **role** and **organization** can't be changed, and its **status** can only be set to `canceled`: accepting or rejecting is the invited user's move.
+
+The rules are on the models (`useModel(member)`, `useModel(invitation)`), so your own code that writes those rows through `useModel` follows them too.
 
 ## REST API
 
@@ -233,8 +258,8 @@ Every registered model gets these endpoints. They require admin access (a superu
 | `GET /api/_admin/:model/_export?format=csv\|json&q&sort&f.*` | The current filtered list as a CSV or JSON download |
 | `POST /api/_admin/:model/_actions/:action` with body `{ ids }` | Run a bulk action |
 | `GET /api/_admin/:model/:id/_form` | Change-form extras: inline rows, M2M ids, available object actions, site URL |
-| `POST /api/_admin/:model/_validate_related` | Validate inline rows before the parent is saved |
-| `PUT /api/_admin/:model/:id/_related` | Save inline rows and many-to-many selections |
+| `POST /api/_admin/:model/_validate_related` | Check inline rows and many-to-many selections before the parent is saved (`?id=` for an existing parent): validation, the child models' permissions, targets the user may pick. Needs `add` or `change` |
+| `PUT /api/_admin/:model/:id/_related` | Save inline rows and many-to-many selections (all or nothing) |
 | `POST /api/_admin/:model/:id/_object_actions/:action` with body `{ input }` | Run an object action |
 | `GET /api/_admin/:model/:id/history` | The object's history (with field-level `changes` for models with `history`) |
 | `GET /api/_admin/_log?limit&model` | Recent actions across all models |

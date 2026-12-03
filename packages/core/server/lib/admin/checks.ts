@@ -11,7 +11,7 @@ const FIELD_LISTS = [
   'listDisplay', 'searchFields', 'readonlyFields', 'exclude', 'listFilter', 'fields', 'listEditable',
   'autocompleteFields', 'rawIdFields',
 ] as const
-const FIELD_KEYS = ['help', 'widgets', 'prepopulatedFields'] as const
+const FIELD_KEYS = ['help', 'widgets', 'prepopulatedFields', 'choices'] as const
 /** Options a computed column can't appear in, and why. */
 const NOT_FOR_COMPUTED: Partial<Record<string, string>> = {
   listEditable: 'can\'t be edited in place',
@@ -22,6 +22,8 @@ const NOT_FOR_COMPUTED: Partial<Record<string, string>> = {
 const WIDGETS = new Set<AdminWidget>(['text', 'textarea', 'number', 'boolean', 'datetime', 'date', 'select', 'relation', 'rawId', 'json', 'file'])
 const PANEL_POSITIONS = new Set(['sidebar', 'below'])
 const COLUMN_NAME = /^[A-Za-z_]\w*$/
+/** The component that renders `app/admin/` components by name (`app/components/admin/Extension.vue`). */
+const RENDERER_COMPONENT = 'AdminExtension'
 
 const squash = (s: string): string => s.toLowerCase().replace(/_/g, '')
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -85,6 +87,13 @@ export function adminConfigProblems<T extends PgTable>(table: T, config: AdminMo
     }
   }
 
+  // Choices: a non-empty list of strings per field.
+  for (const [field, values] of Object.entries((c['choices'] as Record<string, unknown> | undefined) ?? {})) {
+    if (!Array.isArray(values) || !values.length || values.some(value => typeof value !== 'string')) {
+      problems.push(`choices.${field}: must be a non-empty list of strings, e.g. ['draft', 'published']`)
+    }
+  }
+
   // Edit-page panels: `{ component, position?, title? }`.
   for (const [i, panel] of ((c['panels'] as unknown[] | undefined) ?? []).entries()) {
     if (!isObject(panel) || !isName(panel['component'])) {
@@ -137,6 +146,44 @@ export function missingAdminComponents(references: readonly AdminComponentRefere
   return references
     .filter(ref => !names.has(adminComponentName(ref.component)))
     .map(ref => `${ref.where}: component "${ref.component}" not found (expected app/admin/${ref.component.replace(/^Admin(?=[A-Z0-9])/, '')}.vue in a layer, registered as <${adminComponentName(ref.component)}>)`)
+}
+
+/** An `app/admin/` component file and the name it is registered under (`discoverAdminComponents`). */
+export interface AdminComponentFile {
+  /** The registered name, e.g. `AdminColorPicker`. */
+  name: string
+  /** The file, as it should be printed. */
+  path: string
+}
+
+/**
+ * `app/admin/` components registered under a name that one of the admin's own components
+ * (`app/components/admin/*`, e.g. `<AdminExtension>`, `<AdminNavbar>`) already has: one of the two
+ * would replace the other on every admin page. `taken`: the names from `componentsAdminDirNames`.
+ */
+export function adminComponentClashes(components: readonly AdminComponentFile[], taken: Iterable<string>): string[] {
+  const names = new Set(taken)
+  return components
+    .filter(component => names.has(component.name))
+    .map(component => `${component.path} is registered as <${component.name}>, the name of one of the admin's own components (app/components/admin/${component.name.replace(/^Admin/, '')}.vue): it would replace that component on every admin page`)
+}
+
+/**
+ * References (widgets, computed columns, panels, dashboard cards) that name one of the admin's own
+ * components instead of an `app/admin/` one. `Extension` is the plainest case: `<AdminExtension>`
+ * is the component that renders extensions, so it would render itself. `taken`: as for
+ * `adminComponentClashes`.
+ */
+export function reservedAdminComponentReferences(references: readonly AdminComponentReference[], taken: Iterable<string>): string[] {
+  const names = new Set([RENDERER_COMPONENT, ...taken])
+  return references
+    .filter(ref => names.has(adminComponentName(ref.component)))
+    .map((ref) => {
+      const name = adminComponentName(ref.component)
+      return name === RENDERER_COMPONENT
+        ? `${ref.where}: component "${ref.component}" is <${name}>, the component that renders extensions (it would render itself). Give your component another name`
+        : `${ref.where}: component "${ref.component}" is <${name}>, one of the admin's own components. Give your component another name`
+    })
 }
 
 /** Custom pages whose path would hide a model's pages (`/admin/<slug>`). */

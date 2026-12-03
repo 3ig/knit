@@ -5,12 +5,16 @@ import type { ModelDatabase } from '../lib/models'
 const BODYLESS = new Set(['GET', 'HEAD'])
 
 /**
- * Installs the request runner behind `defineEndpoint()`: reads the session, route parameters,
+ * Installs the request runner behind `defineEndpoint()`: runs the CSRF check for an endpoint mounted
+ * outside `/api/`, reads the session, route parameters,
  * query string and (only when the endpoint has a `body` schema) the JSON body, then runs it.
  */
 export default defineNitroPlugin(() => {
   setEndpointRunner(async (definition, event) => {
     const h3Event = event as H3Event
+    // The security middleware checks `/api/**`; an endpoint in `server/routes/` is checked here,
+    // before the session is read.
+    if (!h3Event.path.startsWith('/api/')) assertCsrf(h3Event, { endpoint: true })
     const result = await runEndpoint(definition, {
       event: h3Event,
       session: await getAuthSession(h3Event),

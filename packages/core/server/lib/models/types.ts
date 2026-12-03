@@ -142,10 +142,21 @@ export interface ModelMeta<T extends PgTable> {
   /**
    * Change history: every create, update, delete and restore made through `useModel` is recorded in
    * `knit_history`, field by field, inside the write's transaction. `exclude` lists fields never
-   * recorded. Secret-looking fields are recorded as changed without their values; file fields keep
-   * only their storage key. Read it with `useModel(table).history(id)`.
+   * recorded. Secret-looking fields (and secret-looking keys inside JSON values) are recorded as
+   * changed without their values; file fields keep only their storage key. Read it with
+   * `useModel(table).history(id)`.
+   *
+   * `hardDelete()` records who removed the row and when, without its field values, and deletes the
+   * row's earlier entries (they hold its values); `purgeOnHardDelete: false` keeps them.
    */
-  history?: boolean | { exclude?: readonly FieldKey<T>[] }
+  history?: boolean | {
+    exclude?: readonly FieldKey<T>[]
+    /**
+     * Whether `hardDelete()` also deletes the row's earlier history entries.
+     * @default true
+     */
+    purgeOnHardDelete?: boolean
+  }
   /**
    * Full-text search: the field holding the search vector (see `searchVector()`). Enables
    * `useModel(table).search(q)`, `find({ search })`, and ranked `?q=` searches in the admin and resources.
@@ -240,11 +251,19 @@ export interface HistoryEntry {
   objectId: string
   /** What happened. */
   action: HistoryAction
-  /** Who did it, or `null` (a task, a command, a deleted user). */
+  /**
+   * Who did it, or `null` (a task, a command, a deleted user, an actor that is not a user). While an
+   * admin impersonates someone, this is the admin; see `impersonatedUserId`.
+   */
   userId: string | null
+  /** Set when the write was made while impersonating: the user the admin (`userId`) was signed in as. */
+  impersonatedUserId?: string
+  /** The actor's id when it is not a row of `auth_user` (a service actor); `userId` is then `null`. */
+  actorId?: string
   /**
    * The changed fields as `{ field: [before, after] }` (JSON values: dates as ISO strings). A create
-   * has `null` befores, a delete `null` afters. Redacted values are `'[redacted]'`.
+   * has `null` befores, a delete `null` afters, a hard delete of a soft-delete model no fields at all.
+   * Redacted values are `'[redacted]'`.
    */
   changes: Record<string, [unknown, unknown]>
   /** The request that made the change (`x-request-id`), when there was one. */

@@ -8,7 +8,8 @@ import { configureHistory, setModelDatabase, setModelRequestContext, type ModelA
  * Also makes `useDB()` the default database of model services created outside a request's own
  * code (Knit's library code, such as realtime delivery checking a row-level scope), and tells the
  * model layer about the current request: change history records the signed-in user (once the
- * request has resolved its session) and the request id of plain `useModel()` writes.
+ * request has resolved its session; the real admin while impersonating) and the request id of
+ * plain `useModel()` writes.
  */
 export default defineNitroPlugin((nitroApp) => {
   setModelDatabase(() => useDB())
@@ -19,6 +20,8 @@ export default defineNitroPlugin((nitroApp) => {
     return {
       actor: session && !session.user.banned ? { user: session.user as ModelActor['user'], access: session.access, organization: event.context.authOrganization ?? null } : null,
       requestId: typeof event.context.requestId === 'string' ? event.context.requestId : null,
+      // An impersonation session: history names the admin as the writer, not the user they act as.
+      impersonatedBy: session?.session.impersonatedBy ?? null,
     }
   })
   useKnitReady().catch((error: unknown) => {

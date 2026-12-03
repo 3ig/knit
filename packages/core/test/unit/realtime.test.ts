@@ -670,6 +670,83 @@ describe('subscriber connections', () => {
     connection.close()
   })
 
+  it('reads the organization once per re-check, whatever the number of channels', async () => {
+    const readOrganization = vi.fn(async () => ({ id: 'org1', role: 'member' }))
+    const { connection } = connect({ session: session(MODERATOR) }, { readOrganization })
+    await subscribe(connection, 'mod:queue')
+    await subscribe(connection, 'news')
+    readOrganization.mockClear()
+    await connection.revalidate()
+    expect(readOrganization).toHaveBeenCalledTimes(1)
+    connection.close()
+  })
+
+  it('keeps checking the other channels when one authorize rule throws', async () => {
+    let failing = false
+    let orgRole = 'member'
+    const local: ChannelDefinition[] = [
+      defineChannel('flaky', {
+        authorize: () => {
+          if (failing) throw new Error('lookup failed')
+          return true
+        },
+      }),
+      defineChannel('team', { authorize: ctx => ctx.organization?.role === 'member' }),
+      defineChannel('news', { authorize: 'public' }),
+    ]
+    const errors: string[] = []
+    const { connection, sent, revoked } = connect({ session: session(MODERATOR) }, {
+      channels: () => local,
+      readOrganization: async () => ({ id: 'org1', role: orgRole }),
+      onError: (_error, context) => errors.push(context),
+    })
+    for (const name of ['flaky', 'team', 'news']) {
+      const verdict = await connection.authorize(name)
+      if (!verdict.ok) throw new Error(`denied: ${name}`)
+      connection.subscribe(name, verdict.definition, verdict.ctx)
+    }
+
+    // The first rule fails while the user has also lost the role the second one asks for.
+    failing = true
+    orgRole = 'guest'
+    await connection.revalidate()
+    expect(errors).toEqual(['authorize on "flaky"'])
+    expect(revoked).toEqual(['team'])
+    // The failing channel keeps its previous verdict until the next check.
+    expect(connection.channels).toEqual(['flaky', 'news'])
+    await broker.publish('flaky', 'still', 1)
+    await broker.publish('team', 'gone', 2)
+    await flush()
+    expect(sent.map(m => m.event)).toEqual(['still'])
+
+    // Next check, the rule answers again.
+    failing = false
+    await connection.revalidate()
+    expect(errors).toHaveLength(1)
+    expect(connection.channels).toEqual(['flaky', 'news'])
+    connection.close()
+  })
+
+  it('changes nothing when the organization cannot be read during a re-check', async () => {
+    let down = false
+    const errors: string[] = []
+    const current = { session: session(MODERATOR) as AuthSession | null }
+    const { connection, revoked } = connect(current, {
+      readOrganization: async () => {
+        if (down) throw new Error('database down')
+        return null
+      },
+      onError: (_error, context) => errors.push(context),
+    })
+    await subscribe(connection, 'mod:queue')
+    down = true
+    await connection.revalidate()
+    expect(errors).toEqual(['organization re-check'])
+    expect(revoked).toEqual([])
+    expect(connection.channels).toEqual(['mod:queue'])
+    connection.close()
+  })
+
   it('closes a connection whose queue overflows, once', async () => {
     const { connection, sent, overflows } = connect({ session: null }, { maxQueue: 3, send: () => new Promise<void>(() => {}) })
     await subscribe(connection, 'news')

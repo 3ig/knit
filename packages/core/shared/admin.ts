@@ -421,6 +421,11 @@ export interface AdminIndexResponse {
   groups: AdminIndexGroup[]
   /** Dashboard cards, in display order. */
   cards: AdminIndexCard[]
+  /**
+   * Paths (under `/admin/`) of registered pages the user lacks the permission for. They are not in
+   * `groups`; the admin's route middleware refuses them.
+   */
+  deniedPages?: string[]
 }
 
 /** Response of `GET /api/_admin/_cards/<name>`: what the card's `data` loader returned. */

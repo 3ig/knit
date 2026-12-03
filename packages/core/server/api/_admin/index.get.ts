@@ -1,7 +1,6 @@
 import { count } from 'drizzle-orm'
 import type { AdminIndexGroup, AdminIndexResponse } from '../../../shared/admin'
 import { accessHasPerm } from '../../../shared/auth'
-import { ORGANIZATION_TABLES } from '../../../shared/organizations'
 import { getAdminModels, getAdminPages, getDashboardCards } from '../../lib/admin'
 import { introspectModel } from '../../lib/admin/introspect'
 import { errorHint, isMissingTableError } from '../../lib/logger/hints'
@@ -20,12 +19,11 @@ export default defineEventHandler(async (event): Promise<AdminIndexResponse> => 
     return found
   }
 
-  // Organizations, members and invitations are listed only while organizations are on.
-  const organizations = useKnitConfig().knit.auth.organizations.enabled
   for (const model of getAdminModels()) {
     const access = effectiveAdminPermissions(authAccess, model)
     if (!access.view) continue
-    if (!organizations && ORGANIZATION_TABLES.has(model.tableName)) continue
+    // Organizations, members and invitations are served only while organizations are on.
+    if (!adminModelEnabled(model)) continue
     const { meta } = introspectModel(model)
     // A model registered before its migration exists must not take the whole dashboard down.
     let rows = 0
@@ -52,8 +50,12 @@ export default defineEventHandler(async (event): Promise<AdminIndexResponse> => 
     })
   }
 
+  const deniedPages: string[] = []
   for (const page of getAdminPages()) {
-    if (page.permission && !accessHasPerm(authAccess, page.permission)) continue
+    if (page.permission && !accessHasPerm(authAccess, page.permission)) {
+      deniedPages.push(page.path)
+      continue
+    }
     group(page.group).pages.push({ path: page.path, to: `/admin/${page.path}`, label: page.label, icon: page.icon })
   }
 
@@ -67,5 +69,5 @@ export default defineEventHandler(async (event): Promise<AdminIndexResponse> => 
       hasData: typeof card.data === 'function',
     }))
 
-  return { groups: [...groups.values()], cards }
+  return { groups: [...groups.values()], cards, ...(deniedPages.length ? { deniedPages } : {}) }
 })

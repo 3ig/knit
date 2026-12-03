@@ -13,7 +13,7 @@ import { invitationEmail, invitationEmailLocale } from '../../server/lib/mail/te
 import { defineModelMeta, DoesNotExistError, getModelMeta, hasOrganizationRole, inActiveOrganization, PermissionDeniedError, policyContext, setModelDatabase, useModel, type ModelActor, type NewRow } from '../../server/lib/models'
 import { activeOrganizationIdOf, resolveActorOrganization } from '../../server/lib/organizations'
 import { createChannelContext } from '../../server/lib/realtime'
-import type { AuthSession } from '../../server/lib/auth'
+import { createAuth, type AuthSession } from '../../server/lib/auth'
 import { createTestDatabase, type TestDatabase } from '../../testing'
 import { PROJECT_TABLE_SQL, project } from '../fixtures/organizations/server/database/schema'
 import { schema as baseSchema } from './fixtures'
@@ -168,6 +168,28 @@ describe('the invitation email', () => {
     expect(invitationEmailLocale(null, 'fr-FR, es;q=0.8')).toBe('es')
     expect(invitationEmailLocale('knit_locale=fr', 'pt')).toBe('en')
     expect(invitationEmailLocale(undefined, undefined)).toBe('en')
+  })
+
+  it('does not fail on a knit_locale cookie that is not valid percent-encoding', () => {
+    expect(invitationEmailLocale('knit_locale=%E0', 'de')).toBe('de')
+    expect(invitationEmailLocale('knit_locale=%', undefined)).toBe('en')
+    expect(invitationEmailLocale('knit_locale=es%', 'de')).toBe('de')
+    expect(invitationEmailLocale('knit_locale=d%65', 'es')).toBe('de')
+  })
+})
+
+describe('organization options given to BetterAuth', () => {
+  it('limits how fast invitations (each one an email) can be sent, and always makes the creator the owner', async () => {
+    const t = await createTestDatabase({ schema: baseSchema })
+    try {
+      const auth = createAuth({ db: t.db, secret: 'x'.repeat(32) })
+      expect(auth.options.rateLimit.customRules['/organization/invite-member']).toEqual({ window: 60, max: 10 })
+      const plugin = auth.options.plugins.find(p => p.id === 'organization') as { options?: { creatorRole?: string } } | undefined
+      expect(plugin?.options?.creatorRole).toBe('owner')
+    }
+    finally {
+      await t.close()
+    }
   })
 })
 

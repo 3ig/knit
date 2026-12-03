@@ -98,8 +98,9 @@ await posts.hardDelete(id)             // removes the row for good, in the trash
 | --- | --- |
 | Reads | Every `useModel` read, the admin (lists, counts, exports, choices, forms, actions) and resources leave rows in the trash out. In your own `useDB()` queries, AND in `notDeletedWhere(table)` (auto-imported; `notDeletedWhere(table, 'only')` for the trash) |
 | `update()` / `delete()` | Only reach live rows: a row in the trash is "not found" (404) until restored |
+| The `softDelete` field | Set by `delete()` and cleared by `restore()` only. `create()`, `update()` and their `…FromInput()` forms refuse a value for it with a `ValidationError` (422) on that field, so a write can't trash or restore a row past the policy's rules, the signals and the history. `null` is accepted |
 | `restore(id)` | Acting as someone, the policy's `change` rule must allow it. A unique value taken in the meantime is a `ValidationError` on that field |
-| `hardDelete(id)` | Acting as someone, needs `<app>.hard_delete_<model>` (created at startup for every soft-delete model in the admin; superusers have it) and the policy's `delete` rule. Plain `useModel(table)` (tasks, commands) may always |
+| `hardDelete(id)` | Acting as someone, needs `<app>.hard_delete_<model>` (created at startup for every soft-delete model in the admin; superusers have it) and the policy's `delete` rule. Plain `useModel(table)` (tasks, commands) may always. With `history`, it also erases the row's [history](#erasing-a-rows-history) |
 | Admin | **Trash** switch on the list (`?deleted=only`): **Restore** (needs `change`) and **Delete permanently** (needs `delete` and `hard_delete_<model>`, with a confirmation). See [Admin](admin.md#trash) |
 | Resources | Rows in the trash are never listed or retrievable (404); `DELETE` moves the row to the trash |
 | Realtime | `broadcastModel` publishes `deleted` when a row moves to the trash and `created` when it is restored |
@@ -117,6 +118,7 @@ table `knit_history`, field by field, inside the write's transaction: a write th
 ```ts
 defineModelMeta(post, { history: true })
 defineModelMeta(customer, { history: { exclude: ['notes'] } })   // never record these fields
+defineModelMeta(invoice, { history: { purgeOnHardDelete: false } })   // keep the entries of rows deleted for good
 ```
 
 ```ts
@@ -128,14 +130,37 @@ const entries = await useModel(tables.post).history(id)
 | Detail | Notes |
 | --- | --- |
 | `action` | `create`, `update`, `delete`, `soft_delete` or `restore`. An update that changes nothing records nothing |
-| `changes` | `{ field: [before, after] }` as JSON (dates as ISO strings). A create has `null` befores; a delete records every field's last value |
+| `changes` | `{ field: [before, after] }` as JSON (dates as ISO strings). A create has `null` befores. A delete on a model without `softDelete` records every field's last value; `hardDelete()` records no fields (see [below](#erasing-a-rows-history)) |
 | Who | The service's actor (`useModel(table).as(actor)`), else the signed-in user of the request (once the request has resolved its session: admin, resources, `requestActor()`), else `null` (tasks, commands, seeds). `requestId` is the request's `x-request-id` |
-| Redaction | `exclude`d fields are left out. Fields whose names look secret (`password`, `token`, `secret`, `apiKey`, `hash`, …) are recorded as changed with the value `'[redacted]'`. File fields keep only their storage key. Generated columns and `$onUpdate` columns (`updatedAt`) are not recorded |
-| Reading | `history(id)` acting as someone needs a row they may see (the trash included). The admin's **History** page shows these changes merged with its own entries, and **History entries** (under Administration) lists them read-only |
+| Impersonation | While an admin impersonates a user, `userId` is the admin (who really made the change) and `impersonatedUserId` is the user they were signed in as. The policy still applies as that user |
+| Actors that aren't users | An actor whose id is not a row of `auth_user` (a service actor you build yourself) doesn't fail the write: the entry has `userId: null` and the id in `actorId` |
+| Redaction | `exclude`d fields are left out. Fields whose names look secret (`password`, `token`, `secret`, `apiKey`, `hash`, …) are recorded as changed with the value `'[redacted]'`; in JSON fields the same goes for keys with such names, at any depth (`{ smtp: { password: '[redacted]' } }`). File fields keep only their storage key. Generated columns and `$onUpdate` columns (`updatedAt`) are not recorded |
+| Reading | `history(id)` acting as someone needs a row they may see (the trash included). The admin's **History** page shows these changes merged with its own entries, without the fields the model's admin registration `exclude`s. **History entries** (under Administration) lists the raw entries read-only: staff see those of models they may view that have no row-level policy for them and whose admin shows every recorded field; superusers see all. Once a row is deleted, its History page answers 404 to staff whom the model's policy limits to some rows (`scope` or `view`) |
 | Keeping | Forever by default. `NUXT_KNIT_HISTORY_KEEP_DAYS=365` makes the daily core task `knit.prune-history` delete older entries ([settings](configuration.md)) |
 
 Raw `useDB()` writes (and admin actions that write with the `db` they're given) don't fire signals, so they aren't
 recorded. Write through `useModel` to keep the history complete.
+
+### Erasing a row's history
+
+History holds field values, so deleting a row for good has to reach it too (an erasure request, say).
+
+| Delete | What happens to the history |
+| --- | --- |
+| `delete()` on a soft-delete model | The row moves to the trash and its history stays, with a `soft_delete` entry |
+| `hardDelete()` (the admin's **Delete permanently**) | The row's earlier entries are deleted, in the same transaction. One `delete` entry is recorded: who, when and which id, with no field values. `history: { purgeOnHardDelete: false }` keeps the earlier entries |
+| `delete()` on a model without `softDelete` | A `delete` entry with every field's last value, and the earlier entries stay. Call `purgeHistory()` to erase them |
+
+```ts
+import { atomic, purgeHistory, useModel } from '@knit-framework/core/models'
+
+await atomic(useDB(), async (tx) => {
+  await useModel(tables.customer, { db: tx }).delete(id)
+  await purgeHistory(tx, tables.customer, id)     // every entry of that row; returns how many
+})
+```
+
+`NUXT_KNIT_HISTORY_KEEP_DAYS` limits how long entries are kept at all.
 
 ## Search
 
@@ -166,6 +191,10 @@ await posts.find({ search: 'layers', where: { published: true } })   // ranked u
 await posts.paginate({ search: 'layers' }, { page: 2 })
 ```
 
+The `headline` is safe for `v-html`: the field's text is HTML-escaped before the matches are marked, so `<b>` and
+`</b>` are the only tags in it (`<script>` in a body arrives as `&lt;script&gt;`). Equal ranks are ordered by primary
+key, so `find({ search })` and the pages of `paginate()` come back in the same order every time.
+
 The query is read like a web search box (`websearch_to_tsquery`): plain words must all match (stemmed, so `layer`
 finds "layers"), `"quoted phrases"` match in order, `-word` excludes, `or` gives alternatives. Results are ordered by
 `ts_rank_cd`. Searches respect the policy and the trash like every read.
@@ -173,6 +202,10 @@ finds "layers"), `"quoted phrases"` match in order, `-word` excludes, `or` gives
 In the admin, the list's search box matches the vector (and any `searchFields` value containing the text, so
 partial words still find something); without a column sort, the best matches come first. A [resource](resources.md)
 with `searchFields` does the same for `?q=`. The search column is hidden from the admin and from resources.
+
+The vector is only used where every column it indexes is shown: an admin registration that `exclude`s one of them, or
+a resource whose `fields` leave one out, searches its `searchFields` alone. Otherwise a match would tell what the
+hidden field contains.
 
 The text-search configuration decides stemming and stop words (`english`, `german`, `spanish`, `simple`, …). PGlite and
 Postgres ship the same ones. `search()` on a model without `search` throws [`KNIT_E1307`](errors/KNIT_E1307.md).

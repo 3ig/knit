@@ -38,6 +38,7 @@ A `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` or `NUXT_MAIL_*` variable that matches no 
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `NUXT_KNIT_SITE_URL` | — | Public base URL for sitemaps and feeds. Empty: `NUXT_BETTER_AUTH_URL`, then the request. Example: `https://example.com`. |
+| `NUXT_KNIT_DEV_ALLOWED_HOSTS` | — | Development only: more host names the Knit DevTools page works under, comma-separated (a tunnel, a dev container, a name on your network); a leading dot also covers subdomains. Empty: only `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`, from this machine. A listed host gets the page from any address, so list only names you control. Example: `myapp.test,.tunnel.example.dev`. |
 
 ### Auth
 
@@ -74,7 +75,7 @@ A `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` or `NUXT_MAIL_*` variable that matches no 
 | `NUXT_KNIT_AUTH_PASSKEYS` | `true` | Let users register passkeys (WebAuthn) and sign in with them. The relying party is the host of `NUXT_KNIT_SITE_URL` or `NUXT_BETTER_AUTH_URL` (the request's host in development). Example: `false`. |
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_ENABLED` | `false` | Organizations: users create organizations, invite members by email and switch the active one; policies can scope rows to it (docs/organizations.md). Off: the `/api/auth/organization/*` routes answer 404 and the pages are hidden. Example: `true`. |
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_ALLOW_USER_TO_CREATE` | `true` | Let every signed-in user create organizations. Off: only superusers can (from the admin or the server). Example: `false`. |
-| `NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE` | `owner` | The role the creator of an organization gets: `owner` or `admin`. Example: `admin`. |
+| `NUXT_KNIT_AUTH_ORGANIZATIONS_CREATOR_ROLE` | `owner` | The role the creator of an organization gets. Only `owner` is accepted; the setting remains so that existing env files keep working. Example: `owner`. |
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_INVITATION_EXPIRES_IN` | `172800` (48 hours) | How long an invitation link works, in seconds. Example: `604800`. |
 | `NUXT_KNIT_AUTH_ORGANIZATIONS_MEMBERSHIP_LIMIT` | `100` | The most members one organization may have. Example: `500`. |
 
@@ -90,7 +91,7 @@ A `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` or `NUXT_MAIL_*` variable that matches no 
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `NUXT_KNIT_SECURITY_CSRF` | `true` | Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to /api/**. Example: `true`. |
+| `NUXT_KNIT_SECURITY_CSRF` | `true` | Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to /api/** and to `defineEndpoint()` routes outside it. Example: `true`. |
 | `NUXT_KNIT_SECURITY_TRUSTED_ORIGINS` | — | More origins allowed to send state-changing requests, comma-separated. Example: `https://app.example.com,https://admin.example.com`. |
 | `NUXT_KNIT_SECURITY_CSRF_EXEMPT` | — | Path prefixes the CSRF check skips (webhooks), comma-separated. Example: `/api/webhooks/`. |
 | `NUXT_KNIT_SECURITY_CSP` | `true` | Send a Content-Security-Policy with per-request nonces. Example: `true`. |

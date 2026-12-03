@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { adminComponentReferences, adminConfigProblems, adminPageProblems, getAdminModels, getAdminPages, getDashboardCards, missingAdminComponents } from '@knit-framework/core/admin'
+import { adminComponentClashes, adminComponentReferences, adminConfigProblems, adminPageProblems, getAdminModels, getAdminPages, getDashboardCards, missingAdminComponents, reservedAdminComponentReferences } from '@knit-framework/core/admin'
 import { componentsAdminDirNames, discoverAdminComponents } from '@knit-framework/core/kernel'
 import { configureLogger } from '@knit-framework/core/logger'
 import { DatabaseLockedError } from '@knit-framework/core/db'
@@ -127,11 +127,21 @@ export async function runProjectChecks(report: Report, options: { deploy: boolea
   // Components named by widgets, computed columns, panels and dashboard cards: some layer's app/admin/*.vue must provide each.
   const layerLikes = project.layers.map(l => ({ cwd: l.rootDir, config: { rootDir: l.rootDir }, meta: { name: l.name } }))
   const components = discoverAdminComponents(layerLikes)
-  const taken = new Set(componentsAdminDirNames(layerLikes))
-  for (const component of components.filter(c => taken.has(c.name))) {
-    report('warn', `${relative(project.root, component.path)} is registered as <${component.name}>, which an admin component already uses`, 'Rename the file: one of the two components would be shadowed.', 'KNIT_E1406')
+  // The admin's own components (app/components/admin/*, core's among them): an app/admin/ file
+  // registered under one of their names would replace it, and a registration naming one of them
+  // (`Extension` above all) would not render an extension at all.
+  const taken = componentsAdminDirNames(layerLikes)
+  for (const problem of adminComponentClashes(components.map(c => ({ name: c.name, path: relative(project.root, c.path) })), taken)) {
+    adminErrors++
+    report('error', problem, 'Rename the file (and the component name in admin.ts).', 'KNIT_E1406')
   }
-  for (const problem of missingAdminComponents(adminComponentReferences(getAdminModels(), getDashboardCards()), components.map(c => c.name))) {
+  const references = adminComponentReferences(getAdminModels(), getDashboardCards())
+  for (const problem of reservedAdminComponentReferences(references, taken)) {
+    adminErrors++
+    report('error', problem, 'Extension components live in a layer\'s app/admin/ folder, under a name of their own.', 'KNIT_E1406')
+  }
+  // (A reference reported above is not also reported as missing.)
+  for (const problem of missingAdminComponents(references, [...components.map(c => c.name), ...taken, 'AdminExtension'])) {
     adminErrors++
     report('error', problem, 'Create the component in the layer\'s app/admin/ folder, or fix the name (without the Admin prefix).', 'KNIT_E1406')
   }

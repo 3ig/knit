@@ -9,7 +9,7 @@
  */
 import { and, eq, inArray } from 'drizzle-orm'
 import { user } from '@knit-framework/core/schema'
-import { ValidationError } from '@knit-framework/core/models'
+import { notDeletedWhere, ValidationError } from '@knit-framework/core/models'
 import { defineResource } from '@knit-framework/core/resources'
 import { comment, post } from '../database/schema'
 
@@ -37,7 +37,7 @@ export default defineResource(comment, {
     const postId = Number(data.postId)
     if (Number.isInteger(postId)) {
       const [target] = await ctx.db.select({ id: post.id }).from(post)
-        .where(and(eq(post.id, postId), eq(post.published, true)))
+        .where(and(eq(post.id, postId), eq(post.published, true), notDeletedWhere(post)))
       if (!target) throw new ValidationError({ postId: 'Comments are only open on published posts.' })
     }
     return { ...data, authorId: ctx.user.id }

@@ -220,6 +220,7 @@
         "details": "Details",
         "correctErrors": "Bitte korrigiere die Fehler unten.",
         "createdRelatedFailed": "{model} erstellt, aber verknüpfte Zeilen wurden nicht gespeichert",
+        "savedRelatedFailed": "{model} gespeichert, aber die verknüpften Zeilen nicht",
         "created": "{model} erstellt",
         "saved": "{model} gespeichert",
         "deleted": "{model} gelöscht",
@@ -310,7 +311,9 @@
       },
       "extension": {
         "missing": "Keine Komponente {name}",
-        "missingHint": "Lege {file} in einem Layer an oder korrigiere den Komponentennamen in admin.ts."
+        "missingHint": "Lege {file} in einem Layer an oder korrigiere den Komponentennamen in admin.ts.",
+        "failed": "{name} konnte nicht dargestellt werden",
+        "unavailable": "Dieser Teil der Seite konnte nicht angezeigt werden."
       }
     },
     "setup": {
@@ -860,7 +863,7 @@
           "createdAt": "Beigetreten am"
         },
         "help": {
-          "role": "`owner`, `admin` oder `member`; mehrere kommagetrennt."
+          "role": "Owner dürfen die Organisation löschen; Owner und Admins verwalten ihre Mitglieder und Einladungen. Eine Organisation behält immer einen Owner."
         }
       },
       "invitations": {
@@ -877,7 +880,7 @@
           "createdAt": "Erstellt am"
         },
         "help": {
-          "status": "`pending`, `accepted`, `rejected` oder `canceled`."
+          "status": "Auf `canceled` setzen, um die Einladung zurückzuziehen; annehmen oder ablehnen kann nur die eingeladene Person."
         }
       }
     },

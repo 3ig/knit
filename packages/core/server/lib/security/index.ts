@@ -6,7 +6,8 @@
 /** Knit's security settings (`NUXT_KNIT_SECURITY_*`), as the middleware and `securityHeaders()` use them. */
 export interface SecuritySettings {
   /**
-   * Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to `/api/**`.
+   * Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to `/api/**` and
+   * to every `defineEndpoint()` route, wherever it is mounted.
    * @default true
    */
   csrf: boolean
@@ -103,6 +104,11 @@ export interface CsrfRequest {
   header: (name: string) => string | undefined
   /** Origin of the request as the server sees it, e.g. `http://localhost:3000`. */
   requestOrigin: string
+  /**
+   * The request runs a `defineEndpoint()` handler: it is checked wherever the route is mounted
+   * (a file under `server/routes/` has no `/api/` prefix).
+   */
+  endpoint?: boolean
 }
 
 /** What `checkCsrf()` checks against. */
@@ -118,8 +124,8 @@ export type CsrfVerdict = { ok: true } | { ok: false, reason: string }
 
 /**
  * Origin-based CSRF protection (an Origin / Sec-Fetch-Site check, which replaces CSRF tokens):
- * - safe methods, non-`/api/` paths, BetterAuth's `/api/auth/` (it has its own origin check)
- *   and exempt prefixes pass;
+ * - safe methods, paths outside `/api/` that are not a `defineEndpoint()` route, BetterAuth's
+ *   `/api/auth/` (it has its own origin check) and exempt prefixes pass;
  * - requests without cookies carry no ambient credentials, so they pass;
  * - `Sec-Fetch-Site: same-origin | none` passes; `cross-site`/`same-site` must come from a trusted origin;
  * - without Fetch Metadata, an `Origin` header must match the request origin or a trusted origin;
@@ -127,7 +133,7 @@ export type CsrfVerdict = { ok: true } | { ok: false, reason: string }
  */
 export function checkCsrf(req: CsrfRequest, options: CsrfOptions): CsrfVerdict {
   if (!UNSAFE_METHODS.has(req.method.toUpperCase())) return { ok: true }
-  if (!req.path.startsWith('/api/') || req.path.startsWith('/api/auth/')) return { ok: true }
+  if (!(req.path.startsWith('/api/') || req.endpoint === true) || req.path.startsWith('/api/auth/')) return { ok: true }
   if (options.exempt.some(prefix => req.path.startsWith(prefix))) return { ok: true }
   if (!req.header('cookie')) return { ok: true }
 

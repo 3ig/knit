@@ -5,7 +5,7 @@
  * account linking (explicit, by verified email, refused for an unverified one), provider and passkey routes.
  */
 import { randomBytes } from 'node:crypto'
-import { createServer, type Server } from 'node:http'
+import { createServer, request as httpRequest, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -94,6 +94,27 @@ const ADMIN = { name: 'Ada', email: 'ada@example.com', password: 'correct-horse-
 
 /** The first admin's authenticator secret, once enrolled: later tests sign in as the admin with it. */
 let adminTotpURI = ''
+
+/** Sends `path` exactly as written: `fetch` would resolve its dot segments before sending. */
+function rawRequest(method: string, path: string, body?: unknown): Promise<{ status: number, body: string }> {
+  const target = new URL(url('/'))
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? undefined : JSON.stringify(body)
+    const req = httpRequest({
+      host: target.hostname,
+      port: target.port,
+      method,
+      path,
+      headers: payload === undefined ? {} : { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) },
+    }, (res) => {
+      let text = ''
+      res.on('data', (chunk: Buffer) => (text += chunk.toString()))
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, body: text }))
+    })
+    req.on('error', reject)
+    req.end(payload)
+  })
+}
 
 interface ErrorBody { statusMessage?: string, message?: string, data?: { code?: string } }
 
@@ -373,6 +394,30 @@ describe('providers', () => {
     expect((await admin.get('/accounts/organizations')).status).toBe(404)
     const index = await admin.get<{ groups: { models: { slug: string }[] }[] }>('/api/_admin')
     expect(index.data.groups.flatMap(g => g.models.map(m => m.slug))).not.toContain('organizations')
+  })
+
+  it('refuses a turned-off or admin auth route written with dot segments, encoded dots or doubled slashes', async () => {
+    // Sent as written: the server sees the dots, BetterAuth would see the resolved path.
+    const spellings = (route: string): string[] => [
+      `/api/auth/./${route}`,
+      `/api/auth/x/../${route}`,
+      `/api/auth/%2e/${route}`,
+      `/api/auth/x/%2e%2E/${route}`,
+      `/api/auth//${route}`,
+      `/api/auth/\\${route}`,
+      `/api/auth/${route.replace('/', '/./')}`,
+    ]
+    for (const path of spellings('organization/create')) {
+      const res = await rawRequest('POST', path, { name: 'Sneaky', slug: 'sneaky' })
+      expect(res.status, path).toBe(404)
+    }
+    for (const path of [...spellings('organization/list'), ...spellings('admin/list-users')]) {
+      const res = await rawRequest('GET', path)
+      expect(res.status, path).toBe(404)
+      expect(res.body, path).not.toContain(ADMIN.email)
+    }
+    // The plain spelling of an allowed route still answers.
+    expect((await rawRequest('GET', '/api/auth/get-session')).status).toBe(200)
   })
 
   it('renders the provider and passkey buttons on the sign-in pages', async () => {

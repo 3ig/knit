@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
  * The Knit tab in Nuxt DevTools (dev only; mounted at `/__knit/devtools` by
- * kernel/devtools-module.ts). Reads `GET /api/_knit/dev/overview` every 2 seconds while visible.
+ * kernel/devtools-module.ts). Reads `GET /api/_knit/dev/overview` every 2 seconds while the page is
+ * shown: the browser tab is visible and, when framed, the DevTools panel is open on this tab.
  * A developer tool: English only.
  */
 import type { TabsItem } from '@nuxt/ui'
-import { DEVTOOLS_ROUTES, type DevMigrateResult, type DevOverview, type DevRunTaskResult, type RecentMail } from '../../shared/devtools'
+import { DEVTOOLS_ACCESS_CONTEXT, DEVTOOLS_ROUTES, type DevMigrateResult, type DevToolsAccess, type DevOverview, type DevRunTaskResult, type RecentMail } from '../../shared/devtools'
 
 definePageMeta({ layout: false })
 useHead({ title: 'Knit DevTools' })
@@ -21,6 +22,17 @@ function messageOf(error: unknown): string {
   const data = (error as { data?: { statusMessage?: string, message?: string } }).data
   return data?.statusMessage ?? data?.message ?? (error instanceof Error ? error.message : String(error))
 }
+
+// Whether this page load got the cookie its requests need (server/handlers/dev-tools-cookie.ts);
+// `null` when the page was not rendered by the server for this load.
+const access = useState<DevToolsAccess | null>('knit:devtools-access', () =>
+  (import.meta.server ? (useRequestEvent()?.context[DEVTOOLS_ACCESS_CONTEXT] as DevToolsAccess | undefined) : undefined) ?? null)
+const refused = computed(() => access.value !== null && access.value !== 'ok')
+const refusedReason = computed(() => {
+  if (access.value === 'remote') return 'This page was opened from another machine. The Knit tab only answers requests that come from the computer running the dev server.'
+  if (access.value === 'cross-site') return 'This page was opened from another site. Open it from the app\'s own address.'
+  return 'This page was opened under a host name the dev server does not know. The Knit tab only answers on localhost, 127.0.0.1 and [::1].'
+})
 
 let inFlight = false
 async function refresh(): Promise<void> {
@@ -38,20 +50,46 @@ async function refresh(): Promise<void> {
   }
 }
 
+// Polling runs only while someone can see the page. In the DevTools dock the page stays loaded
+// while the panel is closed or another tab is open, so the browser tab being visible is not enough:
+// the document must also be on screen (IntersectionObserver) and its frame must not be hidden.
+const onScreen = ref(true)
+function shown(): boolean {
+  if (document.visibilityState !== 'visible' || !onScreen.value) return false
+  try {
+    const frame = window.frameElement
+    if (frame && typeof frame.checkVisibility === 'function') return frame.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+  }
+  catch {
+    // Framed by another origin: the observer and the page's visibility decide.
+  }
+  return true
+}
+
 let timer: ReturnType<typeof setInterval> | undefined
-function onVisibility(): void {
-  if (document.visibilityState === 'visible') void refresh()
+let observer: IntersectionObserver | undefined
+function refreshIfShown(): void {
+  if (!refused.value && shown()) void refresh()
 }
 onMounted(() => {
+  if (refused.value) return
   void refresh()
-  timer = setInterval(() => {
-    if (document.visibilityState === 'visible') void refresh()
-  }, POLL_MS)
-  document.addEventListener('visibilitychange', onVisibility)
+  timer = setInterval(refreshIfShown, POLL_MS)
+  document.addEventListener('visibilitychange', refreshIfShown)
+  if (typeof IntersectionObserver === 'function') {
+    observer = new IntersectionObserver((entries) => {
+      const visible = entries.at(-1)?.isIntersecting ?? true
+      const was = onScreen.value
+      onScreen.value = visible
+      if (visible && !was) refreshIfShown()
+    })
+    observer.observe(document.documentElement)
+  }
 })
 onBeforeUnmount(() => {
   clearInterval(timer)
-  document.removeEventListener('visibilitychange', onVisibility)
+  observer?.disconnect()
+  document.removeEventListener('visibilitychange', refreshIfShown)
 })
 
 // --- Actions ---
@@ -152,7 +190,7 @@ function methodColor(method: string): 'success' | 'info' | 'warning' | 'error' |
       </h1>
       <span class="text-xs text-muted">dev server</span>
       <div class="ms-auto flex items-center gap-2">
-        <span v-if="loadError" class="text-xs text-error">{{ loadError }}</span>
+        <span v-if="loadError && !refused" class="text-xs text-error">{{ loadError }}</span>
         <span v-else-if="data" class="flex items-center gap-1.5 text-xs text-muted">
           <span class="size-1.5 rounded-full bg-success" />
           Updated {{ time(data.generatedAt) }}
@@ -163,7 +201,24 @@ function methodColor(method: string): 'success' | 'info' | 'warning' | 'error' |
     </header>
 
     <main class="space-y-4 p-4">
-      <div v-if="!data && !loadError" class="flex items-center gap-2 text-sm text-muted">
+      <UAlert
+        v-if="refused"
+        color="warning"
+        variant="subtle"
+        icon="i-lucide-shield-alert"
+        title="The Knit tab is not available here"
+      >
+        <template #description>
+          <p>{{ refusedReason }}</p>
+          <p v-if="access !== 'cross-site'" class="mt-1">
+            To use it under another host name (a tunnel, a dev container, a name on your network), list the name in
+            <code class="font-mono">NUXT_KNIT_DEV_ALLOWED_HOSTS</code>, for example
+            <code class="font-mono">NUXT_KNIT_DEV_ALLOWED_HOSTS=myapp.test</code>, and restart the dev server.
+          </p>
+        </template>
+      </UAlert>
+
+      <div v-else-if="!data && !loadError" class="flex items-center gap-2 text-sm text-muted">
         <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
         Loading…
       </div>
@@ -243,6 +298,7 @@ function methodColor(method: string): 'success' | 'info' | 'warning' | 'error' |
                 </td>
                 <td class="px-3 py-2 text-right tabular-nums">
                   <span v-if="m.rows === null" class="text-xs text-dimmed">no table</span>
+                  <span v-else-if="m.rowsApproximate" title="Estimated from the table's statistics; exact for small tables">~{{ m.rows.toLocaleString() }}</span>
                   <span v-else>{{ m.rows.toLocaleString() }}</span>
                 </td>
               </tr>

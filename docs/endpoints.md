@@ -132,7 +132,7 @@ const result = await $fetch('/api/blog/word-count', { method: 'POST', body: { po
 
 Errors have the resources' shape, so `resourceParseError(error)` gives `{ status, issues, message }`.
 
-**CSRF:** like every `/api/**` route, cross-site `POST`/`PUT`/`PATCH`/`DELETE` requests that carry the session cookie get 403. Same-origin `$fetch` is fine.
+**CSRF:** cross-site `POST`/`PUT`/`PATCH`/`DELETE` requests that carry the session cookie get 403, like every `/api/**` route. This holds for an endpoint under `server/routes/` too, which has no `/api/` prefix: the check runs with the endpoint. Same-origin `$fetch` is fine, and `NUXT_KNIT_SECURITY_CSRF_EXEMPT` prefixes are skipped as usual.
 
 ## Testing
 

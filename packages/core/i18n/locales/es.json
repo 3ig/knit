@@ -220,6 +220,7 @@
         "details": "Detalles",
         "correctErrors": "Corrige los errores indicados abajo.",
         "createdRelatedFailed": "{model} creado, pero las filas relacionadas no se guardaron",
+        "savedRelatedFailed": "{model} guardado, pero sus filas relacionadas no",
         "created": "{model} creado",
         "saved": "{model} guardado",
         "deleted": "{model} eliminado",
@@ -310,7 +311,9 @@
       },
       "extension": {
         "missing": "No existe el componente {name}",
-        "missingHint": "Crea {file} en una capa o corrige el nombre del componente en admin.ts."
+        "missingHint": "Crea {file} en una capa o corrige el nombre del componente en admin.ts.",
+        "failed": "No se pudo mostrar {name}",
+        "unavailable": "No se pudo mostrar esta parte de la página."
       }
     },
     "setup": {
@@ -860,7 +863,7 @@
           "createdAt": "Se unió el"
         },
         "help": {
-          "role": "`owner`, `admin` o `member`; varios separados por comas."
+          "role": "Los owners pueden eliminar la organización; los owners y admins gestionan sus miembros e invitaciones. Una organización siempre conserva un owner."
         }
       },
       "invitations": {
@@ -877,7 +880,7 @@
           "createdAt": "Creado el"
         },
         "help": {
-          "status": "`pending`, `accepted`, `rejected` o `canceled`."
+          "status": "Ponlo en `canceled` para retirar la invitación; aceptarla o rechazarla corresponde a la persona invitada."
         }
       }
     },
