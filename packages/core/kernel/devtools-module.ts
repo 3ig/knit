@@ -9,10 +9,12 @@
 import { readFileSync } from 'node:fs'
 import { addServerHandler, addTemplate, createResolver, defineNuxtModule, extendPages, updateTemplates } from '@nuxt/kit'
 import { DEV_PEER_HEADER, DEVTOOLS_PAGE_PATH, DEVTOOLS_ROUTES, type DevRoutesManifest } from '../shared/devtools'
-import { buildDevRoutesManifest, renderDevRoutesModule, type HandlerLike, type PageLike } from './devtools'
+import { buildDevRoutesManifest, devtoolsOn, renderDevRoutesModule, type HandlerLike, type PageLike } from './devtools'
 
 const ROUTES_FILENAME = 'knit/dev-routes.ts'
 const ROUTES_ALIAS = '#knit/dev-routes'
+const DEVTOOLS_FILENAME = 'knit/devtools-enabled.ts'
+const DEVTOOLS_ALIAS = '#knit/devtools-enabled'
 
 export default defineNuxtModule({
   meta: { name: '@knit-framework/core/devtools' },
@@ -36,10 +38,19 @@ export default defineNuxtModule({
         }))
       },
     })
+    // Whether the dev server's Content-Security-Policy allows what Nuxt DevTools loads. Always
+    // false in a build, so the production policy never changes.
+    const devtoolsFlag = addTemplate({
+      filename: DEVTOOLS_FILENAME,
+      write: true,
+      getContents: () => `export const devtoolsEnabled = ${dev && devtoolsOn(nuxt.options.devtools)}\n`,
+    })
     nuxt.options.alias[ROUTES_ALIAS] = routes.dst
+    nuxt.options.alias[DEVTOOLS_ALIAS] = devtoolsFlag.dst
     nuxt.hook('nitro:config', (nitroConfig) => {
       nitroConfig.alias ||= {}
       nitroConfig.alias[ROUTES_ALIAS] = routes.dst
+      nitroConfig.alias[DEVTOOLS_ALIAS] = devtoolsFlag.dst
     })
 
     if (!dev) return

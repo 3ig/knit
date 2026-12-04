@@ -11,7 +11,7 @@ import {
   type KnitPermissionInput,
 } from '#knit/auth-types'
 import type { KnitAuth } from '../../server/lib/auth'
-import { appendResponseHeader } from 'h3'
+import { appendSetCookies, type SsrResponseEvent } from '../../shared/ssr-cookies'
 import { DEFAULT_SIGN_IN_OPTIONS, type SignInOptions } from '../../shared/sign-in'
 
 function makeClient(baseURL: string, headers?: Record<string, string>) {
@@ -119,13 +119,8 @@ export function useAuth() {
     if (!import.meta.server || !hasSessionCookie(headers?.cookie)) return null
     const response = await fetcher.raw<SessionData | null>('/api/auth/get-session').catch(() => null)
     // The renewed session cookies reach the browser with the page.
-    if (response && ssrEvent && !ssrEvent.node.res.headersSent) {
-      // Not twice: a server middleware of this request may have read the session and set them already.
-      const sent = new Set([ssrEvent.node.res.getHeader('set-cookie') ?? []].flat().map(c => String(c).split('=')[0]))
-      for (const cookie of response.headers.getSetCookie()) {
-        if (!sent.has(cookie.split('=')[0])) appendResponseHeader(ssrEvent, 'set-cookie', cookie)
-      }
-    }
+    // Not twice: a server middleware of this request may have read the session and set them already.
+    if (response && ssrEvent) appendSetCookies(ssrEvent as SsrResponseEvent, response.headers.getSetCookie())
     return response?._data ?? null
   }
 

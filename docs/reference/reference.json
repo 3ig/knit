@@ -14646,7 +14646,7 @@
         "```ts\nconst { data: options } = await useSignInOptions()\nconst { signInWith } = useAuth()\n// <UButton v-for=\"p in options.providers\" :label=\"p.label\"",
         "```ts\nconst { data: options } = await useSignInOptions()\nconst { signInWith } = useAuth()\n// <UButton v-for=\"p in options.providers\" :label=\"p.label\""
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L322"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L317"
     },
     {
       "name": "useFlash",
@@ -16086,7 +16086,7 @@
       "env": "NUXT_KNIT_SECURITY_CSP",
       "path": "knit.security.csp",
       "default": true,
-      "description": "Send a Content-Security-Policy with per-request nonces.",
+      "description": "Send a Content-Security-Policy with per-request nonces. In development with Nuxt DevTools on, it also allows what DevTools loads from other hosts (Iconify icons, module favicons, the Icônes tab); production is unaffected.",
       "example": "true",
       "group": "Security"
     },

@@ -263,6 +263,10 @@ async function finish(root: string, migrationsDir: string, from: string, options
   }
 
   report.manual.push('Run `pnpm typecheck`, `pnpm test` and `pnpm manage migrate`, then review the diff (`git diff`).')
+  if (!report.dryRun) {
+    // A running process keeps the old version's files: `knit_errors` then fails with "Cannot find module …/@knit-framework/cli@<old>/…".
+    report.manual.push('Restart what is still running the old version: `pnpm dev`, `pnpm manage worker` and `pnpm manage mcp` (in your editor or agent, reconnect the `knit` MCP server).')
+  }
   return report
 }
 

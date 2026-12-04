@@ -98,7 +98,7 @@ A `NUXT_KNIT_*`, `NUXT_BETTER_AUTH_*` or `NUXT_MAIL_*` variable that matches no 
 | `NUXT_KNIT_SECURITY_CSRF` | `true` | Reject cross-site, cookie-authenticated POST, PUT, PATCH and DELETE requests to /api/** and to `defineEndpoint()` routes outside it. Example: `true`. |
 | `NUXT_KNIT_SECURITY_TRUSTED_ORIGINS` | — | More origins allowed to send state-changing requests, comma-separated. Example: `https://app.example.com,https://admin.example.com`. |
 | `NUXT_KNIT_SECURITY_CSRF_EXEMPT` | — | Path prefixes the CSRF check skips (webhooks), comma-separated. Example: `/api/webhooks/`. |
-| `NUXT_KNIT_SECURITY_CSP` | `true` | Send a Content-Security-Policy with per-request nonces. Example: `true`. |
+| `NUXT_KNIT_SECURITY_CSP` | `true` | Send a Content-Security-Policy with per-request nonces. In development with Nuxt DevTools on, it also allows what DevTools loads from other hosts (Iconify icons, module favicons, the Icônes tab); production is unaffected. Example: `true`. |
 | `NUXT_KNIT_SECURITY_CSP_REPORT_ONLY` | `false` | Send `Content-Security-Policy-Report-Only` instead of enforcing. Example: `true`. |
 | `NUXT_KNIT_SECURITY_CSP_EXTRA` | — | Extra CSP sources merged into the defaults. Example: `img-src https://cdn.example.com; connect-src https://api.example.com`. |
 | `NUXT_KNIT_SECURITY_FRAME_OPTIONS` | `DENY` | `X-Frame-Options`: `DENY`, `SAMEORIGIN` or empty (not sent). Development uses `SAMEORIGIN` so Nuxt DevTools can frame the app. Example: `SAMEORIGIN`. |

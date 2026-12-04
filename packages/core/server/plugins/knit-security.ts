@@ -1,5 +1,6 @@
 import { buildCsp, effectiveFrameOptions, injectNonce } from '../lib/security'
 import { signInCspSources } from '../lib/sign-in'
+import { devtoolsEnabled } from '#knit/devtools-enabled'
 
 /**
  * Content-Security-Policy with a per-request nonce.
@@ -22,6 +23,8 @@ export default defineNitroPlugin((nitroApp) => {
     const policy = buildCsp({
       nonce,
       dev: import.meta.dev,
+      // Nuxt DevTools loads icons and favicons from other hosts (dev only; always false in a build).
+      devtools: import.meta.dev && devtoolsEnabled,
       https: isHttpsRequest(event),
       frameOptions: effectiveFrameOptions(settings, import.meta.dev) || 'DENY',
       // Profile pictures of enabled sign-in providers (GitHub, Google, …) load from their hosts.

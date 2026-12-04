@@ -21,6 +21,8 @@ It:
 4. **Generates the migration for Knit's tables**, when the release changed them (`knit_task`, `auth_*`, …).
 5. **Lists what's left to do by hand:** environment variables at your hosting provider, proxy rules, changes that need judgement.
 
+Afterwards, restart whatever still runs the old version: the dev server, `pnpm manage worker` and the `knit` MCP server (`pnpm manage mcp`, which your editor or agent started; reconnect it there). A process started before the upgrade keeps loading the old version's files, and the MCP tools fail with `Cannot find module …/@knit-framework/cli@<old version>/…`.
+
 `--dry-run` changes nothing and prints what would happen. The version your project's template files match is recorded as `"knit": { "template": "…" }` in the root `package.json`; `pnpm manage check` warns when it is behind the installed packages.
 
 ### From 0.5 or older

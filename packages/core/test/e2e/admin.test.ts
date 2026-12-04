@@ -282,6 +282,19 @@ describe('first run → admin API', () => {
     expect(blog.data).toContain('feed.xml')
   })
 
+  it('renders /admin signed in while the session read renews its cookies', async () => {
+    // Without the signed session cache cookie, the SSR session read sets a fresh one, which
+    // `useAuth()` forwards with the page. Several at once, as after a dev server restart.
+    const tokenOnly = admin.cookies.split('; ').filter(c => !c.includes('session_data')).join('; ')
+    expect(tokenOnly).toContain('session_token')
+    const pages = await Promise.all(Array.from({ length: 4 }, () => fetch(url('/admin'), { headers: { cookie: tokenOnly }, redirect: 'manual' })))
+    for (const res of pages) {
+      expect(res.status).toBe(200)
+      expect(res.headers.getSetCookie().filter(c => c.includes('session_data'))).toHaveLength(1)
+      expect(await res.text()).toContain('Recent actions')
+    }
+  })
+
   it('serves the admin UI behind the login redirect', async () => {
     const anonymous = createTestClient(url('/'))
     const res = await anonymous.get('/admin')

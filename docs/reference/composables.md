@@ -241,7 +241,7 @@ const { data: options } = await useSignInOptions()
 const { signInWith } = useAuth()
 // <UButton v-for="p in options.providers" :label="p.label"
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L322)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAuth.ts#L317)
 
 ## useFlash
 

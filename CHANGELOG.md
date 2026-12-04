@@ -4,6 +4,14 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-04
+
+### Fixed
+
+- **`/admin` and other pages no longer fail with a 500 for a signed-in user when the session cookie is renewed.** In an app installed from npm, the page render forwarded the renewed session cookies through a bare `h3` import, which pnpm resolved to h3 v2 while the server runs h3 v1: "Cannot read properties of undefined (reading 'append')". It showed up for signed-in users whenever the session cache cookie had expired, for example on the first pages after a dev server restart. Knit's app code now writes the cookies without `h3`, and a test keeps it that way.
+- **`pnpm manage upgrade` says to restart the dev server, the worker and the `knit` MCP server.** A process started before the upgrade keeps the old version's files, and the MCP tools then fail with `Cannot find module …/@knit-framework/cli@<old version>/…`.
+- **Nuxt DevTools works under Knit's Content-Security-Policy.** In development with DevTools on, the policy now allows the Iconify API (and its fallback hosts) in `connect-src`, remote favicons in `img-src` and `https://icones.js.org` in `frame-src`, so the dock and sidebar show their icons and the Icônes tab loads. Before, every icon was a warning triangle unless the app set `NUXT_KNIT_SECURITY_CSP_EXTRA`. A dev server with `devtools: { enabled: false }` and production builds send the same policy as before; `cspExtra` still adds on top. Remove a `cspExtra` you added only for DevTools.
+
 ## [0.11.0] - 2026-12-04
 
 Four gaps a real project hits early: the APIs take tokens, are rate limited and page without counting, and a mail server that is down no longer fails a request.
@@ -428,7 +436,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/3ig/knit/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/3ig/knit/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/3ig/knit/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/3ig/knit/compare/v0.9.0...v0.9.1

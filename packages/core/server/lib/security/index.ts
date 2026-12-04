@@ -175,8 +175,10 @@ export function generateNonce(): string {
 export interface CspContext {
   /** This response's nonce (`generateNonce()`). */
   nonce: string
-  /** Development mode: allows what Vite HMR and DevTools need. */
+  /** Development mode: allows what Vite HMR needs. */
   dev: boolean
+  /** Nuxt DevTools is on (`devtools.enabled`); with `dev`, adds `DEVTOOLS_CSP_SOURCES`. */
+  devtools?: boolean
   /** The request came over HTTPS; adds `upgrade-insecure-requests` in production. */
   https: boolean
   /** The `X-Frame-Options` setting; `DENY` maps to `frame-ancestors 'none'`, anything else to `'self'`. */
@@ -199,9 +201,23 @@ export function parseCspDirectives(value: string): Map<string, string[]> {
 
 /**
  * @internal
+ * What the Nuxt DevTools client loads from other hosts, allowed in development while DevTools is
+ * on: its icons come from the Iconify API (and Iconify's fallback hosts when that one is down),
+ * tabs of modules show favicons from wherever the module hosts them, and the Icônes tab frames
+ * icones.js.org. Every built-in DevTools tab was opened against this list (DevTools 4.3).
+ */
+export const DEVTOOLS_CSP_SOURCES: Readonly<Record<string, readonly string[]>> = {
+  'connect-src': ['https://api.iconify.design', 'https://api.simplesvg.com', 'https://api.unisvg.com'],
+  'img-src': ['https:'],
+  'frame-src': ['https://icones.js.org'],
+}
+
+/**
+ * @internal
  * Default policy: nonce-based scripts (works with Nuxt SSR, the color-mode script and the
  * payload), inline styles allowed (Vue style bindings, Nuxt UI theme variables need them),
- * no plugins, no framing. Dev adds what Vite HMR and DevTools need.
+ * no plugins, no framing. Dev adds what Vite HMR needs, and what Nuxt DevTools loads while it is on.
+ * The production policy never depends on `devtools`.
  */
 export function buildCsp(ctx: CspContext): string {
   const frameAncestors = ctx.frameOptions.toUpperCase() === 'DENY' ? '\'none\'' : '\'self\''
@@ -220,6 +236,9 @@ export function buildCsp(ctx: CspContext): string {
     ['frame-ancestors', [frameAncestors]],
   ])
   if (ctx.dev) directives.set('frame-src', ['\'self\''])
+  if (ctx.dev && ctx.devtools) {
+    for (const [name, sources] of Object.entries(DEVTOOLS_CSP_SOURCES)) directives.set(name, [...directives.get(name) ?? [], ...sources])
+  }
   for (const [name, sources] of parseCspDirectives(ctx.extra)) {
     const current = directives.get(name) ?? []
     directives.set(name, [...current, ...sources.filter(s => !current.includes(s))])
