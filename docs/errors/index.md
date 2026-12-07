@@ -119,6 +119,8 @@ In your own code, `KnitError` and `getErrorCode()` are exported from `@knit-fram
 | [KNIT_E1801](KNIT_E1801.md) | No mailer with that name |
 | [KNIT_E1802](KNIT_E1802.md) | An email has no recipient |
 | [KNIT_E1803](KNIT_E1803.md) | A queued email cannot be read |
+| [KNIT_E1804](KNIT_E1804.md) | The storage service refused a request |
+| [KNIT_E1805](KNIT_E1805.md) | A byte range is outside the file |
 
 ## Auth and permissions
 

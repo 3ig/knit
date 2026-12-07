@@ -28,7 +28,7 @@ const ERROR_DOCS_BASE: "https://3ig.github.io/knit/docs/errors"
 
 `import { ERROR_DOCS_BASE } from '@knit-framework/core/errors'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L171)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L173)
 
 ### errorDocsUrl
 
@@ -40,7 +40,7 @@ function errorDocsUrl(code: KnitErrorCode): string;
 
 `import { errorDocsUrl } from '@knit-framework/core/errors'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L174)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L176)
 
 ### errorReference
 
@@ -101,7 +101,7 @@ function isKnitErrorCode(value: unknown): value is KnitErrorCode;
 
 `import { isKnitErrorCode } from '@knit-framework/core/errors'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L179)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L181)
 
 ### knitError
 
@@ -115,7 +115,7 @@ function knitError(code: KnitErrorCode, message: string, options?: KnitErrorOpti
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| `code` | `"KNIT_E1001" | "KNIT_E1002" | "KNIT_E1003" | "KNIT_E1004" | "KNIT_E1005" | "KNIT_E1101" | "KNIT_E1102" | "KNIT_E1103" | "KNIT_E1104" | "KNIT_E1105" | "KNIT_E1106" | "KNIT_E1107" | "KNIT_E1108" | "KNIT_E1109" | "KNIT_E1110" | "KNIT_E1111" | "KNIT_E1112" | "KNIT_E1201" | "KNIT_E1202" | "KNIT_E1203" | "KNIT_E1204" | "KNIT_E1205" | "KNIT_E1206" | "KNIT_E1207" | "KNIT_E1208" | "KNIT_E1209" | "KNIT_E1210" | "KNIT_E1211" | "KNIT_E1212" | "KNIT_E1213" | "KNIT_E1301" | "KNIT_E1302" | "KNIT_E1303" | "KNIT_E1304" | "KNIT_E1305" | "KNIT_E1306" | "KNIT_E1307" | "KNIT_E1401" | "KNIT_E1402" | "KNIT_E1403" | "KNIT_E1404" | "KNIT_E1405" | "KNIT_E1406" | "KNIT_E1501" | "KNIT_E1502" | "KNIT_E1503" | "KNIT_E1504" | "KNIT_E1505" | "KNIT_E1506" | "KNIT_E1601" | "KNIT_E1602" | "KNIT_E1603" | "KNIT_E1604" | "KNIT_E1701" | "KNIT_E1702" | "KNIT_E1703" | "KNIT_E1704" | "KNIT_E1801" | "KNIT_E1802" | "KNIT_E1803" | "KNIT_E1901" | "KNIT_E1902" | "KNIT_E1903" | "KNIT_E1904" | "KNIT_E1905" | "KNIT_E1906" | "KNIT_E1907" | "KNIT_E1908" | "KNIT_E1909" | "KNIT_E1910" | "KNIT_E2001" | "KNIT_E2002" | "KNIT_E2003" | "KNIT_E2004" | "KNIT_E2005" | "KNIT_E2006" | "KNIT_E2007" | "KNIT_E2008" | "KNIT_E2009" | "KNIT_E2010" | "KNIT_E2011" | "KNIT_E2012" | "KNIT_E2013" | "KNIT_E2014" | "KNIT_E2101" | "KNIT_E2102" | "KNIT_E2103"` | A code from `ERROR_CODES`. |
+| `code` | `"KNIT_E1001" | "KNIT_E1002" | "KNIT_E1003" | "KNIT_E1004" | "KNIT_E1005" | "KNIT_E1101" | "KNIT_E1102" | "KNIT_E1103" | "KNIT_E1104" | "KNIT_E1105" | "KNIT_E1106" | "KNIT_E1107" | "KNIT_E1108" | "KNIT_E1109" | "KNIT_E1110" | "KNIT_E1111" | "KNIT_E1112" | "KNIT_E1201" | "KNIT_E1202" | "KNIT_E1203" | "KNIT_E1204" | "KNIT_E1205" | "KNIT_E1206" | "KNIT_E1207" | "KNIT_E1208" | "KNIT_E1209" | "KNIT_E1210" | "KNIT_E1211" | "KNIT_E1212" | "KNIT_E1213" | "KNIT_E1301" | "KNIT_E1302" | "KNIT_E1303" | "KNIT_E1304" | "KNIT_E1305" | "KNIT_E1306" | "KNIT_E1307" | "KNIT_E1401" | "KNIT_E1402" | "KNIT_E1403" | "KNIT_E1404" | "KNIT_E1405" | "KNIT_E1406" | "KNIT_E1501" | "KNIT_E1502" | "KNIT_E1503" | "KNIT_E1504" | "KNIT_E1505" | "KNIT_E1506" | "KNIT_E1601" | "KNIT_E1602" | "KNIT_E1603" | "KNIT_E1604" | "KNIT_E1701" | "KNIT_E1702" | "KNIT_E1703" | "KNIT_E1704" | "KNIT_E1801" | "KNIT_E1802" | "KNIT_E1803" | "KNIT_E1804" | "KNIT_E1805" | "KNIT_E1901" | "KNIT_E1902" | "KNIT_E1903" | "KNIT_E1904" | "KNIT_E1905" | "KNIT_E1906" | "KNIT_E1907" | "KNIT_E1908" | "KNIT_E1909" | "KNIT_E1910" | "KNIT_E2001" | "KNIT_E2002" | "KNIT_E2003" | "KNIT_E2004" | "KNIT_E2005" | "KNIT_E2006" | "KNIT_E2007" | "KNIT_E2008" | "KNIT_E2009" | "KNIT_E2010" | "KNIT_E2011" | "KNIT_E2012" | "KNIT_E2013" | "KNIT_E2014" | "KNIT_E2101" | "KNIT_E2102" | "KNIT_E2103"` | A code from `ERROR_CODES`. |
 | `message` | `string` | What went wrong, specifically. |
 | `options` | `KnitErrorOptions | undefined` | `cause`: the underlying error. |
 
@@ -165,7 +165,7 @@ type KnitErrorCode = keyof typeof ERROR_CODES;
 
 `import { KnitErrorCode } from '@knit-framework/core/errors'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L168)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L170)
 
 ### KnitErrorOptions
 

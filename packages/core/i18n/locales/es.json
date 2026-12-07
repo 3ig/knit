@@ -269,7 +269,18 @@
         "drop": "Suelta un archivo aquí o haz clic para elegirlo",
         "uploading": "Subiendo…",
         "uploadFailed": "No se pudo subir el archivo",
-        "remove": "Quitar archivo"
+        "remove": "Quitar archivo",
+        "tooLarge": "{name} ocupa {size}; el máximo es {max}.",
+        "typeNotAllowed": "Aquí no se pueden subir archivos de tipo {type}.",
+        "interrupted": "Se interrumpió la subida. Revisa tu conexión y vuelve a intentarlo.",
+        "finishing": "Terminando…",
+        "progress": "{loaded} de {total}",
+        "speed": "{speed}/s",
+        "timeLeft": "quedan {time}",
+        "cancel": "Cancelar la subida",
+        "retry": "Volver a intentarlo",
+        "limit": "Hasta {size}",
+        "replace": "Suelta otro archivo para reemplazarlo"
       },
       "history": {
         "title": "Historial",

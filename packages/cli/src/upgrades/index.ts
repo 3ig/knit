@@ -135,6 +135,14 @@ export const UPGRADE_STEPS: UpgradeStep[] = [
       'Password reset, verification and invitation emails are queued: a mail server that is down no longer fails the request. The failure is logged, or retried by the worker with `NUXT_KNIT_TASKS_BACKEND=database`.',
     ],
   },
+  {
+    version: '0.12.0',
+    codemods: [],
+    manual: [
+      'With `NUXT_KNIT_STORAGE_DRIVER=s3`, uploads over 8 MiB are now sent as S3 multipart uploads: the access key needs `s3:AbortMultipartUpload` and `s3:ListMultipartUploadParts` besides `s3:PutObject` (docs/errors/KNIT_E1804.md).',
+      'Uploaded files now answer `Range` requests, so `<audio>` and `<video>` can seek: a media route you added to get seeking can go, link to `fileUrl(file)` instead.',
+    ],
+  },
 ]
 
 /** `1.2.3` → [1, 2, 3]; anything after the patch number (`-beta.1`) is ignored. */

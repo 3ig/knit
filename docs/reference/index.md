@@ -32,7 +32,7 @@ Every public function, type, component, setting and command in Knit, generated f
 
 ## How stable is it
 
-571 public names (functions, classes, types and constants; 47 of them experimental), 4 components and 29 commands. This page is the whole public API:
+580 public names (functions, classes, types and constants; 50 of them experimental), 4 components and 29 commands. This page is the whole public API:
 
 - **Listed here** is public. It changes only with a changelog entry, and `pnpm manage upgrade` says what to do.
 - **Marked Experimental** is public but young (added in the last releases): it may change in a minor release.

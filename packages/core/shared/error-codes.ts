@@ -129,6 +129,8 @@ export const ERROR_CODES = {
   KNIT_E1801: { area: 'Mail, storage and cache', title: 'No mailer with that name' },
   KNIT_E1802: { area: 'Mail, storage and cache', title: 'An email has no recipient' },
   KNIT_E1803: { area: 'Mail, storage and cache', title: 'A queued email cannot be read' },
+  KNIT_E1804: { area: 'Mail, storage and cache', title: 'The storage service refused a request' },
+  KNIT_E1805: { area: 'Mail, storage and cache', title: 'A byte range is outside the file' },
 
   // --- Auth and permissions ---
   KNIT_E1901: { area: 'Auth and permissions', title: 'Not a permission' },

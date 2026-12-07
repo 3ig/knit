@@ -10767,6 +10767,41 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L52"
     },
     {
+      "name": "ByteRange",
+      "kind": "interface",
+      "importFrom": "`import { ByteRange } from '@knit-framework/core/storage'`",
+      "signature": "interface ByteRange {\n    start: number;\n    end: number;\n}",
+      "summary": "An inclusive byte range, as HTTP and `fs.createReadStream` count it.",
+      "params": [],
+      "members": [
+        {
+          "name": "start",
+          "type": "number",
+          "optional": false,
+          "summary": "The first byte, counted from 0."
+        },
+        {
+          "name": "end",
+          "type": "number",
+          "optional": false,
+          "summary": "The last byte (inclusive)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/streams.ts#L18"
+    },
+    {
+      "name": "ByteSource",
+      "kind": "type",
+      "importFrom": "`import { ByteSource } from '@knit-framework/core/storage'`",
+      "signature": "type ByteSource = ReadableStream<Uint8Array> | AsyncIterable<Uint8Array>;",
+      "summary": "A stream of bytes, as the storage functions accept it.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/streams.ts#L26"
+    },
+    {
       "name": "createFileStorage",
       "kind": "function",
       "importFrom": "`import { createFileStorage } from '@knit-framework/core/storage'`",
@@ -10781,7 +10816,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L36"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L38"
     },
     {
       "name": "deleteFile",
@@ -10803,7 +10838,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L126"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L188"
     },
     {
       "name": "fileColumn",
@@ -10829,7 +10864,7 @@
       "kind": "function",
       "importFrom": "`import { isAllowedType } from '@knit-framework/core/storage'`",
       "signature": "function isAllowedType(type: string, allowed: readonly string[]): boolean;",
-      "summary": "`type/*` wildcards are supported; an empty list allows everything.",
+      "summary": "True when `type` is in `allowed`. `type/*` wildcards are supported; an empty list allows everything.",
       "params": [
         {
           "name": "type",
@@ -10843,8 +10878,10 @@
         }
       ],
       "members": [],
-      "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L63"
+      "examples": [
+        "isAllowedType('image/png', ['image/*', 'application/pdf']) // true"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L41"
     },
     {
       "name": "isValidFileKey",
@@ -10861,14 +10898,45 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L58"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L61"
+    },
+    {
+      "name": "openFile",
+      "kind": "function",
+      "importFrom": "`import { openFile } from '@knit-framework/core/storage'`",
+      "signature": "async function openFile(storage: Storage, key: string, range?: ByteRange): Promise<{\n    file: StoredFile;\n    stream: ReadableStream<Uint8Array>;\n} | null>;",
+      "summary": "Opens a stored file for reading as a stream, all of it or only `range` (inclusive byte offsets,\nas HTTP counts them; `end` is clamped to the file). Returns `null` if the file doesn't exist.\nThe size is in `file.size`; `readFileMeta()` gives it without opening the bytes.",
+      "params": [
+        {
+          "name": "storage",
+          "type": "Storage<StorageValue>",
+          "summary": ""
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "summary": ""
+        },
+        {
+          "name": "range",
+          "type": "ByteRange | undefined",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "const opened = await openFile(useFileStorage(), key, { start: 0, end: 1023 })\nif (opened) return sendStream(event, opened.stream)",
+        "const opened = await openFile(useFileStorage(), key, { start: 0, end: 1023 })\nif (opened) return sendStream(event, opened.stream)"
+      ],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L162"
     },
     {
       "name": "readFile",
       "kind": "function",
       "importFrom": "`import { readFile } from '@knit-framework/core/storage'`",
       "signature": "async function readFile(storage: Storage, key: string): Promise<{\n    file: StoredFile;\n    data: Uint8Array;\n} | null>;",
-      "summary": "Reads a stored file (bytes + metadata), or null if it doesn't exist.",
+      "summary": "Reads a stored file (bytes + metadata), or null if it doesn't exist. For large files, use `openFile()`.",
       "params": [
         {
           "name": "storage",
@@ -10883,7 +10951,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L116"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L178"
     },
     {
       "name": "readFileMeta",
@@ -10905,7 +10973,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L108"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L146"
     },
     {
       "name": "safeFileName",
@@ -10922,14 +10990,14 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L51"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L54"
     },
     {
       "name": "saveFile",
       "kind": "function",
       "importFrom": "`import { saveFile } from '@knit-framework/core/storage'`",
       "signature": "async function saveFile(storage: Storage, input: {\n    data: Uint8Array;\n    name: string;\n    type: string;\n    uploadedBy?: string | null;\n}): Promise<StoredFile>;",
-      "summary": "Stores the bytes plus a metadata sidecar; returns what a `fileColumn` should hold. The key is\n`<year>/<month>/<uuid>/<safe name>`, so names never collide.",
+      "summary": "Stores the bytes plus a metadata sidecar; returns what a `fileColumn` should hold. The key is\n`<year>/<month>/<uuid>/<safe name>`, so names never collide. For large files, `saveFileStream()`\nwrites without holding the file in memory.",
       "params": [
         {
           "name": "storage",
@@ -10947,7 +11015,33 @@
         "const file = await saveFile(useFileStorage(), {\n  data: new Uint8Array(await blob.arrayBuffer()),\n  name: 'report.pdf',\n  type: 'application/pdf',\n  uploadedBy: session.user.id,\n})\nawait useModel(doc).update(id, { attachment: file })",
         "const file = await saveFile(useFileStorage(), {\n  data: new Uint8Array(await blob.arrayBuffer()),\n  name: 'report.pdf',\n  type: 'application/pdf',\n  uploadedBy: session.user.id,\n})\nawait useModel(doc).update(id, { attachment: file })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L89"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L100"
+    },
+    {
+      "name": "saveFileStream",
+      "kind": "function",
+      "importFrom": "`import { saveFileStream } from '@knit-framework/core/storage'`",
+      "signature": "async function saveFileStream(storage: Storage, input: {\n    stream: ByteSource;\n    name: string;\n    type: string;\n    uploadedBy?: string | null;\n}): Promise<StoredFile>;",
+      "summary": "Stores a file from a stream, without holding it in memory: like `saveFile()`, with the size\ncounted while writing. With the `fs` driver the bytes go to a temporary file that is renamed\ninto place; with `s3`, larger files use a multipart upload. If the stream fails (or a caller's\nlimit throws from it), nothing is left in storage: no partial file and no metadata.",
+      "params": [
+        {
+          "name": "storage",
+          "type": "Storage<StorageValue>",
+          "summary": ""
+        },
+        {
+          "name": "input",
+          "type": "{ stream: ByteSource; name: string; type: string; uploadedBy?: string | null; }",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "const file = await saveFileStream(useFileStorage(), {\n  stream: response.body!,\n  name: 'export.csv',\n  type: 'text/csv',\n})",
+        "const file = await saveFileStream(useFileStorage(), {\n  stream: response.body!,\n  name: 'export.csv',\n  type: 'text/csv',\n})"
+      ],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L125"
     },
     {
       "name": "StorageSettings",
@@ -10978,7 +11072,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L14"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/storage/index.ts#L16"
     },
     {
       "name": "StoredFile",
@@ -11045,7 +11139,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L50"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L74"
     },
     {
       "name": "FILE_WIDGET",
@@ -11070,6 +11164,17 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L24"
     },
     {
+      "name": "FILES_LIMITS_ENDPOINT",
+      "kind": "const",
+      "importFrom": "`import { FILES_LIMITS_ENDPOINT } from '@knit-framework/core/files-types'`",
+      "signature": "const FILES_LIMITS_ENDPOINT: \"/api/_knit/files/_limits\"",
+      "summary": "Where the upload limits are published (`GET`, public): `UploadLimits`.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L27"
+    },
+    {
       "name": "fileUrl",
       "kind": "function",
       "importFrom": "`import { fileUrl } from '@knit-framework/core/files-types'`",
@@ -11084,7 +11189,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L33"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L57"
     },
     {
       "name": "FileWidget",
@@ -11096,6 +11201,31 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L21"
+    },
+    {
+      "name": "isAllowedType",
+      "kind": "function",
+      "importFrom": "`import { isAllowedType } from '@knit-framework/core/files-types'`",
+      "signature": "function isAllowedType(type: string, allowed: readonly string[]): boolean;",
+      "summary": "True when `type` is in `allowed`. `type/*` wildcards are supported; an empty list allows everything.",
+      "params": [
+        {
+          "name": "type",
+          "type": "string",
+          "summary": ""
+        },
+        {
+          "name": "allowed",
+          "type": "readonly string[]",
+          "summary": ""
+        }
+      ],
+      "members": [],
+      "examples": [
+        "isAllowedType('image/png', ['image/*', 'application/pdf']) // true",
+        "isAllowedType('image/png', ['image/*', 'application/pdf']) // true"
+      ],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L41"
     },
     {
       "name": "isFileColumn",
@@ -11112,7 +11242,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L53"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L77"
     },
     {
       "name": "isStoredFile",
@@ -11129,7 +11259,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L39"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L63"
     },
     {
       "name": "StoredFile",
@@ -11168,6 +11298,30 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L7"
     },
     {
+      "name": "UploadLimits",
+      "kind": "interface",
+      "importFrom": "`import { UploadLimits } from '@knit-framework/core/files-types'`",
+      "signature": "interface UploadLimits {\n    maxSize: number;\n    allowedTypes: string[];\n}",
+      "summary": "The upload limits of this server, as `GET FILES_LIMITS_ENDPOINT` returns them.",
+      "params": [],
+      "members": [
+        {
+          "name": "maxSize",
+          "type": "number",
+          "optional": false,
+          "summary": "Largest upload, in bytes (`NUXT_KNIT_STORAGE_MAX_SIZE`)."
+        },
+        {
+          "name": "allowedTypes",
+          "type": "string[]",
+          "optional": false,
+          "summary": "Accepted MIME types; `type/*` wildcards; empty: everything (`NUXT_KNIT_STORAGE_ALLOWED_TYPES`)."
+        }
+      ],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L30"
+    },
+    {
       "name": "UploadResponse",
       "kind": "interface",
       "importFrom": "`import { UploadResponse } from '@knit-framework/core/files-types'`",
@@ -11183,7 +11337,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L27"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/files.ts#L51"
     },
     {
       "name": "CacheDriverName",
@@ -13109,7 +13263,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L171"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L173"
     },
     {
       "name": "errorDocsUrl",
@@ -13120,13 +13274,13 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1803\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1803\" | \"KNIT_E1804\" | \"KNIT_E1805\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L174"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L176"
     },
     {
       "name": "errorReference",
@@ -13137,7 +13291,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1803\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1803\" | \"KNIT_E1804\" | \"KNIT_E1805\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": ""
         }
       ],
@@ -13180,7 +13334,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L179"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L181"
     },
     {
       "name": "knitError",
@@ -13191,7 +13345,7 @@
       "params": [
         {
           "name": "code",
-          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1803\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
+          "type": "\"KNIT_E1001\" | \"KNIT_E1002\" | \"KNIT_E1003\" | \"KNIT_E1004\" | \"KNIT_E1005\" | \"KNIT_E1101\" | \"KNIT_E1102\" | \"KNIT_E1103\" | \"KNIT_E1104\" | \"KNIT_E1105\" | \"KNIT_E1106\" | \"KNIT_E1107\" | \"KNIT_E1108\" | \"KNIT_E1109\" | \"KNIT_E1110\" | \"KNIT_E1111\" | \"KNIT_E1112\" | \"KNIT_E1201\" | \"KNIT_E1202\" | \"KNIT_E1203\" | \"KNIT_E1204\" | \"KNIT_E1205\" | \"KNIT_E1206\" | \"KNIT_E1207\" | \"KNIT_E1208\" | \"KNIT_E1209\" | \"KNIT_E1210\" | \"KNIT_E1211\" | \"KNIT_E1212\" | \"KNIT_E1213\" | \"KNIT_E1301\" | \"KNIT_E1302\" | \"KNIT_E1303\" | \"KNIT_E1304\" | \"KNIT_E1305\" | \"KNIT_E1306\" | \"KNIT_E1307\" | \"KNIT_E1401\" | \"KNIT_E1402\" | \"KNIT_E1403\" | \"KNIT_E1404\" | \"KNIT_E1405\" | \"KNIT_E1406\" | \"KNIT_E1501\" | \"KNIT_E1502\" | \"KNIT_E1503\" | \"KNIT_E1504\" | \"KNIT_E1505\" | \"KNIT_E1506\" | \"KNIT_E1601\" | \"KNIT_E1602\" | \"KNIT_E1603\" | \"KNIT_E1604\" | \"KNIT_E1701\" | \"KNIT_E1702\" | \"KNIT_E1703\" | \"KNIT_E1704\" | \"KNIT_E1801\" | \"KNIT_E1802\" | \"KNIT_E1803\" | \"KNIT_E1804\" | \"KNIT_E1805\" | \"KNIT_E1901\" | \"KNIT_E1902\" | \"KNIT_E1903\" | \"KNIT_E1904\" | \"KNIT_E1905\" | \"KNIT_E1906\" | \"KNIT_E1907\" | \"KNIT_E1908\" | \"KNIT_E1909\" | \"KNIT_E1910\" | \"KNIT_E2001\" | \"KNIT_E2002\" | \"KNIT_E2003\" | \"KNIT_E2004\" | \"KNIT_E2005\" | \"KNIT_E2006\" | \"KNIT_E2007\" | \"KNIT_E2008\" | \"KNIT_E2009\" | \"KNIT_E2010\" | \"KNIT_E2011\" | \"KNIT_E2012\" | \"KNIT_E2013\" | \"KNIT_E2014\" | \"KNIT_E2101\" | \"KNIT_E2102\" | \"KNIT_E2103\"",
           "summary": "A code from `ERROR_CODES`."
         },
         {
@@ -13232,7 +13386,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L168"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/error-codes.ts#L170"
     },
     {
       "name": "KnitErrorOptions",
@@ -14871,6 +15025,43 @@
         "```ts\nconst comments = useResource('comments')\nconst { items, total, page, q, pending, refresh } = comments.list({\n  filters: () => ({ postId: post.value?.id }),\n  perPage: 20,\n})\nawait comments.create({ postId: 3, body: 'Nice!' })\nawait comments.update(3, { body: 'Nicer!' })\n```"
       ],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useResource.ts#L250"
+    },
+    {
+      "name": "UploadCancelledError",
+      "kind": "class",
+      "importFrom": "Auto-imported in Vue components and pages.",
+      "signature": "class UploadCancelledError extends Error {\n    constructor();\n}",
+      "summary": "An upload that `cancel()` stopped.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useUpload.ts#L20"
+    },
+    {
+      "name": "UploadError",
+      "kind": "class",
+      "importFrom": "Auto-imported in Vue components and pages.",
+      "signature": "class UploadError extends Error {\n    constructor(message: string, readonly status: number);\n}",
+      "summary": "The server refused the upload, or it could not be sent. `status` is `0` for a network error.",
+      "params": [],
+      "members": [],
+      "examples": [],
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useUpload.ts#L28"
+    },
+    {
+      "name": "useUpload",
+      "kind": "function",
+      "importFrom": "Auto-imported in Vue components and pages.",
+      "signature": "function useUpload();",
+      "summary": "Uploads files to `/api/_knit/files` with progress, speed, time left and cancel, for upload UIs\nof your own (`<KnitFileInput>` uses it). The browser streams the file and the server stores it\nas it arrives, so large files are fine up to `NUXT_KNIT_STORAGE_MAX_SIZE`.\n`check(file)` tells you before sending whether the server would refuse a file.",
+      "params": [],
+      "members": [],
+      "examples": [
+        "```ts\nconst { upload, cancel, progress, uploading } = useUpload()\nconst [file] = await upload(input.files![0]!)\n// progress.value: { percent: 42, bytesPerSecond: 4_200_000, secondsLeft: 12, … }\n```",
+        "```ts\nconst { upload, cancel, progress, uploading } = useUpload()\nconst [file] = await upload(input.files![0]!)\n// progress.value: { percent: 42, bytesPerSecond: 4_200_000, secondsLeft: 12, … }\n```"
+      ],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useUpload.ts#L58"
     }
   ],
   "components": [
@@ -14914,7 +15105,7 @@
     },
     {
       "name": "KnitFileInput",
-      "summary": "File field input: uploads to `/api/_knit/files` (signed-in users) and v-models the\nresulting `StoredFile` — exactly what a `fileColumn()` stores.\n\n<KnitFileInput v-model=\"post.cover\" accept=\"image/*\" label=\"Cover image\" />",
+      "summary": "File field input: uploads to `/api/_knit/files` (signed-in users) and v-models the\nresulting `StoredFile` — exactly what a `fileColumn()` stores. While a file uploads it shows\nthe progress, speed and time left, with a cancel button; a file the server would refuse (too\nlarge, a type that isn't allowed) is refused before it is sent. Stored images, audio and video\nget a preview.\n\n<KnitFileInput v-model=\"post.cover\" accept=\"image/*\" label=\"Cover image\" />",
       "props": [
         {
           "name": "modelValue",
@@ -14940,7 +15131,7 @@
           "name": "description",
           "type": "string",
           "optional": true,
-          "summary": "Help text under the drop zone."
+          "summary": "Help text under the drop zone. Defaults to the largest size the server accepts."
         },
         {
           "name": "disabled",
@@ -14959,7 +15150,7 @@
         {
           "name": "error",
           "type": "[message: string]",
-          "summary": "An upload failed; `message` is the server's error message."
+          "summary": "An upload failed or was refused; `message` says why."
         }
       ],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/app/components/KnitFileInput.vue#L1"

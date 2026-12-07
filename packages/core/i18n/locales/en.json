@@ -269,7 +269,18 @@
         "drop": "Drop a file here or click to browse",
         "uploading": "Uploading…",
         "uploadFailed": "Upload failed",
-        "remove": "Remove file"
+        "remove": "Remove file",
+        "tooLarge": "{name} is {size}; files can be up to {max}.",
+        "typeNotAllowed": "{type} files can't be uploaded here.",
+        "interrupted": "The upload was interrupted. Check your connection and try again.",
+        "finishing": "Finishing…",
+        "progress": "{loaded} of {total}",
+        "speed": "{speed}/s",
+        "timeLeft": "{time} left",
+        "cancel": "Cancel upload",
+        "retry": "Try again",
+        "limit": "Up to {size}",
+        "replace": "Drop another file to replace it"
       },
       "history": {
         "title": "History",

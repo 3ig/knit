@@ -23,6 +23,30 @@ export type FileWidget = typeof FILE_WIDGET
 /** Base URL that uploads are posted to and served from. */
 export const FILES_ENDPOINT = '/api/_knit/files'
 
+/** Where the upload limits are published (`GET`, public): `UploadLimits`. */
+export const FILES_LIMITS_ENDPOINT = `${FILES_ENDPOINT}/_limits`
+
+/** The upload limits of this server, as `GET FILES_LIMITS_ENDPOINT` returns them. */
+export interface UploadLimits {
+  /** Largest upload, in bytes (`NUXT_KNIT_STORAGE_MAX_SIZE`). */
+  maxSize: number
+  /** Accepted MIME types; `type/*` wildcards; empty: everything (`NUXT_KNIT_STORAGE_ALLOWED_TYPES`). */
+  allowedTypes: string[]
+}
+
+/**
+ * True when `type` is in `allowed`. `type/*` wildcards are supported; an empty list allows everything.
+ * @example isAllowedType('image/png', ['image/*', 'application/pdf']) // true
+ */
+export function isAllowedType(type: string, allowed: readonly string[]): boolean {
+  if (!allowed.length) return true
+  const t = type.toLowerCase()
+  return allowed.some((a) => {
+    const rule = a.toLowerCase()
+    return rule.endsWith('/*') ? t.startsWith(rule.slice(0, -1)) : t === rule
+  })
+}
+
 /** The JSON body a `POST` to `FILES_ENDPOINT` returns. */
 export interface UploadResponse {
   /** The stored files, in upload order. */

@@ -30,7 +30,10 @@ admin's `_choices`).
 ## <KnitFileInput>
 
 File field input: uploads to `/api/_knit/files` (signed-in users) and v-models the
-resulting `StoredFile` — exactly what a `fileColumn()` stores.
+resulting `StoredFile` — exactly what a `fileColumn()` stores. While a file uploads it shows
+the progress, speed and time left, with a cancel button; a file the server would refuse (too
+large, a type that isn't allowed) is refused before it is sent. Stored images, audio and video
+get a preview.
 
 <KnitFileInput v-model="post.cover" accept="image/*" label="Cover image" />
 
@@ -41,7 +44,7 @@ resulting `StoredFile` — exactly what a `fileColumn()` stores.
 | `modelValue?` | `StoredFile | null` | `null` | The stored file (`v-model`), or `null` when empty. |
 | `accept?` | `string` | `'*'` | MIME types / extensions, e.g. `image/*,application/pdf`. |
 | `label?` | `string` |  | Defaults to "Drop a file here or click to browse" in the active language. |
-| `description?` | `string` |  | Help text under the drop zone. |
+| `description?` | `string` |  | Help text under the drop zone. Defaults to the largest size the server accepts. |
 | `disabled?` | `boolean` | `false` | Render the input disabled. |
 
 ### Events
@@ -49,7 +52,7 @@ resulting `StoredFile` — exactly what a `fileColumn()` stores.
 | Event | Payload | Description |
 | --- | --- | --- |
 | `update:modelValue` | `[file: StoredFile | null]` | After an upload succeeds (the new `StoredFile`) or the file is removed (`null`). |
-| `error` | `[message: string]` | An upload failed; `message` is the server's error message. |
+| `error` | `[message: string]` | An upload failed or was refused; `message` says why. |
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/app/components/KnitFileInput.vue#L1)
 

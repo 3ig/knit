@@ -269,7 +269,18 @@
         "drop": "Datei hierher ziehen oder zum Auswählen klicken",
         "uploading": "Wird hochgeladen …",
         "uploadFailed": "Hochladen fehlgeschlagen",
-        "remove": "Datei entfernen"
+        "remove": "Datei entfernen",
+        "tooLarge": "{name} ist {size} groß; erlaubt sind bis zu {max}.",
+        "typeNotAllowed": "Dateien vom Typ {type} können hier nicht hochgeladen werden.",
+        "interrupted": "Das Hochladen wurde unterbrochen. Prüfe die Verbindung und versuche es noch einmal.",
+        "finishing": "Wird abgeschlossen …",
+        "progress": "{loaded} von {total}",
+        "speed": "{speed}/s",
+        "timeLeft": "noch {time}",
+        "cancel": "Hochladen abbrechen",
+        "retry": "Erneut versuchen",
+        "limit": "Bis zu {size}",
+        "replace": "Andere Datei hierher ziehen, um sie zu ersetzen"
       },
       "history": {
         "title": "Verlauf",

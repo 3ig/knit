@@ -93,3 +93,52 @@ export function readBodyWithLimit(source: Readable, limit: number): Promise<Buff
     source.on('error', onError)
   })
 }
+
+/**
+ * The chunks of a Node stream, read with backpressure. Unlike the stream's own async iterator,
+ * stopping early only pauses it, so the request can still be answered (with `Connection: close`).
+ */
+export async function* readableChunks(source: Readable): AsyncGenerator<Uint8Array> {
+  while (true) {
+    let chunk: Buffer | string | null
+    while ((chunk = source.read() as Buffer | string | null) !== null) yield typeof chunk === 'string' ? Buffer.from(chunk) : chunk
+    if (source.readableEnded) return
+    // internal: the client went away; nobody reads the answer.
+    if (source.destroyed) throw new Error('The request was aborted')
+    await new Promise<void>((resolve, reject) => {
+      const done = (): void => {
+        cleanup()
+        resolve()
+      }
+      const fail = (error: Error): void => {
+        cleanup()
+        reject(error)
+      }
+      const closed = (): void => {
+        cleanup()
+        if (source.readableEnded) resolve()
+        else reject(new Error('The request was aborted')) // internal: the client went away
+      }
+      const cleanup = (): void => {
+        source.removeListener('readable', done)
+        source.removeListener('end', done)
+        source.removeListener('error', fail)
+        source.removeListener('close', closed)
+      }
+      source.once('readable', done)
+      source.once('end', done)
+      source.once('error', fail)
+      source.once('close', closed)
+    })
+  }
+}
+
+/** Passes `source` through, failing with `BodyTooLargeError` once more than `limit` bytes went by (`0`: no limit). */
+export async function* limitChunks(source: AsyncIterable<Uint8Array>, limit: number): AsyncGenerator<Uint8Array> {
+  let size = 0
+  for await (const chunk of source) {
+    size += chunk.byteLength
+    if (limit && size > limit) throw new BodyTooLargeError(limit)
+    yield chunk
+  }
+}

@@ -523,6 +523,69 @@ await comments.update(3, { body: 'Nicer!' })
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useResource.ts#L250)
 
+## useUpload
+
+### UploadCancelledError
+
+An upload that `cancel()` stopped.
+
+```ts
+class UploadCancelledError extends Error {
+    constructor();
+}
+```
+
+Auto-imported in Vue components and pages.
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useUpload.ts#L20)
+
+### UploadError
+
+The server refused the upload, or it could not be sent. `status` is `0` for a network error.
+
+```ts
+class UploadError extends Error {
+    constructor(message: string, readonly status: number);
+}
+```
+
+Auto-imported in Vue components and pages.
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useUpload.ts#L28)
+
+### useUpload
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+Uploads files to `/api/_knit/files` with progress, speed, time left and cancel, for upload UIs
+of your own (`<KnitFileInput>` uses it). The browser streams the file and the server stores it
+as it arrives, so large files are fine up to `NUXT_KNIT_STORAGE_MAX_SIZE`.
+`check(file)` tells you before sending whether the server would refuse a file.
+
+```ts
+function useUpload();
+```
+
+Auto-imported in Vue components and pages.
+
+**Example**
+
+```ts
+const { upload, cancel, progress, uploading } = useUpload()
+const [file] = await upload(input.files![0]!)
+// progress.value: { percent: 42, bytesPerSecond: 4_200_000, secondsLeft: 12, … }
+```
+
+**Example**
+
+```ts
+const { upload, cancel, progress, uploading } = useUpload()
+const [file] = await upload(input.files![0]!)
+// progress.value: { percent: 42, bytesPerSecond: 4_200_000, secondsLeft: 12, … }
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useUpload.ts#L58)
+
 ## See also
 
 - [API reference](index.md)

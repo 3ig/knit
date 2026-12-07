@@ -52,7 +52,7 @@ const samples = [
         File upload
       </template>
       <div v-if="loggedIn" class="space-y-3">
-        <KnitFileInput v-model="file" accept="image/*,application/pdf,text/plain" description="PNG, JPG, PDF or text, up to 10 MB" />
+        <KnitFileInput v-model="file" accept="image/*,audio/*,application/pdf,text/plain" />
         <pre v-if="file" class="overflow-x-auto rounded bg-elevated p-3 text-xs">{{ file }}</pre>
         <ULink v-if="file" :to="fileUrl(file)" external target="_blank" class="text-sm">
           Open {{ file.name }}

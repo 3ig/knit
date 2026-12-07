@@ -4,6 +4,21 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-07
+
+Large files: uploads stream to storage instead of filling the server's memory, files stream back with Range support so media can seek, and `<KnitFileInput>` shows the upload's progress.
+
+### Fixed
+
+- **Uploads stream to storage instead of being held in memory.** `POST /api/_knit/files` parsed the body with h3's `readMultipartFormData`, which builds a JavaScript array one byte at a time, and kept several more copies of the file: a 70 MB upload grew the server by more than 1 GB and could freeze a small server. The route now parses the multipart body as it arrives and streams each file to storage (the full streaming rewrite, not the interim `formData()` change), so memory stays flat: the same 70 MB upload now grows the process by almost nothing. Every rule and status code is unchanged (sign-in, the `uploads` rate limit, 413 for a declared or chunked body over `NUXT_KNIT_STORAGE_MAX_SIZE`, 415, 400, 201 with the files in upload order), and a request refused part-way now leaves nothing in storage, including the files of its earlier parts. **Upgrade note:** with the `s3` driver, files over 8 MiB are sent as multipart uploads, so the access key also needs `s3:AbortMultipartUpload` and `s3:ListMultipartUploadParts`.
+- **Uploaded files are streamed and support `Range` requests.** `GET /api/_knit/files/<key>` read the whole file into memory for every request and ignored `Range`, so browsers could not seek in uploaded audio or video. It now streams from storage, sends `Accept-Ranges: bytes`, answers `bytes=a-b`, `bytes=a-` and `bytes=-n` with 206 and `Content-Range`, and a range past the end with 416. Apps that added their own media route to get seeking can drop it and link to `fileUrl(file)`.
+
+### Added
+
+- **Upload progress in `<KnitFileInput>`.** While a file uploads, the input shows how much is sent, the speed and the time left, with a cancel button; a failed upload can be retried with one click. A file the server would refuse (too large, a type that isn't allowed) is refused before it is sent, the drop zone shows the largest size the server accepts, and leaving the page mid-upload asks first. Stored audio and video get a player (with seeking, thanks to the Range support below), images a thumbnail. The admin's file fields use it too.
+- **`useUpload()`**, the composable behind it, for upload UIs of your own: `upload(files)`, `cancel()`, `check(file)`, and a reactive `progress` (`loaded`, `total`, `percent`, `bytesPerSecond`, `secondsLeft`, `phase`). The limits it checks against come from a new public route, `GET /api/_knit/files/_limits`. `isAllowedType()` moved to `#knit/files-types` so the browser can use it; `@knit-framework/core/storage` still exports it (docs/files.md).
+- **Streaming storage functions** in `@knit-framework/core/storage`, for both the `fs` and the `s3` driver: `saveFileStream(storage, { stream, name, type, uploadedBy })` writes from a stream, counting the size, and leaves no partial file or metadata if the stream fails; `openFile(storage, key, { start, end })` reads a file, or a byte range of it, as a stream. `saveFile` and `readFile` work as before (docs/files.md).
+
 ## [0.11.1] - 2026-12-04
 
 ### Fixed
@@ -436,7 +451,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/3ig/knit/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/3ig/knit/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/3ig/knit/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/3ig/knit/compare/v0.9.1...v0.10.0
