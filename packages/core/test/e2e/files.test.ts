@@ -139,8 +139,10 @@ describe('file uploads and serving', () => {
     expect(files).toEqual([expect.objectContaining({ name: 'take.wav', size: SIZE, type: 'audio/wav' })])
     stored = files[0]!
     const growth = peak - before
-    // Before streaming, one 70 MB upload grew the process by more than 1 GB.
-    expect(growth, `grew by ${Math.round(growth / 1024 / 1024)} MB`).toBeLessThan(SIZE / 2)
+    // Before streaming, one 70 MB upload grew the process by more than 1 GB. Now what grows is
+    // the request chunks waiting for the garbage collector: about 0 MB on macOS, about 35 MB on
+    // Linux, whatever the file's size.
+    expect(growth, `grew by ${Math.round(growth / 1024 / 1024)} MB`).toBeLessThan(64 * 1024 * 1024)
   }, 120_000)
 
   it('serves the stored file byte for byte, whole and in ranges', async () => {
