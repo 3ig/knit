@@ -47,7 +47,7 @@ If the store fails (the database is down, the table is not migrated yet), reques
 
 Windows are fixed: a caller can make `max` requests at the end of one window and `max` more at the start of the next. Treat the numbers as protection against runaway scripts and abuse, not as exact quotas, and keep heavy protection (DDoS) at your proxy or CDN.
 
-`pnpm manage check --deploy` runs the deployment checks: secret strength, an HTTPS `NUXT_BETTER_AUTH_URL`, CSP and CSRF enabled, HSTS, the setup wizard not `always`, the auto-migrate mode, a real mail backend, the tasks backend and the storage settings.
+`pnpm manage check --deploy` runs the deployment checks: secret strength, an HTTPS `NUXT_BETTER_AUTH_URL`, CSP and CSRF enabled, HSTS, the setup wizard not `always`, whether anyone can create an account (`knit.accounts.allowSignup`, see [Sign-up](auth.md#sign-up)), the auto-migrate mode, a real mail backend, the tasks backend and the storage settings.
 
 ## See also
 

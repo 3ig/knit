@@ -4,6 +4,7 @@ import { ADMIN_ROLE, STAFF_ROLE, hasRole, type UserSummary } from '#knit/auth-ty
 definePageMeta({ layout: 'admin' })
 
 const { t } = useI18n()
+const { can } = useAuth()
 useHead({ title: () => t('knit.auth.userList.title') })
 
 const q = ref('')
@@ -31,7 +32,11 @@ function roleBadge(user: UserSummary): { label: string, color: 'primary' | 'info
 <template>
   <UDashboardPanel id="admin-auth-users">
     <template #header>
-      <AdminNavbar :breadcrumbs="[{ label: t('knit.auth.title'), to: '/admin/auth' }, { label: t('knit.auth.users') }]" />
+      <AdminNavbar :breadcrumbs="[{ label: t('knit.auth.title'), to: '/admin/auth' }, { label: t('knit.auth.users') }]">
+        <template #right>
+          <UButton v-if="can('auth.add_user')" to="/admin/auth/users/new" icon="i-lucide-user-plus" :label="t('knit.auth.add.title')" />
+        </template>
+      </AdminNavbar>
     </template>
     <template #body>
       <div class="mx-auto w-full max-w-4xl space-y-6">

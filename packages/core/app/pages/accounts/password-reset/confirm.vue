@@ -5,9 +5,11 @@ import { z } from 'zod'
 definePageMeta({ layout: false })
 
 const { t } = useI18n()
-useHead({ title: () => t('knit.accounts.resetConfirm.title') })
-
 const route = useRoute()
+// A user added in the admin without a password comes here from the welcome email (`?welcome=1`).
+const titleKey = computed(() => route.query['welcome'] === '1' ? 'knit.accounts.resetConfirm.welcomeTitle' : 'knit.accounts.resetConfirm.title')
+useHead({ title: () => t(titleKey.value) })
+
 const { resetPassword } = useAuth()
 
 const token = computed(() => (typeof route.query['token'] === 'string' ? route.query['token'] : ''))
@@ -66,7 +68,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>): Promise<void> {
       :fields="fields"
       :loading="loading"
       icon="i-lucide-lock-keyhole"
-      :title="t('knit.accounts.resetConfirm.title')"
+      :title="t(titleKey)"
       :submit="{ label: t('knit.accounts.resetConfirm.submit'), block: true }"
       @submit="onSubmit"
     >

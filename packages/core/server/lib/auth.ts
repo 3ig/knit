@@ -277,3 +277,4 @@ export type KnitAuth = ReturnType<typeof createAuth<Record<string, unknown>>>
 export type AuthSession = KnitAuth['$Infer']['Session']
 
 export { ADMIN_ROLE, STAFF_ROLE, hasRole }
+export { signUpAllowed, type SignUpSettings } from '../../shared/sign-in'

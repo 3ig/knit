@@ -2769,7 +2769,7 @@
       ],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L560"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L569"
     },
     {
       "name": "AdminDatabase",
@@ -3002,7 +3002,7 @@
       "name": "AdminModelConfig",
       "kind": "interface",
       "importFrom": "`import { AdminModelConfig } from '@knit-framework/core/admin'`",
-      "signature": "interface AdminModelConfig<T extends PgTable = PgTable> {\n    slug?: string;\n    label?: string;\n    labelPlural?: string;\n    group?: string;\n    listDisplay?: AdminListColumn<T>[];\n    searchFields?: AdminField<T>[];\n    ordering?: AdminOrdering<T>[];\n    readonlyFields?: AdminField<T>[];\n    exclude?: AdminField<T>[];\n    displayField?: AdminField<T>;\n    perPage?: number;\n    count?: boolean;\n    icon?: string;\n    help?: Partial<Record<AdminField<T>, string>>;\n    prepopulatedFields?: Partial<Record<AdminField<T>, AdminField<T>>>;\n    widgets?: Partial<Record<AdminField<T>, AdminWidget | AdminCustomWidget>>;\n    choices?: Partial<Record<AdminField<T>, readonly string[]>>;\n    permissions?: Partial<AdminPermissions>;\n    customPermissions?: AdminCustomPermission[];\n    listFilter?: AdminField<T>[];\n    dateHierarchy?: AdminField<T>;\n    actions?: AdminAction[];\n    objectActions?: AdminObjectAction<T>[];\n    fields?: AdminField<T>[];\n    fieldsets?: AdminFieldset<T>[];\n    inlines?: AdminInline[];\n    listEditable?: AdminField<T>[];\n    viewOnSite?: (row: T['$inferSelect']) => string | null | undefined;\n    autocompleteFields?: AdminField<T>[];\n    rawIdFields?: AdminField<T>[];\n    manyToMany?: AdminManyToMany[];\n    panels?: AdminPanel[];\n}",
+      "signature": "interface AdminModelConfig<T extends PgTable = PgTable> {\n    slug?: string;\n    label?: string;\n    labelPlural?: string;\n    group?: string;\n    listDisplay?: AdminListColumn<T>[];\n    searchFields?: AdminField<T>[];\n    ordering?: AdminOrdering<T>[];\n    readonlyFields?: AdminField<T>[];\n    exclude?: AdminField<T>[];\n    displayField?: AdminField<T>;\n    perPage?: number;\n    count?: boolean;\n    addPage?: string;\n    icon?: string;\n    help?: Partial<Record<AdminField<T>, string>>;\n    prepopulatedFields?: Partial<Record<AdminField<T>, AdminField<T>>>;\n    widgets?: Partial<Record<AdminField<T>, AdminWidget | AdminCustomWidget>>;\n    choices?: Partial<Record<AdminField<T>, readonly string[]>>;\n    permissions?: Partial<AdminPermissions>;\n    customPermissions?: AdminCustomPermission[];\n    listFilter?: AdminField<T>[];\n    dateHierarchy?: AdminField<T>;\n    actions?: AdminAction[];\n    objectActions?: AdminObjectAction<T>[];\n    fields?: AdminField<T>[];\n    fieldsets?: AdminFieldset<T>[];\n    inlines?: AdminInline[];\n    listEditable?: AdminField<T>[];\n    viewOnSite?: (row: T['$inferSelect']) => string | null | undefined;\n    autocompleteFields?: AdminField<T>[];\n    rawIdFields?: AdminField<T>[];\n    manyToMany?: AdminManyToMany[];\n    panels?: AdminPanel[];\n}",
       "summary": "Options for `registerAdminModel`. Field names are type-checked against the table.",
       "params": [],
       "members": [
@@ -3079,6 +3079,12 @@
           "optional": true,
           "summary": "`false`: the list never counts its rows. It shows previous and next instead of numbered\npages, and the dashboard shows Postgres' estimate. For tables where `count(*)` is too slow.",
           "default": "true"
+        },
+        {
+          "name": "addPage",
+          "type": "string",
+          "optional": true,
+          "summary": "A page of your own for adding rows, opened by the Add button instead of the generic form: for\na model the generic form can't create (users, which BetterAuth creates with a hashed\npassword). The button shows to users with the model's add permission; the generic create API\n(`POST /api/_admin/<slug>`) stays as `permissions.create` says, so set that to `false` and\ncreate the row in your page's own endpoint. A same-site path, e.g. `/admin/users/new`."
         },
         {
           "name": "icon",
@@ -3402,7 +3408,7 @@
       ],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L522"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L531"
     },
     {
       "name": "AdminPanel",
@@ -3494,7 +3500,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L512"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L521"
     },
     {
       "name": "getAdminModels",
@@ -3505,7 +3511,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L507"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L516"
     },
     {
       "name": "getAdminPages",
@@ -3517,7 +3523,7 @@
       "members": [],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L655"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L664"
     },
     {
       "name": "getDashboardCard",
@@ -3535,7 +3541,7 @@
       "members": [],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L700"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L709"
     },
     {
       "name": "getDashboardCards",
@@ -3547,7 +3553,7 @@
       "members": [],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L692"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L701"
     },
     {
       "name": "logAdminEntries",
@@ -3615,7 +3621,7 @@
       "examples": [
         "```ts\nregisterAdminModel(post, {\n  listDisplay: ['title', 'published', 'createdAt'],\n  searchFields: ['title', 'body'],\n  ordering: ['-createdAt'],\n  prepopulatedFields: { slug: 'title' },\n  customPermissions: ['publish_post'],\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L479"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L488"
     },
     {
       "name": "registerAdminPage",
@@ -3635,7 +3641,7 @@
         "```ts\nregisterAdminPage({ path: 'blog-insights', label: 'Insights', icon: 'i-lucide-chart-line', group: 'Blog', permission: 'blog.view_post' })\n```"
       ],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L641"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L650"
     },
     {
       "name": "registerDashboardCard",
@@ -3655,7 +3661,7 @@
         "```ts\nregisterDashboardCard({\n  name: 'blog-stats',\n  component: 'BlogStatsCard', // app/admin/BlogStatsCard.vue\n  title: 'Blog',\n  size: 'md',\n  permission: 'blog.view_post',\n  data: async ({ objects }) => ({ posts: await objects(post).count() }),\n})\n```"
       ],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L679"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L688"
     },
     {
       "name": "RegisteredAdminModel",
@@ -3691,7 +3697,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L395"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L404"
     },
     {
       "name": "RegisteredAdminPage",
@@ -3724,7 +3730,7 @@
       ],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L547"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L556"
     },
     {
       "name": "RegisteredDashboardCard",
@@ -3751,7 +3757,7 @@
       ],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L592"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/admin/registry.ts#L601"
     },
     {
       "name": "tabularInline",
@@ -3784,7 +3790,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L483"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L487"
     },
     {
       "name": "AdminActionInput",
@@ -3927,7 +3933,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L471"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L475"
     },
     {
       "name": "AdminBulkDeleteResponse",
@@ -3945,7 +3951,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L459"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L463"
     },
     {
       "name": "AdminBulkRestoreResponse",
@@ -3963,7 +3969,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L465"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L469"
     },
     {
       "name": "AdminCardDataResponse",
@@ -3981,7 +3987,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L445"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L449"
     },
     {
       "name": "AdminCardSize",
@@ -3993,7 +3999,7 @@
       "members": [],
       "examples": [],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L405"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L409"
     },
     {
       "name": "AdminChangeMessage",
@@ -4053,7 +4059,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L486"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L490"
     },
     {
       "name": "AdminChoice",
@@ -4077,7 +4083,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L360"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L362"
     },
     {
       "name": "AdminColor",
@@ -4227,7 +4233,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L318"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L320"
     },
     {
       "name": "AdminDateLevel",
@@ -4238,7 +4244,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L315"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L317"
     },
     {
       "name": "AdminFieldMeta",
@@ -4483,7 +4489,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L559"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L563"
     },
     {
       "name": "AdminIndexCard",
@@ -4525,7 +4531,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L408"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L412"
     },
     {
       "name": "AdminIndexGroup",
@@ -4555,13 +4561,13 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L422"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L426"
     },
     {
       "name": "AdminIndexModel",
       "kind": "interface",
       "importFrom": "`import { AdminIndexModel } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminIndexModel {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    count: number | null;\n    approximate?: boolean;\n    unmigrated?: boolean;\n    permissions: AdminPermissions;\n    access: import('./auth').AdminModelAccess;\n}",
+      "signature": "interface AdminIndexModel {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    count: number | null;\n    approximate?: boolean;\n    unmigrated?: boolean;\n    permissions: AdminPermissions;\n    addPage: string | null;\n    access: import('./auth').AdminModelAccess;\n}",
       "summary": "One model on the admin dashboard.",
       "params": [],
       "members": [
@@ -4614,6 +4620,12 @@
           "summary": "Which writes the signed-in user may make."
         },
         {
+          "name": "addPage",
+          "type": "string | null",
+          "optional": false,
+          "summary": "The page the Add button opens instead of the generic form, or `null`."
+        },
+        {
           "name": "access",
           "type": "import('./auth').AdminModelAccess",
           "optional": false,
@@ -4621,7 +4633,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L368"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L370"
     },
     {
       "name": "AdminIndexPage",
@@ -4657,7 +4669,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L390"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L394"
     },
     {
       "name": "AdminIndexResponse",
@@ -4687,7 +4699,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L432"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L436"
     },
     {
       "name": "AdminInlineFormRow",
@@ -4723,7 +4735,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L573"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L577"
     },
     {
       "name": "AdminInlineMeta",
@@ -4807,7 +4819,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L543"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L547"
     },
     {
       "name": "AdminListResponse",
@@ -4879,7 +4891,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L333"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L335"
     },
     {
       "name": "AdminLogEntry",
@@ -4963,7 +4975,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L506"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L510"
     },
     {
       "name": "AdminLogResponse",
@@ -4981,7 +4993,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L537"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L541"
     },
     {
       "name": "AdminManyToManyMeta",
@@ -5059,7 +5071,7 @@
       "name": "AdminModelMeta",
       "kind": "interface",
       "importFrom": "`import { AdminModelMeta } from '@knit-framework/core/admin/types'`",
-      "signature": "interface AdminModelMeta {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    group: string;\n    primaryKey: string;\n    displayField: string;\n    perPage: number;\n    count: boolean;\n    ordering: string[];\n    listDisplay: string[];\n    computedColumns: AdminComputedColumnMeta[];\n    panels: AdminPanelMeta[];\n    searchFields: string[];\n    permissions: AdminPermissions;\n    access: import('./auth').AdminModelAccess;\n    fields: AdminFieldMeta[];\n    fieldsets: AdminFieldsetMeta[];\n    listFilter: AdminFilterMeta[];\n    dateHierarchy: string | null;\n    softDelete: string | null;\n    canHardDelete: boolean;\n    fullTextSearch: boolean;\n    ownerField: string | null;\n    listEditable: string[];\n    actions: AdminActionMeta[];\n    objectActions: AdminObjectActionMeta[];\n    inlines: AdminInlineMeta[];\n    manyToMany: AdminManyToManyMeta[];\n    viewOnSite: boolean;\n}",
+      "signature": "interface AdminModelMeta {\n    slug: string;\n    icon: string;\n    label: string;\n    labelPlural: string;\n    group: string;\n    primaryKey: string;\n    displayField: string;\n    perPage: number;\n    count: boolean;\n    ordering: string[];\n    listDisplay: string[];\n    computedColumns: AdminComputedColumnMeta[];\n    panels: AdminPanelMeta[];\n    searchFields: string[];\n    permissions: AdminPermissions;\n    addPage: string | null;\n    access: import('./auth').AdminModelAccess;\n    fields: AdminFieldMeta[];\n    fieldsets: AdminFieldsetMeta[];\n    listFilter: AdminFilterMeta[];\n    dateHierarchy: string | null;\n    softDelete: string | null;\n    canHardDelete: boolean;\n    fullTextSearch: boolean;\n    ownerField: string | null;\n    listEditable: string[];\n    actions: AdminActionMeta[];\n    objectActions: AdminObjectActionMeta[];\n    inlines: AdminInlineMeta[];\n    manyToMany: AdminManyToManyMeta[];\n    viewOnSite: boolean;\n}",
       "summary": "Everything the admin UI needs to render one model (`GET /api/_admin/:model/_meta`).",
       "params": [],
       "members": [
@@ -5152,6 +5164,12 @@
           "type": "AdminPermissions",
           "optional": false,
           "summary": "Which writes the signed-in user may make."
+        },
+        {
+          "name": "addPage",
+          "type": "string | null",
+          "optional": false,
+          "summary": "The page the Add button opens instead of the generic form (`addPage`), or `null`."
         },
         {
           "name": "access",
@@ -5359,7 +5377,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L585"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L589"
     },
     {
       "name": "AdminRelationMeta",
@@ -5400,7 +5418,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L330"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L332"
     },
     {
       "name": "AdminRowAccess",
@@ -5424,7 +5442,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L551"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L555"
     },
     {
       "name": "AdminValidationIssue",
@@ -5448,7 +5466,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L451"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/admin.ts#L455"
     },
     {
       "name": "AdminWidget",
@@ -7385,6 +7403,51 @@
       "members": [],
       "examples": [],
       "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L275"
+    },
+    {
+      "name": "signUpAllowed",
+      "kind": "function",
+      "importFrom": "`import { signUpAllowed } from '@knit-framework/core/auth'`",
+      "signature": "function signUpAllowed(accounts: SignUpSettings | undefined): boolean;",
+      "summary": "Whether visitors may create their own account: only with the account pages on\n(`knit.accounts.enabled`) and `knit.accounts.allowSignup: true`. The same rule closes\n`/accounts/signup`, BetterAuth's `POST /api/auth/sign-up/email` and sign-up through social and\nOpenID Connect providers (they then sign in existing users only). The admin's Add user, the\nsetup wizard and `pnpm manage createsuperuser` are not affected.",
+      "params": [
+        {
+          "name": "accounts",
+          "type": "SignUpSettings | undefined",
+          "summary": "`knit.accounts` from the app config."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "signUpAllowed(useAppConfig().knit?.accounts) // false unless both are on"
+      ],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/sign-in.ts#L86"
+    },
+    {
+      "name": "SignUpSettings",
+      "kind": "interface",
+      "importFrom": "`import { SignUpSettings } from '@knit-framework/core/auth'`",
+      "signature": "interface SignUpSettings {\n    enabled?: boolean | undefined;\n    allowSignup?: boolean | undefined;\n}",
+      "summary": "The account settings that decide sign-up (`app.config.ts` → `knit.accounts`).",
+      "params": [],
+      "members": [
+        {
+          "name": "enabled",
+          "type": "boolean | undefined",
+          "optional": true,
+          "summary": "The account pages under `/accounts`. Default: `true`."
+        },
+        {
+          "name": "allowSignup",
+          "type": "boolean | undefined",
+          "optional": true,
+          "summary": "Visitors may create their own account. Default: `false`."
+        }
+      ],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/shared/sign-in.ts#L69"
     },
     {
       "name": "STAFF_ROLE",
@@ -10659,7 +10722,7 @@
         "await invitationEmail.send('grace@example.com', { name: 'grace@example.com', inviter: 'Ada', organization: 'Acme', role: 'member', url, siteName: 'Knit', locale: 'de' })",
         "await invitationEmail.send('grace@example.com', { name: 'grace@example.com', inviter: 'Ada', organization: 'Acme', role: 'member', url, siteName: 'Knit', locale: 'de' })"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L171"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L199"
     },
     {
       "name": "invitationEmailLocale",
@@ -10681,7 +10744,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L150"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L178"
     },
     {
       "name": "InvitationEmailLocale",
@@ -10692,7 +10755,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L74"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L102"
     },
     {
       "name": "InvitationEmailProps",
@@ -10728,7 +10791,7 @@
         }
       ],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L77"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L105"
     },
     {
       "name": "passwordResetEmail",
@@ -10753,7 +10816,7 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L187"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L215"
     },
     {
       "name": "verifyEmailEmail",
@@ -10764,7 +10827,22 @@
       "params": [],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L52"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L80"
+    },
+    {
+      "name": "welcomeEmail",
+      "kind": "const",
+      "importFrom": "`import { welcomeEmail } from '@knit-framework/core/mail/templates'`",
+      "signature": "const welcomeEmail: MailTemplate<ActionEmailProps>",
+      "summary": "The email a user added in the admin without a password gets: a link to `url` where they choose\none. The link works for 7 days; after that, \"Forgot password\" sends a new one.",
+      "params": [],
+      "members": [],
+      "examples": [
+        "await welcomeEmail.send(user.email, { name: user.name, url: setPasswordUrl, siteName: 'Acme' })",
+        "await welcomeEmail.send(user.email, { name: user.name, url: setPasswordUrl, siteName: 'Acme' })"
+      ],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L58"
     },
     {
       "name": "ByteRange",
@@ -13046,6 +13124,45 @@
       "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/factory.ts#L14"
     },
     {
+      "name": "testAppConfig",
+      "kind": "function",
+      "importFrom": "`import { testAppConfig } from '@knit-framework/core/testing'`",
+      "signature": "function testAppConfig(config: Record<string, unknown>): TestAppConfigNuxtConfig;",
+      "summary": "Nuxt config for `setup({ nuxtConfig })` from `@nuxt/test-utils/e2e` that overrides the app\nconfig of the test server. The values win over every `app.config.ts`, the app's own included\n(Nuxt's inline `appConfig` option ranks below them). Use it to open sign-up for a test of a site\nthat keeps it closed, so ordinary users can sign up there.",
+      "params": [
+        {
+          "name": "config",
+          "type": "Record<string, unknown>",
+          "summary": "Values merged over the app config, e.g. `{ knit: { accounts: { allowSignup: true } } }`."
+        }
+      ],
+      "members": [],
+      "examples": [
+        "```ts\nawait setup({\n  rootDir: fileURLToPath(new URL('../..', import.meta.url)),\n  server: true,\n  nuxtConfig: testAppConfig({ knit: { accounts: { allowSignup: true } } }),\n})\n```"
+      ],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/app-config.ts#L30"
+    },
+    {
+      "name": "TestAppConfigNuxtConfig",
+      "kind": "interface",
+      "importFrom": "`import { TestAppConfigNuxtConfig } from '@knit-framework/core/testing'`",
+      "signature": "interface TestAppConfigNuxtConfig {\n    hooks: {\n        'app:resolve': (app: {\n            configs: string[];\n        }) => void;\n    };\n}",
+      "summary": "The `nuxtConfig` part that `testAppConfig()` returns, for `setup({ nuxtConfig })`.",
+      "params": [],
+      "members": [
+        {
+          "name": "hooks",
+          "type": "{ 'app:resolve': (app: { configs: string[] }) => void }",
+          "optional": false,
+          "summary": "Puts the override first in the app's list of app config files."
+        }
+      ],
+      "examples": [],
+      "experimental": true,
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/testing/app-config.ts#L9"
+    },
+    {
       "name": "TestClient",
       "kind": "interface",
       "importFrom": "`import { TestClient } from '@knit-framework/core/testing'`",
@@ -13611,7 +13728,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L189"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L190"
     },
     {
       "name": "getAuthSession",
@@ -13628,7 +13745,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L64"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L65"
     },
     {
       "name": "hasPerm",
@@ -13653,7 +13770,7 @@
         "if (await hasPerm(session, 'blog.change_post')) { … }",
         "if (await hasPerm(session, 'blog.change_post')) { … }"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L280"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L281"
     },
     {
       "name": "hasPerms",
@@ -13675,7 +13792,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L287"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L288"
     },
     {
       "name": "requestOrganization",
@@ -13696,7 +13813,7 @@
         "```ts\nconst org = await requestOrganization(event)\nif (!org) throw createError({ statusCode: 400, statusMessage: 'Choose an organization first' })\n```"
       ],
       "experimental": true,
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L183"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L184"
     },
     {
       "name": "requireAdmin",
@@ -13713,7 +13830,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L202"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L203"
     },
     {
       "name": "requireAdminAccess",
@@ -13730,7 +13847,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L225"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L226"
     },
     {
       "name": "requireAdminPermission",
@@ -13752,7 +13869,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L265"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L266"
     },
     {
       "name": "requireAuth",
@@ -13769,7 +13886,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L194"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L195"
     },
     {
       "name": "requirePermission",
@@ -13794,7 +13911,7 @@
         "```ts\n// server/api/posts/[id]/publish.post.ts\nexport default defineEventHandler(async (event) => {\n  await requirePermission(event, 'blog.publish_post')\n  const id = Number(getRouterParam(event, 'id'))\n  return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })\n})\n```",
         "```ts\n// server/api/posts/[id]/publish.post.ts\nexport default defineEventHandler(async (event) => {\n  await requirePermission(event, 'blog.publish_post')\n  const id = Number(getRouterParam(event, 'id'))\n  return useModel(tables.post).update(id, { published: true, publishedAt: new Date() })\n})\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L255"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L256"
     },
     {
       "name": "requireStaff",
@@ -13811,7 +13928,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L214"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L215"
     },
     {
       "name": "requireSuperuser",
@@ -13828,7 +13945,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L211"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L212"
     },
     {
       "name": "useServerAuth",
@@ -14224,7 +14341,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L71"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L72"
     },
     {
       "name": "effectiveAdminPermissions",
@@ -14268,7 +14385,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L47"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L48"
     },
     {
       "name": "assertRateLimit",
@@ -14677,7 +14794,7 @@
       ],
       "members": [],
       "examples": [],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L16"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L17"
     },
     {
       "name": "useAccountsConfig",
@@ -14718,7 +14835,7 @@
         "```ts\nconst { data: options } = await useSignInOptions()\nconst providers = useSignInButtons(options, () => '/dashboard')\n// <UAuthForm :providers=\"providers\" … />\n```",
         "```ts\nconst { data: options } = await useSignInOptions()\nconst providers = useSignInButtons(options, () => '/dashboard')\n// <UAuthForm :providers=\"providers\" … />\n```"
       ],
-      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L33"
+      "source": "https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L34"
     },
     {
       "name": "useAdminConfig",

@@ -1,5 +1,5 @@
 import type { ButtonProps } from '@nuxt/ui'
-import { safeRedirectPath, type SignInOptions } from '../../shared/sign-in'
+import { safeRedirectPath, signUpAllowed, type SignInOptions } from '../../shared/sign-in'
 
 /** Site account settings from `app.config.ts` (`knit.accounts`), with defaults. */
 export function useAccountsConfig() {
@@ -8,7 +8,8 @@ export function useAccountsConfig() {
     enabled: appConfig.knit?.accounts?.enabled ?? true,
     loginRedirect: appConfig.knit?.accounts?.loginRedirect ?? '/accounts/profile',
     logoutRedirect: appConfig.knit?.accounts?.logoutRedirect ?? '/',
-    allowSignup: appConfig.knit?.accounts?.allowSignup ?? true,
+    /** The same rule the server applies (`signUpAllowed`): account pages on and `allowSignup: true`. */
+    allowSignup: signUpAllowed(appConfig.knit?.accounts),
   }))
 }
 

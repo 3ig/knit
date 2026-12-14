@@ -51,6 +51,10 @@ export function adminConfigProblems<T extends PgTable>(table: T, config: AdminMo
   }
 
   for (const option of FIELD_LISTS) checkList(option, c[option] as readonly unknown[] | undefined)
+  const addPage = c['addPage']
+  if (addPage !== undefined && (typeof addPage !== 'string' || !addPage.startsWith('/') || addPage.startsWith('//') || addPage.includes('\\'))) {
+    problems.push(`addPage: ${JSON.stringify(addPage)} is not a path on this site (start it with one "/", e.g. "/admin/users/new")`)
+  }
   for (const option of FIELD_KEYS) checkList(option, Object.keys((c[option] as object | undefined) ?? {}))
   checkList('prepopulatedFields', Object.values(config.prepopulatedFields ?? {}) as string[])
   checkList('ordering', (config.ordering ?? []).map(o => String(o).replace(/^-/, '')))

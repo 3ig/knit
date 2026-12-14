@@ -356,6 +356,7 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     displayField,
     perPage: config.perPage,
     count: config.count !== false,
+    addPage: config.addPage ?? null,
     ordering: ordering.length ? ordering : [`-${primaryKey}`],
     listDisplay,
     computedColumns: computedMeta,
@@ -369,7 +370,7 @@ export function introspectModel(model: RegisteredAdminModel): IntrospectedModel 
     // The model's configured ceiling; `_meta` and the index narrow it to the signed-in user.
     access: {
       view: true,
-      add: config.permissions?.create ?? true,
+      add: Boolean(config.addPage) || (config.permissions?.create ?? true),
       change: config.permissions?.update ?? true,
       delete: config.permissions?.delete ?? true,
     },

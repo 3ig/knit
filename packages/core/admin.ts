@@ -51,8 +51,9 @@ defineModelMeta(knitHistory, {
 const isBanned = (row: { banned: boolean | null, banExpires: Date | null }): boolean =>
   Boolean(row.banned) && (!row.banExpires || new Date(row.banExpires).getTime() > Date.now())
 
-// Users are created via sign-up or `pnpm manage createsuperuser` (BetterAuth owns password hashing),
-// so the generic admin only edits and deletes them. Account operations go through BetterAuth's admin API.
+// BetterAuth owns password hashing, so the generic form doesn't create users: "Add user" opens
+// /admin/auth/users/new (server/api/_knit/auth/users/index.post.ts, BetterAuth's admin API), which
+// works whatever the sign-up settings say. Account operations go through BetterAuth's admin API too.
 registerAdminModel(user, {
   slug: 'users',
   icon: 'i-lucide-users',
@@ -78,6 +79,7 @@ registerAdminModel(user, {
     banned: 'Banned users cannot sign in.',
   },
   permissions: { create: false },
+  addPage: '/admin/auth/users/new',
   actions: [
     {
       name: 'revoke-sessions',

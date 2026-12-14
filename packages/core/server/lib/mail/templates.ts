@@ -48,6 +48,34 @@ export const passwordResetEmail = defineMailTemplate<ActionEmailProps>({
   ),
 })
 
+/**
+ * The email a user added in the admin without a password gets: a link to `url` where they choose
+ * one. The link works for 7 days; after that, "Forgot password" sends a new one.
+ * @example
+ * await welcomeEmail.send(user.email, { name: user.name, url: setPasswordUrl, siteName: 'Acme' })
+ * @experimental
+ */
+export const welcomeEmail = defineMailTemplate<ActionEmailProps>({
+  subject: p => `Your ${p.siteName} account`,
+  text: p => [
+    `Hi ${p.name},`,
+    '',
+    `An account on ${p.siteName} was created for you. Open this link to choose your password:`,
+    '',
+    p.url,
+    '',
+    'The link works for 7 days. After that, use "Forgot password" on the sign-in page with this address.',
+    '',
+    `— ${p.siteName}`,
+  ].join('\n'),
+  html: p => actionHtml(
+    `An account on ${escapeMailHtml(p.siteName)} was created for you. Click below to choose your password.`,
+    'Choose password',
+    p,
+    'The link works for 7 days. After that, use “Forgot password” on the sign-in page with this address.',
+  ),
+})
+
 /** The email-verification email Knit's auth sends: a link to `url` that confirms the address. */
 export const verifyEmailEmail = defineMailTemplate<ActionEmailProps>({
   subject: p => `Confirm your email for ${p.siteName}`,

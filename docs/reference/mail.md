@@ -423,7 +423,7 @@ await invitationEmail.send('grace@example.com', { name: 'grace@example.com', inv
 await invitationEmail.send('grace@example.com', { name: 'grace@example.com', inviter: 'Ada', organization: 'Acme', role: 'member', url, siteName: 'Knit', locale: 'de' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L171)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L199)
 
 ### invitationEmailLocale
 
@@ -436,7 +436,7 @@ function invitationEmailLocale(cookie: string | null | undefined, acceptLanguage
 
 `import { invitationEmailLocale } from '@knit-framework/core/mail/templates'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L150)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L178)
 
 ### InvitationEmailLocale
 
@@ -448,7 +448,7 @@ type InvitationEmailLocale = 'en' | 'de' | 'es';
 
 `import { InvitationEmailLocale } from '@knit-framework/core/mail/templates'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L74)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L102)
 
 ### InvitationEmailProps
 
@@ -472,7 +472,7 @@ interface InvitationEmailProps extends ActionEmailProps {
 | `role` | `string` |  | The role they will have (`member`, `admin`, `owner`). |
 | `locale?` | `InvitationEmailLocale` |  | The language: the inviter's (`knit_locale` cookie, then `Accept-Language`). Default: `en`. |
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L77)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L105)
 
 ### passwordResetEmail
 
@@ -508,7 +508,7 @@ const testEmail: MailTemplate<{ siteName: string; mailer: string; }>
 
 `import { testEmail } from '@knit-framework/core/mail/templates'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L187)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L215)
 
 ### verifyEmailEmail
 
@@ -520,7 +520,34 @@ const verifyEmailEmail: MailTemplate<ActionEmailProps>
 
 `import { verifyEmailEmail } from '@knit-framework/core/mail/templates'`
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L52)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L80)
+
+### welcomeEmail
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+The email a user added in the admin without a password gets: a link to `url` where they choose
+one. The link works for 7 days; after that, "Forgot password" sends a new one.
+
+```ts
+const welcomeEmail: MailTemplate<ActionEmailProps>
+```
+
+`import { welcomeEmail } from '@knit-framework/core/mail/templates'`
+
+**Example**
+
+```ts
+await welcomeEmail.send(user.email, { name: user.name, url: setPasswordUrl, siteName: 'Acme' })
+```
+
+**Example**
+
+```ts
+await welcomeEmail.send(user.email, { name: user.name, url: setPasswordUrl, siteName: 'Acme' })
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/mail/templates.ts#L58)
 
 ## See also
 

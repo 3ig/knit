@@ -128,3 +128,34 @@ function hostOf(url: string): string {
     return 'an invalid URL'
   }
 }
+
+/** What `reportSignUp` needs: the merged `knit.accounts` and what signed-in users can use. */
+export interface SignUpFacts {
+  /** `knit.accounts.enabled` (default true). */
+  enabled: boolean
+  /** `knit.accounts.allowSignup` as set (default false). */
+  allowSignup: boolean
+  /** The app's app.config.ts, relative to the project: where the setting goes. */
+  file: string
+  /** Resources, endpoints and pages a signed-in user without staff rights can use (e.g. `resource comments (create)`). */
+  signedInUses: readonly string[]
+}
+
+/** Whether anyone may create an account, and whether that is likely what the site wants. */
+export function reportSignUp(facts: SignUpFacts, report: Report): void {
+  if (!facts.enabled) {
+    report('ok', 'Sign-up is closed (knit.accounts.enabled is false)')
+    return
+  }
+  if (!facts.allowSignup) {
+    report('ok', `Sign-up is closed (knit.accounts.allowSignup is false); add users in the admin (Users → Add user)`)
+    return
+  }
+  const turnOff = `set knit: { accounts: { allowSignup: false } } in ${facts.file}`
+  if (!facts.signedInUses.length) {
+    report('warn', 'Anyone can create an account (knit.accounts.allowSignup is true)', `Signed-in users have nothing to use: no resource, endpoint or page is open to signed-in users without staff rights. Consider allowSignup: false (${turnOff}).`)
+    return
+  }
+  const shown = facts.signedInUses.slice(0, 3).join(', ') + (facts.signedInUses.length > 3 ? `, +${facts.signedInUses.length - 3} more` : '')
+  report('warn', 'Anyone can create an account (knit.accounts.allowSignup is true)', `Fine if visitors should sign up (signed-in users can use: ${shown}). Otherwise ${turnOff}.`)
+}

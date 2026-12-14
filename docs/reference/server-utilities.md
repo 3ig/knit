@@ -45,7 +45,7 @@ async function getAuthAccess(event: H3Event): Promise<AuthAccess>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L189)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L190)
 
 ### getAuthSession
 
@@ -57,7 +57,7 @@ async function getAuthSession(event: H3Event): Promise<AuthSession | null>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L64)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L65)
 
 ### hasPerm
 
@@ -81,7 +81,7 @@ if (await hasPerm(session, 'blog.change_post')) { … }
 if (await hasPerm(session, 'blog.change_post')) { … }
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L280)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L281)
 
 ### hasPerms
 
@@ -93,7 +93,7 @@ async function hasPerms(target: PermissionTarget | null | undefined, perms: read
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L287)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L288)
 
 ### requestOrganization
 
@@ -122,7 +122,7 @@ const org = await requestOrganization(event)
 if (!org) throw createError({ statusCode: 400, statusMessage: 'Choose an organization first' })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L183)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L184)
 
 ### requireAdmin
 
@@ -134,7 +134,7 @@ async function requireAdmin(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L202)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L203)
 
 ### requireAdminAccess
 
@@ -148,7 +148,7 @@ async function requireAdminAccess(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L225)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L226)
 
 ### requireAdminPermission
 
@@ -160,7 +160,7 @@ async function requireAdminPermission(event: H3Event, perm: KnitPermissionInput 
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L265)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L266)
 
 ### requireAuth
 
@@ -172,7 +172,7 @@ async function requireAuth(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L194)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L195)
 
 ### requirePermission
 
@@ -212,7 +212,7 @@ export default defineEventHandler(async (event) => {
 })
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L255)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L256)
 
 ### requireStaff
 
@@ -224,7 +224,7 @@ async function requireStaff(event: H3Event): Promise<AuthSession>;
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L214)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L215)
 
 ### requireSuperuser
 
@@ -236,7 +236,7 @@ function requireSuperuser(event: H3Event): Promise<AuthSession>
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L211)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/auth.ts#L212)
 
 ### useServerAuth
 
@@ -732,7 +732,7 @@ async function assertCanGrantPermissions(access: AuthAccess, ids: readonly numbe
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L71)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L72)
 
 ### effectiveAdminPermissions
 
@@ -757,7 +757,7 @@ async function getAdminModelAccess(event: H3Event, model: RegisteredAdminModel):
 
 Auto-imported in server code (`server/**`). Tasks, channels and resources import it from `#imports`.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L47)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/server/utils/permissions.ts#L48)
 
 ## rate-limit
 

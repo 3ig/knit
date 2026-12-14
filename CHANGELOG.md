@@ -4,6 +4,26 @@ All notable changes to Knit are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-14
+
+Sign-up is closed unless you open it: `allowSignup` defaults to `false`, every sign-up path follows it, `check --deploy` reports it, and the admin can add users itself.
+
+### Fixed
+
+- `knit.accounts.enabled: false` now closes sign-up. It hid the account pages but left BetterAuth's `POST /api/auth/sign-up/email` and provider sign-up open. One rule (`signUpAllowed`) now decides sign-up for the server, the pages and `check --deploy`.
+
+### Changed
+
+- **Upgrade note:** `knit.accounts.allowSignup` defaults to `false`. Apps that rely on public sign-up must set `knit: { accounts: { allowSignup: true } }` in `apps/web/app/app.config.ts` ([upgrading](docs/upgrading.md)). New projects write the setting into that file: `false` for an empty project, `true` with the examples.
+
+### Added
+
+- **Add user in the admin.** The users list, the dashboard and `/admin/auth/users` have an Add user button: an email, staff or superuser status, and a password you set or an emailed link (valid 7 days) where the user chooses one. It works with sign-up closed, needs `auth.add_user`, and only superusers add superusers. New email template `welcomeEmail`.
+- `addPage` admin option: the Add button opens a page of your own instead of the generic form, for models the generic form can't create.
+- `pnpm manage check --deploy` reports sign-up: ⚠ while anyone can create an account (naming the app.config.ts setting that turns it off, and saying so when signed-in users have nothing to use), ✔ when it is closed.
+- `signUpAllowed(accounts)` in `@knit-framework/core/auth`: the sign-up rule, for your own pages.
+- `testAppConfig(config)` in `@knit-framework/core/testing`: overrides the app config of the e2e test server, e.g. to open sign-up in tests of a site that keeps it closed ([testing](docs/testing.md)).
+
 ## [0.12.0] - 2026-12-07
 
 Large files: uploads stream to storage instead of filling the server's memory, files stream back with Range support so media can seek, and `<KnitFileInput>` shows the upload's progress.
@@ -451,7 +471,8 @@ The first public release: Django's batteries for TypeScript, on Nuxt 4.
 - Testing: `createTestDatabase`, `defineFactory`, `createTestClient`, Vitest unit and e2e projects, CI workflow.
 - `AGENTS.md` and MCP servers (Nuxt, Nuxt UI, BetterAuth) for coding agents; guides in `docs/`.
 
-[Unreleased]: https://github.com/3ig/knit/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/3ig/knit/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/3ig/knit/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/3ig/knit/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/3ig/knit/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/3ig/knit/compare/v0.10.0...v0.11.0

@@ -134,6 +134,61 @@ interface Factory<T extends PgTable> {
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/testing/factory.ts#L14)
 
+### testAppConfig
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+Nuxt config for `setup({ nuxtConfig })` from `@nuxt/test-utils/e2e` that overrides the app
+config of the test server. The values win over every `app.config.ts`, the app's own included
+(Nuxt's inline `appConfig` option ranks below them). Use it to open sign-up for a test of a site
+that keeps it closed, so ordinary users can sign up there.
+
+```ts
+function testAppConfig(config: Record<string, unknown>): TestAppConfigNuxtConfig;
+```
+
+`import { testAppConfig } from '@knit-framework/core/testing'`
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `config` | `Record<string, unknown>` | Values merged over the app config, e.g. `{ knit: { accounts: { allowSignup: true } } }`. |
+
+**Example**
+
+```ts
+await setup({
+  rootDir: fileURLToPath(new URL('../..', import.meta.url)),
+  server: true,
+  nuxtConfig: testAppConfig({ knit: { accounts: { allowSignup: true } } }),
+})
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/app-config.ts#L30)
+
+### TestAppConfigNuxtConfig
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+The `nuxtConfig` part that `testAppConfig()` returns, for `setup({ nuxtConfig })`.
+
+```ts
+interface TestAppConfigNuxtConfig {
+    hooks: {
+        'app:resolve': (app: {
+            configs: string[];
+        }) => void;
+    };
+}
+```
+
+`import { TestAppConfigNuxtConfig } from '@knit-framework/core/testing'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `hooks` | `{ 'app:resolve': (app: { configs: string[] }) => void }` |  | Puts the override first in the app's list of app config files. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/testing/app-config.ts#L9)
+
 ### TestClient
 
 HTTP client returned by `createTestClient()`. Paths are resolved against its base URL.

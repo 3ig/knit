@@ -4,7 +4,7 @@ import { ADMIN_ROLE, createAuth, hasRole, type AuthSession } from '../lib/auth'
 import { apiTokenCache, apiTokenRefusedOn, bearerApiToken, hashApiToken, resolveApiToken, touchApiToken } from '../lib/api-tokens'
 import { rateLimitSettings } from '../lib/rate-limit'
 import { userHasPerm, userHasPerms, type PermissionSubject } from '../lib/permissions'
-import { needsTwoFactorEnrolment } from '../../shared/sign-in'
+import { needsTwoFactorEnrolment, signUpAllowed } from '../../shared/sign-in'
 import type { ActorOrganization } from '../lib/models'
 import type { ApiTokenRow } from '../database/schema'
 import { activeOrganizationIdOf, resolveActorOrganization } from '../lib/organizations'
@@ -42,7 +42,8 @@ export function useServerAuth(): ServerAuth {
       requireEmailVerification: config.betterAuth.requireEmailVerification,
       rateLimit: config.betterAuth.rateLimit,
       rateLimitStore: () => rateLimitSettings().store,
-      disableSignUp: !(accounts?.allowSignup ?? true),
+      // Off unless the account pages are on and allowSignup is true: email, social and OIDC sign-up alike.
+      disableSignUp: !signUpAllowed(accounts),
       // BetterAuth's lines in Knit's log format. Without NUXT_BETTER_AUTH_URL, dev derives the URL
       // from each request (as intended), so its "Base URL is not set" warning is dropped there;
       // `pnpm manage check --deploy` flags the missing URL for production.

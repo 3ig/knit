@@ -424,6 +424,23 @@
         "allOn": "All permissions on {name}",
         "viaGroup": "Granted via a group",
         "empty": "No permissions match."
+      },
+      "add": {
+        "title": "Add user",
+        "description": "Signing up isn't needed: the user can sign in as soon as you add them. Groups and permissions are set on the next page.",
+        "invalidEmail": "Enter a valid email address.",
+        "optional": "Optional",
+        "modeLink": "Email a link",
+        "modeLinkDescription": "The user chooses their own password (the link works for 7 days).",
+        "modePassword": "Set a password now",
+        "modePasswordDescription": "Give it to the user yourself.",
+        "password": "Password",
+        "submit": "Add user",
+        "added": "User added",
+        "addedInvited": "{email} got an email with a link to choose a password.",
+        "failed": "Could not add the user.",
+        "noPermission": "You don't have permission to add users.",
+        "staffDescription": "May sign in to this admin, with the permissions you give them on the next page."
       }
     },
     "accounts": {
@@ -521,7 +538,8 @@
         "invalidLink": "Invalid reset link",
         "invalidLinkDescription": "The link is invalid or has expired. Request a new one.",
         "requestNew": "Request a new link",
-        "submit": "Set password"
+        "submit": "Set password",
+        "welcomeTitle": "Choose your password"
       },
       "providers": {
         "continueWith": "Continue with {provider}",

@@ -143,6 +143,13 @@ export const UPGRADE_STEPS: UpgradeStep[] = [
       'Uploaded files now answer `Range` requests, so `<audio>` and `<video>` can seek: a media route you added to get seeking can go, link to `fileUrl(file)` instead.',
     ],
   },
+  {
+    version: '0.13.0',
+    codemods: [],
+    manual: [
+      'Sign-up is now off unless you turn it on (`knit.accounts.allowSignup` defaults to `false`). If visitors should create their own accounts, set `knit: { accounts: { allowSignup: true } }` in `apps/web/app/app.config.ts`; otherwise nothing to do. `knit.accounts.enabled: false` now closes sign-up too. `pnpm manage check --deploy` reports the result.',
+    ],
+  },
 ]
 
 /** `1.2.3` → [1, 2, 3]; anything after the patch number (`-beta.1`) is ignored. */

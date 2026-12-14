@@ -78,6 +78,19 @@ registerAdminModel(category, {
 })
 ```
 
+### Your own Add page
+
+A model that the generic form can't create (users, which BetterAuth creates with a hashed password) can send its Add button to a page of yours:
+
+```ts
+registerAdminModel(subscription, {
+  permissions: { create: false }, // the generic create API stays closed
+  addPage: '/admin/subscriptions/new', // a page in your layer that creates the row through its own endpoint
+})
+```
+
+The button (on the list, the dashboard and in the search palette) shows to users with the model's add permission. Check that permission in your endpoint too.
+
 ### Large tables
 
 A list normally counts its rows on every visit, for the total and the page numbers. On a table with millions of rows that count is the slow part. Turn it off for such a model:
@@ -235,6 +248,8 @@ Every admin write (create, change, delete, bulk delete, inline and many-to-many 
 For models with [change history](models.md#change-history), the **History** page also shows each change field by field (before and after), including changes made outside the admin (the API, tasks, your own routes), marked "Outside the admin". **History entries** (under Administration) lists `knit_history` read-only; staff see entries only for models they may view and that have no row-level policy for them, as with log entries.
 
 ## Users
+
+**Add user** (on the users list, the dashboard and `/admin/auth/users`) opens `/admin/auth/users/new`: an email, an optional name, staff or superuser status, and either a password you set or an emailed link where the user chooses one (it works for 7 days; after that, "Forgot password" sends a new one). BetterAuth creates the user, so this works whatever the [sign-up settings](auth.md#sign-up) say, and the address counts as verified. It needs `auth.add_user`; only superusers add superusers. Groups and permissions are set on the next page. From the command line, `pnpm manage createsuperuser` adds a superuser.
 
 The users change form has buttons backed by BetterAuth's admin plugin: **Set password** (`setUserPassword`), **Ban** with a reason and an optional expiry, **Unban**, **Sign out everywhere** (`revokeUserSessions`) and **Impersonate** (`impersonateUser`). While impersonating, core's default layout and the admin login page show a banner with **Stop impersonating**. If your app overrides `layouts/default.vue`, render `<AdminImpersonationBanner />` in it.
 

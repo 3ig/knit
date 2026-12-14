@@ -334,6 +334,15 @@ export interface AdminModelConfig<T extends PgTable = PgTable> {
    * @default true
    */
   count?: boolean
+  /**
+   * A page of your own for adding rows, opened by the Add button instead of the generic form: for
+   * a model the generic form can't create (users, which BetterAuth creates with a hashed
+   * password). The button shows to users with the model's add permission; the generic create API
+   * (`POST /api/_admin/<slug>`) stays as `permissions.create` says, so set that to `false` and
+   * create the row in your page's own endpoint. A same-site path, e.g. `/admin/users/new`.
+   * @experimental
+   */
+  addPage?: string
   /** Iconify icon for navigation, e.g. `i-lucide-file-text`. Defaults to `i-lucide-table-2`. */
   icon?: string
   /** Help text rendered under each form field. */

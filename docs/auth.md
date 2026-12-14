@@ -145,11 +145,31 @@ With `knit.accounts.enabled` (the default), Knit serves the account pages, built
 ```ts
 // app/app.config.ts
 export default defineAppConfig({
-  knit: { accounts: { enabled: true, loginRedirect: '/accounts/profile', logoutRedirect: '/', allowSignup: true } },
+  knit: { accounts: { enabled: true, loginRedirect: '/accounts/profile', logoutRedirect: '/', allowSignup: false } },
 })
 ```
 
-Sign-up sends a verification email. Set `NUXT_BETTER_AUTH_REQUIRE_EMAIL_VERIFICATION=true` to block sign-in until the address is verified. `allowSignup: false` also disables BetterAuth's sign-up endpoint. Rate limiting is on: 100 requests a minute per IP, 3 per 10 s on sign-in, sign-up and change-password, and 3 a minute for password-reset and verification emails.
+### Sign-up
+
+`knit.accounts.allowSignup` decides whether visitors can create their own account. It is `false` unless your app's `app/app.config.ts` sets it; new projects write the choice there (`true` with the example apps, whose blog comments are for signed-in visitors).
+
+```ts
+// apps/web/app/app.config.ts
+export default defineAppConfig({
+  knit: { accounts: { allowSignup: true } }, // anyone can create an account at /accounts/signup
+})
+```
+
+With `allowSignup: false`, every way to create one's own account is closed, not only the page:
+
+- `/accounts/signup` answers 404 and the sign-in page doesn't link to it;
+- BetterAuth's `POST /api/auth/sign-up/email` refuses the request;
+- social and OpenID Connect [providers](#providers) sign in existing users only: a new address comes back with `?error=signup_disabled` and no user is created;
+- an [organization invitation](organizations.md) to an address without an account can't be accepted until that person has one.
+
+`enabled: false` (no account pages) closes sign-up too, whatever `allowSignup` says. With sign-up closed, add people in the admin: **Add user** on the users list sets a password or emails them a link to choose one ([Users](admin.md#users)). That, the setup wizard and `pnpm manage createsuperuser` are not affected by these settings: they go through BetterAuth's admin API, not sign-up. `pnpm manage check --deploy` warns while sign-up is open, and says so when nothing on the site needs a signed-in user.
+
+Sign-up sends a verification email. Set `NUXT_BETTER_AUTH_REQUIRE_EMAIL_VERIFICATION=true` to block sign-in until the address is verified. Rate limiting is on: 100 requests a minute per IP, 3 per 10 s on sign-in, sign-up and change-password, and 3 a minute for password-reset and verification emails.
 
 ## Session cache
 
@@ -213,7 +233,7 @@ NUXT_KNIT_AUTH_OIDC_CLIENT_SECRET=…          # empty for a public client (PKCE
 NUXT_KNIT_AUTH_OIDC_LABEL=Acme SSO
 ```
 
-Setting one half of a pair stops startup with [`KNIT_E1002`](errors/KNIT_E1002.md). Set `NUXT_BETTER_AUTH_URL` in production so the callback URL BetterAuth sends matches the one you registered. Sign-in uses the redirect flow; the CSP allows the profile pictures of the enabled providers (GitHub's, Google's, Discord's, GitLab's avatar hosts). A provider that isn't configured answers `404` ([`KNIT_E1909`](errors/KNIT_E1909.md)). With `allowSignup: false`, providers sign in existing users only.
+Setting one half of a pair stops startup with [`KNIT_E1002`](errors/KNIT_E1002.md). Set `NUXT_BETTER_AUTH_URL` in production so the callback URL BetterAuth sends matches the one you registered. Sign-in uses the redirect flow; the CSP allows the profile pictures of the enabled providers (GitHub's, Google's, Discord's, GitLab's avatar hosts). A provider that isn't configured answers `404` ([`KNIT_E1909`](errors/KNIT_E1909.md)). With sign-up closed (`allowSignup: false`, see [Sign-up](#sign-up)), providers sign in existing users only.
 
 In your own pages: `const { data: options } = await useSignInOptions()` and `useAuth().signInWith('github', '/dashboard')`, or `useSignInButtons(options, '/dashboard')` for ready-made `<UAuthForm :providers>` buttons.
 

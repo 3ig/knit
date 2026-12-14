@@ -68,5 +68,7 @@ export function createCliAuth<T extends Record<string, unknown>>(db: KnitDatabas
     db,
     // Only used for signing tokens; this process issues none.
     secret: process.env.NUXT_BETTER_AUTH_SECRET || 'manage-cli-ephemeral-secret-not-used-for-sessions',
+    // The CLI creates users only through the admin API (createsuperuser), which sign-up settings don't affect.
+    disableSignUp: true,
   })
 }

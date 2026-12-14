@@ -63,6 +63,31 @@ export function needsTwoFactorEnrolment(mode: TwoFactorMode, user: { twoFactorEn
 }
 
 /**
+ * The account settings that decide sign-up (`app.config.ts` → `knit.accounts`).
+ * @experimental
+ */
+export interface SignUpSettings {
+  /** The account pages under `/accounts`. Default: `true`. */
+  enabled?: boolean | undefined
+  /** Visitors may create their own account. Default: `false`. */
+  allowSignup?: boolean | undefined
+}
+
+/**
+ * Whether visitors may create their own account: only with the account pages on
+ * (`knit.accounts.enabled`) and `knit.accounts.allowSignup: true`. The same rule closes
+ * `/accounts/signup`, BetterAuth's `POST /api/auth/sign-up/email` and sign-up through social and
+ * OpenID Connect providers (they then sign in existing users only). The admin's Add user, the
+ * setup wizard and `pnpm manage createsuperuser` are not affected.
+ * @param accounts `knit.accounts` from the app config.
+ * @example signUpAllowed(useAppConfig().knit?.accounts) // false unless both are on
+ * @experimental
+ */
+export function signUpAllowed(accounts: SignUpSettings | undefined): boolean {
+  return (accounts?.enabled ?? true) && (accounts?.allowSignup ?? false)
+}
+
+/**
  * A same-site redirect target, or the fallback (prevents open redirects). A target must start with
  * one `/` and contain no backslash: browsers read `\\` as `/`, so `/\\evil.example` leaves the site.
  * @param value The requested target, e.g. a `?redirect=` query value.

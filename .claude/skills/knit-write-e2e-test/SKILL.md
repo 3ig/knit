@@ -15,7 +15,7 @@ description: Write an end-to-end test for a Knit app that boots the real server 
 3. **Make the users in `beforeAll`** (the server starts in `setup()`'s own hook):
    - One `createTestClient(url('/'))` from `@knit-framework/core/testing` per user; each keeps its own cookies and sends the CSRF-safe `Origin`.
    - First admin: `POST /api/_knit/setup` with `{ name, email, password }` (201), then `signIn(email, password)`. It is a superuser.
-   - Ordinary user: `POST /api/auth/sign-up/email` (200) also signs the client in.
+   - Ordinary user: `POST /api/auth/sign-up/email` (200) also signs the client in. It needs sign-up open: if `apps/web/app/app.config.ts` has `allowSignup: false`, pass `nuxtConfig: testAppConfig({ knit: { accounts: { allowSignup: true } } })` (from `@knit-framework/core/testing`) to `setup()`.
 4. **Write the cases.** Responses are `{ status, data }` and never throw.
    - Allowed: 200 or 201 and the returned data.
    - Denied: 403 signed in, 401 signed out. Validation errors: 422 with `data.data.issues`.

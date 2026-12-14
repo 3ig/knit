@@ -60,7 +60,7 @@ const searchGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
     label: t('knit.admin.nav.create'),
     items: models.value
       .filter(m => m.permissions.create)
-      .map(m => ({ label: t('knit.admin.nav.add', modelParams(m)), suffix: m.group, icon: 'i-lucide-plus', to: `/admin/${m.slug}/new` })),
+      .map(m => ({ label: t('knit.admin.nav.add', modelParams(m)), suffix: m.group, icon: 'i-lucide-plus', to: m.addPage ?? `/admin/${m.slug}/new` })),
   },
 ])
 </script>

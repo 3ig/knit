@@ -16,7 +16,7 @@ function accountsSafeRedirect(value: unknown, fallback: string): string;
 
 Auto-imported in Vue components and pages.
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L16)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L17)
 
 ### useAccountsConfig
 
@@ -63,7 +63,7 @@ const providers = useSignInButtons(options, () => '/dashboard')
 // <UAuthForm :providers="providers" … />
 ```
 
-[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L33)
+[Source](https://github.com/3ig/knit/blob/main/packages/core/app/composables/useAccounts.ts#L34)
 
 ## useAdmin
 

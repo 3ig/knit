@@ -78,6 +78,15 @@ copy('docker', 'base/docker', (text, from) => from.endsWith('Dockerfile')
 renameSync(join(out, 'base/docker/.env.production.example'), join(out, 'base/docker/_env.production.example'))
 copy('docker-compose.yml', 'base/docker-compose.yml', text => text.split('\n').filter(line => !line.includes('/app/packages/')).join('\n'))
 for (const f of ['.env.example', 'app/app.vue', 'app/pages/index.vue', 'tsconfig.json']) copy(`apps/web/${f}`, `base/apps/web/${f}`)
+// Every project says who may create an account. Empty projects start closed; the examples open it
+// (the blog's comments are for signed-in visitors).
+copy('apps/web/app/app.config.ts', 'base/apps/web/app/app.config.ts', (text) => {
+  const closed = text
+    .replace(/ \(the example blog's comments need it\)/, '')
+    .replace('allowSignup: true', 'allowSignup: false')
+  if (closed === text || !closed.includes('allowSignup: false')) throw new Error('apps/web/app/app.config.ts: could not close sign-up for the base template')
+  return closed
+})
 // npm drops .gitignore files from packages; create-knit renames this one.
 writeFileSync(join(out, 'base/_gitignore'), readFileSync(join(repo, '.gitignore'), 'utf8')
   .replace(/\n# Guides copied into @knit-framework\/core[^\n]*\npackages\/core\/docs\n?/, '\n')
@@ -87,6 +96,7 @@ writeFileSync(join(out, 'base/_gitignore'), readFileSync(join(repo, '.gitignore'
 copy('layers/example-blog', 'examples/layers/example-blog')
 copy('layers/example-dashboard', 'examples/layers/example-dashboard')
 copy('apps/web/app/pages/platform.vue', 'examples/apps/web/app/pages/platform.vue')
+copy('apps/web/app/app.config.ts', 'examples/apps/web/app/app.config.ts')
 copy('apps/web/server/api/demo', 'examples/apps/web/server/api/demo')
 
 // ── versions: what the generated package.json files depend on ─────────────────

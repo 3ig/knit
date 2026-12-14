@@ -32,7 +32,8 @@ export function effectiveAdminPermissions(access: AuthAccess, model: RegisteredA
   const configured = model.config.permissions
   return {
     view: granted.view,
-    add: granted.add && (configured?.create ?? true),
+    // With an `addPage`, adding happens there; the generic create API still checks `permissions.create`.
+    add: granted.add && (Boolean(model.config.addPage) || (configured?.create ?? true)),
     change: granted.change && (configured?.update ?? true),
     delete: granted.delete && (configured?.delete ?? true),
   }

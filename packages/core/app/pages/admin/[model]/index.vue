@@ -36,6 +36,8 @@ if (metaError.value || !rawMeta.value) {
 }
 /** Model metadata with labels, help texts and action texts in the active language. */
 const meta = computed(() => (rawMeta.value ? localizeMeta(rawMeta.value) : null))
+/** Where Add leads: the model's own page (`addPage`), else the generic form. */
+const addTo = computed(() => meta.value?.addPage ?? `/admin/${slug.value}/new`)
 const params = computed(() => modelParams(meta.value))
 useHead({ title: () => meta.value?.labelPlural ?? '' })
 
@@ -502,7 +504,7 @@ const emptyActions = computed<ButtonProps[]>(() => {
     }]
   }
   if (trash.value) return [{ label: t('knit.admin.list.backToList', params.value), icon: 'i-lucide-arrow-left', color: 'neutral', variant: 'outline', onClick: () => { trash.value = false } }]
-  if (m?.permissions.create) return [{ label: t('knit.admin.list.addFirst', params.value), icon: 'i-lucide-plus', to: `/admin/${slug.value}/new` }]
+  if (m?.permissions.create) return [{ label: t('knit.admin.list.addFirst', params.value), icon: 'i-lucide-plus', to: addTo.value }]
   return []
 })
 
@@ -511,7 +513,7 @@ const searchInput = useTemplateRef('searchInput')
 defineShortcuts({
   '/': () => searchInput.value?.inputRef?.focus(),
   'n': () => {
-    if (meta.value?.permissions.create) void navigateTo(`/admin/${slug.value}/new`)
+    if (meta.value?.permissions.create) void navigateTo(addTo.value)
   },
   'escape': {
     usingInput: 'search',
@@ -530,7 +532,7 @@ defineShortcuts({
         <template #right>
           <UButton
             v-if="meta?.permissions.create"
-            :to="`/admin/${slug}/new`"
+            :to="addTo"
             icon="i-lucide-plus"
             :label="t('knit.admin.nav.add', params)"
           >

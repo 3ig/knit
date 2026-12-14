@@ -276,6 +276,8 @@ export interface AdminModelMeta {
   searchFields: string[]
   /** Which writes the signed-in user may make. */
   permissions: AdminPermissions
+  /** The page the Add button opens instead of the generic form (`addPage`), or `null`. */
+  addPage: string | null
   /** Effective view/add/change/delete for the signed-in user (`permissions` is derived from it). */
   access: import('./auth').AdminModelAccess
   /** Every non-excluded field, in `fields` order (then table order). */
@@ -382,6 +384,8 @@ export interface AdminIndexModel {
   unmigrated?: boolean
   /** Which writes the signed-in user may make. */
   permissions: AdminPermissions
+  /** The page the Add button opens instead of the generic form, or `null`. */
+  addPage: string | null
   /** Effective view/add/change/delete for the signed-in user (`permissions` is derived from it). */
   access: import('./auth').AdminModelAccess
 }

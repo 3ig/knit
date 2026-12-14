@@ -82,7 +82,7 @@ const tips = computed(() => [
               </div>
               <UTooltip v-if="m.permissions.create && !m.unmigrated" :text="t('knit.admin.nav.add', modelParams(m))">
                 <UButton
-                  :to="`/admin/${m.slug}/new`"
+                  :to="m.addPage ?? `/admin/${m.slug}/new`"
                   icon="i-lucide-plus"
                   color="neutral"
                   variant="ghost"

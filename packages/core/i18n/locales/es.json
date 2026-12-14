@@ -424,6 +424,23 @@
         "allOn": "Todos los permisos sobre {name}",
         "viaGroup": "Concedido mediante un grupo",
         "empty": "Ningún permiso coincide."
+      },
+      "add": {
+        "title": "Añadir usuario",
+        "description": "No hace falta registrarse: el usuario puede iniciar sesión en cuanto lo añadas. Los grupos y permisos se asignan en la página siguiente.",
+        "invalidEmail": "Introduce un correo electrónico válido.",
+        "optional": "Opcional",
+        "modeLink": "Enviar un enlace por correo",
+        "modeLinkDescription": "El usuario elige su propia contraseña (el enlace vale 7 días).",
+        "modePassword": "Fijar una contraseña ahora",
+        "modePasswordDescription": "Se la das tú al usuario.",
+        "password": "Contraseña",
+        "submit": "Añadir usuario",
+        "added": "Usuario añadido",
+        "addedInvited": "{email} ha recibido un correo con un enlace para elegir su contraseña.",
+        "failed": "No se pudo añadir el usuario.",
+        "noPermission": "No tienes permiso para añadir usuarios.",
+        "staffDescription": "Puede entrar en este admin, con los permisos que le des en la página siguiente."
       }
     },
     "accounts": {
@@ -521,7 +538,8 @@
         "invalidLink": "Enlace de restablecimiento no válido",
         "invalidLinkDescription": "El enlace no es válido o ha caducado. Solicita uno nuevo.",
         "requestNew": "Solicitar un nuevo enlace",
-        "submit": "Establecer contraseña"
+        "submit": "Establecer contraseña",
+        "welcomeTitle": "Elige tu contraseña"
       },
       "providers": {
         "continueWith": "Continuar con {provider}",

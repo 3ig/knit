@@ -69,6 +69,7 @@ export default defineEventHandler(async (event): Promise<AdminIndexResponse> => 
       ...(approximate ? { approximate } : {}),
       ...(unmigrated ? { unmigrated } : {}),
       permissions: toAdminPermissions(access),
+      addPage: meta.addPage,
       access,
     })
   }

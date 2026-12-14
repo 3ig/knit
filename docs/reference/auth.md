@@ -66,6 +66,56 @@ type KnitAuth = ReturnType<typeof createAuth<Record<string, unknown>>>;
 
 [Source](https://github.com/3ig/knit/blob/main/packages/core/server/lib/auth.ts#L275)
 
+### signUpAllowed
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+Whether visitors may create their own account: only with the account pages on
+(`knit.accounts.enabled`) and `knit.accounts.allowSignup: true`. The same rule closes
+`/accounts/signup`, BetterAuth's `POST /api/auth/sign-up/email` and sign-up through social and
+OpenID Connect providers (they then sign in existing users only). The admin's Add user, the
+setup wizard and `pnpm manage createsuperuser` are not affected.
+
+```ts
+function signUpAllowed(accounts: SignUpSettings | undefined): boolean;
+```
+
+`import { signUpAllowed } from '@knit-framework/core/auth'`
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `accounts` | `SignUpSettings | undefined` | `knit.accounts` from the app config. |
+
+**Example**
+
+```ts
+signUpAllowed(useAppConfig().knit?.accounts) // false unless both are on
+```
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/sign-in.ts#L86)
+
+### SignUpSettings
+
+> **Experimental.** May change in a minor release; the changelog says when it does.
+
+The account settings that decide sign-up (`app.config.ts` → `knit.accounts`).
+
+```ts
+interface SignUpSettings {
+    enabled?: boolean | undefined;
+    allowSignup?: boolean | undefined;
+}
+```
+
+`import { SignUpSettings } from '@knit-framework/core/auth'`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled?` | `boolean | undefined` |  | The account pages under `/accounts`. Default: `true`. |
+| `allowSignup?` | `boolean | undefined` |  | Visitors may create their own account. Default: `false`. |
+
+[Source](https://github.com/3ig/knit/blob/main/packages/core/shared/sign-in.ts#L69)
+
 ### STAFF_ROLE
 
 BetterAuth role that lets a user enter the admin, limited by their permissions.

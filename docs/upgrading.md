@@ -57,6 +57,18 @@ The [API reference](reference/index.md) is the public API, and says how many nam
 
 The guides describe one Knit version. The [documentation site](https://3ig.github.io/knit/) shows the latest release; its version switcher (in the header) opens the same page for an older release (`/knit/v0.4/`) or for `main`, which may describe changes not released yet (`/knit/next/`). Your project needs no site: `@knit-framework/core` carries the guides of its own version (`node_modules/@knit-framework/core/docs`), and the project's `llms.txt` and the [`knit` MCP server](ai-agents.md)'s `knit_docs` and `knit_reference` tools read them there, so a coding agent always reads the docs of the version you have installed. After an upgrade, they describe the new version.
 
+## 0.12 → 0.13: sign-up is off unless you turn it on
+
+`knit.accounts.allowSignup` now defaults to `false`, and `knit.accounts.enabled: false` closes sign-up too (it didn't before). If visitors should create their own accounts, say so in `apps/web/app/app.config.ts`:
+
+```ts
+export default defineAppConfig({
+  knit: { accounts: { allowSignup: true } },
+})
+```
+
+Without it, `/accounts/signup` answers 404, `POST /api/auth/sign-up/email` is refused and social and OpenID Connect providers sign in existing users only. Existing users, the admin's **Add user**, the setup wizard and `pnpm manage createsuperuser` are not affected. `pnpm manage upgrade` lists this step, and `pnpm manage check --deploy` reports whether sign-up is open.
+
 ## 0.3 → 0.4: one name everywhere
 
 0.4.0 replaces the leftover `framework` name with `knit`. Rename these in your project (search and replace is enough):

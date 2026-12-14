@@ -7,13 +7,18 @@ import { configureLogger } from '@knit-framework/core/logger'
 import { DatabaseLockedError } from '@knit-framework/core/db'
 import { loadNuxtConfig } from '@nuxt/kit'
 import { defineCommand } from 'citty'
-import { join, relative, resolve } from 'pathe'
+import { dirname, join, relative, resolve } from 'pathe'
 import { describeProjectDatabase, loadMergedSchema, schemaProblems } from '../database'
 import { columnsOf, getModelMeta, modelOptionProblems, tablesOf } from '@knit-framework/core/models'
 import { discoverLayerResources } from '@knit-framework/core/kernel/resources'
-import { getResources, registerResourceModules, resourceDefaultProblems } from '@knit-framework/core/resources'
+import { discoverLayerEndpoints } from '@knit-framework/core/kernel/endpoints'
+import { getEndpoints, registerEndpointModules } from '@knit-framework/core/endpoints'
+import { getResources, registerResourceModules, resourceDefaultProblems, ruleFor } from '@knit-framework/core/resources'
+import { signUpAllowed } from '@knit-framework/core/auth'
 import { readMigrationState } from '../dev-bridge'
-import { reportConfigProblems, runDeployChecks } from '../deploy-checks'
+import { reportConfigProblems, reportSignUp, runDeployChecks } from '../deploy-checks'
+import { loadAccountsAppConfig } from '../app-config'
+import { importEndpointModules } from '../describe'
 import { projectSettings } from '../platform'
 import { loadProject } from '../project'
 import { createReport, printReport, type Report } from '../report'
@@ -207,6 +212,14 @@ export async function runProjectChecks(report: Report, options: { deploy: boolea
   if (options.deploy) {
     // The secret is reported on (length, not the dev default) by the deploy checks.
     runDeployChecks(settings.config, report)
+    const appConfig = await loadAccountsAppConfig(project.layers, project.root, project.appDir)
+    for (const problem of appConfig.problems) report('warn', `Could not read ${problem}`)
+    reportSignUp({
+      enabled: appConfig.accounts.enabled ?? true,
+      allowSignup: signUpAllowed({ ...appConfig.accounts, enabled: true }),
+      file: appConfig.file,
+      signedInUses: await signedInUses(project.layers, project.root),
+    }, report)
   }
   else if (settings.config.betterAuth.secret) {
     report('ok', 'NUXT_BETTER_AUTH_SECRET is set')
@@ -239,4 +252,41 @@ export async function runProjectChecks(report: Report, options: { deploy: boolea
       report('error', `Database checks failed: ${reason}`, 'Is the database running and DATABASE_URL right? `pnpm manage doctor` tests the connection.')
     }
   }
+}
+
+/** A rule a signed-in user without staff rights may pass: `'authenticated'`, or a function (it may). */
+function openToSignedIn(rule: unknown): boolean {
+  if (rule === 'authenticated' || typeof rule === 'function') return true
+  return Array.isArray(rule) && rule.some(openToSignedIn)
+}
+
+/**
+ * What a signed-in user without staff rights can use: resource actions and endpoints whose rule
+ * lets them in, and pages of the project's own layers that use the `auth` middleware.
+ * Resources must already be registered (the resource check above does it).
+ */
+async function signedInUses(layers: readonly { name: string, rootDir: string }[], root: string): Promise<string[]> {
+  const uses: string[] = []
+  for (const resource of getResources()) {
+    const actions = (['list', 'retrieve', 'create', 'update', 'delete'] as const).filter(action => openToSignedIn(ruleFor({ resource }, action)))
+    if (actions.length) uses.push(`resource ${resource.slug} (${actions.join(', ')})`)
+  }
+  const layerLikes = layers.map(l => ({ cwd: l.rootDir, config: { rootDir: l.rootDir }, meta: { name: l.name } }))
+  registerEndpointModules(await importEndpointModules(discoverLayerEndpoints(layerLikes), [], root))
+  for (const endpoint of getEndpoints()) {
+    if (openToSignedIn(endpoint.definition.options.permission)) uses.push(`${endpoint.method} ${endpoint.path}`)
+  }
+  // Knit's own account pages (profile, security) don't count: every site has them.
+  const core = resolve(dirname(createRequire(import.meta.url).resolve('@knit-framework/core/package.json')))
+  for (const layer of layers) {
+    if (resolve(layer.rootDir) === core || layer.rootDir.split(/[\\/]/).includes('node_modules')) continue
+    const pages = join(layer.rootDir, 'app', 'pages')
+    if (!existsSync(pages)) continue
+    for (const file of readdirSync(pages, { recursive: true }) as string[]) {
+      if (!file.endsWith('.vue')) continue
+      const text = readFileSync(join(pages, file), 'utf8')
+      if (/middleware:\s*(?:'auth'|"auth"|\[[^\]]*['"]auth['"])/.test(text)) uses.push(`page ${relative(root, join(pages, file))}`)
+    }
+  }
+  return uses
 }

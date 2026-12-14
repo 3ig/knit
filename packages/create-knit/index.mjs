@@ -213,6 +213,7 @@ function writeProject(target, name, examples) {
           '1. Delete `layers/example-blog` and `layers/example-dashboard`, `apps/web/app/pages/platform.vue` and `apps/web/server/api/demo/`.',
           '2. Remove them from `extends` in `apps/web/nuxt.config.ts` and from `dependencies` in `apps/web/package.json`.',
           '3. `pnpm install`, then `pnpm manage makemigrations --name remove_examples && pnpm manage migrate` (drops their tables).',
+          '4. Decide who may create an account: `allowSignup` in `apps/web/app/app.config.ts` is `true` for the blog\'s comments; set it to `false` if only you add users.',
         ]
       : []),
     '',

@@ -113,6 +113,19 @@ describe('shop items API', () => {
 
 Signed out and denied is a 401; signed in and denied is a 403. The server runs once per file, so tests in a file share its data: order them, or give each its own rows. The generated `apps/web/test/e2e/smoke.test.ts` is the smallest example.
 
+Signing up needs [sign-up](auth.md#sign-up) to be open (`knit.accounts.allowSignup: true`). If your site keeps it closed, open it for the test server only with `testAppConfig()`, which overrides the app config of that build:
+
+```ts
+import { testAppConfig } from '@knit-framework/core/testing'
+
+await setup({
+  rootDir: fileURLToPath(new URL('../..', import.meta.url)),
+  server: true,
+  browser: false,
+  nuxtConfig: testAppConfig({ knit: { accounts: { allowSignup: true } } }),
+})
+```
+
 CI (`.github/workflows/ci.yml`, also generated for new projects) runs typecheck, `check`, `makemigrations --check`, the tests and a production build on every push and PR; new projects also run `pnpm lint`.
 
 ## The same tests on Postgres

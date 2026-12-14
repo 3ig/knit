@@ -286,7 +286,8 @@ export async function projectOpenApi(): Promise<{ document: OpenApiDocument, war
  * Imports the route files that declare endpoints. They use the auto-imported `defineEndpoint`,
  * which outside the server is provided as a global while they load; their handlers never run here.
  */
-async function importEndpointModules(found: readonly DiscoveredEndpoint[], warnings: string[], root: string): Promise<EndpointModule[]> {
+/** Imports endpoint files with `defineEndpoint` available as a global (as Nitro auto-imports it). */
+export async function importEndpointModules(found: readonly DiscoveredEndpoint[], warnings: string[], root: string): Promise<EndpointModule[]> {
   const scope = globalThis as { defineEndpoint?: unknown }
   const previous = scope.defineEndpoint
   scope.defineEndpoint = defineEndpoint

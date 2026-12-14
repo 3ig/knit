@@ -27,8 +27,12 @@ export default defineAppConfig({
       loginRedirect: '/accounts/profile',
       /** Where sign-out lands. */
       logoutRedirect: '/',
-      /** Allow self-service sign-up at /accounts/signup. */
-      allowSignup: true,
+      /**
+       * Let visitors create their own account (/accounts/signup, BetterAuth's sign-up endpoint,
+       * social and OpenID Connect sign-up). Off by default: turn it on in your app's app.config.ts
+       * when the site has something for signed-in users. Ignored while `enabled` is false.
+       */
+      allowSignup: false,
     },
   },
   ui: {
@@ -65,9 +69,17 @@ declare module '@nuxt/schema' {
         density?: AdminDensity
       }
       accounts?: {
+        /** The account pages under /accounts (sign-in, profile, security, …). Off also closes sign-up. */
         enabled?: boolean
+        /** Where sign-in and sign-up land. */
         loginRedirect?: string
+        /** Where sign-out lands. */
         logoutRedirect?: string
+        /**
+         * Let visitors create their own account: /accounts/signup, BetterAuth's
+         * `POST /api/auth/sign-up/email`, and sign-up through social and OpenID Connect providers.
+         * Default `false`. The admin's Add user, the setup wizard and `pnpm manage createsuperuser` are not affected.
+         */
         allowSignup?: boolean
       }
     }
